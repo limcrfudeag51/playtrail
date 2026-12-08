@@ -2,7 +2,7 @@
 
 Bug reports and pull requests are welcome, in English. Please open an issue before you start on something big.
 
-1. Install Go 1.27 or newer.
+1. Install Go 1.27.4 or newer.
 2. Go to the folder `app` and start the app: `PLAYTRAIL_DATA_DIR=./data PLAYTRAIL_PASSWORD='your own password' go run ./cmd/playtrail serve`
 3. Make your change. Add a test for a new feature or a fixed bug.
 4. Before you send it: `gofmt -l .` shows nothing, and `go vet ./...` and `go test ./...` pass.

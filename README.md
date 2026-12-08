@@ -67,7 +67,7 @@ Every listen, day by day. See your favourites for a day, a week, a month, a year
 
 ## Side B: press play
 
-One way to install it, on any NAS or server with Docker: ZimaOS, CasaOS, Runtipi, Synology, QNAP, Unraid, TrueNAS and so on, on Intel/AMD and on 64-bit ARM.
+One way to install it, on any NAS or server with Docker: ZimaOS, CasaOS, Synology, QNAP, TrueNAS, Unraid (with its Docker Compose plugin) and so on, on Intel/AMD and on 64-bit ARM.
 
 1. Open the place where your NAS lets you add your own app from a Docker Compose file. It is often called **Custom install**, **Custom app**, **Project** or **Stack**.
 2. Paste this, and change the password and the time zone:
@@ -119,7 +119,7 @@ Look at the logs of the app first.
 <details>
 <summary><b>Install without Docker</b></summary>
 
-Build it yourself with Go 1.27 or newer. Download or clone this repository, open a terminal in its folder `app` and run:
+Build it yourself with Go 1.27.4 or newer. Download or clone this repository, open a terminal in its folder `app` and run:
 
 ```bash
 go build -o playtrail ./cmd/playtrail
@@ -145,4 +145,4 @@ PLAYTRAIL_DATA_DIR=./data PLAYTRAIL_PASSWORD='...' ./playtrail serve
 
 The artists and numbers in the pictures are made up.
 
-MIT, see [LICENSE](LICENSE). The font Bricolage Grotesque is under the SIL Open Font License 1.1 ([app/licenses](app/licenses)). Playtrail is not affiliated with any of the services named here.
+MIT, see [LICENSE](LICENSE). The font Bricolage Grotesque is under the SIL Open Font License 1.1 and the Go libraries have their own licenses ([app/licenses](app/licenses)). Playtrail is not affiliated with any of the services named here.
