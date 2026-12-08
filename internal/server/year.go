@@ -127,6 +127,8 @@ func (s *Server) apiYear(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) deleteListen(w http.ResponseWriter, r *http.Request) {
+	s.RestoreMu.RLock()
+	defer s.RestoreMu.RUnlock()
 	tid, _ := strconv.ParseInt(r.PathValue("track"), 10, 64)
 	ts, _ := strconv.ParseInt(r.PathValue("ts"), 10, 64)
 	if err := s.St.DeleteListen(tid, ts); err != nil {
@@ -142,6 +144,8 @@ func (s *Server) mergeAlbum(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
+	s.RestoreMu.RLock()
+	defer s.RestoreMu.RUnlock()
 	fromID := pathID(r)
 	oldImg := s.St.Image("album", fromID)
 	if err := s.St.MergeAlbums(fromID, in.Into); err != nil {

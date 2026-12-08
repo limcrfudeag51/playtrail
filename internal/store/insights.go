@@ -24,6 +24,12 @@ func (s *Store) Seconds(from, to, artistID, albumID int64) (n int64, err error) 
 	if to == 0 {
 		to = 1 << 62
 	}
+	if from <= 0 && to >= 1<<62 && artistID == 0 && albumID == 0 { // everything: add up per track first, so each track is looked up once
+		err = s.DB.QueryRow(`SELECT coalesce(sum(x.known + x.unknown*t.duration),0) FROM (
+			SELECT track_id, coalesce(sum(duration),0) known, sum(duration IS NULL) unknown FROM listens GROUP BY track_id) x
+			JOIN tracks t ON t.id=x.track_id`).Scan(&n)
+		return
+	}
 	q := `SELECT coalesce(sum(coalesce(l.duration, t.duration, 0)),0) FROM listens l JOIN tracks t ON t.id=l.track_id WHERE l.ts>=? AND l.ts<?`
 	args := []any{from, to}
 	if artistID > 0 {

@@ -109,6 +109,7 @@ func (f *Fetcher) yearRound(ctx context.Context, limit int) (full bool, found in
 	if len(srcs) == 0 {
 		return false, 0
 	}
+	ctx = f.pin(ctx)
 	items, err := f.Store.MissingYears(limit)
 	if err != nil {
 		f.Log.Error("listing albums without a release year failed", "err", err)
@@ -140,7 +141,14 @@ func (f *Fetcher) yearRound(ctx context.Context, limit int) (full bool, found in
 			continue
 		}
 		errStreak = 0
-		if err := f.Store.SetAlbumYear(m.ID, year); err != nil {
+		f.mu.RLock()
+		if f.stale(ctx) {
+			f.mu.RUnlock()
+			return false, found
+		}
+		err := f.Store.SetAlbumYear(m.ID, year)
+		f.mu.RUnlock()
+		if err != nil {
 			f.Log.Error("saving release year failed", "err", err)
 			return false, found
 		}

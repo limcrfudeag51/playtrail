@@ -25,6 +25,7 @@ services:
       - /tmp:rw,noexec,nosuid,nodev,size=64m
     cap_drop:
       - ALL
+    # Root without any other rights; this one lets it write to the data folder, whoever made that folder.
     cap_add:
       - DAC_OVERRIDE
     security_opt:

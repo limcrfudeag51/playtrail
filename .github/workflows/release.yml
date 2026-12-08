@@ -23,6 +23,7 @@ jobs:
           for arch in amd64 arm64; do
             CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -ldflags="-s -w" -o dist/playtrail-linux-$arch ./cmd/playtrail
           done
+          cp LICENSE licenses/Bricolage-Grotesque-OFL.txt dist/
           cd dist && sha256sum playtrail-* > SHA256SUMS
       - name: Release
         env:

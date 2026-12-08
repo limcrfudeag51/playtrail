@@ -52,6 +52,57 @@ func call(h http.Handler, method, path, body, cookie, token string) (int, string
 	return rr.Code, rr.Body.String(), ""
 }
 
+func TestChangedMainPasswordEndsSessions(t *testing.T) {
+	dir := t.TempDir()
+	h := newHub(t, dir)
+	_, _, c := call(h, "POST", "/api/v1/login", `{"password":"main-password"}`, "", "")
+	if _, b, _ := call(h, "GET", "/api/v1/me", "", "", ""); strings.Contains(b, "admin\",") {
+		t.Fatalf("the name shows without a login: %s", b)
+	}
+	h.Close()
+	h = newHub(t, dir) // same password: still logged in
+	if code, _, _ := call(h, "GET", "/api/v1/tokens", "", c, ""); code != 200 {
+		t.Fatalf("after restart: %d", code)
+	}
+	h.main.srv.Cfg.Password = "another-password"
+	if err := h.keepMainPassword(); err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	if code, _, _ := call(h, "GET", "/api/v1/tokens", "", c, ""); code != 401 {
+		t.Fatalf("old session after a new password: %d", code)
+	}
+	if code, _, _ := call(h, "POST", "/api/v1/login", `{"password":"main-password"}`, "", ""); code != 401 {
+		t.Fatalf("old password: %d", code)
+	}
+	if code, _, _ := call(h, "POST", "/api/v1/login", `{"password":"another-password"}`, "", ""); code != 200 {
+		t.Fatalf("new password: %d", code)
+	}
+}
+
+func TestLeftoverFolderIsNotReused(t *testing.T) {
+	dir := t.TempDir()
+	h := newHub(t, dir)
+	defer h.Close()
+	old := filepath.Join(dir, "users", "ghost")
+	if err := os.MkdirAll(old, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	st, err := store.Open(filepath.Join(old, "playtrail.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.AddListen(store.Listen{Artists: []string{"Band"}, Track: "Old Tune", TS: 1700000000})
+	st.Close()
+	_, _, admin := call(h, "POST", "/api/v1/login", `{"password":"main-password"}`, "", "")
+	if code, b, _ := call(h, "POST", "/api/v1/users", `{"name":"ghost","password":"ghost-secret-1"}`, admin, ""); code != 200 {
+		t.Fatalf("%d %s", code, b)
+	}
+	if n, _ := h.users["ghost"].srv.St.Count(0); n != 0 {
+		t.Fatal("the new user got the old history")
+	}
+}
+
 func TestUsersAreSeparate(t *testing.T) {
 	dir := t.TempDir()
 	h := newHub(t, dir)

@@ -7,6 +7,9 @@ const val = (v) => (v == null || v === false ? '' : Array.isArray(v) ? v.map(val
 /** html`...` escapes every interpolated value unless it came from another html`` or raw(). */
 export const html = (strings, ...vals) => raw(strings.reduce((out, s, i) => out + val(vals[i - 1]) + s));
 
+/** Pictures are kept in the browser: drop them when someone logs in or out. Over plain http there is no such cache. */
+export const dropPictures = () => globalThis.caches?.delete('playtrail-img-v1').catch(() => {});
+
 export class AuthError extends Error {}
 let authHook = null;
 /** Called when the server says "not logged in" (session expired, or a write without a login). */

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"crypto/md5"
 	"encoding/hex"
 	"encoding/json"
@@ -58,35 +59,53 @@ func (s *Server) validateNavidromeURL(raw string) error {
 			return errors.New("This IP address is not allowed for Navidrome")
 		}
 		if u.Scheme == "http" && artwork.IsPublicIP(ip) {
-			return errors.New("Use https:// for public Navidrome servers")
+			return errHTTPS
 		}
 	}
 	return nil
 }
 
+var errHTTPS = errors.New("Use https:// for public Navidrome servers")
+
+// plainHTTP marks the context of a request without https, so the dialer can refuse public addresses for it.
+type plainHTTP struct{}
+
+type markPlain struct{ next http.RoundTripper }
+
+func (m markPlain) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Scheme == "http" {
+		r = r.WithContext(context.WithValue(r.Context(), plainHTTP{}, true))
+	}
+	return m.next.RoundTrip(r)
+}
+
 func (s *Server) subsonicClient() *http.Client {
 	dialer := &net.Dialer{
 		Timeout: 5 * time.Second,
-		Control: func(network, address string, c syscall.RawConn) error {
+		ControlContext: func(ctx context.Context, network, address string, c syscall.RawConn) error {
 			host, _, err := net.SplitHostPort(address)
 			if err != nil {
 				return err
 			}
-			if !s.isNavidromeIPAllowed(net.ParseIP(host)) {
+			ip := net.ParseIP(host)
+			if !s.isNavidromeIPAllowed(ip) {
 				return errors.New("network address for Navidrome blocked")
+			}
+			if ctx.Value(plainHTTP{}) != nil && artwork.IsPublicIP(ip) {
+				return errHTTPS
 			}
 			return nil
 		},
 	}
 	return &http.Client{
 		Timeout: 8 * time.Second,
-		Transport: &http.Transport{
+		Transport: markPlain{&http.Transport{
 			DialContext:           dialer.DialContext,
 			MaxIdleConns:          4,
 			IdleConnTimeout:       30 * time.Second,
 			TLSHandshakeTimeout:   5 * time.Second,
 			ResponseHeaderTimeout: 5 * time.Second,
-		},
+		}},
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return errors.New("redirects are not allowed for Navidrome")
 		},
@@ -139,6 +158,10 @@ func (s *Server) setNavidrome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	resp, err := s.nd.Do(req)
+	if errors.Is(err, errHTTPS) {
+		jsonErr(w, 400, errHTTPS.Error())
+		return
+	}
 	if err != nil {
 		jsonErr(w, 400, "Navidrome cannot be reached at this address")
 		return

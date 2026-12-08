@@ -2,6 +2,7 @@ package store
 
 import (
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -173,5 +174,28 @@ func TestNowPlayingWithoutAlbumPicksTheVersionWithACover(t *testing.T) {
 	st.DB.QueryRow(`SELECT album_id FROM tracks WHERE id=?`, track).Scan(&on)
 	if err != nil || !added || on != disc {
 		t.Fatalf("scrobble without album went to album %d, want Discovery (%d)", on, disc)
+	}
+}
+
+// All time reads the kept totals per track, a window reads the listens: both must agree.
+func TestAllTimeMatchesWindow(t *testing.T) {
+	st := open(t)
+	for i, l := range []Listen{{Track: "A", Duration: 100}, {Track: "A"}, {Track: "B", Duration: 50}, {Track: "C"}} {
+		l.Artists, l.Album, l.TS = []string{"Band", "Guest " + l.Track}, "Record "+l.Track, int64(1000+i*1000)
+		if _, _, err := st.AddListen(l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, kind := range []string{"artist", "album", "track"} {
+		all, err := st.Top(kind, 0, 10, 0)
+		win, err2 := st.Top(kind, 1, 10, 0)
+		if err != nil || err2 != nil || len(all) == 0 || !reflect.DeepEqual(all, win) {
+			t.Fatalf("%s: %+v (%v), want %+v (%v)", kind, all, err, win, err2)
+		}
+	}
+	all, err := st.Seconds(0, 0, 0, 0)
+	win, err2 := st.Seconds(1, 0, 0, 0)
+	if err != nil || err2 != nil || all != win || all == 0 {
+		t.Fatalf("seconds %d (%v), want %d (%v)", all, err, win, err2)
 	}
 }

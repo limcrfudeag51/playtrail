@@ -59,7 +59,11 @@ func (s *Server) routesAPI(mux *http.ServeMux) {
 	r := func(path string, h http.HandlerFunc) { mux.HandleFunc("GET /api/v1/"+path, s.readable(h)) }
 	mux.HandleFunc("GET /api/v1/me", func(w http.ResponseWriter, req *http.Request) {
 		authed := s.authed(req)
-		jsonOK(w, map[string]any{"authed": authed, "gate": s.Cfg.LoginGate, "username": s.username(),
+		name := ""
+		if authed || !s.Cfg.LoginGate {
+			name = s.username()
+		}
+		jsonOK(w, map[string]any{"authed": authed, "gate": s.Cfg.LoginGate, "username": name,
 			"admin": authed && s.isAdmin(), "multi": s.hub != nil && s.hub.multi()})
 	})
 	mux.HandleFunc("POST /api/v1/login", s.handleLogin)

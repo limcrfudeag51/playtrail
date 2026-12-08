@@ -177,6 +177,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(cookieName); err == nil {
 		s.St.DB.Exec(`DELETE FROM sessions WHERE id=?`, hashToken(c.Value))
 	}
+	w.Header().Set("Clear-Site-Data", `"cache"`)
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: s.cookieSecure(r)})
 	jsonOK(w, map[string]any{"ok": true})
 }

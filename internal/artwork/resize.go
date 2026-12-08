@@ -13,8 +13,14 @@ import (
 // Sizes are the square thumbnails we store (the server picks the smallest that fits).
 var Sizes = []int{64, 128, 300, 640}
 
+// maxPixels: a small file can unpack to gigabytes of memory, so the size is checked before decoding.
+const maxPixels = 25_000_000
+
 // decode accepts JPEG/PNG/GIF and returns the centre square crop.
 func decode(b []byte) (image.Image, error) {
+	if c, _, err := image.DecodeConfig(bytes.NewReader(b)); err == nil && int64(c.Width)*int64(c.Height) > maxPixels {
+		return nil, errors.New("the picture is too large (at most 25 megapixels)")
+	}
 	img, _, err := image.Decode(bytes.NewReader(b))
 	if err != nil {
 		if len(b) >= 12 && bytes.Equal(b[:4], []byte("RIFF")) && bytes.Equal(b[8:12], []byte("WEBP")) {

@@ -66,24 +66,30 @@ func (s *Store) TopBetween(kind string, since, until int64, limit int, artistID 
 	if limit <= 0 || limit > 500 {
 		limit = 50
 	}
+	// all time: the totals per track are kept already, so not every listen has to be read
+	from, window := `count(*) c,max(l.ts) FROM listens l`, []any{since, until}
+	where := `WHERE l.ts>=? AND l.ts<? `
+	if since <= 0 && until >= 1<<62 {
+		from, window, where = `sum(l.plays) c,max(l.last_ts) FROM track_stats l`, nil, `WHERE 1 `
+	}
 	switch kind {
 	case "artist":
-		return s.items("artist", `SELECT a.id,a.name,NULL,a.image,NULL,count(*) c,max(l.ts) FROM listens l
+		return s.items("artist", `SELECT a.id,a.name,NULL,a.image,NULL,`+from+`
 			JOIN track_artists ta ON ta.track_id=l.track_id JOIN artists a ON a.id=ta.artist_id
-			WHERE l.ts>=? AND l.ts<? GROUP BY a.id ORDER BY c DESC,a.name LIMIT ?`, since, until, limit)
+			`+where+`GROUP BY a.id ORDER BY c DESC,a.name LIMIT ?`, append(window, limit)...)
 	case "album":
-		return s.items("album", `SELECT al.id,al.title,`+albumArtistNames+`,al.image,NULL,count(*) c,max(l.ts) FROM listens l
+		return s.items("album", `SELECT al.id,al.title,`+albumArtistNames+`,al.image,NULL,`+from+`
 			JOIN tracks t ON t.id=l.track_id JOIN albums al ON al.id=t.album_id
-			WHERE l.ts>=? AND l.ts<? GROUP BY al.id ORDER BY c DESC,al.title LIMIT ?`, since, until, limit)
+			`+where+`GROUP BY al.id ORDER BY c DESC,al.title LIMIT ?`, append(window, limit)...)
 	case "track":
-		q := `SELECT t.id,t.title,` + artistNames + `,al.image,al.id,count(*) c,max(l.ts) FROM listens l
+		q := `SELECT t.id,t.title,` + artistNames + `,al.image,al.id,` + from + `
 			JOIN tracks t ON t.id=l.track_id JOIN albums al ON al.id=t.album_id
-			WHERE l.ts>=? AND l.ts<? ` + map[bool]string{true: `AND t.id IN (SELECT track_id FROM track_artists WHERE artist_id=?) `, false: ``}[artistID > 0] +
+			` + where + map[bool]string{true: `AND t.id IN (SELECT track_id FROM track_artists WHERE artist_id=?) `, false: ``}[artistID > 0] +
 			`GROUP BY t.id ORDER BY c DESC,t.title LIMIT ?`
 		if artistID > 0 {
-			return s.items("track", q, since, until, artistID, limit)
+			return s.items("track", q, append(window, artistID, limit)...)
 		}
-		return s.items("track", q, since, until, limit)
+		return s.items("track", q, append(window, limit)...)
 	}
 	return nil, sql.ErrNoRows
 }

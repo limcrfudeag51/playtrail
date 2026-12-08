@@ -17,7 +17,7 @@ type wrapApp struct {
 	Count int    `json:"count"`
 }
 
-// wrapStats holds what "Jouw jaar" shows on top of the year overview.
+// wrapStats holds what "Your year" shows on top of the year overview.
 type wrapStats struct {
 	Hours         []int       `json:"hours"`         // listens per hour of the day (local time)
 	Apps          []wrapApp   `json:"apps"`          // most used first; listens without an app are left out

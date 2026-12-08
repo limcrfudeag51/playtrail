@@ -55,7 +55,7 @@ func serveImageFile(w http.ResponseWriter, r *http.Request, p string) bool {
 	if err != nil || st.IsDir() {
 		return false
 	}
-	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
 	http.ServeContent(w, r, p, st.ModTime(), f)
 	return true
 }
@@ -71,6 +71,8 @@ func (s *Server) imageRetry(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 400, "Fetching pictures is turned off")
 		return
 	}
+	s.RestoreMu.RLock()
+	defer s.RestoreMu.RUnlock()
 	fixed := s.Art.RepairBroken()
 	s.St.ClearTries()
 	s.Art.Kick() // search right away, do not wait for the minute timer
@@ -93,6 +95,6 @@ func (s *Server) imageRecheck(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 500, "Something went wrong")
 		return
 	}
-	go s.Art.Recheck(s.Ctx())
+	s.jobs.Go(func() { s.Art.Recheck(s.Ctx()) })
 	jsonOK(w, map[string]any{"checking": len(ids)})
 }

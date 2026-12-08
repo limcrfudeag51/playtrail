@@ -1,4 +1,4 @@
-import { html, raw, esc, api, AuthError, onAuth, fmtNum, plural, hm, fmtDate, dur, ago, dayLabel, sleeve, avatar, hours, announce, toast, confirmModal } from './lib.js';
+import { html, raw, esc, api, dropPictures, AuthError, onAuth, fmtNum, plural, hm, fmtDate, dur, ago, dayLabel, sleeve, avatar, hours, announce, toast, confirmModal } from './lib.js';
 import { initPalette, openPalette } from './palette.js';
 import { initContextMenu } from './ctxmenu.js';
 import { spring, project, rubberband } from './spring.js';
@@ -846,7 +846,7 @@ function showLogin(msg = '') {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = form.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'One moment…';
-    try { await api('login', { method: 'POST', body: { username: form.username?.value || '', password: form.password.value } }); if (multi) return location.reload(); /* maybe someone else: nothing of the last person may linger */ box.hidden = true; dropHeatCache(); start(); }
+    try { await api('login', { method: 'POST', body: { username: form.username?.value || '', password: form.password.value } }); if (multi) { await dropPictures(); return location.reload(); } /* maybe someone else: nothing of the last person may linger */ box.hidden = true; dropHeatCache(); start(); }
     catch (err) {
       box.querySelector('.err').textContent = err.message; btn.disabled = false; btn.textContent = 'Log in';
       form.classList.remove('bad'); void form.offsetWidth; form.classList.add('bad'); form.password.select(); // shake again on every wrong try

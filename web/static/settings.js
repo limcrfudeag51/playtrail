@@ -3,7 +3,7 @@ import { MODES, appMode, setAppMode } from './apps.js';
 import { SCHEMES, PALETTES, scheme, palette, setScheme, setPalette } from './theme.js';
 import { dupesCard, wireDupes } from './dupes.js';
 import { usersCard, wireUsers } from './users.js';
-import { html, raw, api, apiDownload, AuthError, fmtNum, plural, fmtDate, ago, toast, confirmModal } from './lib.js';
+import { html, raw, api, apiDownload, dropPictures, AuthError, fmtNum, plural, fmtDate, ago, toast, confirmModal } from './lib.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -147,7 +147,7 @@ export async function settingsPage() {
       setPalette(b.dataset.skin);
       $('#pals').querySelectorAll('.sw').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
     });
-    $('#logout')?.addEventListener('click', (e) => act(e.currentTarget, async () => { await api('logout', { method: 'POST', body: {} }); location.assign('/'); }));
+    $('#logout')?.addEventListener('click', (e) => act(e.currentTarget, async () => { await api('logout', { method: 'POST', body: {} }); await dropPictures(); location.assign('/'); }));
   } };
 }
 

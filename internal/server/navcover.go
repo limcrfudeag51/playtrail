@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -106,6 +107,10 @@ func subsonicGet(ctx context.Context, hc *http.Client, u string) ([]byte, error)
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			err = ue.Err // without the address: it holds the login
+		}
 		return nil, err
 	}
 	defer resp.Body.Close()

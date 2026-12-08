@@ -126,7 +126,7 @@ func (r *Resolver) poll(ctx context.Context) (int, error) {
 	}
 	resp, err := r.hc.Do(req)
 	if err != nil {
-		return 0, fmt.Errorf("players: getNowPlaying: %w", err)
+		return 0, errors.New("players: getNowPlaying failed") // the error itself holds the address with the login
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {

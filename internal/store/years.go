@@ -3,7 +3,7 @@ package store
 import "time"
 
 // MissingYears lists albums whose release year was never looked up: the most played this year first
-// (that is what "Jouw jaar" needs), then the most played ever.
+// (that is what "Your year" needs), then the most played ever.
 // Compilations are left out: their year says little about when their songs came out.
 func (s *Store) MissingYears(limit int) ([]Missing, error) {
 	jan1 := time.Date(time.Now().Year(), 1, 1, 0, 0, 0, 0, time.UTC).Unix()

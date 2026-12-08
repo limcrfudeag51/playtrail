@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
+	"database/sql"
 	"encoding/base64"
 	"errors"
 	"net/http"
@@ -30,6 +31,18 @@ type member struct {
 	srv  *Server
 	h    http.Handler
 	stop func()
+	reqs sync.WaitGroup // requests being answered
+}
+
+// close waits a moment for running requests, then stops the user's jobs and closes the database.
+func (m *member) close() {
+	done := make(chan struct{})
+	go func() { m.reqs.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+	}
+	m.stop()
 }
 
 // userName is also a folder name, so nothing but these characters.
@@ -45,8 +58,12 @@ func NewHub(cfg Config, start func(Config) (*Server, func(), error)) (*Hub, erro
 		return nil, err
 	}
 	srv.hub = h
-	h.main = &member{srv, srv.Handler(), stop}
-	names, err := h.names()
+	h.main = &member{srv: srv, h: srv.Handler(), stop: stop}
+	err = h.keepMainPassword()
+	var names []string
+	if err == nil {
+		names, err = h.names()
+	}
 	for _, n := range names {
 		if err == nil {
 			err = h.open(n)
@@ -59,8 +76,28 @@ func NewHub(cfg Config, start func(Config) (*Server, func(), error)) (*Hub, erro
 	return h, nil
 }
 
+// keepMainPassword stores a hash of PLAYTRAIL_PASSWORD under the empty name; when it changed, old logins end.
+func (h *Hub) keepMainPassword() error {
+	db, pw, stored := h.main.srv.St.DB, h.main.srv.Cfg.Password, ""
+	if err := db.QueryRow(`SELECT hash FROM users WHERE name=''`).Scan(&stored); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if verifyPassword(stored, pw) {
+		return nil
+	}
+	if _, err := db.Exec(`DELETE FROM sessions`); err != nil {
+		return err
+	}
+	hash, err := hashPassword(pw)
+	if err != nil {
+		return err
+	}
+	_, err = db.Exec(`INSERT OR REPLACE INTO users(name,hash) VALUES('',?)`, hash)
+	return err
+}
+
 func (h *Hub) names() ([]string, error) {
-	rows, err := h.main.srv.St.DB.Query(`SELECT name FROM users ORDER BY name`)
+	rows, err := h.main.srv.St.DB.Query(`SELECT name FROM users WHERE name<>'' ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}
@@ -92,29 +129,34 @@ func (h *Hub) open(name string) error {
 	}
 	srv.hub, srv.loginLimit = h, h.main.srv.loginLimit
 	h.mu.Lock()
-	h.users[name] = &member{srv, srv.Handler(), stop}
+	h.users[name] = &member{srv: srv, h: srv.Handler(), stop: stop}
 	h.mu.Unlock()
 	return nil
 }
 
 // Close stops everyone's background jobs and closes the databases.
 func (h *Hub) Close() {
-	h.mu.Lock()
-	defer h.mu.Unlock()
+	h.mu.RLock()
 	var wg sync.WaitGroup
 	for _, m := range h.users {
-		wg.Go(m.stop)
+		wg.Go(m.close)
 	}
-	wg.Go(h.main.stop)
+	h.mu.RUnlock()
+	wg.Go(h.main.close)
 	wg.Wait()
 }
 
-func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) { h.pick(r).h.ServeHTTP(w, r) }
+func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	m := h.pick(r)
+	defer m.reqs.Done()
+	m.h.ServeHTTP(w, r)
+}
 
-// pick finds whose API key or session this is. Nobody's: the main user's server, which then asks for a login.
-func (h *Hub) pick(r *http.Request) *member {
+// pick finds (and counts the request for; the caller calls reqs.Done) whose API key or session this is. Nobody's: the main user's server, which then asks for a login.
+func (h *Hub) pick(r *http.Request) (found *member) {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
+	defer func() { found.reqs.Add(1) }() // before the lock opens, so a removal waits for it
 	for _, owns := range []func(*Server, *http.Request) bool{(*Server).hasToken, (*Server).authed} {
 		if owns(h.main.srv, r) {
 			return h.main
@@ -156,14 +198,15 @@ func (s *Server) hasToken(r *http.Request) bool {
 	return t != "" && s.St.DB.QueryRow(`SELECT 1 FROM tokens WHERE hash=?`, hashToken(t)).Scan(&one) == nil
 }
 
-// passwordOK checks a login; an unknown user (nil) takes as long as a known one.
+// passwordOK checks a login; it takes as long for an unknown user (nil) as for a known one.
 func (h *Hub) passwordOK(s *Server, pw string) bool {
-	if s == h.main.srv {
-		return s.mainPasswordOK(pw)
-	}
 	stored := ""
 	if s != nil {
-		_ = h.main.srv.St.DB.QueryRow(`SELECT hash FROM users WHERE name=?`, s.Cfg.Username).Scan(&stored)
+		name := s.Cfg.Username
+		if s == h.main.srv {
+			name = ""
+		}
+		_ = h.main.srv.St.DB.QueryRow(`SELECT hash FROM users WHERE name=?`, name).Scan(&stored)
 	}
 	return verifyPassword(stored, pw)
 }
@@ -242,7 +285,14 @@ func (s *Server) addUser(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 409, "That name is already taken")
 		return
 	}
-	hash, err := hashPassword(in.Password)
+	err := h.setAside(in.Name) // left behind when a removal went wrong
+	if errors.Is(err, os.ErrNotExist) {
+		err = nil
+	}
+	var hash string
+	if err == nil {
+		hash, err = hashPassword(in.Password)
+	}
 	if err == nil {
 		_, err = s.St.DB.Exec(`INSERT INTO users(name,hash) VALUES(?,?)`, in.Name, hash)
 	}
@@ -296,6 +346,11 @@ func (s *Server) setUserPassword(w http.ResponseWriter, r *http.Request) {
 	jsonOK(w, map[string]any{"ok": true})
 }
 
+// setAside renames a user's folder, so nobody who gets that name later sees what is in it.
+func (h *Hub) setAside(name string) error {
+	return os.Rename(h.userDir(name), h.userDir("removed."+name+"."+time.Now().Format("20060102-150405.000")))
+}
+
 // removeUser ends the account; the data is set aside, so a new user with the same name starts empty.
 func (s *Server) removeUser(w http.ResponseWriter, r *http.Request) {
 	h := s.hub
@@ -316,9 +371,8 @@ func (s *Server) removeUser(w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
 	delete(h.users, name)
 	h.mu.Unlock()
-	m.stop()
-	aside := h.userDir("removed." + name + "." + time.Now().Format("20060102-150405.000"))
-	if err := os.Rename(h.userDir(name), aside); err != nil {
+	m.close()
+	if err := h.setAside(name); err != nil {
 		s.Log.Error("set user data aside", "err", err)
 		jsonErr(w, 500, "The user is gone, but their data folder could not be renamed")
 		return

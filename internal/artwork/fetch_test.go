@@ -2,16 +2,22 @@ package artwork
 
 import (
 	"bytes"
+	"context"
+	"encoding/binary"
 	"fmt"
+	"hash/crc32"
 	"image"
 	"image/color"
 	"image/jpeg"
+	"image/png"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -231,5 +237,35 @@ func TestSuspectAlbums(t *testing.T) {
 	ids, err := st.SuspectAlbums()
 	if err != nil || len(ids) != 1 {
 		t.Fatalf("ids=%v err=%v", ids, err)
+	}
+}
+
+func TestIsPublicIP(t *testing.T) {
+	for ip, want := range map[string]bool{"8.8.8.8": true, "2606:4700::1111": true, "0.0.0.1": false, "127.0.0.1": false, "10.0.0.1": false, "100.64.0.1": false, "198.18.0.1": false, "240.0.0.1": false, "64:ff9b::a00:1": false, "::1": false, "::ffff:10.0.0.1": false} {
+		if got := IsPublicIP(net.ParseIP(ip)); got != want {
+			t.Errorf("%s: got %v", ip, got)
+		}
+	}
+}
+
+func TestHugePictureIsRefused(t *testing.T) {
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewGray(image.Rect(0, 0, 100, 100))); err != nil {
+		t.Fatal(err)
+	}
+	raw := b.Bytes()
+	copy(raw[16:24], []byte{0, 0, 0xC3, 0x50, 0, 0, 0xC3, 0x50}) // says it is 50000 x 50000
+	binary.BigEndian.PutUint32(raw[29:33], crc32.ChecksumIEEE(raw[12:29]))
+	if _, err := Thumbnails(raw); err == nil || !strings.Contains(err.Error(), "too large") {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestNothingIsSavedAfterARestore(t *testing.T) {
+	f := &Fetcher{Dir: t.TempDir()}
+	ctx := f.pin(context.Background())
+	f.Replacing()()
+	if done, ok, err := f.link(ctx, nil, "album", store.Missing{ID: 1}, testJPEG(t)); !done || ok || err != nil {
+		t.Fatalf("done=%v ok=%v err=%v", done, ok, err)
 	}
 }

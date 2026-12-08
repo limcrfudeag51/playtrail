@@ -96,3 +96,13 @@ func TestLastfmJSONAndMalojaStreaming(t *testing.T) {
 		t.Fatalf("maloja: %+v", s)
 	}
 }
+
+func TestTidalCSV(t *testing.T) {
+	st := newStore(t)
+	sum := run(t, st, "tidal", "artist_name,track_title,album_title,entry_date,product_type,stream_duration_ms\n"+
+		"Band,Tune,Record,2023-11-14T22:13:20Z,TRACK,200000\n"+
+		"Band,Clip,,2023-11-14T22:20:00Z,VIDEO,200000\n")
+	if sum.Added != 1 {
+		t.Fatalf("%+v", sum)
+	}
+}

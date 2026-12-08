@@ -308,6 +308,9 @@ func (s *Server) restore(w http.ResponseWriter, r *http.Request) {
 	}
 	s.RestoreMu.Lock()
 	defer s.RestoreMu.Unlock()
+	if s.Art != nil {
+		defer s.Art.Replacing()()
+	}
 	n, err := s.applyBackup(r.Context(), zpath, tmp)
 	if err != nil {
 		code := 500
@@ -347,7 +350,7 @@ func (s *Server) applyBackup(ctx context.Context, zpath, tmp string) (int, error
 			err = json.NewDecoder(io.LimitReader(rc, 1<<16)).Decode(&m)
 			rc.Close()
 			if err != nil || m.App != "playtrail" || m.Version != backupVersion {
-				return 0, fmt.Errorf("%w (andere versie of app)", errBackup)
+				return 0, fmt.Errorf("%w (different version or app)", errBackup)
 			}
 			hasManifest = true
 		case f.Name == "playtrail.db":
@@ -395,6 +398,11 @@ func (s *Server) applyBackup(ctx context.Context, zpath, tmp string) (int, error
 	var ok string
 	if conn.QueryRowContext(ctx, `PRAGMA r.integrity_check`).Scan(&ok) != nil || ok != "ok" {
 		return 0, fmt.Errorf("%w (database is damaged)", errBackup)
+	}
+	// the file comes from outside: a view in place of a table would run whatever query its maker put in it
+	var views int
+	if conn.QueryRowContext(ctx, `SELECT count(*) FROM r.sqlite_master WHERE type='view' OR sql LIKE 'CREATE VIRTUAL%'`).Scan(&views) != nil || views > 0 {
+		return 0, errBackup
 	}
 	n, err := replaceAll(ctx, conn)
 	if err != nil {
@@ -471,6 +479,9 @@ func replaceAll(ctx context.Context, conn *sql.Conn) (int, error) {
 			return 0, fmt.Errorf("%w: %s", errBackup, t)
 		}
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM main.settings WHERE k LIKE 'subsonic\_%' ESCAPE '\'`); err != nil { // a tampered back-up may hold one
+		return 0, err
+	}
 	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO main.settings(k,v) SELECT k,v FROM temp.keep_settings`); err != nil {
 		return 0, err
 	}
@@ -480,6 +491,10 @@ func replaceAll(ctx context.Context, conn *sql.Conn) (int, error) {
 	}
 	if _, err := tx.ExecContext(ctx, `DROP TABLE temp.keep_settings`); err != nil { // before Commit: afterwards tx can no longer run it
 		return 0, err
+	}
+	var broken int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM pragma_foreign_key_check`).Scan(&broken); err != nil || broken > 0 {
+		return 0, fmt.Errorf("%w (database is damaged)", errBackup)
 	}
 	var n int
 	tx.QueryRowContext(ctx, `SELECT count(*) FROM main.listens`).Scan(&n)

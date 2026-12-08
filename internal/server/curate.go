@@ -19,6 +19,7 @@ func isUserImageErr(msg string) bool {
 		"private or local IP",
 		"download failed",
 		"the picture is too small",
+		"the picture is too large",
 		"WebP pictures",
 	} {
 		if strings.HasPrefix(msg, p) {
@@ -44,6 +45,8 @@ func (s *Server) setImage(w http.ResponseWriter, r *http.Request) {
 			jsonErr(w, 400, "Choose a file")
 			return
 		}
+		s.RestoreMu.RLock()
+		defer s.RestoreMu.RUnlock()
 		defer f.Close()
 		var raw []byte
 		if raw, err = io.ReadAll(io.LimitReader(f, maxUpload)); err == nil {
@@ -57,6 +60,8 @@ func (s *Server) setImage(w http.ResponseWriter, r *http.Request) {
 		if !decode(w, r, &in) {
 			return
 		}
+		s.RestoreMu.RLock()
+		defer s.RestoreMu.RUnlock()
 		if in.Search {
 			found, rerr := s.Art.Refresh(r.Context(), kind, id)
 			if rerr != nil {
@@ -99,6 +104,8 @@ func (s *Server) mergeArtist(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
+	s.RestoreMu.RLock()
+	defer s.RestoreMu.RUnlock()
 	fromID := pathID(r)
 	oldImg := s.St.Image("artist", fromID)
 	if err := s.St.MergeArtists(fromID, in.Into); err != nil {
@@ -117,10 +124,16 @@ func (s *Server) splitArtist(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
+	s.RestoreMu.RLock()
+	defer s.RestoreMu.RUnlock()
+	oldImg := s.St.Image("artist", pathID(r))
 	ids, err := s.St.SplitArtist(pathID(r), in.Names)
 	if err != nil {
 		jsonErr(w, 400, err.Error())
 		return
+	}
+	if oldImg != "" && s.Art != nil {
+		s.St.DeleteUnreferencedImage(s.Art.Dir, oldImg)
 	}
 	s.Changed()
 	jsonOK(w, map[string]any{"ok": true, "ids": ids})

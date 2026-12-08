@@ -65,6 +65,6 @@ func TestMissingYearsStartsWithThisYear(t *testing.T) {
 	st.AddListen(now)
 	_, id, _, _, _ := st.FindNowPlaying(now)
 	if m, _ := st.MissingYears(10); len(m) != 2 || m[0].ID != id {
-		t.Fatalf("want this year's album first (Jouw jaar needs it), got %+v", m)
+		t.Fatalf("want this year's album first (Your year needs it), got %+v", m)
 	}
 }

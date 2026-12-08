@@ -76,14 +76,14 @@ func (s *Server) triggerDiscs(id int64) {
 	}
 	s.discFlight[id] = true
 	s.discMu.Unlock()
-	go func() {
+	s.jobs.Go(func() {
 		defer func() {
 			s.discMu.Lock()
 			delete(s.discFlight, id)
 			s.discMu.Unlock()
 		}()
 		s.ensureDiscs(id)
-	}()
+	})
 }
 
 // ensureDiscs asks MusicBrainz for the disc layout of an album (by its release id) when that is not known yet.

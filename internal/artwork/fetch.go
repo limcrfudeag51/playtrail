@@ -33,9 +33,33 @@ type Fetcher struct {
 	OnSaved          func() // called after new pictures were stored (to drop cached pages)
 	AllowPrivateURLs bool   // tests only; keep false in production to block SSRF
 
+	mu    sync.RWMutex // held while a restore replaces the database and pictures
+	epoch atomic.Int64 // goes up with every restore: item ids from before it mean nothing any more
+
 	rechecking atomic.Bool // one Recheck at a time
 	kickOnce   sync.Once
 	kick       chan struct{}
+}
+
+// Replacing keeps the fetcher from saving anything until the returned func is called (during a restore).
+func (f *Fetcher) Replacing() func() {
+	f.mu.Lock()
+	return func() { f.epoch.Add(1); f.mu.Unlock() }
+}
+
+type epochKey struct{}
+
+// pin remembers the current epoch in ctx; stale then reports whether a restore came in between.
+func (f *Fetcher) pin(ctx context.Context) context.Context {
+	if ctx.Value(epochKey{}) != nil {
+		return ctx
+	}
+	return context.WithValue(ctx, epochKey{}, f.epoch.Load())
+}
+
+func (f *Fetcher) stale(ctx context.Context) bool {
+	e, ok := ctx.Value(epochKey{}).(int64)
+	return ok && e != f.epoch.Load()
 }
 
 func (f *Fetcher) kicks() chan struct{} {
@@ -107,6 +131,8 @@ func (f *Fetcher) Run(stop <-chan struct{}, interval time.Duration) {
 // RepairBroken clears pictures that are referenced but whose files are missing (e.g. never copied from Koito),
 // so they are fetched again. Returns how many references were cleared.
 func (f *Fetcher) RepairBroken() int {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
 	n := 0
 	for _, kind := range []string{"album", "artist"} {
 		refs, err := f.Store.ImageRefs(kind)
@@ -150,6 +176,7 @@ func sleepCtx(ctx context.Context, d time.Duration) bool {
 }
 
 func (f *Fetcher) round(ctx context.Context, limit int) (full bool, saved int) {
+	ctx = f.pin(ctx)
 	for _, kind := range []string{"album", "artist"} {
 		items, err := f.Store.MissingImages(kind, limit)
 		if err != nil {
@@ -162,7 +189,7 @@ func (f *Fetcher) round(ctx context.Context, limit int) (full bool, saved int) {
 				return false, saved
 			}
 			ok, failed := f.one(ctx, kind, m)
-			if !ok && ctx.Err() != nil { // aborted by shutdown: do not record a failed attempt
+			if f.stale(ctx) || (!ok && ctx.Err() != nil) { // restore or shutdown: do not record a failed attempt
 				return false, saved
 			}
 			switch {
@@ -237,29 +264,49 @@ func (f *Fetcher) try(ctx context.Context, kind string, m store.Missing) (saved,
 			f.Log.Warn("picture download failed", "source", src.ID(), "name", m.Name, "err", err)
 			continue
 		}
-		id, err := f.save(raw)
-		if err != nil {
-			f.Log.Warn("processing picture failed", "source", src.ID(), "name", m.Name, "err", err)
-			continue
+		done, ok, err := f.link(ctx, src, kind, m, raw)
+		if done {
+			return ok, err != nil
 		}
-		prev := f.Store.Image(kind, m.ID)
-		if err := f.Store.SetImage(kind, m.ID, id); err != nil {
-			_ = os.RemoveAll(filepath.Join(f.Dir, id[:2], id))
-			f.Log.Error("linking picture failed", "err", err)
-			return false, true
-		}
-		if prev != "" && prev != id {
-			f.Store.DeleteUnreferencedImage(f.Dir, prev)
-		}
-		f.Log.Info("picture saved", "source", src.ID(), "kind", kind, "name", m.Name)
-		return true, false
 	}
 	return false, failed
 }
 
-var cgnatNet = func() *net.IPNet {
-	_, n, _ := net.ParseCIDR("100.64.0.0/10")
-	return n
+// link saves a downloaded picture and gives it to the item. done is false when another source may still do better.
+func (f *Fetcher) link(ctx context.Context, src Source, kind string, m store.Missing, raw []byte) (done, ok bool, err error) {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	if f.stale(ctx) {
+		return true, false, nil
+	}
+	id, err := f.save(raw)
+	if err != nil {
+		f.Log.Warn("processing picture failed", "source", src.ID(), "name", m.Name, "err", err)
+		return false, false, nil
+	}
+	prev := f.Store.Image(kind, m.ID)
+	if err := f.Store.SetImage(kind, m.ID, id); err != nil {
+		_ = os.RemoveAll(filepath.Join(f.Dir, id[:2], id))
+		f.Log.Error("linking picture failed", "err", err)
+		return true, false, err
+	}
+	if prev != "" && prev != id {
+		f.Store.DeleteUnreferencedImage(f.Dir, prev)
+	}
+	f.Log.Info("picture saved", "source", src.ID(), "kind", kind, "name", m.Name)
+	return true, true, nil
+}
+
+// specialNets are not public, but the checks of package net let them through.
+var specialNets = func() (out []*net.IPNet) {
+	for _, c := range []string{"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "198.18.0.0/15", "240.0.0.0/4", "64:ff9b::/96", "64:ff9b:1::/48", "2002::/16"} {
+		_, n, err := net.ParseCIDR(c)
+		if err != nil {
+			panic(err)
+		}
+		out = append(out, n)
+	}
+	return out
 }()
 
 // IsPublicIP reports whether ip is globally routable (blocking loopback, RFC1918, link-local, CGNAT, multicast).
@@ -273,8 +320,10 @@ func IsPublicIP(ip net.IP) bool {
 	if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() || !ip.IsGlobalUnicast() {
 		return false
 	}
-	if cgnatNet.Contains(ip) {
-		return false
+	for _, n := range specialNets {
+		if n.Contains(ip) {
+			return false
+		}
 	}
 	return true
 }
@@ -307,7 +356,7 @@ func newPublicHTTPClient() *http.Client {
 			}
 			ip := net.ParseIP(host)
 			if !IsPublicIP(ip) {
-				return errors.New("privé- of lokaal netwerkadres geblokkeerd")
+				return errors.New("private or local network address blocked")
 			}
 			return nil
 		},
@@ -396,6 +445,7 @@ func (f *Fetcher) FromURL(ctx context.Context, u string) (string, error) {
 
 // Refresh looks the item up again at all sources; the old picture stays when nothing is found.
 func (f *Fetcher) Refresh(ctx context.Context, kind string, id int64) (bool, error) {
+	ctx = f.pin(ctx)
 	m, err := f.Store.MissingFor(kind, id)
 	if err != nil {
 		return false, err
@@ -414,13 +464,14 @@ func (f *Fetcher) Recheck(ctx context.Context) (checked, replaced int) {
 		return 0, 0
 	}
 	defer f.rechecking.Store(false)
+	ctx = f.pin(ctx)
 	ids, err := f.Store.SuspectAlbums()
 	if err != nil {
 		f.Log.Error("checking covers failed", "err", err)
 		return 0, 0
 	}
 	for _, id := range ids {
-		if ctx.Err() != nil {
+		if ctx.Err() != nil || f.stale(ctx) {
 			break
 		}
 		if f.Store.Setting(store.NavidromeCoverKey(id), "") != "" {
