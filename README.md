@@ -14,7 +14,9 @@ _Follow the trail of everything you play._
 
 </div>
 
-Every song you play leaves a trail. Playtrail collects it on your own server, from every app you listen with, and shows you what it says about you.
+I wanted my own app that keeps track of all the music I listen to. One that looks as nice as Apple Music, clearly shows what I played and when, and is just as easy to use on a phone as on a computer.
+
+So I made Playtrail. It runs on your own server and collects what you play in all your music apps.
 
 ![The home page cut into eight diagonal strips, each in another colour theme](docs/screenshots/themes.png)
 
@@ -132,6 +134,12 @@ PLAYTRAIL_DATA_DIR=./data PLAYTRAIL_PASSWORD='...' ./playtrail serve
 ```
 
 </details>
+
+## The trail ahead
+
+![Roadmap. Released: v0.1 with your history and charts, Your year and eight themes. You are here: v0.2, with easier first steps and changing your own password. Next, after that and later are still blurred.](docs/screenshots/roadmap.png)
+
+_What comes next is still a surprise. Missing something? [Send in your idea](https://github.com/limcrfudeag51/playtrail/issues/new?title=Idea%3A%20)._
 
 ## Liner notes
 
