@@ -13,4 +13,4 @@ Only the latest release gets security fixes.
 - Set `PLAYTRAIL_TRUSTED_PROXIES` to your own proxy only: those addresses can tell the app who the visitor is, and login attempts are limited per visitor.
 - With `PLAYTRAIL_LOGIN_GATE=false` everyone who can reach the app can read your listening history.
 - Make one API key per scrobbler, so you can remove one without breaking the others.
-- Keep your `.env` file and your data folder private. A downloaded back-up has no keys or sessions in it, but it does hold your whole listening history.
+- Keep your Compose file (it has your password) and your data folder private. A downloaded back-up has no keys or sessions in it, but it does hold your whole listening history.

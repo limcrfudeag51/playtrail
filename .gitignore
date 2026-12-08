@@ -1,7 +1,6 @@
 # Private: never commit
 .env
 .env.*
-!.env.example
 data/
 backups/
 ms-config/

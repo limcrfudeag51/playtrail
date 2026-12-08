@@ -1,43 +1,18 @@
-# First copy .env.example to .env and choose a password. Then: docker compose up -d --build
 services:
   playtrail:
-    build: .
+    image: ghcr.io/limcrfudeag51/playtrail:latest
     ports:
-      - "${PLAYTRAIL_PORT:-4110}:4110"
-    env_file: .env
+      - "4110:4110"
     environment:
-      PLAYTRAIL_PASSWORD: ${PLAYTRAIL_PASSWORD:?set PLAYTRAIL_PASSWORD in the file .env}
-      # Fixed inside the container; PLAYTRAIL_PORT in .env only changes the port on your server.
-      PLAYTRAIL_PORT: "4110"
-      PLAYTRAIL_DATA_DIR: /data
+      PLAYTRAIL_PASSWORD: "CHANGE-THIS-PASSWORD" # at least 8 characters
+      PLAYTRAIL_TZ: "Europe/Amsterdam"
     volumes:
-      - playtrail-data:/data   # database, pictures and safety copies
-    read_only: true
-    tmpfs:
-      - /tmp:rw,noexec,nosuid,size=64m
+      - playtrail-data:/data
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
 
-  # Optional, for Spotify, Tidal, Jellyfin, Plex and more: docker compose --profile multi-scrobbler up -d
-  multi-scrobbler:
-    profiles: [multi-scrobbler]
-    image: foxxmd/multi-scrobbler:latest
-    depends_on: [playtrail]
-    ports:
-      - "9078:9078"
-    environment:
-      TZ: ${PLAYTRAIL_TZ:-UTC}
-      LZ_ID: playtrail
-      LZ_URL: http://playtrail:4110/apis/listenbrainz
-      LZ_TOKEN: ${PLAYTRAIL_API_KEY:-}
-      LZ_USER: ${PLAYTRAIL_USERNAME:-admin}
-    volumes:
-      - multi-scrobbler-config:/config
-    restart: unless-stopped
-
 volumes:
   playtrail-data:
-  multi-scrobbler-config:

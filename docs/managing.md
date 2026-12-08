@@ -11,4 +11,4 @@ Everyone makes their own API keys and connects their own Navidrome account. Each
 - **Backup:** **Settings → Download backup** gives one zip with your history, settings and pictures. API keys, sessions and the Navidrome connection are left out.
 - **Restore:** choose that zip in the same place. This replaces your current data; the app first puts a copy in `backups/` in the data folder. On a new server you then make new API keys.
 
-With Docker the data is in the volume `playtrail-data`. `docker compose down` keeps it; `docker compose down -v` **deletes** it.
+With Docker the data is in the volume `playtrail-data`, which Docker manages; it may not show up between the files on your NAS. `docker compose down` keeps it; `docker compose down -v` **deletes** it.

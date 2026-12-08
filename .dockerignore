@@ -8,7 +8,6 @@
 .playwright-mcp
 data
 backups
-deploy
 dist
 docs
 ms-config

@@ -1,4 +1,4 @@
-# Push a tag such as v1.0.0 and this makes a release with Linux programs for amd64 and arm64.
+# Push a tag such as v1.0.0 and this makes the Docker image and a release with Linux programs, for amd64 and arm64.
 name: Release
 on:
   push:
@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: write
+  packages: write
 
 jobs:
   release:
@@ -25,6 +26,17 @@ jobs:
           done
           cp LICENSE licenses/Bricolage-Grotesque-OFL.txt dist/
           cd dist && sha256sum playtrail-* > SHA256SUMS
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - name: Docker image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx build --push --platform linux/amd64,linux/arm64 \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            -t "$image:latest" -t "$image:$GITHUB_REF_NAME" .
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}

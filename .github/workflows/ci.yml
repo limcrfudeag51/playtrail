@@ -36,11 +36,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Must not start without a password
+      - run: docker build -t ghcr.io/limcrfudeag51/playtrail:latest .
+      - name: Must not start with the example password
         run: |
-          cp .env.example .env
-          if docker compose config -q; then echo "started without a password"; exit 1; fi
-      - name: Build and start
+          docker compose run --rm --pull never playtrail > out.txt 2>&1 & pid=$!
+          sleep 10
+          if kill -0 $pid 2>/dev/null; then echo "started with the example password"; exit 1; fi
+          grep PLAYTRAIL_PASSWORD out.txt
+      - name: Install, and keep the data after an update
         run: |
-          sed -i "s/^PLAYTRAIL_PASSWORD=.*/PLAYTRAIL_PASSWORD=$(openssl rand -hex 12)/" .env
-          docker compose up -d --build --wait || { docker compose logs; exit 1; }
+          sed -i "s/CHANGE-THIS-PASSWORD/$(openssl rand -hex 12)/" docker-compose.yml
+          up() { docker compose up -d --pull never --wait --wait-timeout 60 || { docker compose logs; exit 1; }; }
+          up
+          docker compose exec playtrail touch /data/keep
+          docker compose down
+          up
+          docker compose exec playtrail ls -l /data/keep /data/playtrail.db
+          curl -fsS http://localhost:4110/healthz

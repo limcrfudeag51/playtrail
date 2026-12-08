@@ -42,21 +42,44 @@ _The artists and numbers in these pictures are made up._
 
 ## Installation
 
-### Install with Docker
+### On a NAS or any server with Docker
 
-1. Download or clone this repository and open a terminal in its folder.
-2. Make your settings file:
-   ```bash
-   cp .env.example .env
-   ```
-3. Open `.env` and fill in `PLAYTRAIL_PASSWORD` (at least 8 characters). There is no default password; without one the app does not start.
-4. Start it:
-   ```bash
-   docker compose up -d --build
-   ```
-5. Open `http://localhost:4110` and log in.
+The same steps for ZimaOS, CasaOS, Runtipi, Synology, QNAP, Unraid, TrueNAS and so on, on Intel/AMD and on 64-bit ARM.
 
-For ZimaOS, CasaOS and Runtipi, see [deploy/nas](deploy/nas/README.md).
+1. Open the place where your NAS lets you add your own app from a Docker Compose file. It is often called **Custom install**, **Custom app**, **Project** or **Stack**.
+2. Paste this, and change the password and the time zone:
+   ```yaml
+   services:
+     playtrail:
+       image: ghcr.io/limcrfudeag51/playtrail:latest
+       ports:
+         - "4110:4110"
+       environment:
+         PLAYTRAIL_PASSWORD: "CHANGE-THIS-PASSWORD" # at least 8 characters
+         PLAYTRAIL_TZ: "Europe/Amsterdam"
+       volumes:
+         - playtrail-data:/data
+       cap_drop:
+         - ALL
+       security_opt:
+         - no-new-privileges:true
+       restart: unless-stopped
+
+   volumes:
+     playtrail-data:
+   ```
+3. Install or start it, and open port 4110 of your NAS, for example `http://192.168.1.100:4110`.
+
+With a terminal instead: save it as `docker-compose.yml` and run `docker compose up -d`.
+
+**Update:** [download a backup](docs/managing.md), let your NAS pull the newest image and start the app again (`docker compose pull`, then `docker compose up -d`). Your data stays.
+
+**Does it not work?** Look at the logs of the app first.
+
+- `PLAYTRAIL_PASSWORD is missing...`: choose your own password of at least 8 characters. Write `$$` for each `$` in it.
+- The port is taken: change the first number in `"4110:4110"`, for example to 4111.
+- You use https or a reverse proxy: add `PLAYTRAIL_SECURE_COOKIES: "true"`.
+- You want the data in a folder of your own: use `/your/folder:/data` and give user 10001 the right to write there (`chown 10001 /your/folder`).
 
 ### Install without Docker
 

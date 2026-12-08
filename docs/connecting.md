@@ -14,16 +14,14 @@ Optional: connect Navidrome under **Settings → Navidrome** too. Playtrail then
 
 ## multi-scrobbler
 
-For Spotify, Tidal, Jellyfin, Plex and many more. It is included in `docker-compose.yml`:
+For Spotify, Tidal, Jellyfin, Plex and many more. Install it with its own [documentation](https://docs.multi-scrobbler.app), and give it these environment variables:
 
-1. Put the key in `.env` as `PLAYTRAIL_API_KEY`.
-2. Start it:
-   ```bash
-   docker compose --profile multi-scrobbler up -d
-   ```
-3. Open `http://localhost:9078` and add your sources; see the [multi-scrobbler documentation](https://docs.multi-scrobbler.app).
-
-Already running multi-scrobbler? Add a ListenBrainz client: `LZ_ID=playtrail`, `LZ_URL=http://192.168.1.100:4110/apis/listenbrainz`, `LZ_TOKEN=<key>`, `LZ_USER=admin`.
+```
+LZ_ID=playtrail
+LZ_URL=http://192.168.1.100:4110/apis/listenbrainz
+LZ_TOKEN=<key>
+LZ_USER=admin
+```
 
 ## Other ListenBrainz apps
 
