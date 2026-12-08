@@ -14,37 +14,60 @@ _Follow the trail of everything you play._
 
 </div>
 
-Playtrail keeps your listening history and turns it into music statistics, on your own server. It is one small Go program with a built-in web app and an SQLite database, for you alone or for everyone at home.
+Every song you play leaves a trail. Playtrail collects it on your own server, from every app you listen with, and shows you what it says about you.
 
-> You need no API keys from anyone. Spotify keys are optional and only add a source of pictures.
+![The home page cut into eight diagonal strips, each in another colour theme](docs/screenshots/themes.png)
 
-## Features
+_One page, eight colour themes. Each comes in light and dark._
 
-- 🔁 Works with anything that scrobbles to ListenBrainz: Navidrome, multi-scrobbler, Pano Scrobbler and more
-- 📊 Artists, albums, tracks, history, charts, a year overview and a shareable "your year"
-- 🖼️ Finds covers and artist pictures by itself
-- 📂 Imports from ListenBrainz, Last.fm, Spotify, Maloja and Tidal, and moves a whole Koito database over
-- 👥 Several users, each with their own history, settings and API keys
-- 🧹 Finds duplicates and lets you merge them
-- 🎨 Light and dark, colour themes, and installable as an app
+## Side A: what you get
 
-## Screenshots
+| | Track | |
+| ---: | --- | --- |
+| **A1** | [Your year](#a1-your-year) | Your own year in music, as a story you can share |
+| **A2** | [The trail of a song](#a2-the-trail-of-a-song) | One history for all your music apps |
+| **A3** | [Your numbers](#a3-your-numbers) | History, charts and streaks |
+| **A4** | [Bonus tracks](#a4-bonus-tracks) | Imports, more users and cleaning up |
 
-![Home page in dark mode](docs/screenshots/home-dark.png)
-![History in dark mode](docs/screenshots/history-dark.png)
-![Charts in light mode](docs/screenshots/charts-light.png)
+### A1. Your year
 
-<div align="center">
-  <img src="docs/screenshots/home-phone.png" alt="Home page on a phone" width="300">
-</div>
+Why wait until December? Open your year whenever you like: your minutes, your top five, your summer hit, your records. Are you a night owl or an early bird? And how old is your taste? Playtrail works out your _listening age_ from the years your music came out.
 
-_The artists and numbers in these pictures are made up._
+![Four slides of "Your 2026": minutes listened, top 5 artists, your rhythm, and the summary to share](docs/screenshots/your-year.png)
 
-## Installation
+### A2. The trail of a song
 
-### On a NAS or any server with Docker
+You listen here, there and everywhere. Playtrail keeps it all in one place, and remembers which app played it.
 
-The same steps for ZimaOS, CasaOS, Runtipi, Synology, QNAP, Unraid, TrueNAS and so on, on Intel/AMD and on 64-bit ARM.
+```mermaid
+flowchart LR
+  N[Navidrome] --> P
+  A[Pano Scrobbler and other<br>ListenBrainz apps] --> P
+  S[Spotify, Tidal,<br>Jellyfin, Plex] --> M[multi-scrobbler] --> P
+  F[Your old history<br>as a file] --> P
+  P((Playtrail)) --> C[History and charts]
+  P --> Y[Your year]
+  P -. optional .-> L[Another ListenBrainz<br>server]
+```
+
+### A3. Your numbers
+
+Every listen, day by day. See your favourites for a day, a week, a month, a year or all time, how many days in a row you played music, and when you listen most.
+
+![Home page: this month you listened 254 times, mostly to Juno & the Tides](docs/screenshots/home-dark.png)
+
+### A4. Bonus tracks
+
+- **Bring your past along.** Import from ListenBrainz, Last.fm, Spotify, Maloja and Tidal, or move a whole Koito database over.
+- **Share the house.** Everyone gets their own history, settings and API keys.
+- **Tidy up.** Find duplicates and merge them, and let Playtrail look for covers and artist pictures.
+- **In your pocket.** Install it as an app on your phone.
+- **No keys needed.** You do not have to sign up anywhere. Spotify keys are optional, for extra pictures.
+- **Yours.** Your history stays on your server. To find pictures and release years, Playtrail looks up artist and album names online; you can [turn those sources off](docs/configuration.md).
+
+## Side B: press play
+
+One way to install it, on any NAS or server with Docker: ZimaOS, CasaOS, Runtipi, Synology, QNAP, Unraid, TrueNAS and so on, on Intel/AMD and on 64-bit ARM.
 
 1. Open the place where your NAS lets you add your own app from a Docker Compose file. It is often called **Custom install**, **Custom app**, **Project** or **Stack**.
 2. Paste this, and change the password and the time zone:
@@ -72,16 +95,29 @@ The same steps for ZimaOS, CasaOS, Runtipi, Synology, QNAP, Unraid, TrueNAS and 
 
 With a terminal instead: save it as `docker-compose.yml` and run `docker compose up -d`.
 
-**Update:** [download a backup](docs/managing.md), let your NAS pull the newest image and start the app again (`docker compose pull`, then `docker compose up -d`). Your data stays.
+Then [connect your music](docs/connecting.md).
 
-**Does it not work?** Look at the logs of the app first.
+<details>
+<summary><b>Update</b></summary>
+
+[Download a backup](docs/managing.md), let your NAS pull the newest image and start the app again (`docker compose pull`, then `docker compose up -d`). Your data stays.
+
+</details>
+
+<details>
+<summary><b>Does it not work?</b></summary>
+
+Look at the logs of the app first.
 
 - `PLAYTRAIL_PASSWORD is missing...`: choose your own password of at least 8 characters. Write `$$` for each `$` in it.
 - The port is taken: change the first number in `"4110:4110"`, for example to 4111.
 - You use https or a reverse proxy: add `PLAYTRAIL_SECURE_COOKIES: "true"`.
 - You want the data in a folder of your own: use `/your/folder:/data` and give user 10001 the right to write there (`chown 10001 /your/folder`).
 
-### Install without Docker
+</details>
+
+<details>
+<summary><b>Install without Docker</b></summary>
 
 On Linux you can download a program from the Releases page. Or build it yourself with Go 1.27 or newer:
 
@@ -95,22 +131,18 @@ Start it with a password of your own:
 PLAYTRAIL_DATA_DIR=./data PLAYTRAIL_PASSWORD='...' ./playtrail serve
 ```
 
-## Connecting your music
+</details>
 
-See [Connect your music](docs/connecting.md) for Navidrome, multi-scrobbler and other apps, and for moving from Koito. To import a history file, go to **Settings** (the cog) in the app.
+## Liner notes
 
-## Full list of configuration options
+| | |
+| --- | --- |
+| [Connect your music](docs/connecting.md) | Navidrome, multi-scrobbler, other apps, moving from Koito |
+| [Configuration](docs/configuration.md) | Every setting |
+| [Users and backups](docs/managing.md) | Add people, make and restore a backup |
+| [Contributing](CONTRIBUTING.md) | Ideas and fixes are welcome |
+| [Security](SECURITY.md) | Run it safely, report a problem |
 
-See [Configuration](docs/configuration.md).
-
-## Users and backups
-
-See [Users and backups](docs/managing.md) for adding people, and for making and restoring a backup.
-
-## Contributing
-
-Ideas and fixes are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md). Found a security problem? See [SECURITY.md](SECURITY.md).
-
-## License
+The artists and numbers in the pictures are made up.
 
 MIT, see [LICENSE](LICENSE). The font Bricolage Grotesque is under the SIL Open Font License 1.1 (`licenses/`). Playtrail is not affiliated with any of the services named here.
