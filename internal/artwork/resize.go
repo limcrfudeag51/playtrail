@@ -1,0 +1,81 @@
+package artwork
+
+import (
+	"bytes"
+	"errors"
+	"image"
+	"image/draw"
+	_ "image/gif"
+	"image/jpeg"
+	_ "image/png"
+)
+
+// Sizes are the square thumbnails we store (the server picks the smallest that fits).
+var Sizes = []int{64, 128, 300, 640}
+
+// decode accepts JPEG/PNG/GIF and returns the centre square crop.
+func decode(b []byte) (image.Image, error) {
+	img, _, err := image.Decode(bytes.NewReader(b))
+	if err != nil {
+		if len(b) >= 12 && bytes.Equal(b[:4], []byte("RIFF")) && bytes.Equal(b[8:12], []byte("WEBP")) {
+			return nil, errors.New("WebP pictures are not supported; upload JPEG, PNG or GIF")
+		}
+		return nil, err
+	}
+	r := img.Bounds()
+	side := min(r.Dx(), r.Dy())
+	if side < 64 {
+		return nil, errors.New("the picture is too small (at least 64×64 pixels)")
+	}
+	x0, y0 := r.Min.X+(r.Dx()-side)/2, r.Min.Y+(r.Dy()-side)/2
+	sq := image.NewRGBA(image.Rect(0, 0, side, side))
+	draw.Draw(sq, sq.Bounds(), img, image.Pt(x0, y0), draw.Src)
+	return sq, nil
+}
+
+// scale shrinks a square RGBA image with an area average (good quality, no dependencies).
+func scale(src *image.RGBA, n int) *image.RGBA {
+	dst := image.NewRGBA(image.Rect(0, 0, n, n))
+	side := src.Bounds().Dx()
+	for y := 0; y < n; y++ {
+		sy0, sy1 := y*side/n, max((y+1)*side/n, y*side/n+1)
+		for x := 0; x < n; x++ {
+			sx0, sx1 := x*side/n, max((x+1)*side/n, x*side/n+1)
+			var r, g, b, cnt int
+			for sy := sy0; sy < sy1; sy++ {
+				off := src.PixOffset(sx0, sy)
+				for sx := sx0; sx < sx1; sx++ {
+					r, g, b, cnt = r+int(src.Pix[off]), g+int(src.Pix[off+1]), b+int(src.Pix[off+2]), cnt+1
+					off += 4
+				}
+			}
+			o := dst.PixOffset(x, y)
+			dst.Pix[o], dst.Pix[o+1], dst.Pix[o+2], dst.Pix[o+3] = uint8(r/cnt), uint8(g/cnt), uint8(b/cnt), 255
+		}
+	}
+	return dst
+}
+
+// Thumbnails returns JPEG bytes per size; sizes larger than the source are skipped.
+func Thumbnails(raw []byte) (map[int][]byte, error) {
+	sq, err := decode(raw)
+	if err != nil {
+		return nil, err
+	}
+	rgba := sq.(*image.RGBA)
+	out := map[int][]byte{}
+	for _, n := range Sizes {
+		if n > rgba.Bounds().Dx() {
+			continue
+		}
+		var buf bytes.Buffer
+		if err := jpeg.Encode(&buf, scale(rgba, n), &jpeg.Options{Quality: 82}); err != nil {
+			return nil, err
+		}
+		out[n] = buf.Bytes()
+	}
+	if len(out) == 0 {
+		return nil, errors.New("no size was created")
+	}
+	return out, nil
+}

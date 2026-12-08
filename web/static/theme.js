@@ -1,0 +1,37 @@
+// Light/dark and the colour theme (themes.css). boot.js applies them before the first paint; this switches them afterwards.
+import { activate } from './seg.js';
+
+export const SCHEMES = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
+export const PALETTES = [['std', 'Default'], ['catppuccin', 'Catppuccin'], ['tokyo', 'Tokyo Night'], ['rosepine', 'Rosé Pine'], ['nord', 'Nord'], ['neon', 'Neon'], ['vinyl', 'Vinyl'], ['mono', 'Mono']];
+const KEY = 'playtrail-theme', PKEY = 'playtrail-palette';
+const root = document.documentElement, mq = matchMedia('(prefers-color-scheme: dark)');
+
+const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const save = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* storage blocked: only this page */ } };
+
+export const scheme = () => { const t = read(KEY); return t === 'light' || t === 'dark' ? t : 'system'; };
+export const palette = () => (PALETTES.some(([k]) => k === root.dataset.palette) ? root.dataset.palette : 'std');
+export const isDark = () => root.dataset.theme === 'dark';
+
+/** The browser bar takes the page colour. Read from the token: the html background itself may still be fading. */
+export function syncMeta() {
+  const c = getComputedStyle(root).getPropertyValue('--bg').trim();
+  if (c) document.querySelectorAll('meta[name=theme-color]').forEach((m) => m.setAttribute('content', c));
+}
+const resolve = () => { const s = scheme(); root.dataset.theme = s === 'system' ? (mq.matches ? 'dark' : 'light') : s; };
+/** Applies a change with a cross-fade, then tells the page (the sun/moon icon) it happened. */
+function swap(f) {
+  const g = () => { f(); resolve(); syncMeta(); document.dispatchEvent(new Event('playtrail:scheme')); };
+  if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(g); else g();
+}
+
+export function setScheme(s) {
+  swap(() => save(KEY, s === 'system' ? '' : s));
+  const b = document.querySelector(`[data-scheme="${s}"]`); // the switch in Settings follows the sun/moon button in the top bar
+  if (b && !b.classList.contains('on')) activate(b.closest('.seg'), b);
+}
+export function setPalette(p) {
+  swap(() => { if (p === 'std') delete root.dataset.palette; else root.dataset.palette = p; save(PKEY, p === 'std' ? '' : p); });
+}
+
+mq.addEventListener('change', () => { if (scheme() === 'system') swap(() => {}); });

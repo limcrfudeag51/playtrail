@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Playtrail">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<title>Playtrail</title>
+<meta name="description" content="Personal music statistics and listening history: recent tracks, top artists, albums, listening time and yearly reviews.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="en_GB">
+<meta property="og:title" content="Playtrail">
+<meta property="og:description" content="Personal music statistics and listening history: recent tracks, top artists, albums and yearly reviews.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<script src="/boot.js"></script>
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/themes.css">
+</head>
+<body>
+<div id="sr-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+<main id="login" class="login" hidden></main>
+<div id="app" hidden>
+  <header class="top">
+    <a class="brand" id="brand" href="/" aria-label="Playtrail, go to home"></a>
+    <nav class="nav" id="nav" aria-label="Main menu"></nav>
+    <div class="topright">
+      <button class="find" id="openPal" type="button" aria-label="Search"><span id="icSearch" aria-hidden="true"></span><span class="ft">Search</span><kbd>⌘K</kbd></button>
+      <button class="ibtn" id="theme" type="button" aria-label="Light or dark"></button>
+      <button class="btn ghost loginbtn" id="loginbtn" type="button" hidden>Log in</button>
+      <a class="ibtn" id="cog" href="/settings" aria-label="Settings"></a>
+    </div>
+  </header>
+  <main id="view"></main>
+  <nav class="tabbar" id="tabbar" aria-label="Tabs"></nav>
+</div>
+<div class="scrim" id="scrim" aria-hidden="true"><div class="pal" role="dialog" aria-modal="true" aria-labelledby="palTitle"><h2 id="palTitle" class="sr-only">Quick search</h2><div class="in"><span class="mg" id="palIc" aria-hidden="true"></span><input id="q" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="res" placeholder="Search artist, album or track" autocomplete="off" aria-label="Search artist, album or track"><button type="button" class="clr" id="qClr" aria-label="Clear search" hidden></button></div><div class="bar" id="palBar" aria-hidden="true"></div><div class="res" id="res" role="listbox" aria-label="Search results"></div><div class="hint" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> select</span><span><kbd>↵</kbd> open</span><span><kbd>esc</kbd> close</span></div></div></div>
+<div class="tip" id="tip" role="tooltip"></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

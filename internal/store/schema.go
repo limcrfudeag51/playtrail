@@ -1,0 +1,152 @@
+// Package store owns the SQLite database: schema, find-or-create and queries.
+package store
+
+import (
+	"database/sql"
+	"fmt"
+	"strings"
+
+	_ "modernc.org/sqlite"
+)
+
+const schema = `
+CREATE TABLE IF NOT EXISTS artists (
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL, mbid TEXT, image TEXT, koito_id INTEGER UNIQUE);
+CREATE TABLE IF NOT EXISTS albums (
+  id INTEGER PRIMARY KEY, title TEXT NOT NULL, mbid TEXT, image TEXT, various INTEGER NOT NULL DEFAULT 0, koito_id INTEGER UNIQUE);
+CREATE TABLE IF NOT EXISTS tracks (
+  id INTEGER PRIMARY KEY, title TEXT NOT NULL, album_id INTEGER NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+  mbid TEXT, duration INTEGER NOT NULL DEFAULT 0, koito_id INTEGER UNIQUE);
+CREATE TABLE IF NOT EXISTS track_artists (
+  track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+  artist_id INTEGER NOT NULL REFERENCES artists(id) ON DELETE CASCADE,
+  is_primary INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (track_id, artist_id));
+CREATE TABLE IF NOT EXISTS album_artists (
+  album_id INTEGER NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+  artist_id INTEGER NOT NULL REFERENCES artists(id) ON DELETE CASCADE,
+  is_primary INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (album_id, artist_id));
+CREATE TABLE IF NOT EXISTS aliases (
+  kind TEXT NOT NULL CHECK (kind IN ('artist','album','track')), item_id INTEGER NOT NULL,
+  alias TEXT NOT NULL, key TEXT NOT NULL, source TEXT NOT NULL DEFAULT '', is_primary INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (kind, item_id, alias));
+CREATE TABLE IF NOT EXISTS listens (
+  track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE, ts INTEGER NOT NULL,
+  client TEXT NOT NULL DEFAULT '', duration INTEGER, PRIMARY KEY (track_id, ts)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS tokens (
+  id INTEGER PRIMARY KEY, hash TEXT NOT NULL UNIQUE, label TEXT NOT NULL DEFAULT '',
+  created INTEGER NOT NULL, last_used INTEGER);
+CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS links (
+  kind TEXT NOT NULL, item_id INTEGER NOT NULL, spotify TEXT NOT NULL DEFAULT '',
+  tidal TEXT NOT NULL DEFAULT '', apple_music TEXT NOT NULL DEFAULT '', PRIMARY KEY (kind, item_id));
+CREATE TABLE IF NOT EXISTS playing (
+  id INTEGER PRIMARY KEY CHECK (id=1),
+  track_id INTEGER,
+  title TEXT NOT NULL DEFAULT '',
+  sub TEXT NOT NULL DEFAULT '',
+  album_id INTEGER NOT NULL DEFAULT 0,
+  image TEXT NOT NULL DEFAULT '',
+  client TEXT NOT NULL DEFAULT '',
+  started INTEGER NOT NULL DEFAULT 0,
+  expires INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS relay_queue (id INTEGER PRIMARY KEY, body TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, next_try INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS track_stats (
+  track_id INTEGER PRIMARY KEY, plays INTEGER NOT NULL, first_ts INTEGER NOT NULL, last_ts INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS image_tries (kind TEXT NOT NULL, item_id INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (kind, item_id));
+CREATE TABLE IF NOT EXISTS artist_splits (key TEXT PRIMARY KEY, names TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS album_years (album_id INTEGER PRIMARY KEY REFERENCES albums(id) ON DELETE CASCADE, year INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS i_listens_ts ON listens(ts);
+CREATE INDEX IF NOT EXISTS i_tracks_album ON tracks(album_id);
+CREATE INDEX IF NOT EXISTS i_ta_artist ON track_artists(artist_id);
+CREATE INDEX IF NOT EXISTS i_aa_artist ON album_artists(artist_id);
+DROP INDEX IF EXISTS i_alias;
+CREATE INDEX IF NOT EXISTS i_alias_item ON aliases(kind, key, item_id);
+CREATE INDEX IF NOT EXISTS i_albums_mbid ON albums(mbid) WHERE mbid IS NOT NULL;
+CREATE INDEX IF NOT EXISTS i_artists_noimg ON artists(id) WHERE image IS NULL OR image='';
+CREATE INDEX IF NOT EXISTS i_albums_noimg ON albums(id) WHERE image IS NULL OR image='';
+CREATE UNIQUE INDEX IF NOT EXISTS u_artist_mbid ON artists(mbid) WHERE mbid IS NOT NULL;
+CREATE TRIGGER IF NOT EXISTS t_listen_ins AFTER INSERT ON listens BEGIN
+  INSERT INTO track_stats(track_id,plays,first_ts,last_ts) VALUES (NEW.track_id,1,NEW.ts,NEW.ts)
+  ON CONFLICT(track_id) DO UPDATE SET plays=plays+1, first_ts=MIN(first_ts,NEW.ts), last_ts=MAX(last_ts,NEW.ts);
+END;
+CREATE TRIGGER IF NOT EXISTS t_listen_del AFTER DELETE ON listens BEGIN
+  UPDATE track_stats SET plays=plays-1 WHERE track_id=OLD.track_id;
+  DELETE FROM track_stats WHERE track_id=OLD.track_id AND plays<=0;
+END;
+`
+
+// Store wraps the database handle.
+type Store struct{ DB *sql.DB }
+
+// Open opens (and migrates) the database at path. WAL + a single writer keep it simple and fast.
+func Open(path string) (*Store, error) {
+	dsn := fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=busy_timeout(10000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)", path)
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(4)
+	if _, err := db.Exec(schema); err != nil {
+		return nil, fmt.Errorf("schema: %w", err)
+	}
+	if err := ensurePlayingColumns(db); err != nil {
+		return nil, fmt.Errorf("migrate playing: %w", err)
+	}
+	return &Store{DB: db}, nil
+}
+
+func ensurePlayingColumns(db *sql.DB) error {
+	rows, err := db.Query(`PRAGMA table_info(playing)`)
+	if err != nil {
+		return err
+	}
+	cols := map[string]bool{}
+	for rows.Next() {
+		var cid int
+		var name, typ string
+		var notnull, pk int
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &typ, &notnull, &dflt, &pk); err != nil {
+			rows.Close()
+			return err
+		}
+		cols[name] = true
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	for _, c := range [][2]string{
+		{"title", "TEXT NOT NULL DEFAULT ''"},
+		{"sub", "TEXT NOT NULL DEFAULT ''"},
+		{"album_id", "INTEGER NOT NULL DEFAULT 0"},
+		{"image", "TEXT NOT NULL DEFAULT ''"},
+		{"client", "TEXT NOT NULL DEFAULT ''"},
+	} {
+		if !cols[c[0]] {
+			if _, err := db.Exec(`ALTER TABLE playing ADD COLUMN ` + c[0] + ` ` + c[1]); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (s *Store) Close() error { return s.DB.Close() }
+
+// Setting returns a stored setting or def.
+func (s *Store) Setting(k, def string) string {
+	var v string
+	if err := s.DB.QueryRow(`SELECT v FROM settings WHERE k=?`, k).Scan(&v); err != nil {
+		return def
+	}
+	return v
+}
+
+func (s *Store) SetSetting(k, v string) error {
+	_, err := s.DB.Exec(`INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v`, k, v)
+	return err
+}
+
+// Key is the case-insensitive matching key for a name (Unicode-aware, unlike SQLite lower()).
+func Key(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }

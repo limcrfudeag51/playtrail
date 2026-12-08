@@ -1,0 +1,442 @@
+package artwork
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"syscall"
+	"time"
+
+	"github.com/google/uuid"
+
+	"playtrail/internal/store"
+	"playtrail/internal/textnorm"
+)
+
+// Fetcher fills in missing pictures in the background.
+type Fetcher struct {
+	Store            *store.Store
+	Dir              string // <data>/images
+	Sources          []Source
+	HC               *http.Client
+	Log              *slog.Logger
+	OnSaved          func() // called after new pictures were stored (to drop cached pages)
+	AllowPrivateURLs bool   // tests only; keep false in production to block SSRF
+
+	rechecking atomic.Bool // one Recheck at a time
+	kickOnce   sync.Once
+	kick       chan struct{}
+}
+
+func (f *Fetcher) kicks() chan struct{} {
+	f.kickOnce.Do(func() { f.kick = make(chan struct{}, 1) })
+	return f.kick
+}
+
+// Kick makes Run look for missing pictures right now instead of at its next tick.
+func (f *Fetcher) Kick() {
+	select {
+	case f.kicks() <- struct{}{}:
+	default: // a kick is already waiting
+	}
+}
+
+// rulesVersion goes up whenever the matching rules change, so earlier misses are tried again once.
+const rulesVersion = 4
+
+// Signature describes the active sources and rules; it changes when a retry of all misses makes sense.
+func (f *Fetcher) Signature() string {
+	ids := make([]string, len(f.Sources))
+	for i, s := range f.Sources {
+		ids[i] = s.ID()
+	}
+	return fmt.Sprintf("v%d:%s", rulesVersion, strings.Join(ids, ","))
+}
+
+// Run checks for missing pictures every interval until stop is closed.
+func (f *Fetcher) Run(stop <-chan struct{}, interval time.Duration) {
+	if len(f.Sources) == 0 {
+		return
+	}
+	ids := make([]string, len(f.Sources))
+	for i, src := range f.Sources {
+		ids[i] = src.ID()
+	}
+	f.Log.Info("fetching pictures enabled", "sources", ids)
+	t := time.NewTicker(interval)
+	defer t.Stop()
+	ctx, cancel := context.WithCancel(context.Background()) // stop also aborts a running round
+	defer cancel()
+	go func() {
+		select {
+		case <-stop:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	if n := f.RepairBroken(); n > 0 {
+		f.Log.Info("refetching pictures whose file is missing", "count", n)
+	}
+	for {
+		for ctx.Err() == nil && f.once(ctx, 50) { // full round: continue right away, do not wait a minute
+		}
+		for ctx.Err() == nil { // then release years, one after the other: together they would query MusicBrainz too often
+			if full, _ := f.yearRound(ctx, 50); !full {
+				break
+			}
+		}
+		select {
+		case <-stop:
+			return
+		case <-t.C:
+		case <-f.kicks():
+		}
+	}
+}
+
+// RepairBroken clears pictures that are referenced but whose files are missing (e.g. never copied from Koito),
+// so they are fetched again. Returns how many references were cleared.
+func (f *Fetcher) RepairBroken() int {
+	n := 0
+	for _, kind := range []string{"album", "artist"} {
+		refs, err := f.Store.ImageRefs(kind)
+		if err != nil {
+			f.Log.Error("checking pictures failed", "err", err)
+			continue
+		}
+		for id, img := range refs {
+			if len(img) < 3 || filepath.Base(img) != img {
+				continue
+			}
+			if files, err := os.ReadDir(filepath.Join(f.Dir, img[:2], img)); err == nil && len(files) > 0 {
+				continue
+			}
+			if f.Store.ClearImage(kind, id) == nil {
+				n++
+			}
+		}
+	}
+	if n > 0 && f.OnSaved != nil {
+		f.OnSaved()
+	}
+	return n
+}
+
+// once reports whether a full batch was handled (so there is probably more to do right away).
+func (f *Fetcher) once(ctx context.Context, limit int) bool {
+	full, _ := f.round(ctx, limit)
+	return full
+}
+
+func sleepCtx(ctx context.Context, d time.Duration) bool {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-t.C:
+		return true
+	}
+}
+
+func (f *Fetcher) round(ctx context.Context, limit int) (full bool, saved int) {
+	for _, kind := range []string{"album", "artist"} {
+		items, err := f.Store.MissingImages(kind, limit)
+		if err != nil {
+			f.Log.Error("listing missing pictures failed", "err", err)
+			continue
+		}
+		found, errStreak := 0, 0
+		for _, m := range items {
+			if ctx.Err() != nil {
+				return false, saved
+			}
+			ok, failed := f.one(ctx, kind, m)
+			if !ok && ctx.Err() != nil { // aborted by shutdown: do not record a failed attempt
+				return false, saved
+			}
+			switch {
+			case ok:
+				saved++
+				found++
+				errStreak = 0
+			case failed: // source error (network, too many requests): retry in an hour instead of a week
+				f.Store.MarkTriedSoon(kind, m.ID)
+				errStreak++
+			default:
+				f.Store.MarkTried(kind, m.ID)
+				errStreak = 0
+				f.Log.Info("no picture found", "kind", kind, "name", m.Name, "artist", m.Artist)
+			}
+			if errStreak >= 5 {
+				f.Log.Warn("sources return errors, stopping this round", "kind", kind)
+				return false, saved
+			}
+			if !sleepCtx(ctx, 250*time.Millisecond) { // be kind to the sources
+				return false, saved
+			}
+		}
+		if len(items) > 0 {
+			f.Log.Info("picture round done", "kind", kind, "tried", len(items), "found", found)
+		}
+		if len(items) >= limit {
+			full = true
+		}
+	}
+	if saved > 0 && f.OnSaved != nil {
+		f.OnSaved()
+	}
+	return full, saved
+}
+
+// one reports whether a picture was saved, and whether a source failed on an error (as opposed to finding nothing).
+func (f *Fetcher) one(ctx context.Context, kind string, m store.Missing) (ok, failed bool) {
+	ok, failed = f.try(ctx, kind, m)
+	if ok {
+		return true, false
+	}
+	// Combined artist ("A, B"): use the picture of the first name.
+	if first := textnorm.FirstJoinedArtist(m.Name); kind == "artist" && first != "" {
+		alt := m
+		alt.Name = first
+		ok2, failed2 := f.try(ctx, kind, alt)
+		return ok2, failed || failed2
+	}
+	return false, failed
+}
+
+func (f *Fetcher) try(ctx context.Context, kind string, m store.Missing) (saved, failed bool) {
+	for _, src := range f.Sources {
+		u, err := src.Find(ctx, kind, m)
+		if err != nil {
+			var nm *noMatch
+			if errors.As(err, &nm) {
+				f.Log.Info("source without a match", "source", src.ID(), "kind", kind, "name", m.Name, "found", nm.got)
+			} else {
+				failed = true
+				f.Log.Warn("picture lookup failed", "source", src.ID(), "kind", kind, "name", m.Name, "err", err)
+			}
+			continue
+		}
+		if u == "" {
+			continue
+		}
+		raw, err := f.download(ctx, f.HC, u)
+		if err != nil {
+			failed = true
+			f.Log.Warn("picture download failed", "source", src.ID(), "name", m.Name, "err", err)
+			continue
+		}
+		id, err := f.save(raw)
+		if err != nil {
+			f.Log.Warn("processing picture failed", "source", src.ID(), "name", m.Name, "err", err)
+			continue
+		}
+		prev := f.Store.Image(kind, m.ID)
+		if err := f.Store.SetImage(kind, m.ID, id); err != nil {
+			_ = os.RemoveAll(filepath.Join(f.Dir, id[:2], id))
+			f.Log.Error("linking picture failed", "err", err)
+			return false, true
+		}
+		if prev != "" && prev != id {
+			f.Store.DeleteUnreferencedImage(f.Dir, prev)
+		}
+		f.Log.Info("picture saved", "source", src.ID(), "kind", kind, "name", m.Name)
+		return true, false
+	}
+	return false, failed
+}
+
+var cgnatNet = func() *net.IPNet {
+	_, n, _ := net.ParseCIDR("100.64.0.0/10")
+	return n
+}()
+
+// IsPublicIP reports whether ip is globally routable (blocking loopback, RFC1918, link-local, CGNAT, multicast).
+func IsPublicIP(ip net.IP) bool {
+	if ip == nil {
+		return false
+	}
+	if ip4 := ip.To4(); ip4 != nil {
+		ip = ip4
+	}
+	if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() || !ip.IsGlobalUnicast() {
+		return false
+	}
+	if cgnatNet.Contains(ip) {
+		return false
+	}
+	return true
+}
+
+func validatePublicURL(raw string) error {
+	p, err := url.Parse(raw)
+	if err != nil || (p.Scheme != "http" && p.Scheme != "https") || p.Hostname() == "" {
+		return fmt.Errorf("that is not a valid link (start with http:// or https://)")
+	}
+	if p.User != nil {
+		return fmt.Errorf("username or password in the URL is not allowed")
+	}
+	host := strings.ToLower(p.Hostname())
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") {
+		return fmt.Errorf("local host names are not allowed")
+	}
+	if ip := net.ParseIP(host); ip != nil && !IsPublicIP(ip) {
+		return fmt.Errorf("private or local IP addresses are not allowed")
+	}
+	return nil
+}
+
+func newPublicHTTPClient() *http.Client {
+	dialer := &net.Dialer{
+		Timeout: 10 * time.Second,
+		Control: func(network, address string, c syscall.RawConn) error {
+			host, _, err := net.SplitHostPort(address)
+			if err != nil {
+				return err
+			}
+			ip := net.ParseIP(host)
+			if !IsPublicIP(ip) {
+				return errors.New("privé- of lokaal netwerkadres geblokkeerd")
+			}
+			return nil
+		},
+	}
+	return &http.Client{
+		Timeout: 15 * time.Second,
+		Transport: &http.Transport{
+			DialContext:           dialer.DialContext,
+			ForceAttemptHTTP2:     true,
+			MaxIdleConns:          10,
+			IdleConnTimeout:       30 * time.Second,
+			TLSHandshakeTimeout:   10 * time.Second,
+			ResponseHeaderTimeout: 10 * time.Second,
+		},
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 5 {
+				return errors.New("too many redirects")
+			}
+			return validatePublicURL(req.URL.String())
+		},
+	}
+}
+
+var publicHC = newPublicHTTPClient()
+
+func (f *Fetcher) download(ctx context.Context, hc *http.Client, u string) ([]byte, error) {
+	if hc == nil {
+		hc = http.DefaultClient
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Playtrail/1.0 (self-hosted scrobbler)")
+	resp, err := hc.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("status %d", resp.StatusCode)
+	}
+	return io.ReadAll(io.LimitReader(resp.Body, maxDownload))
+}
+
+// save writes the thumbnails to <dir>/<id[:2]>/<id>/<N>x<N>.jpg and returns the id.
+func (f *Fetcher) save(raw []byte) (string, error) {
+	thumbs, err := Thumbnails(raw)
+	if err != nil {
+		return "", err
+	}
+	id := uuid.NewString()
+	dir := filepath.Join(f.Dir, id[:2], id)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	for n, b := range thumbs {
+		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("%dx%d.jpg", n, n)), b, 0o644); err != nil {
+			os.RemoveAll(dir)
+			return "", err
+		}
+	}
+	return id, nil
+}
+
+// FromBytes stores a picture someone uploaded and returns its id.
+func (f *Fetcher) FromBytes(raw []byte) (string, error) { return f.save(raw) }
+
+// FromURL downloads a picture from a public link someone pasted (http/https only) and returns its id.
+func (f *Fetcher) FromURL(ctx context.Context, u string) (string, error) {
+	if p, err := url.Parse(u); err != nil || (p.Scheme != "http" && p.Scheme != "https") || p.Host == "" {
+		return "", fmt.Errorf("that is not a valid link (start with http:// or https://)")
+	}
+	hc := publicHC
+	if f.AllowPrivateURLs {
+		hc = f.HC
+	} else if err := validatePublicURL(u); err != nil {
+		return "", err
+	}
+	raw, err := f.download(ctx, hc, u)
+	if err != nil {
+		return "", fmt.Errorf("download failed: %w", err)
+	}
+	return f.save(raw)
+}
+
+// Refresh looks the item up again at all sources; the old picture stays when nothing is found.
+func (f *Fetcher) Refresh(ctx context.Context, kind string, id int64) (bool, error) {
+	m, err := f.Store.MissingFor(kind, id)
+	if err != nil {
+		return false, err
+	}
+	ok, _ := f.one(ctx, kind, m)
+	return ok, nil
+}
+
+// Rechecking reports whether a Recheck is running.
+func (f *Fetcher) Rechecking() bool { return f.rechecking.Load() }
+
+// Recheck searches the suspect albums again (now with an artist check); a picture stays when nothing matches.
+// It runs one at a time and is gentle on the sources. Returns how many albums were checked and how many got a new picture.
+func (f *Fetcher) Recheck(ctx context.Context) (checked, replaced int) {
+	if !f.rechecking.CompareAndSwap(false, true) {
+		return 0, 0
+	}
+	defer f.rechecking.Store(false)
+	ids, err := f.Store.SuspectAlbums()
+	if err != nil {
+		f.Log.Error("checking covers failed", "err", err)
+		return 0, 0
+	}
+	for _, id := range ids {
+		if ctx.Err() != nil {
+			break
+		}
+		if f.Store.Setting(store.NavidromeCoverKey(id), "") != "" {
+			continue // the cover came from the user's own Navidrome: never swap it for one found online
+		}
+		checked++
+		if ok, _ := f.Refresh(ctx, "album", id); ok {
+			replaced++
+		}
+		if !sleepCtx(ctx, 250*time.Millisecond) { // friendly to the sources, like the normal rounds
+			break
+		}
+	}
+	if replaced > 0 && f.OnSaved != nil {
+		f.OnSaved()
+	}
+	f.Log.Info("covers checked", "checked", checked, "replaced", replaced)
+	return checked, replaced
+}

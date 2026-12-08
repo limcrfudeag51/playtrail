@@ -1,0 +1,28 @@
+# Private: never commit
+.env
+.env.*
+!.env.example
+data/
+backups/
+ms-config/
+*.db
+*.db-*
+*.zip
+*.pem
+*.key
+
+# Built or temporary
+/playtrail
+/playtrail-*
+/dist/
+/.tmp/
+*.out
+node_modules/
+
+# Tools and system files
+.DS_Store
+.claude/
+.mcp.json
+.playwright-mcp/
+.idea/
+.vscode/

@@ -1,0 +1,116 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"playtrail/internal/store"
+	"playtrail/internal/textnorm"
+)
+
+// navidromeCoverLater runs navidromeCover in the background, so a play or scrobble is never held up by it.
+func (s *Server) navidromeCoverLater(l store.Listen, coverID string) {
+	if base, _ := s.subsonic(); s.Art == nil || base == "" {
+		return // no Navidrome linked: nothing to fetch
+	}
+	s.jobs.Add(1)
+	go func() {
+		defer s.jobs.Done()
+		ctx, cancel := context.WithTimeout(s.Ctx(), 30*time.Second)
+		defer cancel()
+		s.RestoreMu.RLock()
+		defer s.RestoreMu.RUnlock()
+		s.navidromeCover(ctx, l, coverID)
+	}()
+}
+
+// navidromeCover gives the album of a listen played via Navidrome the cover Navidrome has: the user's own
+// library beats anything found online. coverID comes from the now-playing list; without it the song is looked up.
+// The applied id is remembered per album, so a cover is fetched once, and changed again only when Navidrome's changes.
+func (s *Server) navidromeCover(ctx context.Context, l store.Listen, coverID string) {
+	base, params := s.subsonic()
+	if s.Art == nil || base == "" || len(l.Artists) == 0 {
+		return
+	}
+	_, album, _, _, ok := s.St.FindNowPlaying(l)
+	if !ok {
+		return
+	}
+	base = strings.TrimRight(base, "/")
+	hc := s.nd
+	key := store.NavidromeCoverKey(album)
+	if coverID == "" {
+		if s.St.Setting(key, "") != "" && s.St.Image("album", album) != "" {
+			return // already has its Navidrome cover; a changed cover arrives with the next now-playing play
+		}
+		coverID = findCoverID(ctx, hc, base, params, l)
+	}
+	if coverID == "" || (s.St.Setting(key, "") == coverID && s.St.Image("album", album) != "") {
+		return
+	}
+	raw, err := subsonicGet(ctx, hc, base+"/rest/getCoverArt?"+params+"&id="+url.QueryEscape(coverID)+"&size=600&v=1.13.0&c=playtrail")
+	if err == nil {
+		var id string
+		if id, err = s.Art.FromBytes(raw); err == nil {
+			prev := s.St.Image("album", album)
+			if err = s.St.SetImage("album", album, id); err != nil {
+				s.St.DeleteUnreferencedImage(s.Art.Dir, id) // not linked: don't leave the files behind
+			} else {
+				if prev != "" && prev != id {
+					s.St.DeleteUnreferencedImage(s.Art.Dir, prev)
+				}
+				err = s.St.SetSetting(key, coverID)
+				s.Changed()
+			}
+		}
+	}
+	s.Log.Info("navidrome cover", "album", l.Album, "track", l.Track, "err", err)
+}
+
+// findCoverID searches Navidrome for the song and returns the cover id of the hit with the same title and artist.
+func findCoverID(ctx context.Context, hc *http.Client, base, params string, l store.Listen) string {
+	q := url.Values{"query": {l.Track}, "songCount": {"10"}, "albumCount": {"0"}, "artistCount": {"0"}}
+	raw, err := subsonicGet(ctx, hc, base+"/rest/search3?"+params+"&"+q.Encode()+"&f=json&v=1.13.0&c=playtrail")
+	if err != nil {
+		return ""
+	}
+	var out struct {
+		R struct {
+			S struct {
+				Song []struct{ Title, Artist, Album, CoverArt string } `json:"song"`
+			} `json:"searchResult3"`
+		} `json:"subsonic-response"`
+	}
+	if json.Unmarshal(raw, &out) != nil {
+		return ""
+	}
+	lead := store.Key(textnorm.LeadArtist(l.Artists[0]))
+	for _, sg := range out.R.S.Song {
+		if store.Key(sg.Title) == store.Key(l.Track) && store.Key(textnorm.LeadArtist(sg.Artist)) == lead && (l.Album == "" || store.Key(sg.Album) == store.Key(l.Album) || sg.Album == "") {
+			return sg.CoverArt
+		}
+	}
+	return ""
+}
+
+func subsonicGet(ctx context.Context, hc *http.Client, u string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := hc.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("status %d", resp.StatusCode)
+	}
+	return io.ReadAll(io.LimitReader(resp.Body, 20<<20))
+}

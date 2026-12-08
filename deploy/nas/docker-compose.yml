@@ -1,0 +1,50 @@
+# ZimaOS / CasaOS: paste this whole file in the custom install window. See README.md in this folder.
+# Change only PLAYTRAIL_PASSWORD (at least 8 characters). The app refuses to start with the text below.
+name: playtrail
+services:
+  playtrail:
+    image: alpine:3.23
+    container_name: playtrail
+    # The program itself is a file in AppData, so no image has to be built on the NAS.
+    command: ["sh", "-c", "cp /app/playtrail /run/playtrail && chmod 0755 /run/playtrail && exec /run/playtrail serve"]
+    ports:
+      - "4110:4110"
+    environment:
+      PLAYTRAIL_PASSWORD: "CHANGE-THIS-PASSWORD"
+      PLAYTRAIL_TZ: "Europe/Amsterdam"
+      PLAYTRAIL_DATA_DIR: "/data"
+      PLAYTRAIL_PORT: "4110"
+      # Optional: see "Settings" in the main README for everything you can add here, for example:
+      # PLAYTRAIL_SECURE_COOKIES: "true"     # when you use https
+    volumes:
+      - /DATA/AppData/playtrail/playtrail:/app/playtrail:ro
+      - /DATA/AppData/playtrail/data:/data
+    read_only: true
+    tmpfs:
+      - /run:rw,exec,nosuid,nodev,size=64m
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4110/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+# Name and port on the ZimaOS / CasaOS desktop
+x-casaos:
+  architectures: [amd64, arm64]
+  main: playtrail
+  title:
+    en_us: Playtrail
+  tagline:
+    en_us: Your own listening history
+  category: Media
+  port_map: "4110"
+  index: /
