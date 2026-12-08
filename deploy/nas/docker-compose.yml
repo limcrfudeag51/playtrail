@@ -14,7 +14,7 @@ services:
       PLAYTRAIL_TZ: "Europe/Amsterdam"
       PLAYTRAIL_DATA_DIR: "/data"
       PLAYTRAIL_PORT: "4110"
-      # Optional: see "Settings" in the main README for everything you can add here, for example:
+      # Optional: see docs/configuration.md for everything you can add here, for example:
       # PLAYTRAIL_SECURE_COOKIES: "true"     # when you use https
     volumes:
       - /DATA/AppData/playtrail/playtrail:/app/playtrail:ro
