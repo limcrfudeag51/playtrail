@@ -1,6 +1,6 @@
 # Design rules
 
-All values live in `web/static/app.css`.
+All values live in `app/web/static/app.css`.
 
 - **Type:** Bricolage Grotesque for headings (`bricolage.woff2`), the system font for body text. Headings: letter spacing -0.035em; text: 0.
 - **Colours (light/dark follows the system):** background #fff / #000, surfaces #f5f5f7 / #1c1c1e, text #1d1d1f / #f5f5f7, accent (live, delete, active button) #fa2d48 / #ff4d68 (tokens `--accent` and `--live`).

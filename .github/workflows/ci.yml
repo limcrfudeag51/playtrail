@@ -10,11 +10,15 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
+          cache-dependency-path: app/go.sum
       - name: Formatting
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - run: go build ./...
@@ -30,13 +34,14 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
+          cache-dependency-path: app/go.sum
       - run: go run github.com/zricethezav/gitleaks/v8@v8.30.1 git . --redact --no-banner
 
   docker:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: docker build -t ghcr.io/limcrfudeag51/playtrail:latest .
+      - run: docker build -t ghcr.io/limcrfudeag51/playtrail:latest app
       - name: Must not start with the example password
         run: |
           docker compose run --rm --pull never playtrail > out.txt 2>&1 & pid=$!

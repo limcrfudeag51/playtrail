@@ -11,8 +11,8 @@ ms-config/
 *.key
 
 # Built or temporary
-/playtrail
-/playtrail-*
+/app/playtrail
+/app/playtrail-*
 /dist/
 /.tmp/
 *.out

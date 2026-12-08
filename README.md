@@ -119,7 +119,7 @@ Look at the logs of the app first.
 <details>
 <summary><b>Install without Docker</b></summary>
 
-On Linux you can download a program from the Releases page. Or build it yourself with Go 1.27 or newer:
+Build it yourself with Go 1.27 or newer. Download or clone this repository, open a terminal in its folder `app` and run:
 
 ```bash
 go build -o playtrail ./cmd/playtrail
@@ -140,9 +140,9 @@ PLAYTRAIL_DATA_DIR=./data PLAYTRAIL_PASSWORD='...' ./playtrail serve
 | [Connect your music](docs/connecting.md) | Navidrome, multi-scrobbler, other apps, moving from Koito |
 | [Configuration](docs/configuration.md) | Every setting |
 | [Users and backups](docs/managing.md) | Add people, make and restore a backup |
-| [Contributing](CONTRIBUTING.md) | Ideas and fixes are welcome |
-| [Security](SECURITY.md) | Run it safely, report a problem |
+| [Contributing](docs/CONTRIBUTING.md) | Ideas and fixes are welcome |
+| [Security](docs/SECURITY.md) | Run it safely, report a problem |
 
 The artists and numbers in the pictures are made up.
 
-MIT, see [LICENSE](LICENSE). The font Bricolage Grotesque is under the SIL Open Font License 1.1 (`licenses/`). Playtrail is not affiliated with any of the services named here.
+MIT, see [LICENSE](LICENSE). The font Bricolage Grotesque is under the SIL Open Font License 1.1 ([app/licenses](app/licenses)). Playtrail is not affiliated with any of the services named here.
