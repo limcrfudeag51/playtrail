@@ -8,7 +8,7 @@ import { html, raw, api, apiDownload, dropPictures, AuthError, fmtNum, plural, f
 const $ = (s) => document.querySelector(s);
 
 /** A failed request becomes a readable sentence; a dead network is not "Something went wrong". */
-const why = (e) => (e instanceof TypeError ? 'No connection to Playtrail. Check your network and try again.' : e.message || 'Something went wrong');
+const why = (e) => e.message || 'Something went wrong';
 
 /** Loads one block; if it fails the rest of the page still works and that block says so. */
 const load = async (path) => { try { return await api(path); } catch (e) { if (e instanceof AuthError) throw e; return { failed: why(e) }; } };

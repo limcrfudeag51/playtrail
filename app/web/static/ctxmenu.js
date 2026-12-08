@@ -36,7 +36,8 @@ function itemsFor(a) {
 
 function close(focusBack = false) {
   if (!menu) return;
-  const from = menu.from; ctl.abort(); menu.remove(); menu = null;
+  const m = menu, from = m.from; ctl.abort(); menu = null;
+  m.inert = true; m.classList.add('out'); setTimeout(() => m.remove(), 120);
   if (focusBack) from?.focus({ preventScroll: true });
 }
 

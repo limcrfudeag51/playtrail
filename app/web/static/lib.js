@@ -15,6 +15,9 @@ let authHook = null;
 /** Called when the server says "not logged in" (session expired, or a write without a login). */
 export const onAuth = (fn) => { authHook = fn; };
 
+/** fetch, with a message people understand when the server cannot be reached. Stays a TypeError, like the browser's own. */
+const reach = (url, opts) => fetch(url, opts).catch((e) => { throw e instanceof TypeError ? new TypeError('No connection to Playtrail. Check your network and try again.') : e; });
+
 export async function api(path, opts = {}) {
   const headers = { ...(opts.headers || {}) };
   if (opts.method && opts.method !== 'GET') headers['X-Playtrail'] = '1';
@@ -23,7 +26,7 @@ export async function api(path, opts = {}) {
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(body);
   }
-  const res = await fetch('/api/v1/' + path, { ...opts, headers, body, credentials: 'same-origin' });
+  const res = await reach('/api/v1/' + path, { ...opts, headers, body, credentials: 'same-origin' });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && path !== 'login') { authHook?.(); throw new AuthError('login'); } // a wrong password is a normal error with its own message
   if (!res.ok) throw new Error(data.error || 'Something went wrong');
@@ -32,7 +35,7 @@ export async function api(path, opts = {}) {
 
 /** Downloads a file returned by a POST API endpoint (carries CSRF header + session auth). */
 export async function apiDownload(path, fallbackName = 'download') {
-  const res = await fetch('/api/v1/' + path, {
+  const res = await reach('/api/v1/' + path, {
     method: 'POST',
     headers: { 'X-Playtrail': '1' },
     credentials: 'same-origin',
@@ -125,7 +128,7 @@ export function toast(msg) {
   el.setAttribute('role', 'status');
   el.textContent = msg;
   document.body.append(el);
-  toastTimer = setTimeout(() => el.remove(), 3000);
+  toastTimer = setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 150); }, 3000);
 }
 
 /** Accessible confirmation dialog replacing window.confirm(). */
@@ -141,10 +144,8 @@ export function confirmModal(msg, opts = {}) {
     const done = (ok) => {
       if (settled) return;
       settled = true;
-      dlg.close();
-      dlg.remove();
-      opener?.focus?.();
-      resolve(ok);
+      dlg.classList.add('out');
+      setTimeout(() => { dlg.close(); dlg.remove(); opener?.focus?.(); resolve(ok); }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 140);
     };
     dlg.querySelector('[value="cancel"]').addEventListener('click', () => done(false));
     dlg.querySelector('[value="ok"]').addEventListener('click', () => done(true));

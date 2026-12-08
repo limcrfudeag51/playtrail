@@ -52,7 +52,7 @@ async function draw(d, w, who) {
     big(fmtNum(Math.round(d.seconds / 60)), PAD, 1665, 96, COL2 - PAD - 30); big(who, COL2, 1665, 96, W - COL2 - PAD);
   }
   const fy = age ? 1774 : 1752; // footer: logo and name
-  if (mark) { x.save(); x.beginPath(); x.roundRect(PAD, fy, 96, 96, 24); x.clip(); x.drawImage(mark, PAD, fy, 96, 96); x.restore(); }
+  if (mark) { x.save(); x.beginPath(); x.roundRect(PAD, fy, 96, 96, 24); x.clip(); x.drawImage(mark, PAD, fy, 96, 96); x.strokeStyle = 'rgba(255,255,255,.28)'; x.lineWidth = 2; x.beginPath(); x.roundRect(PAD, fy, 96, 96, 24); x.stroke(); x.restore(); }
   x.fillStyle = accent; x.font = F(700, 42); x.textAlign = 'right'; x.fillText(`PLAYTRAIL ${d.year}`, W - PAD, fy + 63);
   return new Promise((ok, bad) => c.toBlob((b) => (b ? ok(b) : bad(new Error('no picture'))), 'image/png'));
 }

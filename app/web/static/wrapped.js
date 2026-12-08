@@ -95,9 +95,9 @@ export async function openWrap(y) {
     nx.onload = () => { if (bgs[cur] === nx) { nx.classList.add('on'); old.classList.remove('on'); } };
     if (nx.getAttribute('src') === src && nx.complete) nx.onload(); else nx.src = src;
   };
-  const card = shareCard(d, w, persona(w.hours)); // ready before the last slide, so sharing starts straight from the tap
+  const card = new Promise((r) => setTimeout(r, 600)).then(() => shareCard(d, w, persona(w.hours))); // drawing is heavy, so after the opening animation; ready before the last slide, so sharing starts straight from the tap
   card.catch(() => {});
-  const setPaused = (p) => { paused = p; pauseBtn.innerHTML = svg(p ? I.play : I.pause).__raw; pauseBtn.setAttribute('aria-label', p ? 'Resume' : 'Pause'); };
+  const setPaused = (p) => { paused = p; pauseBtn.innerHTML = svg(p ? I.play : I.pause).__raw; pauseBtn.setAttribute('aria-label', p ? 'Resume' : 'Pause'); run(); };
   const show = (n) => {
     i = Math.max(0, Math.min(S.length - 1, n)); t = 0;
     fills.forEach((f, k) => f.style.setProperty('--p', k < i ? 1 : 0));
@@ -107,11 +107,19 @@ export async function openWrap(y) {
     stage.setAttribute('aria-label', `${i + 1} of ${S.length}: ${s.label}`);
     stage.querySelectorAll('[data-to]').forEach(countUp);
     if (i === S.length - 1) { setPaused(true); fills[i].style.setProperty('--p', 1); card.then((c) => { const im = stage.querySelector('.wr-card'); if (im) im.src = c.url; }, () => {}); stage.querySelector('[data-wr=share]')?.focus(); }
+    run();
   };
   const tick = (now) => {
-    if (!paused && !held && !document.hidden) { t += Math.min(now - last, 100); fills[i].style.setProperty('--p', Math.min(t / DUR, 1)); if (t >= DUR && i < S.length - 1) show(i + 1); }
-    last = now; raf = requestAnimationFrame(tick);
+    raf = 0;
+    if (!runs()) return;
+    if (last) t += Math.min(now - last, 100);
+    last = now; fills[i].style.setProperty('--p', Math.min(t / DUR, 1));
+    if (t >= DUR) show(i + 1);
+    if (!raf && runs()) raf = requestAnimationFrame(tick);
   };
+  const runs = () => !closing && !paused && !held && i < S.length - 1;
+  /** Starts the clock; it stops by itself when paused, held or on the last slide. */
+  function run() { if (!raf && runs()) { last = 0; raf = requestAnimationFrame(tick); } }
   const close = () => {
     if (closing) return; closing = true;
     cancelAnimationFrame(raf); card.then((c) => URL.revokeObjectURL(c.url), () => {}); removeEventListener('keydown', key, true);
@@ -144,9 +152,9 @@ export async function openWrap(y) {
     const dy = e.clientY - down.y;
     if (dy > 10 && dy > Math.abs(e.clientX - down.x)) { frame.style.transform = `translateY(${dy * 0.6}px) scale(${1 - Math.min(dy / 2000, 0.06)})`; frame.style.opacity = String(1 - Math.min(dy / 600, 0.4)); }
   });
-  stage.addEventListener('pointercancel', () => { down = null; held = false; settle(); });
+  stage.addEventListener('pointercancel', () => { down = null; held = false; run(); settle(); });
   stage.addEventListener('pointerup', (e) => {
-    held = false; if (!down) return;
+    held = false; run(); if (!down) return;
     const dx = e.clientX - down.x, dy = e.clientY - down.y, quick = performance.now() - down.t < 300; down = null;
     if (dy > 90 && Math.abs(dy) > Math.abs(dx)) { close(); return; }
     settle();
@@ -155,5 +163,4 @@ export async function openWrap(y) {
   });
   show(0); if (reduced()) setPaused(true); // with reduced motion you tap on yourself
   el.querySelector('[data-wr=close]').focus({ preventScroll: true });
-  last = performance.now(); raf = requestAnimationFrame(tick);
 }

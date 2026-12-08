@@ -61,7 +61,7 @@ export function bindEdit(kind, item, { refresh, go }) {
   };
   $('#editbtn').addEventListener('click', () => {
     clearTimeout(closing);
-    opener = document.activeElement;
+    opener = $('#editbtn'); // not the focused element: while the window is still closing, that is its own close button
     box.classList.remove('out');
     box.hidden = false;
     setInert(true);

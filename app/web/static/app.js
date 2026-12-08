@@ -400,9 +400,9 @@ function heatmap(heat) {
     return `<button type="button" tabindex="${i === offset + heat.counts.length - 1 ? 0 : -1}" data-day="${ymd(d)}" style="background:var(${HEAT[n === 0 ? 0 : Math.min(6, 1 + Math.floor(Math.sqrt(n / mx) * 5.999))]})" aria-label="${esc(aria)}" data-tip="${esc(tipText)}"></button>`; };
   let prev = -1, lastCol = -9; // month name above the first week of each month, never two names touching
   const months = Array.from({ length: cols }, (_, c) => { const d = dayAt(Math.max(c * 7, offset)); const m = d.getMonth(); const t = m !== prev && c < cols - 1 && c - lastCol >= 2 ? (lastCol = c, `<span style="grid-column:${c + 1}">${esc(d.toLocaleDateString('en-GB', { month: 'short' }))}</span>`) : ''; prev = m; return t; }).join('');
-  return html`<div class="heatw"><div></div><div class="heatm" style="grid-template-columns:repeat(${cols},1fr)" aria-hidden="true">${raw(months)}</div>
+  return html`<div class="heatw"><div></div><div class="heatm" style="grid-template-columns:repeat(${cols},minmax(0,1fr))" aria-hidden="true">${raw(months)}</div>
     <div class="heatd" aria-hidden="true"><span>Mo</span><span></span><span>We</span><span></span><span>Fr</span><span></span><span>Su</span></div>
-    <div class="heat" style="grid-template-columns:repeat(${cols},1fr)">${raw(cells.map(cell).join(''))}</div></div>
+    <div class="heat" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${raw(cells.map(cell).join(''))}</div></div>
     <div class="legend" aria-hidden="true">Less ${raw(HEAT.map((h) => `<i style="background:var(${h})"></i>`).join(''))} More</div>`;
 }
 async function chartsPage() {
@@ -526,7 +526,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
   } catch (e) {
     clearTimeout(wait);
     if (e instanceof AuthError) return; // the login screen is already open (see onAuth)
-    page = { title: 'Error', body: html`<h1 class="ttl">Something went wrong</h1><p class="muted">${e.message}</p>` };
+    page = { title: 'Error', body: html`<h1 class="ttl">Something went wrong</h1><p class="muted">${e.message}</p><button class="btn" type="button" id="retryBtn" style="margin-top:14px">Try again</button>`, after: () => $('#retryBtn').addEventListener('click', () => render(path)) };
   }
   clearTimeout(wait);
   if (token !== navToken) return;
@@ -758,12 +758,12 @@ function stagger(root) {
 function countUp(root) {
   if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   root.querySelectorAll('.facts b, .stats b, .lead [data-count]').forEach((b) => {
-    b.style.minWidth = b.offsetWidth + 'px'; // the words next to it must not shift while counting
     const t = b.textContent.trim();
     if (!/^\d{1,3}(,\d{3})+$|^\d+$/.test(t)) return;
     const to = Number(t.replace(/,/g, ''));
     if (to < 2) return;
     const t0 = performance.now(), D = Math.min(600, 300 + String(to).length * 60);
+    b.style.minWidth = b.offsetWidth + 'px'; // the words next to it must not shift while counting
     b.textContent = '0';
     const step = (now) => {
       const p = Math.min(1, (now - t0) / D);
@@ -874,6 +874,7 @@ document.addEventListener('playtrail:refresh', () => render(location.pathname, s
 let rz; // a resized window moves the segment items, so the thumbs must follow
 addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => segs(view).forEach((g, k) => place(g, k)), 120); });
 $('#brand').innerHTML = '<img src="/icons/icon.svg" alt="" width="32" height="32">Playtrail';
+$('#skip').addEventListener('click', (e) => { e.preventDefault(); view.tabIndex = -1; view.focus(); }); // not a real jump: that would count as a page change
 $('#icSearch').innerHTML = ic('search').__raw;
 $('#cog').href = '/settings'; $('#cog').innerHTML = ic('gear').__raw;
 if ($('#loginbtn')) $('#loginbtn').onclick = () => showLogin();
