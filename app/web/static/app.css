@@ -571,3 +571,12 @@ main.slide{overflow-x:clip}
   .pop.cal .calh button{height:44px;min-width:44px} .pop.cal .calg button{width:100%;max-width:44px;height:44px}
 }
 @media (max-width:380px){.seg button,.seg a{padding-inline:9px}}
+#welcome{margin-top:14px;max-width:440px}
+.step{display:flex;align-items:center;gap:14px;padding:13px 0} .step+.step{border-top:.5px solid var(--line)}
+.step .n{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--accent-fill);color:var(--on-accent);font:650 15px var(--display)}
+.step .tx{flex:1;min-width:0} .step b{display:block;font-weight:600} .step small{color:var(--text-2);font-size:13.5px}
+.step .i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+@media (hover:hover){.step:hover b{text-decoration:underline}}
+.ghosts>div{display:flex;align-items:center;gap:16px;padding:12px 0;border-bottom:.5px solid var(--line)}
+.ghosts span{width:18px;text-align:right;color:var(--text-2)}
+.ghosts i{height:11px;border-radius:6px;background:var(--fill)} .ghosts span+i{width:44px;height:44px;flex:none} .ghosts.artist span+i{border-radius:50%}

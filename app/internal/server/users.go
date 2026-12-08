@@ -346,6 +346,63 @@ func (s *Server) setUserPassword(w http.ResponseWriter, r *http.Request) {
 	jsonOK(w, map[string]any{"ok": true})
 }
 
+// changeOwnPassword is for the added users; it logs them out everywhere else. It must not take editMu: removeUser
+// holds that while it waits for this request to end. Matching on the old hash keeps it safe without.
+func (s *Server) changeOwnPassword(w http.ResponseWriter, r *http.Request) {
+	if s.hub == nil || s.isAdmin() {
+		jsonErr(w, 400, "The main user's password is PLAYTRAIL_PASSWORD on the server")
+		return
+	}
+	if !s.loginLimit.allow(s.clientIP(r)) {
+		jsonErr(w, 429, "Too many attempts, try again in a minute")
+		return
+	}
+	var in struct{ Current, Password string }
+	if !decode(w, r, &in) {
+		return
+	}
+	if isWeakPassword(in.Password) {
+		jsonErr(w, 400, passwordRule)
+		return
+	}
+	c, err := r.Cookie(cookieName)
+	if err != nil {
+		jsonErr(w, 401, "Not logged in")
+		return
+	}
+	db, stored := s.hub.main.srv.St.DB, ""
+	if err := db.QueryRow(`SELECT hash FROM users WHERE name=?`, s.Cfg.Username).Scan(&stored); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		s.Log.Error("change password", "err", err)
+		jsonErr(w, 500, "Saving failed")
+		return
+	}
+	if !verifyPassword(stored, in.Current) {
+		jsonErr(w, 403, "Your current password is wrong") // not 401: the app takes that as logged out
+		return
+	}
+	var n int64
+	hash, err := hashPassword(in.Password)
+	if err == nil {
+		var res sql.Result
+		if res, err = db.Exec(`UPDATE users SET hash=? WHERE name=? AND hash=?`, hash, s.Cfg.Username, stored); err == nil {
+			n, err = res.RowsAffected()
+		}
+	}
+	if err == nil && n == 0 {
+		jsonErr(w, 409, "Your password was just changed by someone else")
+		return
+	}
+	if err == nil {
+		_, err = s.St.DB.Exec(`DELETE FROM sessions WHERE id<>?`, hashToken(c.Value))
+	}
+	if err != nil {
+		s.Log.Error("change password", "err", err)
+		jsonErr(w, 500, "Saving failed")
+		return
+	}
+	jsonOK(w, map[string]any{"ok": true})
+}
+
 // setAside renames a user's folder, so nobody who gets that name later sees what is in it.
 func (h *Hub) setAside(name string) error {
 	return os.Rename(h.userDir(name), h.userDir("removed."+name+"."+time.Now().Format("20060102-150405.000")))

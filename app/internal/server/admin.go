@@ -39,6 +39,7 @@ func (s *Server) routesAdmin(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/duplicates", s.requireLogin(s.listDuplicates, false))
 	w("POST /api/v1/duplicates/merge", s.mergeDuplicates)
 	w("DELETE /api/v1/listens/{track}/{ts}", s.deleteListen)
+	w("POST /api/v1/password", s.changeOwnPassword)
 	mux.HandleFunc("GET /api/v1/users", s.requireLogin(s.adminOnly(s.listUsers), false))
 	w("POST /api/v1/users", s.adminOnly(s.addUser))
 	w("POST /api/v1/users/{name}/password", s.adminOnly(s.setUserPassword))

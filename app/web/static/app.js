@@ -134,6 +134,11 @@ function wrapCta(y, artists) {
   return html`<button class="wcta" type="button" data-wrap="${y}"><span class="w-rings">${artists.slice(0, 5).map((a, i) => html`<span class="w-ring" style="--i:${i}">${avatar(a.id, a.title, a.image, 128)}</span>`)}</span><span class="w-txt"><b>Your ${y}</b><small>Your year in music is ready</small></span><span class="w-go">${ic('next')}</span></button>`;
 }
 
+/** Home before the first listen: the two ways to get music in, and grey rows where the lists will be. */
+const startStep = (n, to, title, sub) => html`<a class="step" href="/settings" data-to="${to}"><span class="n">${n}</span><span class="tx"><b>${title}</b><small>${sub}</small></span>${ic('next')}</a>`;
+const steps = () => html`<div id="welcome">${startStep(1, 'tokens-card', 'Connect your music', 'Navidrome, Spotify, Tidal and more')}${startStep(2, 'imp-card', 'Import your history', 'From Last.fm, Spotify and others')}</div>`;
+const ghosts = (kind) => html`<div class="ghosts ${kind}" aria-hidden="true">${[60, 44, 52, 32, 40].map((w, i) => html`<div style="opacity:${1 - i * 0.17}"><span>${i + 1}</span><i></i><i style="width:${w}%"></i></div>`)}</div>`;
+
 async function home() {
   const dec = new Date().getMonth() === 11, wy = new Date().getFullYear();
   const [d, heat, nowRes, wAr] = await Promise.all([api('home?period=' + state.period), getHeatmap(), api('now'),
@@ -143,18 +148,19 @@ async function home() {
   const now = nowRes.now;
   state.now = now;
   state.recentTs = d.recent[0]?.ts || 0;
+  const first = !now && !d.recent.length && state.me?.authed;
   return { title: 'Home', tint: now?.image || d.topAlbums[0]?.image, body: html`
     <div class="top2"><div class="col-l">
       <div class="date">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-      <h1 class="lead">${sentence}</h1>
+      <h1 class="lead">${first ? 'Nothing played yet.' : sentence}</h1>
       ${seg(PERIODS, state.period, { attr: 'data-per', label: 'Period' })}
-      <div class="stats"><span class="num"><b>${hours(d.seconds)}</b> listened</span>${d.streak ? html`<span class="num"><b>${d.streak}</b> ${d.streak === 1 ? 'day' : 'days'} in a row</span>` : ''}${d.bestStreak > d.streak ? html`<span class="num">record <b>${d.bestStreak}</b> ${d.bestStreak === 1 ? 'day' : 'days'}</span>` : ''}<a href="/year">Year overview ${ic('next')}</a></div>
+      ${first ? steps() : html`<div class="stats"><span class="num"><b>${hours(d.seconds)}</b> listened</span>${d.streak ? html`<span class="num"><b>${d.streak}</b> ${d.streak === 1 ? 'day' : 'days'} in a row</span>` : ''}${d.bestStreak > d.streak ? html`<span class="num">record <b>${d.bestStreak}</b> ${d.bestStreak === 1 ? 'day' : 'days'}</span>` : ''}<a href="/year">Year overview ${ic('next')}</a></div>`}
       ${dec && wAr.length ? wrapCta(wy, wAr) : ''}
     </div><div class="col-r">
       <h2 class="h2s">Per day</h2><p class="sub muted small">Last 26 weeks</p>
       ${heatmap(heat)}
     </div></div>
-    <div class="cols"><div><h2><a class="hl" href="/artists">Artists ${ic('next')}</a></h2>${topList(d.topArtists, 'artist')}</div><div><h2><a class="hl" href="/tracks">Tracks ${ic('next')}</a></h2>${topList(d.topTracks, 'track')}</div></div>
+    <div class="cols"><div><h2><a class="hl" href="/artists">Artists ${ic('next')}</a></h2>${first ? ghosts('artist') : topList(d.topArtists, 'artist')}</div><div><h2><a class="hl" href="/tracks">Tracks ${ic('next')}</a></h2>${first ? ghosts('track') : topList(d.topTracks, 'track')}</div></div>
     ${d.topAlbums.length ? html`<h2><a class="hl" href="/albums">Albums ${ic('next')}</a></h2><div class="scroll">${d.topAlbums.map((a) => tile(a, 'album', '', true))}</div>` : ''}
     <h2><a class="hl" href="/history">Recently played ${ic('next')}</a></h2>
     <div class="list"><div id="nowslot" data-key="${now ? now.albumId + '|' + now.title : ''}">${nowCard(now)}</div>${runs(notNow(d.recent, now)).slice(0, 8).map((g) => trackRow(g[0], false, g.length))}</div>
@@ -681,7 +687,7 @@ document.addEventListener('click', (e) => {
   }
   const cover = isDetail(href) && a.querySelector('.sl,.av');
   if (cover) picked.set(location.pathname + '|' + href, [...view.querySelectorAll(`a[href="${href}"]`)].filter((x) => x.querySelector('.sl,.av')).indexOf(a));
-  navigate(href, true, cover ? { morph: cover } : {});
+  navigate(href, true, cover ? { morph: cover } : {}).then(() => { if (a.dataset.to) document.getElementById(a.dataset.to)?.scrollIntoView(); });
 });
 addEventListener('popstate', () => { // back/forward: put the page back without intro animations or count-ups
   const i = history.state?.i ?? 0, fwd = i > hIdx; hIdx = i;
@@ -800,6 +806,7 @@ async function pollNow() {
     const r = await api('now'), verChanged = r.ver !== pollVer;
     state.now = r.now; pollVer = r.ver;
     const slot = $('#nowslot'), key = state.now ? `${state.now.albumId}|${state.now.title}` : '', changed = slot && slot.dataset.key !== key;
+    if ((changed || verChanged) && $('#welcome')) { document.dispatchEvent(new Event('playtrail:refresh')); return; } // the first listen may be in
     if (changed) {
       slot.dataset.key = key; slot.innerHTML = nowCard(state.now).__raw; reveal(slot);
       const c = slot.firstElementChild; // the "Now" card slides in like a new listen, instead of popping up

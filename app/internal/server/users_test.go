@@ -202,3 +202,52 @@ func TestUsersAreSeparate(t *testing.T) {
 	st.DB.QueryRow(`SELECT count(*) FROM users`).Scan(&n)
 	expect("users in a backup", n, 0)
 }
+
+func TestUserChangesOwnPassword(t *testing.T) {
+	h := newHub(t, t.TempDir())
+	defer h.Close()
+	login := func(name, pw string) (int, string) {
+		code, _, c := call(h, "POST", "/api/v1/login", `{"username":"`+name+`","password":"`+pw+`"}`, "", "")
+		return code, c
+	}
+	_, admin := login("", "main-password")
+	call(h, "POST", "/api/v1/users", `{"name":"anna","password":"anna-secret-1"}`, admin, "")
+	call(h, "POST", "/api/v1/users", `{"name":"bob","password":"anna-secret-1"}`, admin, "")
+	_, here := login("anna", "anna-secret-1")
+	_, elsewhere := login("anna", "anna-secret-1")
+	for _, c := range []struct {
+		what, body, cookie string
+		want               int
+	}{
+		{"not logged in", `{"current":"anna-secret-1","password":"anna-secret-2"}`, "", 401},
+		{"wrong current password", `{"current":"nope-nope-1","password":"anna-secret-2"}`, here, 403},
+		{"no current password", `{"password":"anna-secret-2"}`, here, 403},
+		{"weak password", `{"current":"anna-secret-1","password":"short"}`, here, 400},
+		{"main user", `{"current":"main-password","password":"main-password-2"}`, admin, 400},
+		{"right", `{"current":"anna-secret-1","password":"anna-secret-2"}`, here, 200},
+	} {
+		if code, b, _ := call(h, "POST", "/api/v1/password", c.body, c.cookie, ""); code != c.want {
+			t.Fatalf("%s: got %d, want %d: %s", c.what, code, c.want, b)
+		}
+	}
+	for _, c := range []struct {
+		what, cookie string
+		want         int
+	}{{"this session", here, 200}, {"other session", elsewhere, 401}, {"main user's session", admin, 200}} {
+		if code, _, _ := call(h, "GET", "/api/v1/tokens", "", c.cookie, ""); code != c.want {
+			t.Fatalf("%s: got %d, want %d", c.what, code, c.want)
+		}
+	}
+	for _, c := range []struct {
+		name, pw string
+		want     int
+	}{{"anna", "anna-secret-1", 401}, {"anna", "anna-secret-2", 200}, {"bob", "anna-secret-1", 200}, {"", "main-password", 200}} {
+		if code, _ := login(c.name, c.pw); code != c.want {
+			t.Fatalf("login %s/%s: got %d, want %d", c.name, c.pw, code, c.want)
+		}
+	}
+	h.users["anna"].srv.loginLimit.max = 0
+	if code, _, _ := call(h, "POST", "/api/v1/password", `{"current":"anna-secret-2","password":"anna-secret-3"}`, here, ""); code != 429 {
+		t.Fatalf("too many tries: %d", code)
+	}
+}

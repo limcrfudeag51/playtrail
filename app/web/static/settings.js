@@ -61,7 +61,10 @@ export async function settingsPage() {
       <div class="sub"><h4>Theme</h4><p>Every theme has a light and a dark side.</p><div class="sws" id="pals">${PALETTES.map(swatch)}</div></div>
       <div class="sub"><h4>Apps in your history</h4><p>How to show what you listened with, such as Tidal or Arpeggi.</p><div id="appmode">${seg(MODES, appMode(), { attr: 'data-appmode', label: 'Show apps as' })}</div></div>`)}
     ${people ? usersCard(people, card, bad) : ''}
-    ${card('acc-card', 'Account', me.username ? html`Logged in as <b>${me.username}</b>.` : '', html`<button class="btn ghost" id="logout" type="button">Log out</button>`)}`,
+    ${card('acc-card', 'Account', me.username ? html`Logged in as <b>${me.username}</b>.` : '', html`${me.authed && !me.admin ? html`
+      <form class="sub" id="ownpw" style="margin-bottom:22px"><h4>Change password</h4><p>This logs you out on your other devices.</p><input type="text" name="username" value="${me.username}" autocomplete="username" hidden>
+        <div class="inline"><input class="field" name="current" type="password" placeholder="Current password" required aria-label="Current password" autocomplete="current-password">
+        <input class="field" name="password" type="password" placeholder="New password" required minlength="8" aria-label="New password" autocomplete="new-password"><button class="btn" type="submit">Change</button></div></form>` : ''}<button class="btn ghost" id="logout" type="button">Log out</button>`)}`,
   after() {
     const refresh = () => document.dispatchEvent(new Event('playtrail:refresh'));
     const hints = Object.fromEntries(imp.map((i) => [i.id, i.hint]));
@@ -146,6 +149,13 @@ export async function settingsPage() {
       const b = e.target.closest('[data-skin]'); if (!b || b.classList.contains('on')) return;
       setPalette(b.dataset.skin);
       $('#pals').querySelectorAll('.sw').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+    });
+    $('#ownpw')?.addEventListener('submit', (e) => {
+      e.preventDefault(); const f = e.target;
+      act(f.querySelector('button'), async () => {
+        await api('password', { method: 'POST', body: { current: f.current.value, password: f.password.value } });
+        f.reset(); toast('Password changed');
+      });
     });
     $('#logout')?.addEventListener('click', (e) => act(e.currentTarget, async () => { await api('logout', { method: 'POST', body: {} }); await dropPictures(); location.assign('/'); }));
   } };
