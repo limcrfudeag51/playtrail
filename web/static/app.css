@@ -294,6 +294,7 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 .login h1{font:750 30px/1.1 var(--display);letter-spacing:-.03em;margin:14px 0 0}
 .lg-sub{color:var(--text-2);font-size:15px;margin:0 0 14px}
 .lg-pw{position:relative}
+.login .field{min-height:50px;text-align:left}
 .lg-pw .field{min-height:50px;padding-right:50px;text-align:left}
 .lg-eye{position:absolute;right:3px;top:50%;translate:0 -50%;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--text-2);cursor:pointer}
 .lg-eye svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}

@@ -2,6 +2,7 @@ import { seg, activate } from './seg.js';
 import { MODES, appMode, setAppMode } from './apps.js';
 import { SCHEMES, PALETTES, scheme, palette, setScheme, setPalette } from './theme.js';
 import { dupesCard, wireDupes } from './dupes.js';
+import { usersCard, wireUsers } from './users.js';
 import { html, raw, api, apiDownload, AuthError, fmtNum, plural, fmtDate, ago, toast, confirmModal } from './lib.js';
 
 const $ = (s) => document.querySelector(s);
@@ -26,7 +27,8 @@ const bad = (what, msg) => html`<div class="warn" role="alert"><div><b>${what} f
 const card = (id, title, intro, body, badge = '') => html`<section class="sec card" id="${id}" aria-labelledby="${id}-h"><div class="chead"><h3 id="${id}-h">${title}</h3>${badge ? html`<span class="badge">${badge}</span>` : ''}</div>${intro ? html`<p>${intro}</p>` : ''}${body}</section>`;
 
 export async function settingsPage() {
-  const [tokens, importers, nd, img] = await Promise.all([load('tokens'), load('importers'), load('navidrome'), load('images')]);
+  const [tokens, importers, nd, img, me] = await Promise.all([load('tokens'), load('importers'), load('navidrome'), load('images'), load('me')]);
+  const people = me.admin ? await load('users') : null;
   const url = location.origin + '/apis/listenbrainz/1';
   const imp = Array.isArray(importers) ? importers : [];
   return { title: 'Settings', body: html`<h1 class="ttl">Settings</h1>
@@ -58,12 +60,14 @@ export async function settingsPage() {
     ${card('view-card', 'Display', 'Light, dark or whatever your system does.', html`<div id="scheme">${seg(SCHEMES, scheme(), { attr: 'data-scheme', label: 'Light or dark' })}</div>
       <div class="sub"><h4>Theme</h4><p>Every theme has a light and a dark side.</p><div class="sws" id="pals">${PALETTES.map(swatch)}</div></div>
       <div class="sub"><h4>Apps in your history</h4><p>How to show what you listened with, such as Tidal or Arpeggi.</p><div id="appmode">${seg(MODES, appMode(), { attr: 'data-appmode', label: 'Show apps as' })}</div></div>`)}
-    ${card('acc-card', 'Account', '', html`<button class="btn ghost" id="logout" type="button">Log out</button>`)}`,
+    ${people ? usersCard(people, card, bad) : ''}
+    ${card('acc-card', 'Account', me.username ? html`Logged in as <b>${me.username}</b>.` : '', html`<button class="btn ghost" id="logout" type="button">Log out</button>`)}`,
   after() {
     const refresh = () => document.dispatchEvent(new Event('playtrail:refresh'));
     const hints = Object.fromEntries(imp.map((i) => [i.id, i.hint]));
     document.querySelectorAll('[data-reload]').forEach((b) => b.addEventListener('click', refresh));
     wireDupes(why);
+    wireUsers(act, refresh);
     document.querySelectorAll('[data-jump]').forEach((a) => a.addEventListener('click', (e) => {
       e.preventDefault(); document.getElementById(a.dataset.jump)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     }));

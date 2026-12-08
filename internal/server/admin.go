@@ -39,6 +39,10 @@ func (s *Server) routesAdmin(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/duplicates", s.requireLogin(s.listDuplicates, false))
 	w("POST /api/v1/duplicates/merge", s.mergeDuplicates)
 	w("DELETE /api/v1/listens/{track}/{ts}", s.deleteListen)
+	mux.HandleFunc("GET /api/v1/users", s.requireLogin(s.adminOnly(s.listUsers), false))
+	w("POST /api/v1/users", s.adminOnly(s.addUser))
+	w("POST /api/v1/users/{name}/password", s.adminOnly(s.setUserPassword))
+	w("DELETE /api/v1/users/{name}", s.adminOnly(s.removeUser))
 }
 
 func (s *Server) listTokens(w http.ResponseWriter, r *http.Request) {
@@ -183,6 +187,7 @@ func scrubBackupDB(path string) error {
 	for _, q := range []string{
 		`DELETE FROM sessions`,
 		`DELETE FROM tokens`,
+		`DELETE FROM users`,
 		`DELETE FROM settings WHERE k LIKE 'subsonic\_%' ESCAPE '\'`,
 		`VACUUM`, // without it the deleted rows stay readable in the file's free pages
 	} {

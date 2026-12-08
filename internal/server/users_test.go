@@ -1,0 +1,153 @@
+package server
+
+import (
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"playtrail/internal/store"
+)
+
+func newHub(t *testing.T, dir string) *Hub {
+	t.Helper()
+	h, err := NewHub(Config{DataDir: dir, Password: "main-password", LoginGate: true, RelayURL: "http://relay.example", RelayToken: "x"}, func(c Config) (*Server, func(), error) {
+		if err := os.MkdirAll(c.DataDir, 0o755); err != nil {
+			return nil, nil, err
+		}
+		st, err := store.Open(filepath.Join(c.DataDir, "playtrail.db"))
+		if err != nil {
+			return nil, nil, err
+		}
+		s := New(st, c, fstest.MapFS{"index.html": {Data: []byte("x")}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		s.loginLimit.max = 1000
+		return s, func() { st.Close() }, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
+// call sends a request as the holder of cookie/token and returns the status, body and any new cookie.
+func call(h http.Handler, method, path, body, cookie, token string) (int, string, string) {
+	r := httptest.NewRequest(method, path, strings.NewReader(body))
+	r.Header.Set("X-Playtrail", "1")
+	if cookie != "" {
+		r.AddCookie(&http.Cookie{Name: cookieName, Value: cookie})
+	}
+	if token != "" {
+		r.Header.Set("Authorization", "Token "+token)
+	}
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, r)
+	for _, c := range rr.Result().Cookies() {
+		return rr.Code, rr.Body.String(), c.Value
+	}
+	return rr.Code, rr.Body.String(), ""
+}
+
+func TestUsersAreSeparate(t *testing.T) {
+	dir := t.TempDir()
+	h := newHub(t, dir)
+	defer func() { h.Close() }()
+	login := func(name, pw string) (int, string) {
+		code, _, c := call(h, "POST", "/api/v1/login", `{"username":"`+name+`","password":"`+pw+`"}`, "", "")
+		return code, c
+	}
+	expect := func(what string, got, want int) {
+		t.Helper()
+		if got != want {
+			t.Fatalf("%s: got %d, want %d", what, got, want)
+		}
+	}
+	_, admin := login("", "main-password")
+	do := func(method, path, body, cookie string) int {
+		c, _, _ := call(h, method, path, body, cookie, "")
+		return c
+	}
+
+	expect("path as name", do("POST", "/api/v1/users", `{"name":"../x","password":"anna-secret-1"}`, admin), 400)
+	expect("weak password", do("POST", "/api/v1/users", `{"name":"anna","password":"short"}`, admin), 400)
+	expect("the admin's own name", do("POST", "/api/v1/users", `{"name":"Admin","password":"anna-secret-1"}`, admin), 409)
+	expect("not logged in", do("POST", "/api/v1/users", `{"name":"anna","password":"anna-secret-1"}`, ""), 401)
+	expect("add", do("POST", "/api/v1/users", `{"name":"Anna","password":"anna-secret-1"}`, admin), 200)
+	expect("add twice", do("POST", "/api/v1/users", `{"name":"anna","password":"anna-secret-1"}`, admin), 409)
+
+	for _, c := range [][2]string{{"anna", "main-password"}, {"admin", "anna-secret-1"}, {"", "anna-secret-1"}, {"nobody", "main-password"}, {"anna", ""}, {"nobody", ""}} {
+		if code, _ := login(c[0], c[1]); code != 401 {
+			t.Fatalf("login %v: got %d, want 401", c, code)
+		}
+	}
+	_, anna := login("ANNA", "anna-secret-1")
+	expect("anna lists users", do("GET", "/api/v1/users", "", anna), 403)
+	expect("anna adds a user", do("POST", "/api/v1/users", `{"name":"eve","password":"eve-secret-1"}`, anna), 403)
+	expect("anna changes a password", do("POST", "/api/v1/users/anna/password", `{"password":"new-secret-1"}`, anna), 403)
+	expect("anna removes a user", do("DELETE", "/api/v1/users/anna", "", anna), 403)
+
+	// a listen sent with Anna's key is Anna's only, even from a browser where the admin is logged in
+	_, body, _ := call(h, "POST", "/api/v1/tokens", `{"label":"phone"}`, anna, "")
+	token := strings.Split(strings.Split(body, `"token":"`)[1], `"`)[0]
+	code, _, _ := call(h, "POST", "/1/submit-listens", `{"listen_type":"single","payload":[{"listened_at":1700000000,"track_metadata":{"artist_name":"Band","track_name":"Annas Tune"}}]}`, admin, token)
+	expect("submit", code, 200)
+	if _, b, _ := call(h, "GET", "/api/v1/history", "", anna, ""); !strings.Contains(b, "Annas Tune") {
+		t.Fatalf("anna's history: %s", b)
+	}
+	if c, b, _ := call(h, "GET", "/api/v1/history", "", admin, ""); c != 200 || strings.Contains(b, "Annas Tune") {
+		t.Fatalf("admin sees anna's listen: %d %s", c, b)
+	}
+	if _, b, _ := call(h, "GET", "/api/v1/tokens", "", admin, ""); strings.Contains(b, "phone") {
+		t.Fatal("admin sees anna's API key")
+	}
+	var queued int
+	h.users["anna"].srv.St.DB.QueryRow(`SELECT count(*) FROM relay_queue`).Scan(&queued)
+	expect("anna's listens on the admin's relay", queued, 0)
+
+	// a restart keeps users, sessions and data
+	h.Close()
+	h = newHub(t, dir)
+	if _, b, _ := call(h, "GET", "/api/v1/history", "", anna, ""); !strings.Contains(b, "Annas Tune") {
+		t.Fatalf("after restart: %s", b)
+	}
+
+	expect("new password", do("POST", "/api/v1/users/anna/password", `{"password":"anna-secret-2"}`, admin), 200)
+	expect("old session", do("GET", "/api/v1/history", "", anna), 401)
+	if code, _ := login("anna", "anna-secret-1"); code != 401 {
+		t.Fatal("old password still works")
+	}
+	_, anna = login("anna", "anna-secret-2")
+
+	expect("remove", do("DELETE", "/api/v1/users/anna", "", admin), 200)
+	expect("session of removed user", do("GET", "/api/v1/history", "", anna), 401)
+	code, _, _ = call(h, "POST", "/1/submit-listens", `{"listen_type":"single","payload":[]}`, "", token)
+	expect("key of removed user", code, 401)
+	if m, _ := filepath.Glob(filepath.Join(dir, "users", "removed.anna.*", "playtrail.db")); len(m) != 1 {
+		t.Fatalf("removed data must be kept: %v", m)
+	}
+	expect("same name again", do("POST", "/api/v1/users", `{"name":"anna","password":"anna-secret-3"}`, admin), 200)
+	_, anna = login("anna", "anna-secret-3")
+	if _, b, _ := call(h, "GET", "/api/v1/history", "", anna, ""); strings.Contains(b, "Annas Tune") {
+		t.Fatal("a new user sees the old user's history")
+	}
+
+	snap := filepath.Join(t.TempDir(), "snap.db")
+	if _, err := h.main.srv.St.DB.Exec(`VACUUM INTO ?`, snap); err != nil {
+		t.Fatal(err)
+	}
+	if err := scrubBackupDB(snap); err != nil {
+		t.Fatal(err)
+	}
+	st, err := store.Open(snap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	var n int
+	st.DB.QueryRow(`SELECT count(*) FROM users`).Scan(&n)
+	expect("users in a backup", n, 0)
+}

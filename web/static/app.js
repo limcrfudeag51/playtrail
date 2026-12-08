@@ -831,8 +831,10 @@ function showLogin(msg = '') {
   if (!box.hidden && !msg) return; // several requests failed at once: one login screen is enough
   box.hidden = false;
   const canCancel = Boolean(state.me && !state.me.gate);
+  const multi = Boolean(state.me?.multi);
   box.innerHTML = html`<form><img class="lg-mark" src="/icons/icon.svg" alt="" width="76" height="76"><h1>Playtrail</h1><p class="lg-sub">${msg || 'Log in to see your music.'}</p>
-    <div class="lg-pw"><input class="field" type="password" name="password" placeholder="Password" autocomplete="current-password" autofocus required aria-label="Password"><button class="lg-eye" type="button" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="lg-shut" d="M4 4l16 16"/></svg></button></div>
+    ${multi ? html`<input class="field" name="username" placeholder="Username" autocomplete="username" autocapitalize="off" spellcheck="false" autofocus required aria-label="Username">` : ''}
+    <div class="lg-pw"><input class="field" type="password" name="password" placeholder="Password" autocomplete="current-password"${multi ? '' : raw(' autofocus')} required aria-label="Password"><button class="lg-eye" type="button" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="lg-shut" d="M4 4l16 16"/></svg></button></div>
     <div class="err" role="alert"></div><button class="btn" type="submit">Log in</button>${canCancel ? html`<button class="btn ghost" type="button" id="loginCancel">Back</button>` : ''}</form>`.__raw;
   $('#loginCancel')?.addEventListener('click', () => { box.hidden = true; $('#app').hidden = false; syncPoll(); render(location.pathname, 0, false); });
   const form = box.querySelector('form'), eye = box.querySelector('.lg-eye');
@@ -844,7 +846,7 @@ function showLogin(msg = '') {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = form.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'One moment…';
-    try { await api('login', { method: 'POST', body: { password: form.password.value } }); box.hidden = true; dropHeatCache(); start(); }
+    try { await api('login', { method: 'POST', body: { username: form.username?.value || '', password: form.password.value } }); if (multi) return location.reload(); /* maybe someone else: nothing of the last person may linger */ box.hidden = true; dropHeatCache(); start(); }
     catch (err) {
       box.querySelector('.err').textContent = err.message; btn.disabled = false; btn.textContent = 'Log in';
       form.classList.remove('bad'); void form.offsetWidth; form.classList.add('bad'); form.password.select(); // shake again on every wrong try

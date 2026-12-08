@@ -8,7 +8,7 @@ Only the latest release gets security fixes.
 
 ## Running it safely
 
-- Playtrail has one user and one password. Choose a long password that you use nowhere else.
+- Choose long passwords that you use nowhere else. The main user can reset the passwords of the others, and whoever runs the server can read everyone's data: only add people who trust you, and whom you trust.
 - Do not open port 4110 to the internet directly. Use a VPN, or a reverse proxy with https and `PLAYTRAIL_SECURE_COOKIES=true`.
 - Set `PLAYTRAIL_TRUSTED_PROXIES` to your own proxy only: those addresses can tell the app who the visitor is, and login attempts are limited per visitor.
 - With `PLAYTRAIL_LOGIN_GATE=false` everyone who can reach the app can read your listening history.

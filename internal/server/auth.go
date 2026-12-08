@@ -130,29 +130,42 @@ func (s *Server) authed(r *http.Request) bool {
 	return exp > time.Now().Unix()
 }
 
+func (s *Server) mainPasswordOK(pw string) bool {
+	got, want := sha256.Sum256([]byte(pw)), sha256.Sum256([]byte(s.Cfg.Password))
+	return s.Cfg.Password != "" && subtle.ConstantTimeCompare(got[:], want[:]) == 1
+}
+
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if !s.loginLimit.allow(s.clientIP(r)) {
 		jsonErr(w, 429, "Too many attempts, try again in a minute")
 		return
 	}
-	var in struct{ Password string }
+	var in struct{ Username, Password string }
 	if !decode(w, r, &in) {
 		return
 	}
-	inSum := sha256.Sum256([]byte(in.Password))
-	wantSum := sha256.Sum256([]byte(s.Cfg.Password))
-	if subtle.ConstantTimeCompare(inSum[:], wantSum[:]) != 1 {
-		jsonErr(w, 401, "Wrong password")
+	who, ok, wrong := s, false, "Wrong password"
+	if s.hub == nil {
+		ok = s.mainPasswordOK(in.Password)
+	} else {
+		who = s.hub.byName(in.Username)
+		ok = s.hub.passwordOK(who, in.Password)
+		if s.hub.multi() {
+			wrong = "Wrong username or password"
+		}
+	}
+	if !ok {
+		jsonErr(w, 401, wrong)
 		return
 	}
 	tok := randToken(32)
 	exp := time.Now().Add(30 * 24 * time.Hour)
-	if _, err := s.St.DB.Exec(`INSERT INTO sessions(id,expires) VALUES(?,?)`, hashToken(tok), exp.Unix()); err != nil {
+	if _, err := who.St.DB.Exec(`INSERT INTO sessions(id,expires) VALUES(?,?)`, hashToken(tok), exp.Unix()); err != nil {
 		jsonErr(w, 500, "Login failed")
 		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: tok, Path: "/", Expires: exp, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: s.cookieSecure(r)})
-	s.St.DB.Exec(`DELETE FROM sessions WHERE expires<?`, time.Now().Unix())
+	who.St.DB.Exec(`DELETE FROM sessions WHERE expires<?`, time.Now().Unix())
 	jsonOK(w, map[string]any{"ok": true})
 }
 
@@ -191,35 +204,36 @@ func (s *Server) readable(h http.HandlerFunc) http.HandlerFunc {
 	return s.requireLogin(h, false)
 }
 
-// tokenAuth checks an `Authorization: Token <key>` header against stored token hashes.
-func (s *Server) tokenAuth(r *http.Request) bool {
+// bearer is the key in an `Authorization: Token <key>` header, or "".
+func bearer(r *http.Request) string {
 	h := r.Header.Get("Authorization")
 	for _, p := range []string{"Token ", "token ", "Bearer "} {
 		if strings.HasPrefix(h, p) {
-			t := strings.TrimSpace(h[len(p):])
-			if t == "" {
-				return false
-			}
-			res, err := s.St.DB.Exec(`UPDATE tokens SET last_used=? WHERE hash=?`, time.Now().Unix(), hashToken(t))
-			if err != nil {
-				return false
-			}
-			n, _ := res.RowsAffected()
-			return n > 0
+			return strings.TrimSpace(h[len(p):])
 		}
 	}
-	return false
+	return ""
+}
+
+// tokenAuth checks the API key of a request against stored token hashes.
+func (s *Server) tokenAuth(r *http.Request) bool {
+	t := bearer(r)
+	if t == "" {
+		return false
+	}
+	res, err := s.St.DB.Exec(`UPDATE tokens SET last_used=? WHERE hash=?`, time.Now().Unix(), hashToken(t))
+	if err != nil {
+		return false
+	}
+	n, _ := res.RowsAffected()
+	return n > 0
 }
 
 // tokenLabel is the name given to the API key in the request (e.g. "Sonora"); empty if unknown.
 func (s *Server) tokenLabel(r *http.Request) string {
-	h := r.Header.Get("Authorization")
-	for _, p := range []string{"Token ", "token ", "Bearer "} {
-		if strings.HasPrefix(h, p) {
-			var l string
-			s.St.DB.QueryRow(`SELECT label FROM tokens WHERE hash=?`, hashToken(strings.TrimSpace(h[len(p):]))).Scan(&l)
-			return l
-		}
+	var l string
+	if t := bearer(r); t != "" {
+		_ = s.St.DB.QueryRow(`SELECT label FROM tokens WHERE hash=?`, hashToken(t)).Scan(&l)
 	}
-	return ""
+	return l
 }

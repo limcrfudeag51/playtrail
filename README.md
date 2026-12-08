@@ -1,6 +1,6 @@
 # Playtrail
 
-Self-hosted music statistics and listening history. One small Go program with a built-in web app and an SQLite database. For one user.
+Self-hosted music statistics and listening history. One small Go program with a built-in web app and an SQLite database. For you alone, or for everyone at home.
 
 ![Home page in dark mode](docs/screenshots/home-dark.png)
 
@@ -17,6 +17,7 @@ The artists and numbers in these pictures are made up.
 - Finds covers and artist pictures (Navidrome, Deezer, Cover Art Archive, iTunes, optionally Spotify).
 - Imports from ListenBrainz, Last.fm, Spotify, Maloja and Tidal, and moves a whole Koito database over.
 - Finds duplicates and lets you merge them.
+- Several users, each with their own history, settings and API keys.
 - Light and dark, colour themes, installable as an app (PWA).
 
 **You need no API keys from anyone.** Spotify keys are optional and only add a source of pictures. Last.fm keys are not used at all: you import your Last.fm history from a file. (If you scrobble *from* Last.fm or Spotify with multi-scrobbler, you set those keys up in multi-scrobbler.)
@@ -101,26 +102,32 @@ docker compose run --rm -e TMPDIR=/data -v /path/to/koito/data:/koito:ro playtra
 
 It prints old and new numbers side by side and ends with "Everything matches". Run it before you merge or edit anything in Playtrail.
 
+## More users
+
+The main user is the one with `PLAYTRAIL_PASSWORD`. Log in as that user and go to **Settings → Users** to add people, give them a new password or remove them. After that, the login page also asks for a username; the main user's is `admin`, unless you set `PLAYTRAIL_USERNAME`.
+
+Everyone makes their own API keys and connects their own Navidrome account. Each user's data is in `users/<name>` in the data folder. Removing a user keeps that data, in a folder that starts with `removed.`. A backup only holds the data of the user who downloads it, so everyone makes their own.
+
 ## Settings
 
 All settings are environment variables; with Docker, put them in `.env`. Each one can also be read from a file by adding `_FILE` to the name (for example `PLAYTRAIL_SPOTIFY_CLIENT_SECRET_FILE=/run/secrets/spotify`).
 
 | Variable | Default | What |
 | --- | --- | --- |
-| `PLAYTRAIL_PASSWORD` | – | **Required.** At least 8 characters. You log in with only this password. |
-| `PLAYTRAIL_USERNAME` | `admin` | The name ListenBrainz apps see. Not used to log in. |
+| `PLAYTRAIL_PASSWORD` | – | **Required.** At least 8 characters. The password of the main user. |
+| `PLAYTRAIL_USERNAME` | `admin` | Name of the main user. You only need it to log in once there are more users. |
 | `PLAYTRAIL_PORT` | `4110` | Port of the web app. |
 | `PLAYTRAIL_DATA_DIR` | `/data` | Folder for the database, pictures and safety copies. Fixed with Docker Compose. |
 | `PLAYTRAIL_TZ` | `UTC` | Time zone, for example `Europe/Amsterdam`. |
-| `PLAYTRAIL_LOGIN_GATE` | `true` | `false`: anyone may look; editing still needs the password. |
+| `PLAYTRAIL_LOGIN_GATE` | `true` | `false`: anyone may look at the main user's history; editing still needs the password. |
 | `PLAYTRAIL_SECURE_COOKIES` | `false` | `true` if you use https. |
 | `PLAYTRAIL_TRUSTED_PROXIES` | `127.0.0.1/32,::1/128` | Reverse proxies that may pass on the visitor's address. |
-| `PLAYTRAIL_SUBSONIC_URL`, `PLAYTRAIL_SUBSONIC_PARAMS` | – | Connect Navidrome here instead of in the app. Set both; params look like `u=USER&t=TOKEN&s=SALT`. |
+| `PLAYTRAIL_SUBSONIC_URL`, `PLAYTRAIL_SUBSONIC_PARAMS` | – | Connect the main user's Navidrome here instead of in the app. Set both; params look like `u=USER&t=TOKEN&s=SALT`. |
 | `PLAYTRAIL_ALLOW_PRIVATE_NAVIDROME` | `true` | Allow a Navidrome address in your home network. |
 | `PLAYTRAIL_ALLOW_LOCAL_NAVIDROME` | `false` | Allow Navidrome on `localhost`. |
 | `PLAYTRAIL_SPOTIFY_CLIENT_ID`, `PLAYTRAIL_SPOTIFY_CLIENT_SECRET` | – | Optional: Spotify as an extra source of pictures. |
 | `PLAYTRAIL_DISABLE_DEEZER`, `PLAYTRAIL_DISABLE_ITUNES`, `PLAYTRAIL_DISABLE_COVER_ART_ARCHIVE`, `PLAYTRAIL_DISABLE_MUSICBRAINZ` | `false` | Turn off a source. MusicBrainz and iTunes also provide release years. |
-| `PLAYTRAIL_LBZ_RELAY_URL`, `PLAYTRAIL_LBZ_RELAY_TOKEN` | – | Pass every listen on to another ListenBrainz server, e.g. `https://api.listenbrainz.org/1`. Set both. |
+| `PLAYTRAIL_LBZ_RELAY_URL`, `PLAYTRAIL_LBZ_RELAY_TOKEN` | – | Pass every listen of the main user on to another ListenBrainz server, e.g. `https://api.listenbrainz.org/1`. Set both. |
 | `PLAYTRAIL_API_KEY` | – | Only for multi-scrobbler in `docker-compose.yml`. |
 
 ## Backup and restore

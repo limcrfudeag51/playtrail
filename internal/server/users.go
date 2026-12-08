@@ -1,0 +1,327 @@
+package server
+
+import (
+	"crypto/pbkdf2"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"errors"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Hub gives every user a Server with a database of their own; the login or API key of a request decides which
+// one answers. The main user (the one with PLAYTRAIL_PASSWORD) is the admin and can add and remove the others.
+type Hub struct {
+	main   *member
+	start  func(Config) (*Server, func(), error) // opens a user's data and background jobs; the func stops them
+	editMu sync.Mutex                            // one add or remove at a time
+	mu     sync.RWMutex
+	users  map[string]*member
+}
+
+type member struct {
+	srv  *Server
+	h    http.Handler
+	stop func()
+}
+
+// userName is also a folder name, so nothing but these characters.
+var userName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
+
+func cleanName(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
+
+// NewHub starts the main user and everyone added earlier.
+func NewHub(cfg Config, start func(Config) (*Server, func(), error)) (*Hub, error) {
+	h := &Hub{start: start, users: map[string]*member{}}
+	srv, stop, err := start(cfg)
+	if err != nil {
+		return nil, err
+	}
+	srv.hub = h
+	h.main = &member{srv, srv.Handler(), stop}
+	names, err := h.names()
+	for _, n := range names {
+		if err == nil {
+			err = h.open(n)
+		}
+	}
+	if err != nil {
+		h.Close()
+		return nil, err
+	}
+	return h, nil
+}
+
+func (h *Hub) names() ([]string, error) {
+	rows, err := h.main.srv.St.DB.Query(`SELECT name FROM users ORDER BY name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	return out, rows.Err()
+}
+
+func (h *Hub) userDir(name string) string {
+	return filepath.Join(h.main.srv.Cfg.DataDir, "users", name)
+}
+
+// open starts one added user. The relay and Navidrome account from the environment belong to the main user only,
+// and PLAYTRAIL_LOGIN_GATE=false makes only the main user's history public.
+func (h *Hub) open(name string) error {
+	cfg := h.main.srv.Cfg
+	cfg.DataDir, cfg.Username, cfg.Password, cfg.LoginGate = h.userDir(name), name, "", true
+	cfg.RelayURL, cfg.RelayToken, cfg.SubsonicURL, cfg.SubsonicParams = "", "", "", ""
+	srv, stop, err := h.start(cfg)
+	if err != nil {
+		return err
+	}
+	srv.hub, srv.loginLimit = h, h.main.srv.loginLimit
+	h.mu.Lock()
+	h.users[name] = &member{srv, srv.Handler(), stop}
+	h.mu.Unlock()
+	return nil
+}
+
+// Close stops everyone's background jobs and closes the databases.
+func (h *Hub) Close() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var wg sync.WaitGroup
+	for _, m := range h.users {
+		wg.Go(m.stop)
+	}
+	wg.Go(h.main.stop)
+	wg.Wait()
+}
+
+func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) { h.pick(r).h.ServeHTTP(w, r) }
+
+// pick finds whose API key or session this is. Nobody's: the main user's server, which then asks for a login.
+func (h *Hub) pick(r *http.Request) *member {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	for _, owns := range []func(*Server, *http.Request) bool{(*Server).hasToken, (*Server).authed} {
+		if owns(h.main.srv, r) {
+			return h.main
+		}
+		for _, m := range h.users {
+			if owns(m.srv, r) {
+				return m
+			}
+		}
+	}
+	return h.main
+}
+
+func (h *Hub) multi() bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return len(h.users) > 0
+}
+
+// byName is who logs in under this name: nil when unknown. No name means the main user.
+func (h *Hub) byName(name string) *Server {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	name = cleanName(name)
+	if m := h.users[name]; m != nil {
+		return m.srv
+	}
+	if name == "" || len(h.users) == 0 || name == cleanName(h.main.srv.username()) {
+		return h.main.srv
+	}
+	return nil
+}
+
+func (s *Server) isAdmin() bool { return s.hub != nil && s.hub.main.srv == s }
+
+func (s *Server) hasToken(r *http.Request) bool {
+	t := bearer(r)
+	var one int
+	return t != "" && s.St.DB.QueryRow(`SELECT 1 FROM tokens WHERE hash=?`, hashToken(t)).Scan(&one) == nil
+}
+
+// passwordOK checks a login; an unknown user (nil) takes as long as a known one.
+func (h *Hub) passwordOK(s *Server, pw string) bool {
+	if s == h.main.srv {
+		return s.mainPasswordOK(pw)
+	}
+	stored := ""
+	if s != nil {
+		_ = h.main.srv.St.DB.QueryRow(`SELECT hash FROM users WHERE name=?`, s.Cfg.Username).Scan(&stored)
+	}
+	return verifyPassword(stored, pw)
+}
+
+const pbkdfRounds = 600_000
+
+func derive(pw string, salt []byte) ([]byte, error) {
+	return pbkdf2.Key(sha256.New, pw, salt, pbkdfRounds, 32)
+}
+
+// hashPassword returns "salt$key", both base64.
+func hashPassword(pw string) (string, error) {
+	salt := make([]byte, 16)
+	if _, err := rand.Read(salt); err != nil {
+		return "", err
+	}
+	key, err := derive(pw, salt)
+	if err != nil {
+		return "", err
+	}
+	return base64.RawStdEncoding.EncodeToString(salt) + "$" + base64.RawStdEncoding.EncodeToString(key), nil
+}
+
+func verifyPassword(stored, pw string) bool {
+	a, b, _ := strings.Cut(stored, "$")
+	salt, err1 := base64.RawStdEncoding.DecodeString(a)
+	want, err2 := base64.RawStdEncoding.DecodeString(b)
+	got, err := derive(pw, salt) // also without a stored hash, so the answer takes just as long
+	return err == nil && err1 == nil && err2 == nil && len(want) == 32 && subtle.ConstantTimeCompare(got, want) == 1
+}
+
+// ---- settings page: the admin manages users ----
+
+func (s *Server) adminOnly(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !s.isAdmin() {
+			jsonErr(w, 403, "Only the main user can do this")
+			return
+		}
+		h(w, r)
+	}
+}
+
+func (s *Server) listUsers(w http.ResponseWriter, r *http.Request) {
+	names, err := s.hub.names()
+	if err != nil {
+		jsonErr(w, 500, "Something went wrong")
+		return
+	}
+	jsonOK(w, map[string]any{"users": names})
+}
+
+const passwordRule = "Choose a password of at least 8 characters that is not too common"
+
+func (s *Server) addUser(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Name, Password string }
+	if !decode(w, r, &in) {
+		return
+	}
+	in.Name = cleanName(in.Name)
+	if !userName.MatchString(in.Name) {
+		jsonErr(w, 400, "A name has 1 to 32 letters, digits, - or _")
+		return
+	}
+	if isWeakPassword(in.Password) {
+		jsonErr(w, 400, passwordRule)
+		return
+	}
+	h := s.hub
+	h.editMu.Lock()
+	defer h.editMu.Unlock()
+	h.mu.RLock()
+	_, taken := h.users[in.Name]
+	h.mu.RUnlock()
+	if taken || in.Name == cleanName(s.username()) {
+		jsonErr(w, 409, "That name is already taken")
+		return
+	}
+	hash, err := hashPassword(in.Password)
+	if err == nil {
+		_, err = s.St.DB.Exec(`INSERT INTO users(name,hash) VALUES(?,?)`, in.Name, hash)
+	}
+	if err == nil {
+		if err = h.open(in.Name); err != nil {
+			_, e := s.St.DB.Exec(`DELETE FROM users WHERE name=?`, in.Name)
+			err = errors.Join(err, e)
+		}
+	}
+	if err != nil {
+		s.Log.Error("add user", "err", err)
+		jsonErr(w, 500, "Adding the user failed")
+		return
+	}
+	jsonOK(w, map[string]any{"ok": true})
+}
+
+// setUserPassword also logs that user out everywhere.
+func (s *Server) setUserPassword(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Password string }
+	if !decode(w, r, &in) {
+		return
+	}
+	if isWeakPassword(in.Password) {
+		jsonErr(w, 400, passwordRule)
+		return
+	}
+	h := s.hub
+	h.editMu.Lock()
+	defer h.editMu.Unlock()
+	name := r.PathValue("name")
+	h.mu.RLock()
+	m := h.users[name]
+	h.mu.RUnlock()
+	if m == nil {
+		jsonErr(w, 404, "Not found")
+		return
+	}
+	hash, err := hashPassword(in.Password)
+	if err == nil {
+		_, err = s.St.DB.Exec(`UPDATE users SET hash=? WHERE name=?`, hash, name)
+	}
+	if err == nil {
+		_, err = m.srv.St.DB.Exec(`DELETE FROM sessions`)
+	}
+	if err != nil {
+		s.Log.Error("set password", "err", err)
+		jsonErr(w, 500, "Saving failed")
+		return
+	}
+	jsonOK(w, map[string]any{"ok": true})
+}
+
+// removeUser ends the account; the data is set aside, so a new user with the same name starts empty.
+func (s *Server) removeUser(w http.ResponseWriter, r *http.Request) {
+	h := s.hub
+	h.editMu.Lock()
+	defer h.editMu.Unlock()
+	name := r.PathValue("name")
+	h.mu.RLock()
+	m := h.users[name]
+	h.mu.RUnlock()
+	if m == nil {
+		jsonErr(w, 404, "Not found")
+		return
+	}
+	if _, err := s.St.DB.Exec(`DELETE FROM users WHERE name=?`, name); err != nil {
+		jsonErr(w, 500, "Deleting failed")
+		return
+	}
+	h.mu.Lock()
+	delete(h.users, name)
+	h.mu.Unlock()
+	m.stop()
+	aside := h.userDir("removed." + name + "." + time.Now().Format("20060102-150405.000"))
+	if err := os.Rename(h.userDir(name), aside); err != nil {
+		s.Log.Error("set user data aside", "err", err)
+		jsonErr(w, 500, "The user is gone, but their data folder could not be renamed")
+		return
+	}
+	jsonOK(w, map[string]any{"ok": true})
+}

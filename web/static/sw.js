@@ -1,6 +1,6 @@
 // Offline shell + image cache. API calls are never cached (they hold private data).
 const SHELL = 'playtrail-shell-v1', IMG = 'playtrail-img-v1', IMG_MAX = 600; // pictures are cached for good, so keep the newest ones only
-const FILES = ['/', '/app.css', '/app.js', '/lib.js', '/palette.js', '/ctxmenu.js', '/settings.js', '/dupes.js', '/edit.js', '/spring.js', '/seg.js', '/apps.js', '/theme.js', '/boot.js', '/themes.css', '/color.js', '/wrapped.js', '/wrapcard.js', '/wrapped.css', '/bricolage.woff2', '/icons/icon.svg'];
+const FILES = ['/', '/app.css', '/app.js', '/lib.js', '/palette.js', '/ctxmenu.js', '/settings.js', '/dupes.js', '/users.js', '/edit.js', '/spring.js', '/seg.js', '/apps.js', '/theme.js', '/boot.js', '/themes.css', '/color.js', '/wrapped.js', '/wrapcard.js', '/wrapped.css', '/bricolage.woff2', '/icons/icon.svg'];
 let trimming = Promise.resolve();
 async function trim(c) { // oldest entries first (keys come in insertion order)
   const keys = await c.keys();

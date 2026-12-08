@@ -39,6 +39,7 @@ type Server struct {
 	Art        *artwork.Fetcher // set by serve; nil disables picture editing
 	RestoreMu  sync.RWMutex
 	loginLimit *limiter
+	hub        *Hub // everyone's servers; nil in single-server tests
 	ver        atomic.Int64
 	cacheMu    sync.RWMutex
 	cache      map[string][]byte
