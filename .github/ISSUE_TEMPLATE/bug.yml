@@ -1,0 +1,25 @@
+name: Something does not work
+description: Report a bug or get help with installing
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: What did you do, and what did you expect to see?
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Where does Playtrail run?
+      placeholder: For example Synology DSM 7, ZimaOS, Ubuntu
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Which version?
+      placeholder: For example v0.1.1
+  - type: textarea
+    attributes:
+      label: Logs
+      description: The last lines of the app's logs. Remove passwords, API keys and other private things first; everyone can read this.
+      render: text

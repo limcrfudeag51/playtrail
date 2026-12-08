@@ -9,7 +9,7 @@ _Follow the trail of everything you play._
 
 ![Self-hosted](https://img.shields.io/badge/self--hosted-c91432?style=for-the-badge)
 ![Go](https://img.shields.io/badge/Go-1d1d1f?style=for-the-badge&logo=go&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-1d1d1f?style=for-the-badge&logo=docker&logoColor=white)
+[![Docker](https://img.shields.io/badge/Docker-1d1d1f?style=for-the-badge&logo=docker&logoColor=white)](https://github.com/limcrfudeag51/playtrail/pkgs/container/playtrail)
 [![MIT license](https://img.shields.io/badge/license-MIT-1d1d1f?style=for-the-badge)](LICENSE)
 
 </div>
