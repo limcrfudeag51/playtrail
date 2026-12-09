@@ -139,7 +139,7 @@ PLAYTRAIL_DATA_DIR=./data PLAYTRAIL_PASSWORD='...' ./playtrail serve
 
 ## The trail ahead
 
-![Roadmap. Released: v0.1 with your history and charts, Your year and eight themes. You are here: v0.2, with easier first steps and changing your own password. Next, after that and later are still blurred.](docs/screenshots/roadmap.png)
+![Roadmap. Released: v0.1 with your history and charts, Your year and eight themes. You are here: v0.2, with easier first steps and changing your own password. Next: genres and a recap every month. After that: milestones, and maybe comparing your taste. Later is still blurred.](docs/screenshots/roadmap.png)
 
 _What comes next is still a surprise. Missing something? [Send in your idea](https://github.com/limcrfudeag51/playtrail/issues/new?title=Idea%3A%20)._
 
