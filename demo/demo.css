@@ -1,4 +1,0 @@
-.demo-bar{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 10px;padding:calc(9px + env(safe-area-inset-top)) 18px 9px;background:var(--bg);color:var(--text-2);font-size:14px;text-align:center}
-.demo-bar a{color:var(--accent-text,var(--accent));font-weight:600}
-/* nothing to log in to, and nobody should type a real password into a demo */
-#acc-card,#nd{display:none}
