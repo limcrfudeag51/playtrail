@@ -23,6 +23,26 @@ LZ_TOKEN=<key>
 LZ_USER=admin
 ```
 
+## Apple Music
+
+Apple Music can't send your listens anywhere by itself, but multi-scrobbler can read them and pass them on. This covers everything you play in Apple Music: on your iPhone, your Mac and the web player.
+
+1. Set up multi-scrobbler for Playtrail as above.
+2. Log in at [music.apple.com](https://music.apple.com) in your browser and copy two codes from it: the `media-user-token` cookie and the token after `Bearer ` in the `authorization` header. multi-scrobbler's [Apple Music page](https://docs.multi-scrobbler.app/configuration/sources/applemusic/) shows step by step where to find them.
+3. Add these environment variables to multi-scrobbler and restart it:
+   ```
+   APPLEMUSIC_ID=applemusic
+   APPLEMUSIC_MEDIA_USER_TOKEN=<media-user-token>
+   APPLEMUSIC_TOKEN=<token after Bearer>
+   APPLEMUSIC_ORIGIN_HEADER=https://music.apple.com
+   ```
+
+Good to know:
+
+- The token from the browser works for at most 35 days. When multi-scrobbler shows login errors in its logs, copy fresh codes. With a paid Apple Developer account you can use a key that does not run out; see multi-scrobbler's page.
+- Apple does not say when you played something, so the times are worked out backwards from now. They can be a few minutes off.
+- One song on repeat, with nothing in between, counts once.
+
 ## Other ListenBrainz apps
 
 Choose "ListenBrainz" with a custom server, use your key as the token, and as the address:

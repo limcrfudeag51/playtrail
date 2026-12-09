@@ -47,7 +47,7 @@ You listen here, there and everywhere. Playtrail keeps it all in one place, and 
 flowchart LR
   N[Navidrome] --> P
   A[Pano Scrobbler and other<br>ListenBrainz apps] --> P
-  S[Spotify, Tidal,<br>Jellyfin, Plex] --> M[multi-scrobbler] --> P
+  S[Spotify, Tidal, Apple Music,<br>Jellyfin, Plex] --> M[multi-scrobbler] --> P
   F[Your old history<br>as a file] --> P
   P((Playtrail)) --> C[History and charts]
   P --> Y[Your year]
@@ -147,7 +147,7 @@ _What comes next is still a surprise. Missing something? [Send in your idea](htt
 
 | | |
 | --- | --- |
-| [Connect your music](docs/connecting.md) | Navidrome, multi-scrobbler, other apps, moving from Koito |
+| [Connect your music](docs/connecting.md) | Navidrome, multi-scrobbler, Apple Music, other apps, moving from Koito |
 | [Configuration](docs/configuration.md) | Every setting |
 | [Users and backups](docs/managing.md) | Add people, make and restore a backup |
 | [Contributing](docs/CONTRIBUTING.md) | Ideas and fixes are welcome |
