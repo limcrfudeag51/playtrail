@@ -18,6 +18,8 @@ I wanted my own app that keeps track of all the music I listen to. One that look
 
 So I made Playtrail. It runs on your own server and collects what you play in all your music apps.
 
+**[Try the live demo →](https://playtrail-demo.netlify.app)** No account needed. The listening is made up, the albums are real.
+
 ![The home page cut into eight diagonal strips, each in another colour theme](docs/screenshots/themes.png)
 
 _One page, eight colour themes. Each comes in light and dark._
