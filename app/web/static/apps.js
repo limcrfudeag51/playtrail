@@ -1,21 +1,23 @@
 // The app a listen came from (Tidal, Arpeggi, ...) as an icon, a name or both; chosen in Settings → Display.
-// Simple drawings of our own, no official logos.
+// Our own line drawings of each logo, or (Settings → Display → Logos) the real ones from logos.js.
 import { html, raw } from './lib.js';
 import { tr } from './i18n.js';
+import { REAL } from './logos.js';
 
 export const ICONS = {
-  spotify: '<circle cx="12" cy="12" r="9.5"/><path d="M6.8 9.6c3.5-1 7.4-.7 10.6 1M7.3 12.6c3-.8 6.2-.5 9 1M8 15.4c2.4-.6 4.8-.4 7 .7"/>',
-  tidal: '<path d="m2 8 3.5-3.5L9 8l-3.5 3.5zM9 8l3.5-3.5L16 8l-3.5 3.5zM16 8l3.5-3.5L23 8M9 15l3.5-3.5L16 15l-3.5 3.5z" transform="translate(-.5 1)"/>',
+  spotify: '<circle cx="12" cy="12" r="9.5"/><path d="M6.6 9.8Q12 8 17.6 10.7M7.4 12.9Q11.9 11.6 16.4 13.7M8.2 15.8Q11.7 14.9 15.1 16.4"/>',
+  tidal: '<path d="M6 6.3 8.7 9 6 11.7 3.3 9zM12 6.3 14.7 9 12 11.7 9.3 9zM18 6.3 20.7 9 18 11.7 15.3 9zM12 12.3 14.7 15 12 17.7 9.3 15z"/>',
   arpeggi: '<circle cx="6" cy="18" r="2"/><circle cx="12" cy="14" r="2"/><circle cx="18" cy="10" r="2"/><path d="M8 18V8M14 14V5M20 10V3"/>',
   sonora: '<path d="M4 10.5v3M8 7.5v9M12 4.5v15M16 7.5v9M20 10.5v3"/>',
-  navidrome: '<circle cx="12" cy="12" r="9.5"/><path d="M9 16V8l6 8V8"/>',
-  'apple music': '<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M10 16.5V8l6-1.5V15"/><circle cx="8.5" cy="16.5" r="1.5"/><circle cx="14.5" cy="15" r="1.5"/>',
-  deezer: '<path d="M3 18h3.5M8 18h3.5M13 18h3.5M18 18h3M13 14h3.5M18 14h3M18 10h3M18 6h3"/>',
+  navidrome: '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="1.6"/><path d="M12 5.5a6.5 6.5 0 0 1 6.5 6.5M12 8.6a3.4 3.4 0 0 1 3.4 3.4M5.5 12a6.5 6.5 0 0 0 6.5 6.5"/>',
+  'apple music': '<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M10.2 15.8V8l6-1.4v7.6"/><circle cx="8.6" cy="15.8" r="1.6"/><circle cx="14.6" cy="14.2" r="1.6"/>',
+  deezer: '<path d="M4 9v3.5M6.7 6.5V15M9.3 6v11.5M12 8.5V20M14.7 6v11.5M17.3 6.5V15M20 9v3.5"/>',
   youtube: '<rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="m10 9.5 5 2.5-5 2.5z"/>',
-  'youtube music': '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/><path d="m10.5 10 3.5 2-3.5 2z"/>',
-  soundcloud: '<path d="M7 17h11a3.5 3.5 0 0 0 .6-6.95A5.5 5.5 0 0 0 8.2 9.4M5 17v-5M3 17v-3"/>',
-  bandcamp: '<path d="M2.5 17 8 7h13.5L16 17z"/>',
-  'last.fm': '<circle cx="12" cy="12" r="9.5"/><path d="M7 14.5c1.4 1.6 3.2 1.4 4-.5l1.6-4c.8-1.9 2.6-2.1 4-.5"/>',
+  'youtube music': '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/><path d="m10.6 9.8 3.6 2.2-3.6 2.2z"/>',
+  soundcloud: '<path d="M2.5 14v2.5M5 12v4.5M7.5 10.5v6M10 9v7.5"/><path d="M12.5 16.5V8.2a5 5 0 0 1 6.2 3 2.8 2.8 0 1 1 .1 5.3z"/>',
+  bandcamp: '<path d="M2 17.5 8.5 6.5H22l-6.5 11z"/>',
+  'last.fm': '<path d="M11 15.4A4.4 4.4 0 0 1 6.6 18 4.6 4.6 0 0 1 2 13.4a4.6 4.6 0 0 1 4.6-4.6c2.6 0 3.6 1.8 4.5 4.2l1 2.6c.9 2.4 1.9 3 3.9 3s3.3-1 3.3-2.6c0-1.7-1.1-2.3-3-2.7-2-.4-3.3-1.1-3.3-3 0-1.7 1.3-2.8 3.2-2.8 1.5 0 2.5.6 3 1.7"/>',
+  listenbrainz: '<path d="M12 2.5 20.5 7.3v9.4L12 21.5l-8.5-4.8V7.3zM12 2.5v19"/>',
 };
 const OTHER = '<path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>';
 
@@ -27,10 +29,21 @@ export function appMode() {
 }
 export function setAppMode(m) { try { localStorage.setItem(KEY, m); } catch { /* storage blocked: only this page */ } }
 
+export const LOGOS = [['drawn', tr('Drawn')], ['real', tr('Real')]];
+const LKEY = 'playtrail-logos';
+export function logoMode() { try { return localStorage.getItem(LKEY) === 'real' ? 'real' : 'drawn'; } catch { return 'drawn'; } }
+export function setLogoMode(m) { try { if (m === 'real') localStorage.setItem(LKEY, m); else localStorage.removeItem(LKEY); } catch { /* storage blocked */ } }
+/** An app's logo: our drawing (a note for unknown apps), or with real the app's own file when we have one. */
+export function logo(name, cls = 'i ap', real = false) {
+  const k = (name || '').toLowerCase();
+  if (real && REAL[k]) return `<img class="${cls} real" src="/logos/${REAL[k]}" alt="" decoding="async">`;
+  return `<svg class="${cls}" aria-hidden="true" viewBox="0 0 24 24">${ICONS[k] || OTHER}</svg>`;
+}
+
 /** The app label for a listen; empty client stays empty. The name stays readable for screen readers in icon mode. */
-export function appTag(client, mode = appMode()) {
+export function appTag(client, mode = appMode(), real = logoMode() === 'real') {
   if (!client) return '';
-  const svg = `<svg class="i ap" aria-hidden="true" viewBox="0 0 24 24">${ICONS[client.toLowerCase()] || OTHER}</svg>`;
+  const svg = logo(client, 'i ap', real); // the real logos are a choice for the history only
   if (mode === 'name') return html`${client}`;
   return html`<span class="app">${raw(svg)}${mode === 'icon' ? html`<span class="sr-only">${client}</span>` : html`<span>${client}</span>`}</span>`;
 }

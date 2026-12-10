@@ -100,7 +100,7 @@ export function avatarSvg(id, name = '') {
   return `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${bg}"/><stop offset="1" stop-color="${ac}" stop-opacity=".75"/></linearGradient></defs><rect width="100" height="100" fill="${bg}"/><rect width="100" height="100" fill="url(#${g})"/><text x="50" y="63" text-anchor="middle" font-family="Bricolage Grotesque,sans-serif" font-weight="700" font-size="38" fill="${fg}">${esc(ini)}</text></svg>`;
 }
 
-const imgTag = (image, size) => (image ? `<img loading="${size >= 600 ? 'eager' : 'lazy'}" decoding="async" src="/img/${encodeURIComponent(image)}/${size}" alt="">` : '');
+export const imgTag = (image, size) => (image ? `<img loading="${size >= 600 ? 'eager' : 'lazy'}" decoding="async" src="/img/${encodeURIComponent(image)}/${size}" alt="">` : '');
 /** Album/track cover and artist avatar. */
 export const sleeve = (id, title, image, size = 128) => html`<span class="sl${image ? ' has-img' : ''}">${raw(sleeveSvg(id, title))}${raw(imgTag(image, size))}</span>`;
 export const avatar = (id, name, image, size = 128) => html`<span class="av${image ? ' has-img' : ''}">${raw(avatarSvg(id, name))}${raw(imgTag(image, size))}</span>`;
@@ -128,7 +128,7 @@ export function toast(msg) {
   el.className = 'toast';
   el.setAttribute('role', 'status');
   el.textContent = msg;
-  document.body.append(el);
+  (document.querySelector('dialog.swin[open]') || document.body).append(el); // above the settings window, which sits in the top layer
   toastTimer = setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 150); }, 3000);
 }
 

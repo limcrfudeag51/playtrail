@@ -1,10 +1,10 @@
 import { seg, activate } from './seg.js';
-import { MODES, appMode, setAppMode } from './apps.js';
-import { SCHEMES, PALETTES, scheme, palette, setScheme, setPalette } from './theme.js';
+import { MODES, appMode, setAppMode, LOGOS, logoMode, setLogoMode, logo } from './apps.js';
+import { SCHEMES, PALETTES, LAYOUTS, scheme, palette, setScheme, setPalette, banner, setBanner, layout, setLayout } from './theme.js';
 import { dupesCard, wireDupes } from './dupes.js';
 import { usersCard, wireUsers } from './users.js';
 import { tr, LANG, LANGS, setLang } from './i18n.js';
-import { ic } from './app.js';
+import { ic, navigate } from './app.js';
 import { html, raw, api, apiDownload, dropPictures, AuthError, fmtNum, plural, fmtDate, ago, toast, confirmModal } from './lib.js';
 
 const $ = (s) => document.querySelector(s);
@@ -27,20 +27,46 @@ async function act(btn, fn) {
 const bad = (what, msg) => html`<div class="warn" role="alert"><div><b>${tr('{what} failed to load.', { what: tr(what) })}</b><div>${msg}</div></div><button class="btn ghost" type="button" data-reload>${tr('Try again')}</button></div>`;
 
 const CARD_IC = { 'tokens-card': 'key', 'nd-card': 'navidrome', 'img-card': 'image', 'imp-card': 'inbox', 'dup-card': 'copy', 'bk-card': 'box', 'view-card': 'palette', 'users-card': 'users', 'acc-card': 'user' };
-const card = (id, title, intro, body, badge = '') => html`<section class="sec card" id="${id}" aria-labelledby="${id}-h"><div class="chead"><h3 id="${id}-h">${CARD_IC[id] ? html`<span class="cic">${ic(CARD_IC[id])}</span>` : ''}${tr(title)}</h3>${badge ? html`<span class="badge">${tr(badge)}</span>` : ''}</div>${intro ? html`<p>${typeof intro === 'string' ? tr(intro) : intro}</p>` : ''}${body}</section>`;
+/** The parts of the page: [section, card id, title], per group. */
+const GROUPS = [['app', 'App', [['display', 'view-card', 'Display']]], ['connect', 'Connect', [['keys', 'tokens-card', 'API keys'], ['navidrome', 'nd-card', 'Navidrome']]],
+  ['data', 'Data', [['pictures', 'img-card', 'Pictures'], ['import', 'imp-card', 'Import'], ['duplicates', 'dup-card', 'Duplicates'], ['backup', 'bk-card', 'Backup']]],
+  ['access', 'Access', [['account', 'acc-card', 'Account'], ['users', 'users-card', 'Users']]]];
+const SEC_OF = Object.fromEntries(GROUPS.flatMap(([, , xs]) => xs.map(([s, c]) => [c, s])));
+let cur = 'display', lay = 'side'; // the open part survives a refresh of the page
+/** Opens settings on one part: as a page, or in the window when that layout is chosen. */
+export function openSettings(sec, go) {
+  if (sec) { cur = sec; jumped = true; }
+  if (layout() === 'window' && location.pathname !== '/settings') openWindow(); else go();
+}
+const cic = (id) => (id === 'nd-card' ? html`<span class="cic">${raw(logo('navidrome', 'i'))}</span>` : CARD_IC[id] ? html`<span class="cic">${ic(CARD_IC[id])}</span>` : '');
+const card = (id, title, intro, body, badge = '') => html`<section class="sec card" id="${id}" data-s="${SEC_OF[id]}" aria-labelledby="${id}-h"><div class="chead"><h3 id="${id}-h">${lay === 'list' ? html`<button type="button" class="sx" data-go="${SEC_OF[id]}" aria-expanded="false">${cic(id)}${tr(title)}${ic('down')}</button>` : html`${cic(id)}${tr(title)}`}</h3>${badge ? html`<span class="badge">${tr(badge)}</span>` : ''}</div>${intro ? html`<p>${typeof intro === 'string' ? tr(intro) : intro}</p>` : ''}${body}</section>`;
 /** A setting with its name on the left and the control on the right (wraps under it on a phone). */
 const srow = (title, control, note = '') => html`<div class="srow"><div><h4>${tr(title)}</h4>${note ? html`<p>${tr(note)}</p>` : ''}</div>${control}</div>`;
 /** A file picker that looks like a button; the chosen file name replaces the label. */
 const filePick = (attrs, label) => html`<label class="btn ghost filebtn"><input class="vh" type="file" name="file" ${raw(attrs)}>${ic('clip')}<span data-fname>${tr(label)}</span></label>`;
-const group = (id, title, cards) => html`<section class="sgroup" id="${id}" aria-labelledby="${id}-h"><h2 class="grp" id="${id}-h">${tr(title)}</h2><div class="sgrid">${cards}</div></section>`;
+const group = (id, title, cards) => html`<section class="sgroup" id="${id}" data-g="${id}" aria-labelledby="${id}-h"><h2 class="grp" id="${id}-h">${tr(title)}</h2><div class="sgrid">${cards}</div></section>`;
 
-export async function settingsPage() {
+export async function settingsPage(win = false) {
   const [tokens, importers, nd, img, me] = await Promise.all([load('tokens'), load('importers'), load('navidrome'), load('images'), load('me')]);
   const people = me.admin ? await load('users') : null;
   const url = location.origin + '/apis/listenbrainz/1';
   const imp = Array.isArray(importers) ? importers : [];
-  return { title: tr('Settings'), body: html`<div class="sset"><h1 class="ttl">${tr('Settings')}</h1>
+  lay = win ? 'side' : layout();
+  const groups = GROUPS.map(([g, label, xs]) => [g, label, xs.filter(([sec]) => sec !== 'users' || people)]);
+  if (!groups.some(([, , xs]) => xs.some(([sec]) => sec === cur))) cur = 'display';
+  return { title: tr('Settings'), body: html`<div class="sset l-${lay}${win ? ' win' : ''}"><h1 class="ttl">${tr('Settings')}</h1>
+    <div class="stabs" role="tablist" aria-label="${tr('Settings')}"><i class="sbar" aria-hidden="true"></i>${groups.map(([g, label, xs]) => html`<button type="button" role="tab" data-sg="${g}" data-first="${xs[0][0]}">${tr(label)}</button>`)}</div>
     <div class="sbody">
+    <nav class="snav" aria-label="${tr('Settings')}"><i class="spill" aria-hidden="true"></i>${groups.map(([g, label, xs]) => html`<p class="sgl" data-gl="${g}">${tr(label)}</p>${xs.map(([sec, id, t]) => html`<button type="button" data-go="${sec}">${cic(id)}<span>${tr(t)}</span>${ic('next')}</button>`)}`)}</nav>
+    <div class="spane"><button type="button" class="sback">${ic('back')}${tr('Settings')}</button>
+    ${group('app', 'App', html`
+    ${card('view-card', 'Display', '', html`${srow('Light or dark', html`<div id="scheme">${seg(SCHEMES, scheme(), { attr: 'data-scheme', label: tr('Light or dark') })}</div>`)}
+      ${srow('Language', html`<div id="lang">${seg(LANGS, LANG, { attr: 'data-lang', label: tr('Language') })}</div>`)}
+      ${srow('Picture banner', html`<button type="button" role="switch" class="tgl" id="banner" aria-checked="${String(banner() === 'on')}" aria-label="${tr('Picture banner')}"><i></i></button>`, 'The cover or artist photo, large behind the title.')}
+      ${srow('Settings layout', html`<div id="slayout">${seg(LAYOUTS.map(([k, l]) => [k, tr(l)]), layout(), { attr: 'data-slay', label: tr('Settings layout') })}</div>`, 'How this page is laid out.')}
+      ${srow('Logos', html`<div id="logos">${seg(LOGOS, logoMode(), { attr: 'data-logo', label: tr('Logos') })}</div>`, 'In your history: drawn in Playtrail\'s style, or the apps\' own.')}
+      ${srow('Apps in your history', html`<div id="appmode">${seg(MODES, appMode(), { attr: 'data-appmode', label: tr('Show apps as') })}</div>`, 'Shown as an icon, a name or both.')}
+      <div class="sub"><h4>${tr('Theme')}</h4><p>${tr('Every theme has a light and a dark side.')}</p><div class="sws" id="pals">${PALETTES.map(swatch)}</div></div>`)}`)}
     ${group('connect', 'Connect', html`
     ${card('tokens-card', 'API keys', html`${tr('Use these to send music to Playtrail (for example with multi-scrobbler). Address:')} <span class="code">${url}</span>`, Array.isArray(tokens) ? html`
       <div class="list" id="tokens">${tokenRows(tokens)}</div>
@@ -63,28 +89,31 @@ export async function settingsPage() {
     ${card('bk-card', 'Backup', 'One file with your listens, settings and pictures. Navidrome and API keys are left out.', html`
       <div class="inline"><button class="btn ghost" id="expbtn" type="button">${ic('download')}${tr('Download backup')}</button></div>
       <form id="restore" class="sub risky">${srow('Restore', html`<div class="inline">${filePick('accept=".zip,application/zip"', 'Choose backup')}<button class="btn ghost danger-t" type="submit">${ic('upload')}${tr('Restore')}</button></div>`, 'Replaces your current data. A copy is saved first.')}<div id="resout" class="muted" aria-live="polite"></div></form>`)}`)}
-    ${group('appinst', 'App', html`
-    ${card('view-card', 'Display', '', html`${srow('Light or dark', html`<div id="scheme">${seg(SCHEMES, scheme(), { attr: 'data-scheme', label: tr('Light or dark') })}</div>`)}
-      ${srow('Language', html`<div id="lang">${seg(LANGS, LANG, { attr: 'data-lang', label: tr('Language') })}</div>`)}
-      ${srow('Apps in your history', html`<div id="appmode">${seg(MODES, appMode(), { attr: 'data-appmode', label: tr('Show apps as') })}</div>`, 'Shown as an icon, a name or both.')}
-      <div class="sub"><h4>${tr('Theme')}</h4><p>${tr('Every theme has a light and a dark side.')}</p><div class="sws" id="pals">${PALETTES.map(swatch)}</div></div>`)}
-    ${people ? usersCard(people, card, bad) : ''}
+    ${group('access', 'Access', html`
     ${card('acc-card', 'Account', me.username ? html`${tr('Logged in as')} <b>${me.username}</b>.` : '', html`${me.authed && !me.admin ? html`
       <form class="sub" id="ownpw"><h4>${tr('Change password')}</h4><p>${tr('This logs you out on your other devices.')}</p><input type="text" name="username" value="${me.username}" autocomplete="username" hidden>
         <div class="sfields"><input class="field" name="current" type="password" placeholder="${tr('Current password')}" required aria-label="${tr('Current password')}" autocomplete="current-password">
-        <input class="field" name="password" type="password" placeholder="${tr('New password')}" required minlength="8" aria-label="${tr('New password')}" autocomplete="new-password"></div><div class="inline"><button class="btn" type="submit">${tr('Change')}</button></div></form>` : ''}<div class="sub risky"><button class="btn ghost danger-t" id="logout" type="button">${ic('logout')}${tr('Log out')}</button></div>`)}`)}
-    </div></div>`,
+        <input class="field" name="password" type="password" placeholder="${tr('New password')}" required minlength="8" aria-label="${tr('New password')}" autocomplete="new-password"></div><div class="inline"><button class="btn" type="submit">${tr('Change')}</button></div></form>` : ''}<div class="sub risky"><button class="btn ghost danger-t" id="logout" type="button">${ic('logout')}${tr('Log out')}</button></div>`)}
+    ${people ? usersCard(people, card, bad) : ''}`)}
+    </div></div></div>`,
   after() {
     const refresh = () => document.dispatchEvent(new Event('playtrail:refresh'));
     const hints = Object.fromEntries(imp.map((i) => [i.id, i.hint]));
     document.querySelectorAll('[data-reload]').forEach((b) => b.addEventListener('click', refresh));
     document.querySelectorAll('.filebtn input').forEach((i) => i.addEventListener('change', () => { const s = i.nextElementSibling; s.dataset.empty ||= s.textContent; s.textContent = [...i.files].map((f) => f.name).join(', ') || s.dataset.empty; }));
+    wireLayout([...document.querySelectorAll('.sset')].pop());
+    $('#slayout')?.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-slay]'); if (!b || b.classList.contains('on')) return;
+      const v = b.dataset.slay; setLayout(v); activate(b.closest('.seg'), b);
+      toast(tr(v === 'window' ? 'The gear now opens the settings in a window' : 'Saved'));
+      if (win) { document.querySelector('dialog.swin')?.close(); if (v !== 'window') navigate('/settings'); } else if (v !== 'window') refresh();
+    });
     wireDupes(why);
     wireUsers(act, refresh);
     document.querySelectorAll('[data-jump]').forEach((a) => a.addEventListener('click', (e) => {
       e.preventDefault(); document.getElementById(a.dataset.jump)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     }));
-    $('#imp select')?.addEventListener('change', (e) => ($('#hint').textContent = hints[e.target.value] || ''));
+    $('#imp select')?.addEventListener('change', (e) => { $('#hint').textContent = hints[e.target.value] || ''; });
     const reloadTokens = async () => { $('#tokens').innerHTML = tokenRows(await api('tokens')).__raw; };
     $('#tokens')?.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-del]'); if (!b) return;
@@ -152,6 +181,14 @@ export async function settingsPage() {
       const b = e.target.closest('[data-appmode]'); if (!b || b.classList.contains('on')) return;
       setAppMode(b.dataset.appmode); activate(b.closest('.seg'), b); toast(tr('Saved'));
     });
+    $('#logos')?.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-logo]'); if (!b || b.classList.contains('on')) return;
+      setLogoMode(b.dataset.logo); activate(b.closest('.seg'), b); toast(tr('Saved'));
+    });
+    $('#banner')?.addEventListener('click', (e) => {
+      const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
+      b.setAttribute('aria-checked', String(on)); setBanner(on ? 'on' : 'off'); toast(tr('Saved'));
+    });
     $('#lang')?.addEventListener('click', (e) => {
       const b = e.target.closest('[data-lang]'); if (b && !b.classList.contains('on')) setLang(b.dataset.lang);
     });
@@ -172,6 +209,83 @@ export async function settingsPage() {
     });
     $('#logout')?.addEventListener('click', (e) => act(e.currentTarget, async () => { await api('logout', { method: 'POST', body: {} }); await dropPictures(); location.assign('/'); }));
   } };
+}
+
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const EASE = 'cubic-bezier(.2,.8,.2,1)';
+let jumped = false; // came for one part (a link on Home): on a phone open it straight away
+/** One page, four layouts: the menu, tabs and fold-outs only choose which part is shown. */
+function wireLayout(root) {
+  const phone = () => matchMedia('(max-width:760px)').matches;
+  const cards = [...root.querySelectorAll('.sec.card')];
+  const before = () => new Map(cards.map((c) => [c, [c.offsetHeight, c.classList.contains('open')]]));
+  const glide = () => { // the menu highlight and the tab underline move to the chosen one
+    const on = root.querySelector('.snav .on'), pill = root.querySelector('.spill');
+    if (on && pill) { pill.style.transform = `translateY(${on.offsetTop}px)`; pill.style.height = on.offsetHeight + 'px'; }
+    const t = root.querySelector('.stabs .on'), bar = root.querySelector('.sbar');
+    if (t && bar) { bar.style.transform = `translateX(${t.offsetLeft}px)`; bar.style.width = t.offsetWidth + 'px'; }
+  };
+  const animate = (was) => {
+    if (calm()) return;
+    if (lay === 'list') { // the card grows open (or folds shut) instead of jumping
+      cards.forEach((c) => {
+        const [h, open] = was.get(c); if (open === c.classList.contains('open')) return;
+        c.style.overflow = 'hidden';
+        c.animate([{ height: h + 'px' }, { height: c.offsetHeight + 'px' }], { duration: 300, easing: EASE }).onfinish = () => c.style.removeProperty('overflow');
+        if (!open) [...c.children].slice(1).forEach((x) => x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 60, easing: 'ease-out', fill: 'backwards' }));
+      });
+    } else {
+      const shown = lay === 'tabs' ? cards.filter((c) => !c.closest('.sgroup').hidden) : cards.filter((c) => !c.hidden);
+      shown.forEach((c, k) => c.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: k * 45, easing: EASE, fill: 'backwards' }));
+    }
+  };
+  const paint = () => {
+    root.querySelectorAll('[data-go]').forEach((b) => {
+      const on = b.dataset.go === cur; b.classList.toggle('on', on);
+      b.setAttribute(b.classList.contains('sx') ? 'aria-expanded' : 'aria-current', String(on));
+    });
+    root.querySelectorAll('.sec.card').forEach((c) => { c.classList.toggle('open', c.dataset.s === cur); if (lay === 'side') c.hidden = c.dataset.s !== cur; });
+    const g = root.querySelector(`.sec.card[data-s="${cur}"]`)?.closest('.sgroup')?.dataset.g || 'app';
+    root.querySelectorAll('[data-sg]').forEach((t) => { const on = t.dataset.sg === g; t.classList.toggle('on', on); t.setAttribute('aria-selected', String(on)); });
+    if (lay === 'tabs') root.querySelectorAll('.sgroup').forEach((x) => { x.hidden = x.dataset.g !== g; });
+    glide();
+  };
+  const slide = (el, dx) => { if (!calm()) el.animate([{ opacity: 0, transform: `translateX(${dx}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: EASE }); };
+  root.addEventListener('click', (e) => {
+    const go = e.target.closest('[data-go]'), tab = e.target.closest('[data-sg]');
+    if (go) {
+      const was = before();
+      cur = lay === 'list' && cur === go.dataset.go ? '' : go.dataset.go; paint();
+      if (lay === 'side' && phone()) { root.classList.add('open'); slide(root.querySelector('.spane'), 40); (root.closest('.swin-in') || window).scrollTo(0, 0); root.querySelector('.sback').focus({ preventScroll: true }); } else animate(was);
+    } else if (tab) { const was = before(); cur = tab.dataset.first; paint(); animate(was); }
+    else if (e.target.closest('.sback')) { root.classList.remove('open'); slide(root.querySelector('.snav'), -40); glide(); root.querySelector(`[data-go="${cur}"]`)?.focus(); }
+  });
+  if (jumped) { root.classList.add('open'); jumped = false; }
+  paint();
+  requestAnimationFrame(() => root.classList.add('ready')); // from now on the highlight glides; not on the first paint
+  new ResizeObserver(glide).observe(root);
+}
+
+/** Settings as a window over the page you were on; Esc, the cross or a click beside it closes it. */
+async function openWindow() {
+  if (document.querySelector('dialog.swin')) return;
+  const dlg = document.createElement('dialog');
+  dlg.className = 'swin'; dlg.setAttribute('aria-label', tr('Settings'));
+  const shut = () => { if (calm() || dlg.classList.contains('out')) { dlg.close(); return; } dlg.classList.add('out'); setTimeout(() => dlg.close(), 170); };
+  dlg.addEventListener('cancel', (e) => { e.preventDefault(); shut(); }); // Esc folds it away too
+  const fill = async () => {
+    const p = await settingsPage(true);
+    dlg.innerHTML = html`<button type="button" class="ibtn swx" aria-label="${tr('Close')}">${ic('close')}</button><div class="swin-in">${p.body}</div>`.__raw;
+    dlg.querySelector('.swx').addEventListener('click', shut);
+    return p;
+  };
+  let p;
+  try { p = await fill(); } catch (e) { if (!(e instanceof AuthError)) toast(why(e)); return; }
+  const re = () => fill().then((q) => q.after(), () => {}); // e.g. after connecting Navidrome
+  document.addEventListener('playtrail:refresh', re);
+  dlg.addEventListener('close', () => { document.removeEventListener('playtrail:refresh', re); dlg.remove(); });
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) shut(); });
+  document.body.append(dlg); dlg.showModal(); p.after();
 }
 
 /** A theme button with a light and a dark half; themes.css colours each half through data-palette + data-theme. */

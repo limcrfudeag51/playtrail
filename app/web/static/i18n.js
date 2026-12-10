@@ -3,9 +3,9 @@
 import NL from './nl.js';
 
 const KEY = 'playtrail-lang';
-const saved = (() => { try { return localStorage.getItem(KEY); } catch { return null; } })(); // storage blocked: follow the browser
+const saved = (() => { try { return localStorage.getItem(KEY); } catch { return null; } })(); // storage blocked: English
 export const LANGS = [['en', 'English'], ['nl', 'Nederlands']];
-export const LANG = saved === 'en' || saved === 'nl' ? saved : /^nl\b/i.test(navigator.language || '') ? 'nl' : 'en';
+export const LANG = saved === 'nl' ? 'nl' : 'en'; // English unless Dutch was picked in Settings
 export const LOC = LANG === 'nl' ? 'nl-NL' : 'en-GB';
 document.documentElement.lang = LANG;
 

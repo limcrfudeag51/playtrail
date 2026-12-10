@@ -47,7 +47,7 @@ function slides(d, w) {
   }
   if (topApp) {
     const all = w.apps.reduce((a, b) => a + b.count, 0);
-    add(al?.image, html`<p class="k">${tr('Where you listened')}</p><h2 class="name">${tr('Mostly on {app}', { app: topApp.name })}</h2><ul class="wr-apps">${w.apps.slice(0, 5).map((a, i) => html`<li style="--i:${i}"><span class="l">${appTag(a.name, 'both')}</span><span class="pc num">${pct(a.count, all)}%</span><span class="bar" style="--w:${pct(a.count, all)}%"></span></li>`)}</ul>`, tr('Apps'));
+    add(al?.image, html`<p class="k">${tr('Where you listened')}</p><h2 class="name">${tr('Mostly on {app}', { app: topApp.name })}</h2><ul class="wr-apps">${w.apps.slice(0, 5).map((a, i) => html`<li style="--i:${i}"><span class="l">${appTag(a.name, 'both', false)}</span><span class="pc num">${pct(a.count, all)}%</span><span class="bar" style="--w:${pct(a.count, all)}%"></span></li>`)}</ul>`, tr('Apps'));
   }
   const sum = d.summer?.[0];
   if (sum) add(sum.image, html`<p class="k">${tr('Your summer hit')}</p>${hero(sum, 'track')}<h2 class="name">${sum.title}</h2><p class="sub">${sum.sub}</p><p class="fine">${plural(sum.count, 'play', 'plays')} ${tr('in June, July and August')}</p>`, tr('Summer hit'));

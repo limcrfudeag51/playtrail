@@ -27,6 +27,7 @@ export function tintOf(image) {
             r += d[i] * wt; g += d[i + 1] * wt; b += d[i + 2] * wt; w += wt;
           }
           const [h, sat, l] = hsl(r / w, g / w, b / w);
+          if (sat < 0.14) { resolve(null); return; } // black-and-white or grey: no real colour, so the app colour, not a random hue
           resolve(`hsl(${Math.round(h)} ${Math.round(Math.min(1, sat * 1.5 + 0.08) * 100)}% ${Math.round(Math.min(0.58, Math.max(0.42, l)) * 100)}%)`);
         } catch { resolve(null); }
       };

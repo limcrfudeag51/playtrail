@@ -57,6 +57,8 @@ CREATE TABLE IF NOT EXISTS track_stats (
 CREATE TABLE IF NOT EXISTS image_tries (kind TEXT NOT NULL, item_id INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (kind, item_id));
 CREATE TABLE IF NOT EXISTS artist_splits (key TEXT PRIMARY KEY, names TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS album_years (album_id INTEGER PRIMARY KEY REFERENCES albums(id) ON DELETE CASCADE, year INTEGER NOT NULL);
+-- left by a test build: a back-up holding a view is refused on restore
+DROP VIEW IF EXISTS credits; DROP VIEW IF EXISTS performers; DROP VIEW IF EXISTS album_credits;
 CREATE INDEX IF NOT EXISTS i_listens_ts ON listens(ts);
 CREATE INDEX IF NOT EXISTS i_tracks_album ON tracks(album_id);
 CREATE INDEX IF NOT EXISTS i_ta_artist ON track_artists(artist_id);

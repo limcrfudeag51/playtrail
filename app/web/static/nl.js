@@ -44,7 +44,7 @@ export default {
   'Per month': 'Per maand', 'Top tracks': 'Topnummers', 'Top artists': 'Topartiesten', 'Top albums': 'Topalbums', 'Disc': 'Schijf', 'Other': 'Overig',
   'listening time': 'luistertijd', 'first listen': 'eerste keer', 'last listen': 'laatste keer', 'last played': 'laatst gespeeld',
   'Nothing played in {y} yet': 'In {y} nog niets gespeeld', 'Choose another year, or come back later.': 'Kies een ander jaar, of kom later terug.',
-  'active day': 'actieve dag', 'active days': 'actieve dagen', 'busiest month': 'drukste maand', 'See your {y}': 'Bekijk jouw {y}',
+  'active day': 'actieve dag', 'active days': 'actieve dagen', 'busiest month': 'drukste maand', 'compared to {y}': 'vergeleken met {y}', 'your longest streak': 'je langste reeks', 'on your busiest day': 'op je drukste dag', 'per active day': 'per actieve dag', 'on average': 'gemiddeld', 'on repeat on {d}': 'op repeat op {d}', 'average release year': 'gemiddeld uitkomstjaar', 'of what you played': 'van wat je luisterde', 'Time of day': 'Tijd van de dag', 'Mostly in the night': 'Vooral \'s nachts', 'Mostly in the morning': 'Vooral \'s ochtends', 'Mostly in the afternoon': 'Vooral \'s middags', 'Mostly in the evening': 'Vooral \'s avonds',
   'Summer hit': 'Zomerhit', 'Discovered in {y}': 'Ontdekt in {y}', 'First and last listen': 'Eerste en laatste nummer',
   // errors and login
   'Not found': 'Niet gevonden', 'This page does not exist.': 'Deze pagina bestaat niet.', 'Back to home': 'Terug naar start', 'Error': 'Fout',
@@ -106,7 +106,7 @@ export default {
   'Choose files': 'Kies bestanden', 'Choose backup': 'Kies back-up',
   'One file with your listens, settings and pictures. Navidrome and API keys are left out.': 'Eén bestand met wat je luisterde, je instellingen en afbeeldingen. Navidrome en API-sleutels zitten er niet in.',
   'Replaces your current data. A copy is saved first.': 'Vervangt je huidige gegevens. Er wordt eerst een kopie bewaard.',
-  'Shown as an icon, a name or both.': 'Als icoon, naam of allebei.',
+  'Shown as an icon, a name or both.': 'Als icoon, naam of allebei.', 'Picture banner': 'Fotobanner', 'Logos': "Logo's", 'Drawn': "Getekend", 'Real': "Echt", 'In your history: drawn in Playtrail\'s style, or the apps\' own.': "In je geschiedenis: getekend in de stijl van Playtrail, of die van de apps zelf.", 'Settings layout': 'Indeling instellingen', 'How this page is laid out.': 'Hoe deze pagina is ingedeeld.', 'Sidebar': 'Zijbalk', 'List': 'Lijst', 'Window': 'Venster', 'Access': 'Toegang', 'The gear now opens the settings in a window': 'Het tandwiel opent de instellingen nu in een venster', 'On': 'Aan', 'Off': 'Uit', 'The cover or artist photo, large behind the title.': 'De hoes of artiestfoto, groot achter de titel.',
   'Finds artists, albums and tracks that are in your library twice. You choose what gets merged.': 'Vindt artiesten, albums en nummers die dubbel in je bibliotheek staan. Jij kiest wat samengaat.',
   // users and duplicates
   'Users': 'Gebruikers', 'Everyone has their own history, settings and API keys. Others cannot see yours.': 'Iedereen heeft een eigen geschiedenis, instellingen en API-sleutels. Anderen zien die van jou niet.',

@@ -1,11 +1,11 @@
-import { html, raw, esc, api, dropPictures, AuthError, onAuth, fmtNum, plural, hm, fmtDate, dur, ago, dayLabel, sleeve, avatar, hours, announce, toast, confirmModal } from './lib.js';
+import { html, raw, esc, api, dropPictures, AuthError, onAuth, fmtNum, plural, hm, fmtDate, dur, ago, dayLabel, sleeve, avatar, imgTag, hours, announce, toast, confirmModal } from './lib.js';
 import { initPalette, openPalette } from './palette.js';
 import { initContextMenu } from './ctxmenu.js';
 import { spring, project, rubberband } from './spring.js';
 import { tintOf } from './color.js';
 import { seg, segs, measure, place } from './seg.js';
 import { appTag, ICONS } from './apps.js';
-import { isDark, setScheme, syncMeta } from './theme.js';
+import { isDark, setScheme, syncMeta, layout } from './theme.js';
 import { tr, LOC, translateStatic } from './i18n.js';
 
 const $ = (s) => document.querySelector(s);
@@ -161,7 +161,7 @@ function wrapCta(y, artists) {
 
 /** Home before the first listen: the two ways to get music in, and grey rows where the lists will be. */
 const startStep = (n, to, title, sub) => html`<a class="step" href="/settings" data-to="${to}"><span class="n">${n}</span><span class="tx"><b>${tr(title)}</b><small>${tr(sub)}</small></span>${ic('next')}</a>`;
-const steps = () => html`<div id="welcome">${startStep(1, 'tokens-card', 'Connect your music', 'Navidrome, Spotify, Tidal and more')}${startStep(2, 'imp-card', 'Import your history', 'From Last.fm, Spotify and others')}</div>`;
+const steps = () => html`<div id="welcome">${startStep(1, 'keys', 'Connect your music', 'Navidrome, Spotify, Tidal and more')}${startStep(2, 'import', 'Import your history', 'From Last.fm, Spotify and others')}</div>`;
 const ghosts = (kind) => html`<div class="ghosts ${kind}" aria-hidden="true">${[60, 44, 52, 32, 40].map((w, i) => html`<div style="opacity:${1 - i * 0.17}"><span>${i + 1}</span><i></i><i style="width:${w}%"></i></div>`)}</div>`;
 
 async function home() {
@@ -179,8 +179,8 @@ async function home() {
     <div class="top2"><div class="col-l">
       <div class="date">${new Date().toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
       <h1 class="lead">${first ? tr('Nothing played yet.') : sentence}</h1>
-      ${seg(PERIODS, state.period, { attr: 'data-per', label: tr('Period') })}
-      ${first ? steps() : html`<div class="stats"><span class="num">${ic('clock')}<b>${hours(d.seconds)}</b> ${tr('listened')}</span>${d.streak ? html`<span class="num">${ic('flame')}<b>${d.streak}</b> ${tr(d.streak === 1 ? 'day in a row' : 'days in a row')}</span>` : ''}${d.bestStreak > d.streak ? html`<span class="num">${ic('trophy')}${tr('record')} <b>${d.bestStreak}</b> ${tr(d.bestStreak === 1 ? 'day' : 'days')}</span>` : ''}<a href="/year">${tr('Year overview')} ${ic('next')}</a></div>`}
+      <div class="perrow">${seg(PERIODS, state.period, { attr: 'data-per', label: tr('Period') })}${first ? '' : html`<a href="/year" class="yrlink">${tr('Year overview')} ${ic('next')}</a>`}</div>
+      ${first ? steps() : html`<div class="stats"><span class="num">${ic('clock')}<b>${hours(d.seconds)}</b> ${tr('listened')}</span>${d.streak ? html`<span class="num">${ic('flame')}<b>${d.streak}</b> ${tr(d.streak === 1 ? 'day in a row' : 'days in a row')}</span>` : ''}${d.bestStreak > d.streak ? html`<span class="num">${ic('trophy')}${tr('record')} <b>${d.bestStreak}</b> ${tr(d.bestStreak === 1 ? 'day' : 'days')}</span>` : ''}</div>`}
       ${dec && wAr.length ? wrapCta(wy, wAr) : ''}
     </div><div class="col-r">
       <h2 class="h2s">${tr('Per day')}</h2><p class="sub muted small">${tr('Last 26 weeks')}</p>
@@ -499,6 +499,7 @@ const editHooks = { refresh: () => render(location.pathname, scrollY, false, 0, 
 async function artistPage(id) {
   const [a, m, ed] = await Promise.all([api('artist/' + id), api('monthly?artist=' + id), state.me?.authed ? loadEdit() : null]);
   return { title: a.name, tint: a.image, back: ['/artists', tr('Artists')], body: html`
+    ${a.image ? html`<div class="banner ar" aria-hidden="true">${raw(imgTag(a.image, 1000))}</div>` : ''}
     <div class="hero">${avatar(a.id, a.name, a.image, 640)}<div><h1 class="ttl" style="font-size:clamp(34px,6vw,56px)">${a.name}</h1>
       ${facts([[fmtNum(a.plays), a.plays === 1 ? 'listen' : 'listens'], [hours(a.seconds), 'listening time'], [fmtNum(a.albums.length), a.albums.length === 1 ? 'album' : 'albums'], [a.first ? fmtDate(a.first) : '-', 'first listen'], [a.last ? ago(a.last) : '-', 'last listen']])}${ed ? html`<div class="inline actions">${ed.editButton()}</div>` : ''}</div></div>
     ${ed ? ed.editPanel('artist', a) : ''}
@@ -508,7 +509,7 @@ async function artistPage(id) {
   after: () => ed?.bindEdit('artist', a, editHooks) };
 }
 
-const trackLine = (t, n) => html`<div class="row static" style="min-height:52px;cursor:default"><span class="rk num">${n}</span><div class="meta"><div class="t">${t.title}</div></div><div class="r num">${t.count}×</div><div class="r num" style="width:44px">${dur(t.dur)}</div></div>`;
+const trackLine = (t, n) => html`<div class="row trk" style="min-height:52px;cursor:default"><span class="rk num">${n}</span><div class="meta"><div class="t">${t.title}</div></div><div class="r num">${t.count}×</div><div class="r num" style="width:44px">${dur(t.dur)}</div></div>`;
 /** Tracks of an album; multi-disc albums (layout from MusicBrainz) get a heading per disc and number from 1 on each disc. */
 function discList(a) {
   if (!a.discs?.length) return html`<div class="list">${a.tracks.map((t) => trackLine(t, t.n))}</div>`;
@@ -519,6 +520,7 @@ function discList(a) {
 async function albumPage(id) {
   const [a, ed] = await Promise.all([api('album/' + id), state.me?.authed ? loadEdit() : null]);
   return { title: a.title, tint: a.image, back: ['/albums', tr('Albums')], body: html`
+    ${a.image ? html`<div class="banner" aria-hidden="true">${raw(imgTag(a.image, 1000))}</div>` : ''}
     <div class="hero">${sleeve(a.id, a.title, a.image, 640)}<div><h1 class="ttl" style="font-size:clamp(32px,5.5vw,52px)">${a.title}</h1>
       <div style="margin-top:6px">${a.artists.map((x, i) => html`${i ? ', ' : ''}<a href="/artist/${x.id}" class="muted" style="font-size:20px;font-weight:600">${x.title}</a>`)}</div>
       ${facts([[fmtNum(a.plays), a.plays === 1 ? 'listen' : 'listens'], [hours(a.seconds), 'listening time'], [fmtNum(a.tracks.length), a.tracks.length === 1 ? 'track' : 'tracks'], [a.last ? ago(a.last) : '-', 'last played']])}${ed ? html`<div class="inline actions">${ed.editButton()}</div>` : ''}</div></div>
@@ -529,8 +531,34 @@ async function albumPage(id) {
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(LOC, { month: 'short' }).replace('.', ''));
 const WD = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(LOC, { weekday: 'short' }).replace('.', '').slice(0, 2)); // Monday first
+/** The year in numbers: records and comparisons from the same data Wrapped uses. */
+function yearCards(d, w, prev) {
+  const card = (icon, big, label, sub = '') => html`<div class="ycard"><span class="yic" aria-hidden="true">${ic(icon)}</span><b class="num">${big}</b><span class="yl">${label}</span>${sub ? html`<small>${sub}</small>` : ''}</div>`;
+  const day = (s) => new Date(s + 'T12:00').toLocaleDateString(LOC, { day: 'numeric', month: 'long' });
+  const cards = [];
+  if (prev) { const pct = Math.round((d.total - prev) * 100 / prev); cards.push(card('chart', `${pct > 0 ? '+' : ''}${pct}%`, tr('compared to {y}', { y: d.year - 1 }), plural(prev, 'listen', 'listens'))); }
+  if (w.longestStreak) cards.push(card('flame', fmtNum(w.longestStreak), tr('days in a row'), tr('your longest streak')));
+  if (w.busiestCount) cards.push(card('trophy', fmtNum(w.busiestCount), tr('on your busiest day'), day(w.busiestDay)));
+  cards.push(card('clock', fmtNum(Math.round(d.total / Math.max(1, d.activeDays))), tr('per active day'), tr('on average')));
+  if (w.repeat && w.repeatCount > 1) cards.push(card('music', `${w.repeatCount}×`, w.repeat.title, tr('on repeat on {d}', { d: day(w.repeatDay) })));
+  if (w.ageYear && w.ageShare >= 50) cards.push(card('disc', String(w.ageYear), tr('average release year'), tr('of what you played')));
+  return html`<div class="ycards">${cards}</div>`;
+}
+/** When in the day you listen, in words. */
+function dayPart(hours) {
+  const parts = [['night', 0], ['morning', 6], ['afternoon', 12], ['evening', 18]].map(([k, h]) => [k, hours.slice(h, h + 6).reduce((a, b) => a + b, 0)]);
+  const say = { night: tr('Mostly in the night'), morning: tr('Mostly in the morning'), afternoon: tr('Mostly in the afternoon'), evening: tr('Mostly in the evening') };
+  return say[parts.sort((a, b) => b[1] - a[1])[0][0]];
+}
+/** Which apps played the year, with their share. */
+function yearApps(apps) {
+  const sum = apps.reduce((a, x) => a + x.count, 0) || 1;
+  return html`<div class="list">${apps.slice(0, 5).map((a) => { const pct = Math.round(a.count * 100 / sum); return html`<div class="row static yapp"><div class="meta">${appTag(a.name, 'both', false)}<div class="yapp-bar"><i style="width:${pct}%"></i></div></div><div class="r num">${pct}%</div></div>`; })}</div>`;
+}
+
 async function yearPage(y) {
   const d = await api('year' + (y ? '?y=' + y : ''));
+  const [w, p] = d.total ? await Promise.all([api('wrapped?y=' + d.year).catch(() => null), d.years.includes(d.year - 1) ? api('year?y=' + (d.year - 1)).catch(() => null) : null]) : [];
   if (!d.total) return { title: tr('Year overview'), body: html`<h1 class="ttl">${tr('Year overview')}</h1>${d.years?.length ? seg(d.years.map((x) => [String(x), String(x)]), String(d.year), { attr: 'data-year', label: tr('Year') }) : ''}${empty('ear', tr('Nothing played in {y} yet', { y: d.year }), 'Choose another year, or come back later.')}`, after: () => yearNav(d) };
   const best = d.months.indexOf(Math.max(...d.months));
   const play = (p) => p ? html`<a class="row" href="/album/${p.albumId}">${sleeve(p.albumId, p.title, p.image, 128)}<div class="meta"><div class="t">${p.title}</div><div class="s">${by(p)}</div></div><div class="r">${fmtDate(p.ts)}</div></a>` : '';
@@ -538,10 +566,12 @@ async function yearPage(y) {
     <div class="date">${tr('Year overview')}</div><h1 class="lead">${d.year}: <span class="num cnt" data-count="${d.total}">${fmtNum(d.total)}</span> ${tr(d.total === 1 ? 'listen' : 'listens')}.</h1>
     ${seg(d.years.map((x) => [String(x), String(x)]), String(d.year), { attr: 'data-year', label: tr('Year') })}
     <div class="stats"><span class="num"><b>${hours(d.seconds)}</b> ${tr('listened')}</span><span class="num"><b>${fmtNum(d.activeDays)}</b> ${tr(d.activeDays === 1 ? 'active day' : 'active days')}</span><span class="num">${tr('busiest month')} <b>${MONTHS[best]}</b> (${fmtNum(d.months[best])}×)</span></div>
-    <button class="btn wrapbtn" type="button" data-wrap="${d.year}">${tr('See your {y}', { y: d.year })} ${ic('next')}</button>
+    ${w ? yearCards(d, w, p?.total) : ''}
     <h2>${tr('Per month')}</h2>${bars(d.months, (i) => MONTHS[i], { wide: true, lastLabel: MONTHS[11] })}
+    ${w?.hours?.some(Boolean) ? html`<h2>${tr('Time of day')}</h2><p class="sub muted small">${dayPart(w.hours)}</p>${bars(w.hours, (i) => `${i}:00`)}` : ''}
     <div class="cols"><div><h2>${tr('Top artists')}</h2>${topList(d.artists, 'artist')}</div><div><h2>${tr('Top tracks')}</h2>${topList(d.tracks, 'track')}</div></div>
     <h2>${tr('Top albums')}</h2><div class="scroll">${d.albums.map((a) => tile(a, 'album'))}</div>
+    ${w?.apps?.length ? html`<h2>${tr('Where you listened')}</h2>${yearApps(w.apps)}` : ''}
     ${d.summer[0] ? html`<h2>${tr('Summer hit')}</h2>${topList(d.summer, 'track')}` : ''}
     ${d.discoveries.length ? html`<h2>${tr('Discovered in {y}', { y: d.year })}</h2><p class="sub muted small">${plural(d.discoveryCount, 'new artist', 'new artists')}</p>${topList(d.discoveries, 'artist')}` : ''}
     <h2>${tr('First and last listen')}</h2><div class="list">${play(d.firstPlay?.[0])}${d.lastPlay?.[0] && d.lastPlay[0].ts !== d.firstPlay?.[0]?.ts ? play(d.lastPlay[0]) : ''}</div>`,
@@ -576,7 +606,9 @@ document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') { e.
 
 function chrome(path, title) {
   const cur = path.startsWith('/artist/') ? '/artists' : path.startsWith('/album/') ? '/albums' : path.startsWith('/history') ? '/history' : path.startsWith('/year') ? '/charts' : path;
-  $('#nav').innerHTML = NAV.map(([, l, h]) => `<a href="${h}" class="${h === cur ? 'on' : ''}"${h === cur ? ' aria-current="page"' : ''}>${l}</a>`).join('');
+  const nav = $('#nav'), from = measure(nav); // the thumb glides from the old page to the new one, like Day/Week/Month
+  nav.innerHTML = '<i class="thumb" aria-hidden="true"></i>' + NAV.map(([, l, h]) => `<a href="${h}" class="${h === cur ? 'on' : ''}"${h === cur ? ' aria-current="page"' : ''}>${l}</a>`).join('');
+  place(nav, 'nav', from?.width ? from : null);
   const tab = cur === '/albums' || cur === '/tracks' ? '/artists' : cur; // Library = artists, albums and tracks
   $('#tabbar').innerHTML = TABS.map(([i, l, h]) => h === '#search'
     ? `<button type="button" data-pal>${ic(i).__raw}${l}</button>`
@@ -594,6 +626,7 @@ let navToken = 0;
 let shown = location.pathname; // the page on screen: going back flies its cover into the tile that led to it
 let segPrev = null;
 /** opts.quiet: stay on the current page while loading (no skeleton); opts.morph: the cover element that grows into the detail page. */
+let tinted; // the picture the page colour comes from
 async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
   const token = ++navToken;
   const prevThumbs = segPrev; segPrev = null; // belongs to this render only; a render that gets overtaken must not leave it behind
@@ -632,7 +665,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
       if (h1 && !$('#scrim').classList.contains('open')) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); }
       announce(path === '/' ? tr('Home page') : page.title);
     }
-    if (!page.tint) { document.body.classList.remove('tinted'); document.body.style.removeProperty('--tint-target'); }
+    if (page.tint !== tinted) { tinted = page.tint; document.body.classList.remove('tinted'); document.body.style.removeProperty('--tint-target'); } // never the colour of the page before
     tintOf(page.tint).then((c) => { if (c && token === navToken) { document.body.style.setProperty('--tint-target', c); document.body.classList.add('tinted'); } });
   };
   // forward: the tile's cover grows into the hero. back (opts.back = the page we leave): the hero shrinks into that tile.
@@ -762,6 +795,8 @@ document.addEventListener('click', (e) => {
   if (art && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
     e.preventDefault();
     const href = '/artist/' + art.dataset.artist, key = location.pathname + '|' + href;
+    if (href === location.pathname) { scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' }); return; } // already on this artist: no fly-in of the page onto itself
+    if (trail.at(-1) === href) { history.back(); return; } // album → its artist you just came from: the cover flies back into its tile
     picked.set(key + '|n', [...view.querySelectorAll(`.by[data-artist="${art.dataset.artist}"]`)].indexOf(art));
     viaName.add(key);
     navigate(href, true, { morph: art, name: true });
@@ -771,26 +806,28 @@ document.addEventListener('click', (e) => {
   if (!a || e.metaKey || e.ctrlKey || e.shiftKey || a.target) return;
   e.preventDefault();
   const href = a.getAttribute('href');
+  if (href === location.pathname && isDetail(href)) { scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' }); return; }
+  if (isDetail(href) && !a.querySelector('.sl,.av') && trail.at(-1) === href) { history.back(); return; } // album → the artist you came from: the same way back, the cover flies into its tile
   if (a.closest('.libseg')) segPrev = segs(view).map(measure); // the thumb glides to the new tab
   if (a.hasAttribute('data-back')) {
     if (trail.at(-1) === href) { history.back(); return; } // popstate takes it off the trail
     navigate(href); cameFrom.delete(href); return; // going back is not a new origin: the page keeps its normal back link
   }
+  if (href === '/settings' && (a.dataset.to || layout() === 'window')) { import('./settings.js').then((m) => m.openSettings(a.dataset.to, () => navigate(href))); return; } // one part, or the settings window
   const cover = isDetail(href) && a.querySelector('.sl,.av');
   if (cover) viaName.delete(location.pathname + '|' + href);
   if (cover) picked.set(location.pathname + '|' + href, [...view.querySelectorAll(`a[href="${href}"]`)].filter((x) => x.querySelector('.sl,.av')).indexOf(a));
   navigate(href, true, cover ? { morph: cover } : {}).then(() => { if (a.dataset.to) document.getElementById(a.dataset.to)?.scrollIntoView(); });
 });
-addEventListener('popstate', () => { // back/forward: put the page back without intro animations or count-ups
+addEventListener('popstate', () => { // back/forward: the same intro animations as a click, at the old scroll position
   const i = history.state?.i ?? 0, fwd = i > hIdx; hIdx = i;
   if (fwd) trail.push(shown); else if (trail.at(-1) === location.pathname) trail.pop(); else trail.length = 0;
-  anim.charts = false;
   // forward to an album: the cover grows out of the tile again; back: it shrinks into the tile you clicked
   const name = viaName.has(fwd ? shown + '|' + location.pathname : location.pathname + '|' + shown);
   const morph = fwd && isDetail(location.pathname) && !reduced() ? (name ? nameIn : coverIn)(location.pathname, shown) : null;
   const back = !fwd && isDetail(shown) ? shown : '';
   scrollAt.set(shown, scrollY);
-  render(location.pathname, scrollAt.get(location.pathname) ?? 0, false, 0, morph ? { quiet: true, morph, name } : { quiet: true, back, name }).finally(() => { anim.charts = true; });
+  render(location.pathname, scrollAt.get(location.pathname) ?? 0, true, 0, morph ? { quiet: true, morph, name } : { quiet: true, back, name });
 });
 
 let lastPtr = '', armed = null;
@@ -982,7 +1019,8 @@ async function start() {
 onAuth(() => { if ($('#login').hidden) showLogin(tr('Log in to continue.')); });
 document.addEventListener('playtrail:refresh', () => render(location.pathname, scrollY, false, 0, { quiet: true }));
 let rz; // a resized window moves the segment items, so the thumbs must follow
-addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => segs(view).forEach((g, k) => place(g, k)), 120); });
+addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { segs(view).forEach((g, k) => place(g, k)); place($('#nav'), 'nav'); }, 120); });
+document.fonts?.ready.then(() => place($('#nav'), 'nav')); // the display font changes the widths once it has loaded
 $('#brand').innerHTML = '<img class="lg-l" src="/icons/logo-light.svg" alt="" width="126" height="26"><img class="lg-d" src="/icons/logo-dark.svg" alt="" width="126" height="26"><img class="lg-m" src="/icons/mark.svg" alt="" width="35" height="22">'; // the logo files; which one shows follows the theme
 $('#skip').addEventListener('click', (e) => { e.preventDefault(); view.tabIndex = -1; view.focus(); }); // not a real jump: that would count as a page change
 $('#icSearch').innerHTML = ic('search').__raw;

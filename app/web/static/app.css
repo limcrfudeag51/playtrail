@@ -232,7 +232,6 @@ a.tile{display:block;position:relative}
 .stats b{color:var(--text);font-weight:650;display:inline-block} .stats a{color:var(--accent-text);font-weight:600;display:inline-flex;align-items:center;gap:1px}
 .stats a .i{width:16px;height:16px;stroke-width:2.2}
 .stats button{border:0;background:none;padding:0;font:inherit;color:var(--accent-text);font-weight:600;display:inline-flex;align-items:center;gap:1px;cursor:pointer} .stats button .i{width:16px;height:16px;stroke-width:2.2}
-.wrapbtn{display:inline-flex;align-items:center;gap:4px;margin-top:14px;background:var(--accent-fill);color:var(--on-accent)} .wrapbtn .i{width:18px;height:18px;stroke-width:2.2}
 
 /* now playing & new listen */
 .eq{display:inline-flex;gap:2px;align-items:flex-end;height:13px;margin-right:7px;vertical-align:-1px}
@@ -251,9 +250,10 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;height:560px;pointer
 :root[data-theme=dark] body::before{--g1:42%;--g2:26%}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) body::before{--g1:42%;--g2:26%}}
 @keyframes glow{from{opacity:0}to{opacity:1}}
-body.tinted .chart .b{background:color-mix(in srgb,color-mix(in srgb,var(--tint-target) 40%,var(--accent)) 70%,var(--bar))}
-body.tinted .chart .b.hi{background:color-mix(in srgb,var(--tint-target) 40%,var(--accent))}
+body.tinted .chart .b{background:color-mix(in srgb,var(--tint-target) 62%,var(--bar))}
+body.tinted .chart .b.hi{background:var(--tint-target)}
 body.tinted .chart .b.z{background:var(--line)}
+@media (hover:hover){body.tinted .chart .b:not(.z):hover{background:var(--tint-target)}}
 
 /* search window (palette) */
 .scrim{position:fixed;inset:0;isolation:isolate;z-index:60;display:flex;align-items:flex-start;justify-content:center;padding-top:13dvh;visibility:hidden;transition:visibility 0s .14s}
@@ -675,3 +675,135 @@ main.nm .hero .av{animation:avin .55s cubic-bezier(.16,1,.3,1) .04s backwards}
 .wcta:hover::after,.wcta:focus-visible::after{opacity:.25;animation-play-state:running}
 @keyframes wspin{to{--wang:360deg}}
 @media (prefers-reduced-motion:reduce){.wcta::before,.wcta::after{animation:none}}
+
+/* Album page: the cover, big and dimmed, as a banner behind the title; it fades into the page below */
+.banner{position:absolute;left:0;right:0;top:0;height:min(600px,75vh);z-index:-1;overflow:hidden;pointer-events:none}
+.banner img{width:100%;height:100%;object-fit:cover;object-position:center 30%;transform:scale(1.04)}
+.banner{-webkit-mask-image:linear-gradient(#000 35%,transparent);mask-image:linear-gradient(#000 35%,transparent)} /* fades out softly, no edge */
+.banner::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,color-mix(in srgb,var(--bg) 40%,transparent),color-mix(in srgb,var(--bg) 60%,transparent)),linear-gradient(to right,color-mix(in srgb,var(--bg) 45%,transparent),transparent 70%)}
+:root:not([data-banner=off]) body:has(main>.banner)::before{display:none} /* the fixed glow would show a seam below the scrolling banner */
+.banner.ar img{object-position:center 22%} /* faces sit high in artist photos */
+:root:not([data-banner=off]) .banner~.hero{padding-top:24px}
+:root[data-banner=off] .banner{display:none}
+main.enter>.banner{animation:bannerin .7s var(--out) backwards}
+@keyframes bannerin{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){main.enter>.banner{animation:none}}
+
+/* ---------- settings layouts: side menu (default), fold-out list, tabs; the window is the side menu in a dialog ---------- */
+.sset [hidden]{display:none!important}
+.snav,.stabs,.sback{display:none}
+.l-side .sbody{display:flex;gap:36px;align-items:flex-start}
+.l-side .snav{display:flex;flex-direction:column;gap:2px;flex:0 0 220px;position:sticky;top:84px}
+.l-side .spane{flex:1;min-width:0}
+.l-side h2.grp,.l-tabs h2.grp{display:none}
+.l-side .sgrid,.l-list .sgrid{grid-template-columns:minmax(0,1fr)}
+.l-side .sgroup:not(:has(.card:not([hidden]))){display:none}
+.sgl{margin:18px 10px 4px;font:600 12px var(--text-f);letter-spacing:.04em;text-transform:uppercase;color:var(--text-3)} .sgl:first-child{margin-top:0}
+.snav button{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 8px;border:0;border-radius:12px;background:none;color:var(--text-2);font:500 15px var(--text-f);text-align:left;cursor:pointer;transition:background .15s,color .15s}
+.snav button>span:not(.cic){flex:1} .snav button>.i:last-child{display:none}
+@media (hover:hover){.snav button:hover{background:var(--fill);color:var(--text)}}
+.snav button.on{background:var(--fill);color:var(--text)}
+.sback{align-items:center;gap:2px;margin:-6px 0 14px -4px;padding:6px 4px;border:0;background:none;color:var(--text-2);font:500 15px var(--text-f);cursor:pointer}
+@media (max-width:760px){
+  .l-side .sbody{display:block} .l-side .snav{position:static}
+  .l-side.open .snav,.l-side:not(.open) .spane{display:none} .l-side.open .sback{display:inline-flex}
+  .l-side .snav button{min-height:54px;border-radius:0;border-bottom:.5px solid var(--line);color:var(--text)} .l-side .snav button.on{background:none}
+  .l-side .snav button>.i:last-child{display:block;color:var(--text-3)}
+}
+.l-tabs .stabs{display:flex;gap:26px;border-bottom:.5px solid var(--line);margin:0 0 24px;overflow-x:auto;scrollbar-width:none}
+.stabs button{border:0;background:none;padding:12px 1px;font:600 15px var(--text-f);color:var(--text-2);cursor:pointer;white-space:nowrap;box-shadow:inset 0 -2px 0 transparent;transition:color .15s,box-shadow .2s}
+.stabs button.on{color:var(--text);box-shadow:inset 0 -2px 0 var(--accent)}
+.l-list .sbody{max-width:760px}
+.l-list h2.grp{font:600 12px var(--text-f);letter-spacing:.04em;text-transform:uppercase;color:var(--text-3);margin:28px 0 8px 4px}
+.l-list .sgroup:first-child h2.grp{margin-top:4px}
+.l-list .sgrid{gap:10px}
+.l-list .sec.card{position:relative;padding-top:16px;padding-bottom:16px} .l-list .sec.card.open{padding-bottom:22px}
+.l-list .card:not(.open)>:not(.chead){display:none}
+.l-list .chead h3{flex:1;min-width:0}
+.sx{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.sx::after{content:"";position:absolute;left:0;right:0;top:0;height:64px;border-radius:20px} /* the whole top of the card opens it */
+.sx>.i:last-child{margin-left:auto;color:var(--text-3);transition:transform .2s var(--out)} .open .sx>.i:last-child{transform:rotate(180deg)}
+dialog.swin{margin:auto;width:min(980px,calc(100% - 32px));height:min(740px,calc(100dvh - 48px));max-width:none;max-height:none;padding:0;border:0;border-radius:24px;background:var(--bg);color:var(--text);box-shadow:var(--overlay);overflow:hidden}
+dialog.swin::backdrop{background:var(--scrim);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.swin-in{height:100%;overflow:auto;padding:26px 30px;box-sizing:border-box;overscroll-behavior:contain}
+.swx{position:absolute;top:14px;right:14px;z-index:3;background:var(--fill)}
+.swin .sset{padding-bottom:8px} .swin .ttl{font-size:28px;margin-bottom:22px} .swin .l-side .snav{top:0;flex-basis:200px}
+@media (max-width:760px){dialog.swin{width:100%;height:100%;border-radius:0} .swin-in{padding:20px 18px}}
+@media (prefers-reduced-motion:reduce){.sx>.i:last-child,.stabs button{transition:none}}
+.sset>.ttl{margin-bottom:24px} .l-tabs>.ttl{margin-bottom:12px}
+@media (max-width:760px){.l-side.open>.ttl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}} /* the back button says it */
+/* settings motion: the menu highlight and tab underline glide, the window rises in and folds away */
+.snav,.stabs{position:relative} .snav button,.stabs button{position:relative;z-index:1}
+.spill{position:absolute;left:0;right:0;top:0;border-radius:12px;background:var(--fill);pointer-events:none}
+.l-side .snav button.on{background:none}
+.sbar{position:absolute;left:0;bottom:0;height:2px;border-radius:2px;background:var(--accent);pointer-events:none}
+.stabs button.on{box-shadow:none}
+.ready .spill{transition:transform .32s cubic-bezier(.2,.8,.2,1),height .32s cubic-bezier(.2,.8,.2,1)}
+.ready .sbar{transition:transform .32s cubic-bezier(.2,.8,.2,1),width .32s cubic-bezier(.2,.8,.2,1)}
+@media (max-width:760px){.spill{display:none}}
+:not(.l-side)>.sbody .spill{display:none}
+dialog.swin[open]{animation:swin .32s cubic-bezier(.2,.8,.2,1)} dialog.swin[open]::backdrop{animation:swbd .32s ease-out}
+dialog.swin.out{animation:swout .17s ease-in forwards} dialog.swin.out::backdrop{animation:swbd .17s ease-in reverse forwards}
+@keyframes swin{from{opacity:0;transform:translateY(14px) scale(.97)}}
+@keyframes swout{to{opacity:0;transform:translateY(8px) scale(.98)}}
+@keyframes swbd{from{opacity:0}}
+@media (max-width:760px){dialog.swin[open]{animation-name:swup} dialog.swin.out{animation-name:swdown}}
+@keyframes swup{from{transform:translateY(100%)}} @keyframes swdown{to{transform:translateY(100%)}}
+@media (prefers-reduced-motion:reduce){dialog.swin[open],dialog.swin.out,dialog.swin[open]::backdrop,dialog.swin.out::backdrop{animation:none}.ready .spill,.ready .sbar{transition:none}}
+/* the window is frosted glass like quick search: the page shows blurred through it, the backdrop only dims */
+dialog.swin{background:var(--lg),var(--lg-solid);-webkit-backdrop-filter:blur(34px) saturate(200%);backdrop-filter:blur(34px) saturate(200%);box-shadow:inset 0 1px 0 var(--lg-edge),inset 0 0 0 1px var(--lg-rim),var(--overlay)}
+dialog.swin::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none}
+img.real{width:18px;height:18px;flex:none;object-fit:contain;vertical-align:middle} img.real.ap{width:17px;height:17px} /* the apps' own logo files */
+/* Glass, final pass: every floating panel (search, menus, sheets, dialogs, the settings window) is the same even frost,
+   every modal backdrop the same dim + soft blur, and glass never sits on glass (nested cards go flat, or the blur turns blotchy). */
+:root{--lg-solid:rgba(255,255,255,.84)} :root[data-theme=dark]{--lg-solid:rgba(32,32,36,.8)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--lg-solid:rgba(32,32,36,.8)}}
+.sheet-card,dialog.confirm-dlg,.pal,.pop,dialog.swin{background:var(--lg),var(--lg-solid);-webkit-backdrop-filter:blur(40px) saturate(180%);backdrop-filter:blur(40px) saturate(180%);box-shadow:inset 0 1px 0 var(--lg-edge),inset 0 0 0 1px var(--lg-rim),var(--overlay)}
+.scrim::before,.sheet::before,dialog.confirm-dlg::backdrop,dialog.swin::backdrop{background:var(--scrim);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.swin .sset .sec.card{-webkit-backdrop-filter:none;backdrop-filter:none;background:color-mix(in srgb,var(--text) 4%,transparent);box-shadow:inset 0 0 0 1px var(--lg-rim)}
+.swin-in{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--text) 22%,transparent) transparent}
+.swin-in{height:calc(100% - 20px);margin:10px 6px 10px 0;padding:16px 24px 16px 30px} @media (max-width:760px){.swin-in{height:100%;margin:0;padding:20px 18px}}
+/* the footer sits at the bottom of the screen on short pages, not right under the content */
+body{display:flex;flex-direction:column} #app:not([hidden]){display:flex;flex-direction:column;flex:1 0 auto} #app>main{flex:1 0 auto;width:100%} #app>.foot{width:100%}
+/* a light film grain over the banner picture, so the big blurry photo reads as print, not as a stretched thumbnail */
+.banner::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;opacity:.16;mix-blend-mode:overlay;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0/160px 160px}
+.banner::after{z-index:2}
+/* artist names under an album title: they are links, so they light up like one */
+a.muted{transition:color .15s} @media (hover:hover){a.muted:hover{color:var(--text)}}
+
+/* album tracks are no links, but light up under the pointer like every other list */
+@media (hover:hover){.row.trk:hover::before{opacity:.7}}
+
+/* a real on/off switch: the knob slides, the track fills with the accent */
+.tgl{position:relative;flex:none;width:48px;height:28px;border:0;padding:0;border-radius:99px;background:var(--fill-2);box-shadow:inset 0 0 0 .5px var(--line);cursor:pointer;transition:background .25s var(--out)}
+.tgl i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .3s cubic-bezier(.3,1.4,.5,1)}
+.tgl[aria-checked=true]{background:var(--accent)}
+.tgl[aria-checked=true] i{transform:translateX(20px)}
+.tgl:active i{width:26px} .tgl[aria-checked=true]:active i{transform:translateX(16px)}
+.tgl:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.tgl,.tgl i{transition:none}}
+
+/* the period tabs with the year overview beside them */
+.perrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:22px 0 6px} .perrow .seg{margin:0}
+.yrlink{color:var(--accent-text);font-weight:600;font-size:14.5px;display:inline-flex;align-items:center;gap:1px} .yrlink .i{width:16px;height:16px;stroke-width:2.2}
+
+/* the year in numbers: three across, each with its own icon and a soft accent glow in the corner */
+.ycards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:30px 0 10px} @media (max-width:600px){.ycards{grid-template-columns:repeat(2,1fr);gap:10px}}
+.ycard{position:relative;display:flex;flex-direction:column;gap:3px;padding:18px 20px 18px;border-radius:20px;overflow:hidden;min-width:0;
+  background:radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 60%),var(--fill);box-shadow:inset 0 0 0 .5px var(--line),inset 0 1px 0 rgba(255,255,255,.04)}
+.yic{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;margin-bottom:12px;color:var(--accent-text);background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.yic .i{width:18px;height:18px;stroke-width:2}
+.ycard b{font-family:var(--display);font-size:clamp(28px,3.2vw,38px);font-weight:700;letter-spacing:-.035em;line-height:1;color:var(--text)}
+.ycard .yl{margin-top:6px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ycard small{color:var(--text-2);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:600px){.ycard{padding:14px 15px;border-radius:16px} .yic{margin-bottom:9px} .ycard .yl{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}}
+.yapp .meta{display:flex;flex-direction:column;gap:7px}
+.yapp-bar{height:4px;border-radius:2px;background:var(--fill-2);overflow:hidden} .yapp-bar i{display:block;height:100%;border-radius:2px;background:var(--accent)}
+
+/* the main menu is a segmented control too: one track, a thumb that slides to the open page */
+.nav.seg{margin:0;gap:0;flex:none}
+.nav.seg a{padding:5px 14px;background:none;font-size:14px}
+.nav.seg a.on{background:none;color:var(--on-accent)}
+.nav.seg .thumb{background:var(--accent-fill);box-shadow:0 2px 8px -2px color-mix(in srgb,var(--accent) 60%,transparent)} /* the open page in the app's red, as before */
+@media (hover:hover){.nav.seg a:not(.on):hover{background:none;color:var(--text)}}
+@media (max-width:1120px){.nav.seg a{padding:5px 11px}}
