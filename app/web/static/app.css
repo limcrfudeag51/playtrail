@@ -27,7 +27,7 @@
   --glass:rgba(28,28,30,.74); --glass-2:rgba(58,58,62,.74); --raise:#636366; --scrim:rgba(0,0,0,.5); --overlay:0 0 0 .5px rgba(255,255,255,.12),0 24px 70px rgba(0,0,0,.7);
 }}
 @property --tint{syntax:'<color>';inherits:false;initial-value:#e61942} /* only body::before reads it, so fading it does not restyle the page */
-@property --fade{syntax:'<length>';inherits:false;initial-value:48px}
+@property --fade{syntax:'<length>';inherits:false;initial-value:0px}
 @property --fade-l{syntax:'<length>';inherits:false;initial-value:0px}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html{background:var(--bg);-webkit-text-size-adjust:100%;overflow-y:scroll;scrollbar-gutter:stable}
@@ -162,11 +162,10 @@ a.tile{display:block;position:relative}
 /* horizontal album rows */
 .rail{position:relative}
 .scroll{display:flex;gap:20px;overflow-x:auto;padding:14px 16px 8px;margin:0 -16px;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding:0 16px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--fade-l),#000 calc(100% - var(--fade)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--fade-l),#000 calc(100% - var(--fade)),transparent);transition:--fade .25s var(--ease),--fade-l .25s var(--ease)}
-.rail:not(.at-start) .scroll{--fade-l:48px} /* scrolled on: the left edge fades the same as the right */
+.rail:not(.at-start) .scroll:is(.moving,.drag){--fade-l:48px} .rail:not(.at-end) .scroll:is(.moving,.drag){--fade:48px} /* the edges fade only while the row moves */
 .scroll::-webkit-scrollbar{display:none} .scroll .tile{width:168px;flex:none;scroll-snap-align:start}
 .scroll-in{display:flex;gap:20px;flex:none;translate:var(--ov,0px) 0}
 .scroll.drag .tile{transform:none}
-.rail.at-end .scroll{--fade:0px} /* the fade melts away at the end instead of switching off; it stays while dragging */
 .scroll.drag{scroll-snap-type:none;cursor:grabbing;user-select:none}
 @media (hover:hover){.scroll{cursor:grab}}
 .rail.at-start.at-end .scroll{cursor:auto}
