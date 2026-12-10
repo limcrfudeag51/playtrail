@@ -4,10 +4,10 @@ export default {
   'This is a demo': 'Dit is een demo', 'with made-up listening': 'met verzonnen luistergedrag', 'Get Playtrail on GitHub': 'Playtrail op GitHub',
   // navigation and periods
   'Day': 'Dag', 'Week': 'Week', 'Month': 'Maand', 'Year': 'Jaar', 'All': 'Alles',
-  'Home': 'Home', 'Artists': 'Artiesten', 'Albums': 'Albums', 'Tracks': 'Nummers', 'History': 'Geschiedenis', 'Charts': 'Toplijsten',
+  'Home': 'Start', 'Artists': 'Artiesten', 'Albums': 'Albums', 'Tracks': 'Nummers', 'History': 'Geschiedenis', 'Charts': 'Toplijsten',
   'Library': 'Bibliotheek', 'Search': 'Zoek', 'Settings': 'Instellingen', 'Home page': 'Startpagina', 'Period': 'Periode', 'Category': 'Categorie',
   // index.html
-  'Skip to content': 'Naar de inhoud', 'Playtrail, go to home': 'Playtrail, naar home', 'Main menu': 'Hoofdmenu', 'Tabs': 'Tabbladen',
+  'Skip to content': 'Naar de inhoud', 'Playtrail, go to home': 'Playtrail, naar start', 'Main menu': 'Hoofdmenu', 'Tabs': 'Tabbladen',
   'Quick search': 'Snel zoeken', 'Search artist, album or track': 'Zoek een artiest, album of nummer', 'Clear search': 'Zoekveld leegmaken',
   'Search results': 'Zoekresultaten', 'select': 'kiezen', 'open': 'openen', 'close': 'sluiten',
   // counts and time
@@ -47,7 +47,7 @@ export default {
   'active day': 'actieve dag', 'active days': 'actieve dagen', 'busiest month': 'drukste maand', 'See your {y}': 'Bekijk jouw {y}',
   'Summer hit': 'Zomerhit', 'Discovered in {y}': 'Ontdekt in {y}', 'First and last listen': 'Eerste en laatste nummer',
   // errors and login
-  'Not found': 'Niet gevonden', 'This page does not exist.': 'Deze pagina bestaat niet.', 'Back to home': 'Terug naar home', 'Error': 'Fout',
+  'Not found': 'Niet gevonden', 'This page does not exist.': 'Deze pagina bestaat niet.', 'Back to home': 'Terug naar start', 'Error': 'Fout',
   'Something went wrong': 'Er ging iets mis', 'Try again': 'Probeer opnieuw', 'Could not load your year': 'Je jaar kon niet worden geladen',
   'No connection to Playtrail. Check your network and try again.': 'Geen verbinding met Playtrail. Controleer je netwerk en probeer het opnieuw.',
   'Switch to light theme': 'Naar licht', 'Switch to dark theme': 'Naar donker', 'Light or dark': 'Licht of donker',
