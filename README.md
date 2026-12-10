@@ -58,7 +58,7 @@ flowchart LR
 
 Every listen, day by day. See your favourites for a day, a week, a month, a year or all time, how many days in a row you played music, and when you listen most.
 
-![Home page: this month you listened 284 times, mostly to Juno & the Tides](docs/screenshots/home-dark.png)
+![Home page: this month you listened 836 times, mostly to Daft Punk](docs/screenshots/home-dark.png)
 
 ### A4. Bonus tracks
 
