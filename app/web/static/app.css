@@ -162,11 +162,11 @@ a.tile{display:block;position:relative}
 /* horizontal album rows */
 .rail{position:relative}
 .scroll{display:flex;gap:20px;overflow-x:auto;padding:14px 16px 8px;margin:0 -16px;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding:0 16px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--fade-l),#000 calc(100% - var(--fade)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--fade-l),#000 calc(100% - var(--fade)),transparent);transition:--fade .25s var(--ease),--fade-l .25s var(--ease)}
-.rail:not(.at-start) .scroll{--fade-l:32px} /* scrolled on: the left edge fades too */
+.rail:not(.at-start) .scroll{--fade-l:48px} /* scrolled on: the left edge fades the same as the right */
 .scroll::-webkit-scrollbar{display:none} .scroll .tile{width:168px;flex:none;scroll-snap-align:start}
 .scroll-in{display:flex;gap:20px;flex:none;translate:var(--ov,0px) 0}
 .scroll.drag .tile{transform:none}
-.scroll.drag,.rail.at-end .scroll{--fade:0px} .scroll.drag{--fade-l:0px} /* the fade melts away at the end instead of switching off */
+.rail.at-end .scroll{--fade:0px} /* the fade melts away at the end instead of switching off; it stays while dragging */
 .scroll.drag{scroll-snap-type:none;cursor:grabbing;user-select:none}
 @media (hover:hover){.scroll{cursor:grab}}
 .rail.at-start.at-end .scroll{cursor:auto}
