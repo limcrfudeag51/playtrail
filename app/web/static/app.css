@@ -667,11 +667,11 @@ main.nm .hero .av{animation:avin .55s cubic-bezier(.16,1,.3,1) .04s backwards}
 /* "Your year": on hover a ring of light turns around it */
 @property --wang{syntax:'<angle>';inherits:false;initial-value:0deg}
 .wcta{position:relative}
-.wcta::before,.wcta::after{content:"";position:absolute;border-radius:inherit;pointer-events:none;background:conic-gradient(from var(--wang),transparent 0 50%,var(--accent),#ffb347,#ff4fd8,transparent 92%);animation:wspin 4s linear infinite}
-.wcta::before{inset:-1.5px;padding:1.5px;-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-.wcta::after{inset:2px;z-index:-1;filter:blur(14px)}
+.wcta::before,.wcta::after{content:"";position:absolute;border-radius:inherit;pointer-events:none;background:conic-gradient(from var(--wang),transparent 0 62%,color-mix(in srgb,var(--accent) 70%,transparent),color-mix(in srgb,#ff4fd8 55%,transparent),transparent 90%);animation:wspin 6s linear infinite}
+.wcta::before{inset:-1px;padding:1px;-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.wcta::after{inset:6px;z-index:-1;filter:blur(18px)}
 .wcta::before,.wcta::after{opacity:0;transition:opacity .35s;animation-play-state:paused}
-.wcta:hover::before,.wcta:focus-visible::before{opacity:1;animation-play-state:running}
-.wcta:hover::after,.wcta:focus-visible::after{opacity:.55;animation-play-state:running}
+.wcta:hover::before,.wcta:focus-visible::before{opacity:.8;animation-play-state:running}
+.wcta:hover::after,.wcta:focus-visible::after{opacity:.25;animation-play-state:running}
 @keyframes wspin{to{--wang:360deg}}
 @media (prefers-reduced-motion:reduce){.wcta::before,.wcta::after{animation:none}}
