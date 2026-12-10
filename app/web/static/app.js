@@ -4,12 +4,13 @@ import { initContextMenu } from './ctxmenu.js';
 import { spring, project, rubberband } from './spring.js';
 import { tintOf } from './color.js';
 import { seg, segs, measure, place } from './seg.js';
-import { appTag } from './apps.js';
+import { appTag, ICONS } from './apps.js';
 import { isDark, setScheme, syncMeta } from './theme.js';
+import { tr, LOC, translateStatic } from './i18n.js';
 
 const $ = (s) => document.querySelector(s);
 const view = $('#view');
-const PERIODS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['all', 'All']];
+const PERIODS = [['day', tr('Day')], ['week', tr('Week')], ['month', tr('Month')], ['year', tr('Year')], ['all', tr('All')]];
 const WHEN = { day: 'Today', week: 'This week', month: 'This month', year: 'This year', all: 'In total' };
 const anim = { charts: true }; // chart bars only grow on a page change, not on Day/Week/Month
 const scrollAt = new Map();
@@ -52,13 +53,34 @@ const IC = {
   back: '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3"/>',
   ear: '<path d="M7 9.5a5 5 0 0 1 10 0c0 3.2-2.5 3.8-3.4 5.6-.8 1.7-.6 4.4-3 4.4-1.7 0-2.6-1.3-2.6-2.7"/><path d="M10.5 9.5a1.5 1.5 0 0 1 3 0"/>',
+  key: '<circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.3-8.3M16.5 6.5l2.5 2.5M14 9l2 2"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+  inbox: '<path d="M12 3v11M7.5 9.5 12 14l4.5-4.5"/><path d="M3 14v4.5A2.5 2.5 0 0 0 5.5 21h13a2.5 2.5 0 0 0 2.5-2.5V14"/>',
+  copy: '<rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M16 8V5.5A2.5 2.5 0 0 0 13.5 3h-8A2.5 2.5 0 0 0 3 5.5v8A2.5 2.5 0 0 0 5.5 16H8"/>',
+  box: '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="m3 7.5 9 4.5 9-4.5M12 12v9"/>',
+  palette: '<path d="M12 3a9 9 0 0 0 0 18c1.4 0 2-.9 2-1.8 0-1.4-1.2-1.7-1.2-3 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.4 17 3 12 3Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  download: '<path d="M12 3v12M7 10.5l5 5 5-5M4 20h16"/>',
+  upload: '<path d="M12 16V4M7 8.5l5-5 5 5M4 20h16"/>',
+  clip: '<path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/>',
+  refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
+  logout: '<path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14M10 16.5 5.5 12 10 7.5M5.5 12H15"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  plug: '<path d="M9 3v5M15 3v5M6.5 8h11v3a5.5 5.5 0 0 1-11 0zM12 16.5V21"/>',
+  open: '<path d="M5 12h13M13 6.5l5.5 5.5-5.5 5.5"/>',
+  newtab: '<path d="M14 4h6v6M20 4l-9 9M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>',
+  link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
+  flame: '<path d="M12 21a6.5 6.5 0 0 0 6.5-6.5c0-4.5-4-6.5-4.5-11-3 2-6 5.5-5.5 9-1-.5-1.8-1.5-2-2.5A6.5 6.5 0 0 0 12 21Z"/>',
+  trophy: '<path d="M7.5 4h9v5a4.5 4.5 0 0 1-9 0zM7.5 6H4v1.5A3.5 3.5 0 0 0 7.5 11M16.5 6H20v1.5a3.5 3.5 0 0 1-3.5 3.5M12 13.5V18M8 21h8M9.5 18h5"/>',
+  ...ICONS,
 };
 export const ic = (n) => raw(`<svg class="i" aria-hidden="true" viewBox="0 0 24 24">${IC[n]}</svg>`);
-const NAV = [['home', 'Home', '/'], ['mic', 'Artists', '/artists'], ['disc', 'Albums', '/albums'], ['music', 'Tracks', '/tracks'], ['clock', 'History', '/history'], ['chart', 'Charts', '/charts']];
-const TABS = [['home', 'Home', '/'], ['disc', 'Library', '/artists'], ['clock', 'History', '/history'], ['chart', 'Charts', '/charts'], ['search', 'Search', '#search']];
+const NAV = [['home', tr('Home'), '/'], ['mic', tr('Artists'), '/artists'], ['disc', tr('Albums'), '/albums'], ['music', tr('Tracks'), '/tracks'], ['clock', tr('History'), '/history'], ['chart', tr('Charts'), '/charts']];
+const TABS = [['home', tr('Home'), '/'], ['disc', tr('Library'), '/artists'], ['clock', tr('History'), '/history'], ['chart', tr('Charts'), '/charts'], ['search', tr('Search'), '#search']];
 
 /* ---------- small building blocks ---------- */
-const empty = (icon, title, sub = '') => html`<div class="void"><span class="ring">${ic(icon)}</span><b>${title}</b>${sub ? html`<span>${sub}</span>` : ''}</div>`;
+const empty = (icon, title, sub = '') => html`<div class="void"><span class="ring">${ic(icon)}</span><b>${tr(title)}</b>${sub ? html`<span>${tr(sub)}</span>` : ''}</div>`;
 const skeleton = (path) => /^\/(artists|albums)$/.test(path)
   ? html`<div class="sk" style="width:220px;height:44px;margin:10px 0 24px"></div><div class="sk-tiles${path === '/artists' ? ' c' : ''}">${Array.from({ length: 12 }, () => html`<span class="sk"></span>`)}</div>`
   : html`<div class="sk" style="width:260px;height:44px;margin:10px 0 24px"></div>${Array.from({ length: 8 }, (_, i) => html`<div class="sk-row"><span class="sk"></span><span class="sk" style="height:16px;width:${60 - (i % 3) * 12}%"></span></div>`)}`;
@@ -70,23 +92,23 @@ function bars(counts, labelAt, opts = {}) {
     <div class="plot" ${opts.wide ? raw('style="gap:clamp(6px,1.4vw,18px)"') : ''}>${counts.map((v, i) => html`<button type="button" class="b ${i === last ? 'hi' : ''}${v ? '' : ' z'}" style="--i:${i};${v ? `height:${Math.max((v / top) * 100, 1.5)}%` : ''}" aria-label="${labelAt(i)}: ${plural(v, 'listen', 'listens')}" data-tip="${labelAt(i)}: ${plural(v, 'listen', 'listens')}"></button>`)}</div></div>
     <div class="xl"><span>${labelAt(0)}</span><span>${labelAt(Math.floor(last / 2))}</span><span>${opts.lastLabel || labelAt(last)}</span></div>`;
 }
-const monthLabelAt = (from) => (i) => { const [y, m] = from.split('-').map(Number); return new Date(y, m - 1 + i, 1).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }); };
+const monthLabelAt = (from) => (i) => { const [y, m] = from.split('-').map(Number); return new Date(y, m - 1 + i, 1).toLocaleDateString(LOC, { month: 'short', year: '2-digit' }); };
 
-const delBtn = (p) => (state.me?.authed ? html`<button class="del" type="button" data-del="${p.trackId}/${p.ts}" title="Delete this listen" aria-label="Delete this listen">${ic('trash')}</button>` : '');
+const delBtn = (p) => (state.me?.authed ? html`<button class="del" type="button" data-del="${p.trackId}/${p.ts}" title="${tr('Delete this listen')}" aria-label="${tr('Delete this listen')}">${ic('trash')}</button>` : '');
 /** A row that has buttons is a div with a link inside (a button inside a link is invalid HTML); other rows are plain links. */
 const trackRow = (p, withTime, n = 1) => withTime
   ? html`<div class="row"><a class="rl" href="/album/${p.albumId}"><span class="time num">${hm(p.ts)}</span>${sleeve(p.albumId, p.title, p.image, 128)}
-  <div class="meta"><div class="t">${p.title}</div><div class="s">${p.sub}</div></div><div class="r" title="${p.client || ''}">${appTag(p.client)}</div></a>${delBtn(p)}</div>`
+  <div class="meta"><div class="t">${p.title}</div><div class="s">${by(p)}</div></div><div class="r" title="${p.client || ''}">${appTag(p.client)}</div></a>${delBtn(p)}</div>`
   : html`<a class="row" href="/album/${p.albumId}" ${raw(state.me?.authed ? `data-listen="${p.trackId}/${p.ts}"` : '')}>${sleeve(p.albumId, p.title, p.image, 128)}
-  <div class="meta"><div class="t">${p.title}</div><div class="s">${p.sub}</div></div><div class="r">${n > 1 ? html`<b>${n}×</b> · ` : ''}${ago(p.ts)}</div></a>`;
+  <div class="meta"><div class="t">${p.title}</div><div class="s">${by(p)}</div></div><div class="r">${n > 1 ? html`<b>${n}×</b> · ` : ''}${ago(p.ts)}</div></a>`;
 
 /** Same track several times in a row (a loop, a repeat) becomes one group; items are newest first. */
 const runs = (items) => items.reduce((out, p) => { const g = out[out.length - 1]; if (g && g[0].trackId === p.trackId && dayLabel(g[0].ts) === dayLabel(p.ts)) g.push(p); else out.push([p]); return out; }, []); // a repeat over midnight splits per day
 const rng = (g) => { const a = hm(g[0].ts), z = hm(g[g.length - 1].ts); return html`<span>${z}</span>${a !== z ? html`<span>–${a}</span>` : ''}`; };
 const inRun = new Map(); // "trackId/ts" -> listen, to turn a group back into a row
 const runRow = (g) => (g.forEach((p) => inRun.set(p.trackId + '/' + p.ts, p)), html`<div class="run"><div class="row head"><a class="rl" href="/album/${g[0].albumId}"><span class="time num rng">${rng(g)}</span>${sleeve(g[0].albumId, g[0].title, g[0].image, 128)}
-  <div class="meta"><div class="t">${g[0].title}</div><div class="s">${g[0].sub}</div></div></a><button class="runbtn num" type="button" aria-expanded="false" aria-label="${g.length} plays, show when"><b>${g.length}×</b>${ic('down')}</button></div>
-  <div class="subs" inert><div>${g.map((p) => html`<div class="row sub" data-ts="${p.ts}"><span class="time num">${hm(p.ts)}</span><div class="meta"><div class="s">${p.client ? appTag(p.client) : 'Played'}</div></div>${delBtn(p)}</div>`)}</div></div></div>`);
+  <div class="meta"><div class="t">${g[0].title}</div><div class="s">${by(g[0])}</div></div></a><button class="runbtn num" type="button" aria-expanded="false" aria-label="${tr('{n} plays, show when', { n: g.length })}"><b>${g.length}×</b>${ic('down')}</button></div>
+  <div class="subs" inert><div>${g.map((p) => html`<div class="row sub" data-ts="${p.ts}"><span class="time num">${hm(p.ts)}</span><div class="meta"><div class="s">${p.client ? appTag(p.client) : tr('Played')}</div></div>${delBtn(p)}</div>`)}</div></div></div>`);
 const histRow = (g) => (g.length > 1 ? runRow(g) : trackRow(g[0], true));
 /** After a delete inside a group the count and the time range follow. */
 function refreshRun(run) {
@@ -95,7 +117,7 @@ function refreshRun(run) {
   if (one) { run.outerHTML = trackRow(one, true).__raw; return; }
   run.querySelector('.rng').innerHTML = rng([{ ts: Math.max(...ts) }, { ts: Math.min(...ts) }]).__raw;
   run.querySelector('.runbtn b').textContent = ts.length + '×';
-  run.querySelector('.runbtn').setAttribute('aria-label', `${ts.length} plays, show when`);
+  run.querySelector('.runbtn').setAttribute('aria-label', tr('{n} plays, show when', { n: ts.length }));
 }
 function bindRuns(box) {
   box.addEventListener('click', (e) => {
@@ -111,31 +133,34 @@ function topList(items, kind) {
   return html`<div class="list rank">${items.map((it, i) => {
     const href = kind === 'artist' ? `/artist/${it.id}` : `/album/${it.albumId || it.id}`;
     const lead = kind === 'artist' ? avatar(it.id, it.title, it.image) : sleeve(it.albumId || it.id, it.title, it.image);
-    return html`<a class="row" href="${href}"><span class="rk num">${i + 1}</span>${lead}<div class="meta"><div class="t">${it.title}</div><div class="s">${it.sub || ''}</div>${items.length > 1 ? html`<div class="bar2"><i style="width:${Math.max(3, Math.round(100 * it.count / top))}%"></i></div>` : ''}</div><div class="r num">${it.count}×</div></a>`;
+    return html`<a class="row" href="${href}"><span class="rk num">${i + 1}</span>${lead}<div class="meta"><div class="t">${it.title}</div>${it.sub ? html`<div class="s">${by(it)}</div>` : ''}${items.length > 1 ? html`<div class="bar2"><i style="width:${Math.max(3, Math.round(100 * it.count / top))}%"></i></div>` : ''}</div><div class="r num">${it.count}×</div></a>`;
   })}</div>`;
 }
 
 const tile = (it, kind, extra = '', plays = false) => kind === 'artist'
   ? html`<a class="tile c" href="/artist/${it.id}">${avatar(it.id, it.title, it.image, 300)}<div class="t">${it.title}</div><div class="s num">${extra || plural(it.count, 'play', 'plays')}</div></a>`
-  : html`<a class="tile" href="/album/${it.id}">${sleeve(it.id, it.title, it.image, 300)}${plays && it.count ? html`<span class="badge num" title="Played ${it.count}×">${it.count}×</span>` : ''}<div class="t">${it.title}</div><div class="s">${extra || it.sub || ''}</div></a>`;
+  : html`<a class="tile" href="/album/${it.id}">${sleeve(it.id, it.title, it.image, 300)}${plays && it.count ? html`<span class="badge num" title="${tr('Played {n}×', { n: it.count })}">${it.count}×</span>` : ''}<div class="t">${it.title}</div><div class="s">${extra || by(it)}</div></a>`;
 
 const nowCard = (now) => {
   if (!now) return html``;
-  const inner = html`${sleeve(now.albumId, now.title, now.image, 128)}<div class="meta"><div class="t">${now.title}</div><div class="s">${now.sub}</div></div><div class="r"><span class="eq"><i></i><i></i><i></i></span>Now</div>`;
+  const inner = html`${sleeve(now.albumId, now.title, now.image, 128)}<div class="meta"><div class="t">${now.title}</div><div class="s">${by(now)}</div></div><div class="r"><span class="eq"><i></i><i></i><i></i></span>${tr('Now')}</div>`;
   return now.albumId ? html`<a class="row" href="/album/${now.albumId}">${inner}</a>` : html`<div class="row static">${inner}</div>`; // a track not yet in the library has no album page
 };
 
 /** A listen of the track that plays right now is already shown as "Now": the list leaves it out until it stops. */
 const notNow = (items, now) => (now ? items.filter((p) => !(p.ts >= now.ts - 30 && (now.trackId ? p.trackId === now.trackId : p.title === now.title && p.albumId === now.albumId))) : items);
 
+/** The artist names under a title: each one opens its artist page (a click inside a row link, caught in the click handler). */
+const by = (it) => (it.ar?.length ? it.ar.map((r, i) => html`${i ? ', ' : ''}<span class="by" data-artist="${r.id}">${r.title}</span>`) : it.sub || '');
+
 /* ---------- pages ---------- */
 /** "Your year" on Home in December: story rings of the year's top artists. */
 function wrapCta(y, artists) {
-  return html`<button class="wcta" type="button" data-wrap="${y}"><span class="w-rings">${artists.slice(0, 5).map((a, i) => html`<span class="w-ring" style="--i:${i}">${avatar(a.id, a.title, a.image, 128)}</span>`)}</span><span class="w-txt"><b>Your ${y}</b><small>Your year in music is ready</small></span><span class="w-go">${ic('next')}</span></button>`;
+  return html`<button class="wcta" type="button" data-wrap="${y}"><span class="w-rings">${artists.slice(0, 5).map((a, i) => html`<span class="w-ring" style="--i:${i}">${avatar(a.id, a.title, a.image, 128)}</span>`)}</span><span class="w-txt"><b>${tr('Your {y}', { y })}</b><small>${tr('Your year in music is ready')}</small></span><span class="w-go">${ic('next')}</span></button>`;
 }
 
 /** Home before the first listen: the two ways to get music in, and grey rows where the lists will be. */
-const startStep = (n, to, title, sub) => html`<a class="step" href="/settings" data-to="${to}"><span class="n">${n}</span><span class="tx"><b>${title}</b><small>${sub}</small></span>${ic('next')}</a>`;
+const startStep = (n, to, title, sub) => html`<a class="step" href="/settings" data-to="${to}"><span class="n">${n}</span><span class="tx"><b>${tr(title)}</b><small>${tr(sub)}</small></span>${ic('next')}</a>`;
 const steps = () => html`<div id="welcome">${startStep(1, 'tokens-card', 'Connect your music', 'Navidrome, Spotify, Tidal and more')}${startStep(2, 'imp-card', 'Import your history', 'From Last.fm, Spotify and others')}</div>`;
 const ghosts = (kind) => html`<div class="ghosts ${kind}" aria-hidden="true">${[60, 44, 52, 32, 40].map((w, i) => html`<div style="opacity:${1 - i * 0.17}"><span>${i + 1}</span><i></i><i style="width:${w}%"></i></div>`)}</div>`;
 
@@ -143,26 +168,26 @@ async function home() {
   const dec = new Date().getMonth() === 11, wy = new Date().getFullYear();
   const [d, heat, nowRes, wAr] = await Promise.all([api('home?period=' + state.period), getHeatmap(), api('now'),
     dec ? api('top?kind=artist&period=year&limit=5') : []]);
-  const sentence = d.total === 0 ? html`Nothing played yet${d.period === 'all' ? '' : ' ' + WHEN[d.period].toLowerCase()}.`
-    : html`${WHEN[d.period]} you listened <span class="num cnt" data-count="${d.total}">${fmtNum(d.total)}</span> ${d.total === 1 ? 'time' : 'times'}${d.topArtists[0] ? `, mostly to ${d.topArtists[0].title}` : ''}.`;
+  const sentence = d.total === 0 ? html`${tr(d.period === 'all' ? 'Nothing played yet.' : 'Nothing played yet ' + WHEN[d.period].toLowerCase() + '.')}`
+    : html`${tr(WHEN[d.period] + ' you listened')} <span class="num cnt" data-count="${d.total}">${fmtNum(d.total)}</span> ${tr(d.total === 1 ? 'time' : 'times')}${d.topArtists[0] ? tr(', mostly to {name}', { name: d.topArtists[0].title }) : ''}.`;
   const now = nowRes.now;
   state.now = now;
   state.recentTs = d.recent[0]?.ts || 0;
   const first = !now && !d.recent.length && state.me?.authed;
-  return { title: 'Home', tint: now?.image || d.topAlbums[0]?.image, body: html`
+  return { title: tr('Home'), tint: now?.image || d.topAlbums[0]?.image, body: html`
     <div class="top2"><div class="col-l">
-      <div class="date">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-      <h1 class="lead">${first ? 'Nothing played yet.' : sentence}</h1>
-      ${seg(PERIODS, state.period, { attr: 'data-per', label: 'Period' })}
-      ${first ? steps() : html`<div class="stats"><span class="num"><b>${hours(d.seconds)}</b> listened</span>${d.streak ? html`<span class="num"><b>${d.streak}</b> ${d.streak === 1 ? 'day' : 'days'} in a row</span>` : ''}${d.bestStreak > d.streak ? html`<span class="num">record <b>${d.bestStreak}</b> ${d.bestStreak === 1 ? 'day' : 'days'}</span>` : ''}<a href="/year">Year overview ${ic('next')}</a></div>`}
+      <div class="date">${new Date().toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+      <h1 class="lead">${first ? tr('Nothing played yet.') : sentence}</h1>
+      ${seg(PERIODS, state.period, { attr: 'data-per', label: tr('Period') })}
+      ${first ? steps() : html`<div class="stats"><span class="num">${ic('clock')}<b>${hours(d.seconds)}</b> ${tr('listened')}</span>${d.streak ? html`<span class="num">${ic('flame')}<b>${d.streak}</b> ${tr(d.streak === 1 ? 'day in a row' : 'days in a row')}</span>` : ''}${d.bestStreak > d.streak ? html`<span class="num">${ic('trophy')}${tr('record')} <b>${d.bestStreak}</b> ${tr(d.bestStreak === 1 ? 'day' : 'days')}</span>` : ''}<a href="/year">${tr('Year overview')} ${ic('next')}</a></div>`}
       ${dec && wAr.length ? wrapCta(wy, wAr) : ''}
     </div><div class="col-r">
-      <h2 class="h2s">Per day</h2><p class="sub muted small">Last 26 weeks</p>
+      <h2 class="h2s">${tr('Per day')}</h2><p class="sub muted small">${tr('Last 26 weeks')}</p>
       ${heatmap(heat)}
     </div></div>
-    <div class="cols"><div><h2><a class="hl" href="/artists">Artists ${ic('next')}</a></h2>${first ? ghosts('artist') : topList(d.topArtists, 'artist')}</div><div><h2><a class="hl" href="/tracks">Tracks ${ic('next')}</a></h2>${first ? ghosts('track') : topList(d.topTracks, 'track')}</div></div>
-    ${d.topAlbums.length ? html`<h2><a class="hl" href="/albums">Albums ${ic('next')}</a></h2><div class="scroll">${d.topAlbums.map((a) => tile(a, 'album', '', true))}</div>` : ''}
-    <h2><a class="hl" href="/history">Recently played ${ic('next')}</a></h2>
+    <div class="cols"><div><h2><a class="hl" href="/artists">${tr('Artists')} ${ic('next')}</a></h2>${first ? ghosts('artist') : topList(d.topArtists, 'artist')}</div><div><h2><a class="hl" href="/tracks">${tr('Tracks')} ${ic('next')}</a></h2>${first ? ghosts('track') : topList(d.topTracks, 'track')}</div></div>
+    ${d.topAlbums.length ? html`<h2><a class="hl" href="/albums">${tr('Albums')} ${ic('next')}</a></h2><div class="scroll">${d.topAlbums.map((a) => tile(a, 'album', '', true))}</div>` : ''}
+    <h2><a class="hl" href="/history">${tr('Recently played')} ${ic('next')}</a></h2>
     <div class="list"><div id="nowslot" data-key="${now ? now.albumId + '|' + now.title : ''}">${nowCard(now)}</div>${runs(notNow(d.recent, now)).slice(0, 8).map((g) => trackRow(g[0], false, g.length))}</div>
     ${!now && !d.recent.length ? empty('clock', 'Nothing played yet', 'Your listens show up here as soon as they come in.') : ''}` };
 }
@@ -190,28 +215,57 @@ const menuAbort = () => {
   }, { signal: menuCtl.signal });
   return menuCtl.signal;
 };
-const SORTS = [['plays', 'Most played'], ['recent', 'Recently played'], ['least', 'Least played'], ['oldest', 'Not played for longest'], ['new', 'Newly added'], ['az', 'A–Z']];
+const SORTS = [['plays', tr('Most played')], ['recent', tr('Recently played')], ['least', tr('Least played')], ['oldest', tr('Not played for longest')], ['new', tr('Newly added')], ['az', 'A–Z']];
 const KIND_WORD = { artist: ['artist', 'artists'], album: ['album', 'albums'], track: ['track', 'tracks'] };
 const libCell = (it, kind, sort) => {
   const extra = sort === 'recent' || sort === 'oldest' ? ago(it.last) : '';
-  if (kind === 'track') return html`<div class="row"><a class="rl" href="/album/${it.albumId}">${sleeve(it.albumId, it.title, it.image, 128)}<div class="meta"><div class="t">${it.title}</div><div class="s">${it.sub}${extra ? ' · ' + extra : ''}</div></div><div class="r num">${it.count}×</div></a>${ext(it)}</div>`;
+  if (kind === 'track') return html`<div class="row"><a class="rl" href="/album/${it.albumId}">${sleeve(it.albumId, it.title, it.image, 128)}<div class="meta"><div class="t">${it.title}</div><div class="s">${by(it)}${extra ? ' · ' + extra : ''}</div></div><div class="r num">${it.count}×</div></a>${ext(it)}</div>`;
   return tile(it, kind, extra);
 };
 const q = (it) => encodeURIComponent(`${(it.sub || '').split(',')[0]} ${it.title}`.trim());
-const ext = (it) => html`<span class="ext"><button type="button" data-open="https://open.spotify.com/search/${q(it)}" title="Search on Spotify" aria-label="Search on Spotify">${brand('spotify')}</button><button type="button" data-open="https://tidal.com/search?q=${q(it)}" title="Search on Tidal" aria-label="Search on Tidal">${brand('tidal')}</button></span>`;
+const ext = (it) => html`<span class="ext"><button type="button" data-open="https://open.spotify.com/search/${q(it)}" title="${tr('Search on Spotify')}" aria-label="${tr('Search on Spotify')}">${brand('spotify')}</button><button type="button" data-open="https://tidal.com/search?q=${q(it)}" title="${tr('Search on Tidal')}" aria-label="${tr('Search on Tidal')}">${brand('tidal')}</button></span>`;
+
+/** Filter or sort in the library: tiles that stay glide to their new place, new ones rise in one after another. */
+function swapAnimated(grid, markup) {
+  const key = (el) => el.getAttribute?.('href') || el.querySelector?.('a[href]')?.getAttribute('href') || '';
+  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const before = new Map();
+  if (!calm) [...grid.children].forEach((el) => { const k = key(el), r = el.getBoundingClientRect(); if (k && r.bottom > -200 && r.top < innerHeight + 200) before.set(k, r); });
+  grid.innerHTML = markup;
+  if (calm) return;
+  const fresh = [];
+  [...grid.children].forEach((el) => {
+    const was = before.get(key(el));
+    if (!was) { fresh.push(el); return; }
+    const r = el.getBoundingClientRect(), dx = was.left - r.left, dy = was.top - r.top;
+    if (dx || dy) el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 480, easing: 'cubic-bezier(.16,1,.3,1)' });
+  });
+  riseIn(fresh);
+}
+
+/** The items on screen rise in one after another (filtering the library, opening History). */
+function riseIn(els, delay = 0) {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  let n = 0;
+  els.forEach((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.top > innerHeight + 200 || r.bottom < -200) return; // off screen: nothing to see
+    el.animate([{ opacity: 0, transform: 'translateY(12px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: delay + Math.min(n++, 14) * 28, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
+  });
+}
 
 async function libraryPage(kind, title) {
   let sort = ls.get('playtrail-sort-' + kind) || 'plays';
   if (!SORTS.some(([k]) => k === sort)) sort = 'plays';
   const [d, c] = await Promise.all([api(`${kind}s?limit=60&sort=${sort}`), api('counts')]);
   const box = kind === 'track' ? 'list' : 'tiles';
-  return { title, body: html`<h1 class="ttl">${title}</h1><p class="muted" style="margin:6px 0 20px">${plural(c[kind + 's'], ...KIND_WORD[kind])} in your library</p>
-    ${seg([['artist', 'Artists', '/artists'], ['album', 'Albums', '/albums'], ['track', 'Tracks', '/tracks']], kind, { cls: 'libseg', label: 'Library' })}
-    <div class="inline lbar" style="margin-bottom:24px"><input class="field" id="filter" placeholder="Filter by name" aria-label="Filter by name">
+  return { title, body: html`<h1 class="ttl">${title}</h1><p class="muted" style="margin:6px 0 20px">${tr('{n} in your library', { n: plural(c[kind + 's'], ...KIND_WORD[kind]) })}</p>
+    ${seg([['artist', tr('Artists'), '/artists'], ['album', tr('Albums'), '/albums'], ['track', tr('Tracks'), '/tracks']], kind, { cls: 'libseg', label: tr('Library') })}
+    <div class="inline lbar" style="margin-bottom:24px"><input class="field" id="filter" placeholder="${tr('Filter by name')}" aria-label="${tr('Filter by name')}">
     <div class="menu" id="sortmenu"><button class="btn ghost" id="sortbtn" type="button" aria-haspopup="menu" aria-expanded="false"><span>${SORTS.find(([k]) => k === sort)[1]}</span>${ic('down')}</button>
       <div class="pop" role="menu" hidden>${SORTS.map(([k, l]) => html`<button type="button" role="menuitemradio" data-sort="${k}" aria-checked="${String(k === sort)}">${l}</button>`)}</div></div></div>
     <div class="${box}" id="tiles" data-kind="${kind}">${d.length ? d.map((it) => libCell(it, kind, sort)) : empty('ear', 'Nothing in your library yet', 'Connect a player or import your history in Settings.')}</div>
-    ${d.length === 60 ? html`<button class="btn ghost more" type="button" id="more">Load more</button>` : ''}`,
+    ${d.length === 60 ? html`<button class="btn ghost more" type="button" id="more">${tr('Load more')}</button>` : ''}`,
   after() {
     let offset = 60, q = '', t, seq = 0, busy = false;
     const grid = $('#tiles'), more = $('#more');
@@ -220,7 +274,7 @@ async function libraryPage(kind, title) {
       const rows = await api(`${kind}s?limit=60&offset=${reset ? 0 : offset}&sort=${sort}&q=${encodeURIComponent(q)}`);
       if (mine !== seq) return;
       const h = rows.map((it) => libCell(it, kind, sort).__raw).join('') || (reset ? empty('search', 'Nothing found', 'Try another name or filter.').__raw : '');
-      if (reset) { grid.innerHTML = h; offset = 60; } else { grid.insertAdjacentHTML('beforeend', h); offset += 60; }
+      if (reset) { swapAnimated(grid, h); offset = 60; } else { grid.insertAdjacentHTML('beforeend', h); offset += 60; }
       if (more) more.hidden = rows.length < 60;
       reveal(grid);
     };
@@ -251,13 +305,13 @@ async function libraryPage(kind, title) {
 
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const step = (day, n) => ymd(new Date(new Date(day + 'T12:00:00').getTime() + n * 864e5));
-const dayText = (day) => new Date(day + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long' });
+const dayText = (day) => new Date(day + 'T12:00:00').toLocaleDateString(LOC, { weekday: 'short', day: 'numeric', month: 'long' });
 const jumpBar = (day) => html`<div class="inline jump" style="margin:14px 0 6px">
-  ${day ? html`<a class="btn ghost sq" href="/history/${step(day, -1)}" aria-label="Previous day">${ic('back')}</a>` : ''}
-  <div class="menu" id="calmenu"><button class="btn ghost" id="calbtn" type="button" aria-haspopup="dialog" aria-expanded="false"><span>${day ? dayText(day) : 'Go to a day'}</span>${ic('down')}</button>
-    <div class="pop cal" role="dialog" aria-label="Choose a day" hidden></div></div>
-  ${day && day < ymd(new Date()) ? html`<a class="btn ghost sq" href="/history/${step(day, 1)}" aria-label="Next day">${ic('next')}</a>` : ''}
-  ${day ? html`<a class="btn ghost" href="/history">All</a>` : ''}</div>`;
+  ${day ? html`<a class="btn ghost sq" href="/history/${step(day, -1)}" aria-label="${tr('Previous day')}">${ic('back')}</a>` : ''}
+  <div class="menu" id="calmenu"><button class="btn ghost" id="calbtn" type="button" aria-haspopup="dialog" aria-expanded="false"><span>${day ? dayText(day) : tr('Go to a day')}</span>${ic('down')}</button>
+    <div class="pop cal" role="dialog" aria-label="${tr('Choose a day')}" hidden></div></div>
+  ${day && day < ymd(new Date()) ? html`<a class="btn ghost sq" href="/history/${step(day, 1)}" aria-label="${tr('Next day')}">${ic('next')}</a>` : ''}
+  ${day ? html`<a class="btn ghost" href="/history">${tr('All')}</a>` : ''}</div>`;
 
 /** Calendar in the menu: month back and forward, the future is disabled. */
 function calHook(day) {
@@ -265,21 +319,21 @@ function calHook(day) {
   const today = ymd(new Date());
   let [y, m] = (day || today).split('-').map(Number); m -= 1;
   let pick = false; // true: choosing a month or year instead of a day
-  const hd = (label, nextOff) => `<div class="calh"><button type="button" data-m="-1" aria-label="Previous">${ic('back').__raw}</button><button type="button" class="calt cap" data-pick>${label}</button><button type="button" data-m="1" aria-label="Next"${nextOff ? ' disabled' : ''}>${ic('next').__raw}</button></div>`;
+  const hd = (label, nextOff) => `<div class="calh"><button type="button" data-m="-1" aria-label="${tr('Previous')}">${ic('back').__raw}</button><button type="button" class="calt cap" data-pick>${label}</button><button type="button" data-m="1" aria-label="${tr('Next')}"${nextOff ? ' disabled' : ''}>${ic('next').__raw}</button></div>`;
   const draw = () => {
     if (pick) {
       const now = new Date(), cur = ymd(now).slice(0, 7);
       const months = MONTHS.map((n, i) => { const k = `${y}-${String(i + 1).padStart(2, '0')}`; return `<button type="button" data-mo="${i}"${k > cur ? ' disabled' : ''}${k === (day || '').slice(0, 7) ? ' class="sel"' : k === cur ? ' class="td"' : ''}>${n}</button>`; }).join('');
-      pop.innerHTML = `<div class="calh"><button type="button" data-y="-1" aria-label="Previous year">${ic('back').__raw}</button><b>${y}</b><button type="button" data-y="1" aria-label="Next year"${y >= now.getFullYear() ? ' disabled' : ''}>${ic('next').__raw}</button></div><div class="calm">${months}</div>`;
+      pop.innerHTML = `<div class="calh"><button type="button" data-y="-1" aria-label="${tr('Previous year')}">${ic('back').__raw}</button><b>${y}</b><button type="button" data-y="1" aria-label="${tr('Next year')}"${y >= now.getFullYear() ? ' disabled' : ''}>${ic('next').__raw}</button></div><div class="calm">${months}</div>`;
       return;
     }
     const first = new Date(y, m, 1), lead = (first.getDay() + 6) % 7, n = new Date(y, m + 1, 0).getDate();
-    const title = first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+    const title = first.toLocaleDateString(LOC, { month: 'long', year: 'numeric' });
     const cells = Array.from({ length: lead }, () => '<i></i>').concat(Array.from({ length: n }, (_, i) => {
       const d = ymd(new Date(y, m, i + 1));
       return `<button type="button" data-d="${d}"${d > today ? ' disabled' : ''}${d === day ? ' class="sel"' : d === today ? ' class="td"' : ''}>${i + 1}</button>`;
     }));
-    pop.innerHTML = hd(title, ymd(new Date(y, m + 1, 1)) > today) + `<div class="calg"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span>${cells.join('')}</div>`;
+    pop.innerHTML = hd(title, ymd(new Date(y, m + 1, 1)) > today) + `<div class="calg">${WD.map((x) => `<span>${x}</span>`).join('')}${cells.join('')}</div>`;
   };
   const shut = () => { const inside = pop.contains(document.activeElement); popShut(pop); btn.setAttribute('aria-expanded', 'false'); if (inside) btn.focus({ preventScroll: true }); };
   btn.addEventListener('click', (e) => { e.stopPropagation(); if (popIsOpen(pop)) { shut(); return; } pick = false; draw(); popOpen(pop); btn.setAttribute('aria-expanded', 'true'); (pop.querySelector('.sel,.td') || pop.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true }); }); // focus goes into the calendar
@@ -301,7 +355,7 @@ function bindDelete(box, onGone) {
     const b = e.target.closest('[data-del]'); if (!b || b.disabled) return;
     e.preventDefault(); e.stopPropagation();
     const row = b.closest('.row'), run = row.closest('.run');
-    if (!(await confirmModal(`Remove "${(run || row).querySelector('.t').textContent}" at ${row.querySelector('.time').textContent} from your history? This can't be undone.`, { okLabel: 'Delete', danger: true }))) return;
+    if (!(await confirmModal(tr('Remove "{title}" at {time} from your history? This can\'t be undone.', { title: (run || row).querySelector('.t').textContent, time: row.querySelector('.time').textContent }), { okLabel: tr('Delete'), danger: true }))) return;
     b.disabled = true; // two quick clicks must not delete twice
     try { await api('listens/' + b.dataset.del, { method: 'DELETE' }); dropHeatCache(); goneRow(run && run.querySelectorAll('.sub:not(.leaving)').length === 1 ? run : row, () => { if (run?.isConnected) refreshRun(run); onGone(); }); }
     catch (err) { b.disabled = false; if (!(err instanceof AuthError)) toast(err.message); } // an expired login already opened the login screen
@@ -318,15 +372,15 @@ async function historyDay(day) {
     if (part.length < r.items.length || r.items.length < 200) break;
     ({ ts, trackId: track } = r.items[r.items.length - 1]);
   }
-  const label = new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  return { title: label, back: ['/history', 'History'], body: html`<h1 class="ttl cap">${label}</h1>
-    <p class="muted" id="cnt" style="margin:6px 0 0">${items.length ? plural(items.length, 'listen', 'listens') : 'Nothing played'}</p>${jumpBar(day)}
+  const label = new Date(y, m - 1, d).toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  return { title: label, back: ['/history', tr('History')], body: html`<h1 class="ttl cap">${label}</h1>
+    <p class="muted" id="cnt" style="margin:6px 0 0">${items.length ? plural(items.length, 'listen', 'listens') : tr('Nothing played')}</p>${jumpBar(day)}
     <div id="hist" class="${items.length ? 'st' : ''}">${items.length ? html`<div class="list card">${runs(items).map(histRow)}</div>` : empty('clock', 'Nothing played on this day', 'Choose another day.')}</div>`,
   after() {
     calHook(day); reveal($('#hist')); bindRuns($('#hist'));
     bindDelete($('#hist'), () => { // the counter follows, and the last line leaves the empty-day message, not an empty card
       const left = $('#hist').querySelectorAll('[data-del]').length;
-      $('#cnt').textContent = left ? plural(left, 'listen', 'listens') : 'Nothing played';
+      $('#cnt').textContent = left ? plural(left, 'listen', 'listens') : tr('Nothing played');
       if (!left) $('#hist').innerHTML = empty('clock', 'Nothing played on this day', 'Choose another day.').__raw;
     });
   } };
@@ -335,8 +389,8 @@ async function historyDay(day) {
 async function historyPage(day) {
   if (day) return historyDay(day);
   const first = await api('history?limit=60');
-  return { title: 'History', body: html`<h1 class="ttl">History</h1><p class="muted" id="cnt" style="margin:6px 0 0">${plural(first.total, 'listen', 'listens')}</p>${jumpBar('')}<div id="hist" class="${first.items.length ? 'st' : ''}">${first.items.length ? '' : empty('clock', 'Nothing played yet', 'Your listens show up here as soon as they come in.')}</div>
-    ${first.items.length === 60 ? html`<button class="btn ghost more" type="button" id="more">Load more</button>` : ''}`,
+  return { title: tr('History'), body: html`<h1 class="ttl">${tr('History')}</h1><p class="muted" id="cnt" style="margin:6px 0 0">${plural(first.total, 'listen', 'listens')}</p>${jumpBar('')}<div id="hist" class="${first.items.length ? 'st' : ''}">${first.items.length ? '' : empty('clock', 'Nothing played yet', 'Your listens show up here as soon as they come in.')}</div>
+    ${first.items.length === 60 ? html`<button class="btn ghost more" type="button" id="more">${tr('Load more')}</button>` : ''}`,
   after() {
     calHook('');
     const box = $('#hist'); let last = '', cursor = null, list = null;
@@ -362,6 +416,7 @@ async function historyPage(day) {
       reveal(box);
     };
     add(first.items);
+    riseIn(box.querySelectorAll('.dayh, .list > *'), 80);
     let total = first.total, loading = false;
     bindRuns(box);
     bindDelete(box, () => {
@@ -401,38 +456,38 @@ function heatmap(heat) {
   const cols = cells.length / 7, mx = Math.max(...heat.counts, 1);
   const dayAt = (i) => { const d = new Date(first); d.setDate(d.getDate() + i - offset); return d; };
   const cell = (n, i) => { if (n === null) return '<i style="visibility:hidden"></i>';
-    const d = dayAt(i), tipText = `${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long' })}: ${plural(n, 'listen', 'listens')}`;
-    const aria = `${d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}: ${plural(n, 'listen', 'listens')}`;
+    const d = dayAt(i), tipText = `${d.toLocaleDateString(LOC, { weekday: 'short', day: 'numeric', month: 'long' })}: ${plural(n, 'listen', 'listens')}`;
+    const aria = `${d.toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long' })}: ${plural(n, 'listen', 'listens')}`;
     return `<button type="button" tabindex="${i === offset + heat.counts.length - 1 ? 0 : -1}" data-day="${ymd(d)}" style="background:var(${HEAT[n === 0 ? 0 : Math.min(6, 1 + Math.floor(Math.sqrt(n / mx) * 5.999))]})" aria-label="${esc(aria)}" data-tip="${esc(tipText)}"></button>`; };
   let prev = -1, lastCol = -9; // month name above the first week of each month, never two names touching
-  const months = Array.from({ length: cols }, (_, c) => { const d = dayAt(Math.max(c * 7, offset)); const m = d.getMonth(); const t = m !== prev && c < cols - 1 && c - lastCol >= 2 ? (lastCol = c, `<span style="grid-column:${c + 1}">${esc(d.toLocaleDateString('en-GB', { month: 'short' }))}</span>`) : ''; prev = m; return t; }).join('');
+  const months = Array.from({ length: cols }, (_, c) => { const d = dayAt(Math.max(c * 7, offset)); const m = d.getMonth(); const t = m !== prev && c < cols - 1 && c - lastCol >= 2 ? (lastCol = c, `<span style="grid-column:${c + 1}">${esc(d.toLocaleDateString(LOC, { month: 'short' }))}</span>`) : ''; prev = m; return t; }).join('');
   return html`<div class="heatw"><div></div><div class="heatm" style="grid-template-columns:repeat(${cols},minmax(0,1fr))" aria-hidden="true">${raw(months)}</div>
-    <div class="heatd" aria-hidden="true"><span>Mo</span><span></span><span>We</span><span></span><span>Fr</span><span></span><span>Su</span></div>
+    <div class="heatd" aria-hidden="true"><span>${WD[0]}</span><span></span><span>${WD[2]}</span><span></span><span>${WD[4]}</span><span></span><span>${WD[6]}</span></div>
     <div class="heat" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${raw(cells.map(cell).join(''))}</div></div>
-    <div class="legend" aria-hidden="true">Less ${raw(HEAT.map((h) => `<i style="background:var(${h})"></i>`).join(''))} More</div>`;
+    <div class="legend" aria-hidden="true">${tr('Less')} ${raw(HEAT.map((h) => `<i style="background:var(${h})"></i>`).join(''))} ${tr('More')}</div>`;
 }
 async function chartsPage() {
   const [rows, heat] = await Promise.all([api(`top?kind=${state.tab}&period=${state.period}&limit=15`), getHeatmap()]);
-  return { title: 'Charts', body: html`<h1 class="ttl">Charts</h1>
-    <div class="tabs">${seg(PERIODS, state.period, { attr: 'data-per', label: 'Period' })}${seg([['artist', 'Artists'], ['track', 'Tracks'], ['album', 'Albums']], state.tab, { attr: 'data-tab', label: 'Category' })}</div>
+  return { title: tr('Charts'), body: html`<h1 class="ttl">${tr('Charts')}</h1>
+    <div class="tabs">${seg(PERIODS, state.period, { attr: 'data-per', label: tr('Period') })}${seg([['artist', tr('Artists')], ['track', tr('Tracks')], ['album', tr('Albums')]], state.tab, { attr: 'data-tab', label: tr('Category') })}</div>
     <div class="${rows.length ? 'st' : ''}" style="margin-top:12px">${topList(rows, state.tab === 'artist' ? 'artist' : state.tab)}</div>
-    <h2>Activity</h2><p class="sub muted small">Last 26 weeks, each square is one day</p>
+    <h2>${tr('Activity')}</h2><p class="sub muted small">${tr('Last 26 weeks, each square is one day')}</p>
     ${heatmap(heat)}` };
 }
 
-const facts = (rows) => html`<div class="facts num">${rows.map(([v, l]) => html`<div><b>${v}</b><span>${l}</span></div>`)}</div>`;
+const facts = (rows) => html`<div class="facts num">${rows.map(([v, l]) => html`<div><b>${v}</b><span>${tr(l)}</span></div>`)}</div>`;
 
 const editHooks = { refresh: () => render(location.pathname, scrollY, false, 0, { quiet: true }), go: (p) => navigate(p) };
 
 async function artistPage(id) {
   const [a, m, ed] = await Promise.all([api('artist/' + id), api('monthly?artist=' + id), state.me?.authed ? loadEdit() : null]);
-  return { title: a.name, tint: a.image, back: ['/artists', 'Artists'], body: html`
+  return { title: a.name, tint: a.image, back: ['/artists', tr('Artists')], body: html`
     <div class="hero">${avatar(a.id, a.name, a.image, 640)}<div><h1 class="ttl" style="font-size:clamp(34px,6vw,56px)">${a.name}</h1>
       ${facts([[fmtNum(a.plays), a.plays === 1 ? 'listen' : 'listens'], [hours(a.seconds), 'listening time'], [fmtNum(a.albums.length), a.albums.length === 1 ? 'album' : 'albums'], [a.first ? fmtDate(a.first) : '-', 'first listen'], [a.last ? ago(a.last) : '-', 'last listen']])}${ed ? html`<div class="inline actions">${ed.editButton()}</div>` : ''}</div></div>
     ${ed ? ed.editPanel('artist', a) : ''}
-    <h2>Per month</h2>${bars(m.counts, monthLabelAt(m.from), { wide: true })}
-    <h2>Top tracks</h2>${topList(a.tracks, 'track')}
-    <h2>Albums</h2><div class="scroll">${a.albums.map((x) => tile(x, 'album'))}</div>`,
+    <h2>${tr('Per month')}</h2>${bars(m.counts, monthLabelAt(m.from), { wide: true })}
+    <h2>${tr('Top tracks')}</h2>${topList(a.tracks, 'track')}
+    <h2>${tr('Albums')}</h2><div class="scroll">${a.albums.map((x) => tile(x, 'album'))}</div>`,
   after: () => ed?.bindEdit('artist', a, editHooks) };
 }
 
@@ -441,37 +496,38 @@ const trackLine = (t, n) => html`<div class="row static" style="min-height:52px;
 function discList(a) {
   if (!a.discs?.length) return html`<div class="list">${a.tracks.map((t) => trackLine(t, t.n))}</div>`;
   const byId = new Map(a.tracks.map((t) => [t.id, t]));
-  return html`${a.discs.map((d) => html`<h3 class="disc">${d.n ? `Disc ${d.n}${d.title ? ` · ${d.title}` : ''}` : 'Other'}</h3><div class="list">${d.ids.map((id) => byId.get(id)).filter(Boolean).map((t, i) => trackLine(t, i + 1))}</div>`)}`;
+  return html`${a.discs.map((d) => html`<h3 class="disc">${d.n ? `${tr('Disc')} ${d.n}${d.title ? ` · ${d.title}` : ''}` : tr('Other')}</h3><div class="list">${d.ids.map((id) => byId.get(id)).filter(Boolean).map((t, i) => trackLine(t, i + 1))}</div>`)}`;
 }
 
 async function albumPage(id) {
   const [a, ed] = await Promise.all([api('album/' + id), state.me?.authed ? loadEdit() : null]);
-  return { title: a.title, tint: a.image, back: ['/albums', 'Albums'], body: html`
+  return { title: a.title, tint: a.image, back: ['/albums', tr('Albums')], body: html`
     <div class="hero">${sleeve(a.id, a.title, a.image, 640)}<div><h1 class="ttl" style="font-size:clamp(32px,5.5vw,52px)">${a.title}</h1>
       <div style="margin-top:6px">${a.artists.map((x, i) => html`${i ? ', ' : ''}<a href="/artist/${x.id}" class="muted" style="font-size:20px;font-weight:600">${x.title}</a>`)}</div>
       ${facts([[fmtNum(a.plays), a.plays === 1 ? 'listen' : 'listens'], [hours(a.seconds), 'listening time'], [fmtNum(a.tracks.length), a.tracks.length === 1 ? 'track' : 'tracks'], [a.last ? ago(a.last) : '-', 'last played']])}${ed ? html`<div class="inline actions">${ed.editButton()}</div>` : ''}</div></div>
     ${ed ? ed.editPanel('album', a) : ''}
-    <h2>Tracks</h2>${discList(a)}`,
+    <h2>${tr('Tracks')}</h2>${discList(a)}`,
   after: () => ed?.bindEdit('album', a, editHooks) };
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(LOC, { month: 'short' }).replace('.', ''));
+const WD = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(LOC, { weekday: 'short' }).replace('.', '').slice(0, 2)); // Monday first
 async function yearPage(y) {
   const d = await api('year' + (y ? '?y=' + y : ''));
-  if (!d.total) return { title: 'Year overview', body: html`<h1 class="ttl">Year overview</h1>${d.years?.length ? seg(d.years.map((x) => [String(x), String(x)]), String(d.year), { attr: 'data-year', label: 'Year' }) : ''}${empty('ear', `Nothing played in ${d.year} yet`, 'Choose another year, or come back later.')}`, after: () => yearNav(d) };
+  if (!d.total) return { title: tr('Year overview'), body: html`<h1 class="ttl">${tr('Year overview')}</h1>${d.years?.length ? seg(d.years.map((x) => [String(x), String(x)]), String(d.year), { attr: 'data-year', label: tr('Year') }) : ''}${empty('ear', tr('Nothing played in {y} yet', { y: d.year }), 'Choose another year, or come back later.')}`, after: () => yearNav(d) };
   const best = d.months.indexOf(Math.max(...d.months));
-  const play = (p) => p ? html`<a class="row" href="/album/${p.albumId}">${sleeve(p.albumId, p.title, p.image, 128)}<div class="meta"><div class="t">${p.title}</div><div class="s">${p.sub}</div></div><div class="r">${fmtDate(p.ts)}</div></a>` : '';
-  return { title: `Year overview ${d.year}`, tint: d.albums[0]?.image, body: html`
-    <div class="date">Year overview</div><h1 class="lead">${d.year}: <span class="num cnt" data-count="${d.total}">${fmtNum(d.total)}</span> ${d.total === 1 ? 'listen' : 'listens'}.</h1>
-    ${seg(d.years.map((x) => [String(x), String(x)]), String(d.year), { attr: 'data-year', label: 'Year' })}
-    <div class="stats"><span class="num"><b>${hours(d.seconds)}</b> listened</span><span class="num"><b>${fmtNum(d.activeDays)}</b> active ${d.activeDays === 1 ? 'day' : 'days'}</span><span class="num">busiest month <b>${MONTHS[best]}</b> (${fmtNum(d.months[best])}×)</span></div>
-    <button class="btn wrapbtn" type="button" data-wrap="${d.year}">See your ${d.year} ${ic('next')}</button>
-    <h2>Per month</h2>${bars(d.months, (i) => MONTHS[i], { wide: true, lastLabel: 'Dec' })}
-    <div class="cols"><div><h2>Top artists</h2>${topList(d.artists, 'artist')}</div><div><h2>Top tracks</h2>${topList(d.tracks, 'track')}</div></div>
-    <h2>Top albums</h2><div class="scroll">${d.albums.map((a) => tile(a, 'album'))}</div>
-    ${d.summer[0] ? html`<h2>Summer hit</h2>${topList(d.summer, 'track')}` : ''}
-    ${d.discoveries.length ? html`<h2>Discovered in ${d.year}</h2><p class="sub muted small">${plural(d.discoveryCount, 'new artist', 'new artists')}</p>${topList(d.discoveries, 'artist')}` : ''}
-    <h2>First and last listen</h2><div class="list">${play(d.firstPlay?.[0])}${d.lastPlay?.[0] && d.lastPlay[0].ts !== d.firstPlay?.[0]?.ts ? play(d.lastPlay[0]) : ''}</div>`,
+  const play = (p) => p ? html`<a class="row" href="/album/${p.albumId}">${sleeve(p.albumId, p.title, p.image, 128)}<div class="meta"><div class="t">${p.title}</div><div class="s">${by(p)}</div></div><div class="r">${fmtDate(p.ts)}</div></a>` : '';
+  return { title: `${tr('Year overview')} ${d.year}`, tint: d.albums[0]?.image, body: html`
+    <div class="date">${tr('Year overview')}</div><h1 class="lead">${d.year}: <span class="num cnt" data-count="${d.total}">${fmtNum(d.total)}</span> ${tr(d.total === 1 ? 'listen' : 'listens')}.</h1>
+    ${seg(d.years.map((x) => [String(x), String(x)]), String(d.year), { attr: 'data-year', label: tr('Year') })}
+    <div class="stats"><span class="num"><b>${hours(d.seconds)}</b> ${tr('listened')}</span><span class="num"><b>${fmtNum(d.activeDays)}</b> ${tr(d.activeDays === 1 ? 'active day' : 'active days')}</span><span class="num">${tr('busiest month')} <b>${MONTHS[best]}</b> (${fmtNum(d.months[best])}×)</span></div>
+    <button class="btn wrapbtn" type="button" data-wrap="${d.year}">${tr('See your {y}', { y: d.year })} ${ic('next')}</button>
+    <h2>${tr('Per month')}</h2>${bars(d.months, (i) => MONTHS[i], { wide: true, lastLabel: MONTHS[11] })}
+    <div class="cols"><div><h2>${tr('Top artists')}</h2>${topList(d.artists, 'artist')}</div><div><h2>${tr('Top tracks')}</h2>${topList(d.tracks, 'track')}</div></div>
+    <h2>${tr('Top albums')}</h2><div class="scroll">${d.albums.map((a) => tile(a, 'album'))}</div>
+    ${d.summer[0] ? html`<h2>${tr('Summer hit')}</h2>${topList(d.summer, 'track')}` : ''}
+    ${d.discoveries.length ? html`<h2>${tr('Discovered in {y}', { y: d.year })}</h2><p class="sub muted small">${plural(d.discoveryCount, 'new artist', 'new artists')}</p>${topList(d.discoveries, 'artist')}` : ''}
+    <h2>${tr('First and last listen')}</h2><div class="list">${play(d.firstPlay?.[0])}${d.lastPlay?.[0] && d.lastPlay[0].ts !== d.firstPlay?.[0]?.ts ? play(d.lastPlay[0]) : ''}</div>`,
   after: () => yearNav(d) };
 }
 
@@ -489,8 +545,8 @@ function yearNav(d) {
 
 /* ---------- router ---------- */
 const ROUTES = [
-  [/^\/$/, home], [/^\/artists$/, () => libraryPage('artist', 'Artists')], [/^\/albums$/, () => libraryPage('album', 'Albums')],
-  [/^\/tracks$/, () => libraryPage('track', 'Tracks')], [/^\/history(?:\/(\d{4}-\d{2}-\d{2}))?$/, (m) => historyPage(m[1])], [/^\/charts$/, chartsPage],
+  [/^\/$/, home], [/^\/artists$/, () => libraryPage('artist', tr('Artists'))], [/^\/albums$/, () => libraryPage('album', tr('Albums'))],
+  [/^\/tracks$/, () => libraryPage('track', tr('Tracks'))], [/^\/history(?:\/(\d{4}-\d{2}-\d{2}))?$/, (m) => historyPage(m[1])], [/^\/charts$/, chartsPage],
   [/^\/settings$/, async () => (await import('./settings.js')).settingsPage()], [/^\/year(?:\/(\d{4}))?$/, (m) => yearPage(m[1])],
   [/^\/artist\/(\d+)$/, (m) => artistPage(m[1])], [/^\/album\/(\d+)$/, (m) => albumPage(m[1])],
 ];
@@ -514,7 +570,7 @@ function chrome(path, title) {
   $('#cog').classList.toggle('on', path === '/settings');
   if (path === '/settings') $('#cog').setAttribute('aria-current', 'page');
   else $('#cog').removeAttribute('aria-current');
-  document.title = title === 'Home' ? 'Playtrail' : `${title} · Playtrail`;
+  document.title = path === '/' ? 'Playtrail' : `${title} · Playtrail`;
 }
 
 let navToken = 0;
@@ -528,16 +584,16 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
   let page;
   const wait = opts.quiet || opts.morph ? 0 : setTimeout(() => { if (token === navToken) view.innerHTML = skeleton(path).__raw; }, 180); // only for slow pages
   try {
-    page = hit ? await hit[1](hit[0]) : { title: 'Not found', body: html`<h1 class="ttl">Not found</h1><p class="muted">This page does not exist. <a href="/" style="text-decoration:underline">Back to home</a></p>` };
+    page = hit ? await hit[1](hit[0]) : { title: tr('Not found'), body: html`<h1 class="ttl">${tr('Not found')}</h1><p class="muted">${tr('This page does not exist.')} <a href="/" style="text-decoration:underline">${tr('Back to home')}</a></p>` };
   } catch (e) {
     clearTimeout(wait);
     if (e instanceof AuthError) return; // the login screen is already open (see onAuth)
-    page = { title: 'Error', body: html`<h1 class="ttl">Something went wrong</h1><p class="muted">${e.message}</p><button class="btn" type="button" id="retryBtn" style="margin-top:14px">Try again</button>`, after: () => $('#retryBtn').addEventListener('click', () => render(path)) };
+    page = { title: tr('Error'), body: html`<h1 class="ttl">${tr('Something went wrong')}</h1><p class="muted">${e.message}</p><button class="btn" type="button" id="retryBtn" style="margin-top:14px">${tr('Try again')}</button>`, after: () => $('#retryBtn').addEventListener('click', () => render(path)) };
   }
   clearTimeout(wait);
   if (token !== navToken) return;
   menuClear(); clearObs(); // listeners & observers of the previous page
-  const hero = () => view.querySelector('.hero .sl, .hero .av');
+  const hero = () => view.querySelector(opts.name ? '.hero h1' : '.hero .sl, .hero .av'); // opts.name: an artist name grows into the title
   const commit = () => {
     shown = path; titles.set(path, page.title);
     const prev = cameFrom.get(path), back = page.back && prev && prev !== path ? [prev, titles.get(prev) || page.back[1]] : page.back;
@@ -547,7 +603,8 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     reveal(view);
     segs(view).forEach((g, k) => place(g, k, prevThumbs?.[k]));
     rails();
-    view.classList.remove('enter', 'slide', 'm');
+    view.classList.remove('enter', 'slide', 'm', 'nm');
+    if (opts.name && !opts.back) view.classList.add('nm'); // the photo scales in while the name flies to the title
     if (dir) { view.style.setProperty('--dx', dir * 56 + 'px'); void view.offsetWidth; view.classList.add('slide'); }
     else if (enter) { void view.offsetWidth; view.classList.add('enter'); if (opts.morph) view.classList.add('m'); } // 'm': the hero must not fade in while the cover flies to it
     page.after?.();
@@ -556,14 +613,14 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     if (enter) {
       const h1 = view.querySelector('h1');
       if (h1 && !$('#scrim').classList.contains('open')) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); }
-      announce(page.title === 'Home' ? 'Home page' : page.title);
+      announce(path === '/' ? tr('Home page') : page.title);
     }
     if (!page.tint) { document.body.classList.remove('tinted'); document.body.style.removeProperty('--tint-target'); }
     tintOf(page.tint).then((c) => { if (c && token === navToken) { document.body.style.setProperty('--tint-target', c); document.body.classList.add('tinted'); } });
   };
   // forward: the tile's cover grows into the hero. back (opts.back = the page we leave): the hero shrinks into that tile.
   const from = opts.morph || (opts.back && hero());
-  const landing = () => (opts.back ? coverIn(opts.back, path) : hero());
+  const landing = () => (opts.back ? (opts.name ? nameIn : coverIn)(opts.back, path) : hero());
   if (from && document.startViewTransition && !reduced()) { // the data is in already, so the old page stays until the swap
     const big = !opts.back && page.tint && new Image();
     if (big) { big.src = `/img/${encodeURIComponent(page.tint)}/640`; await Promise.race([big.decode().catch(() => {}), new Promise((r) => setTimeout(r, 250))]); if (token !== navToken) return; } // the sharp cover is ready when it lands
@@ -622,7 +679,7 @@ function rails() {
     const inner = document.createElement('div'); inner.className = 'scroll-in'; inner.append(...sc.childNodes); sc.append(inner); // one layer moves instead of every tile separately
     const wrap = document.createElement('div'); wrap.className = 'rail';
     sc.replaceWith(wrap); wrap.append(sc);
-    const mk = (dir) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'rail-b ' + (dir < 0 ? 'l' : 'r'); b.setAttribute('aria-label', dir < 0 ? 'Previous' : 'Next'); b.innerHTML = ic(dir < 0 ? 'back' : 'next').__raw; b.addEventListener('click', () => sc.scrollBy({ left: dir * sc.clientWidth * 0.8, behavior: reduced() ? 'auto' : 'smooth' })); return b; };
+    const mk = (dir) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'rail-b ' + (dir < 0 ? 'l' : 'r'); b.setAttribute('aria-label', tr(dir < 0 ? 'Previous' : 'Next')); b.innerHTML = ic(dir < 0 ? 'back' : 'next').__raw; b.addEventListener('click', () => sc.scrollBy({ left: dir * sc.clientWidth * 0.8, behavior: reduced() ? 'auto' : 'smooth' })); return b; };
     wrap.append(mk(-1), mk(1));
     const upd = () => { wrap.classList.toggle('at-start', sc.scrollLeft < 4); wrap.classList.toggle('at-end', sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 4); };
     sc.addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd, { signal: railCtl.signal }); upd(); dragRail(sc, railCtl.signal);
@@ -638,8 +695,15 @@ function coverIn(href, from) {
   const links = [...view.querySelectorAll(`a[href="${href}"]`)].filter((a) => a.querySelector('.sl,.av'));
   return (links[picked.get(from + '|' + href)] || links[0])?.querySelector('.sl,.av') || null;
 }
+const viaName = new Set(); // "from|to": the artist page was opened from a name, so back and forward fly to that name
+/** The artist name on the current page that leads to href: the one clicked last time, else the first. */
+function nameIn(href, from) {
+  const spans = view.querySelectorAll(`.by[data-artist="${href.split('/').pop()}"]`);
+  return spans[picked.get(from + '|' + href + '|n')] || spans[0] || null;
+}
 let hIdx = history.state?.i ?? 0; // position in the browser history: tells back from forward on popstate
 if (history.state?.i == null) history.replaceState({ i: 0 }, '');
+history.scrollRestoration = 'manual'; // render() puts the scroll back itself; the browser doing it too moves the old page before the back animation
 const trail = []; // pages we came from inside the app: "back" may only use history.back() when the previous page really is that one
 function navigate(path, push = true, opts = {}) {
   if (push) {
@@ -665,7 +729,7 @@ document.addEventListener('click', (e) => {
   if (op) { e.preventDefault(); e.stopPropagation(); open(op.dataset.open, '_blank', 'noopener'); return; }
   const dayCell = e.target.closest('[data-day]');
   if (dayCell) {
-    if (lastPtr === 'touch' && armed !== dayCell) { armed = dayCell; const r = dayCell.getBoundingClientRect(); showTip(dayCell.dataset.tip + ' · tap again', r.left + r.width / 2, r.top); clearTimeout(tipTimer); tipTimer = setTimeout(hideTip, 3500); return; } // a 10 px square: look first, open on the second tap
+    if (lastPtr === 'touch' && armed !== dayCell) { armed = dayCell; const r = dayCell.getBoundingClientRect(); showTip(dayCell.dataset.tip + ' · ' + tr('tap again'), r.left + r.width / 2, r.top); clearTimeout(tipTimer); tipTimer = setTimeout(hideTip, 3500); return; } // a 10 px square: look first, open on the second tap
     armed = null; $('#tip').style.opacity = 0; navigate('/history/' + dayCell.dataset.day); return;
   }
   const per = e.target.closest('[data-per]');
@@ -674,8 +738,17 @@ document.addEventListener('click', (e) => {
   const tab = e.target.closest('[data-tab]');
   if (tab) { switchView(() => { state.tab = tab.dataset.tab; }); return; }
   const wr = e.target.closest('[data-wrap]');
-  if (wr) { import('./wrapped.js').then((m) => m.openWrap(wr.dataset.wrap)).catch(() => toast('Could not load your year')); return; }
+  if (wr) { import('./wrapped.js').then((m) => m.openWrap(wr.dataset.wrap)).catch(() => toast(tr('Could not load your year'))); return; }
   if (e.target.closest('[data-pal]')) { e.preventDefault(); openPalette(); return; }
+  const art = e.target.closest('[data-artist]');
+  if (art && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+    e.preventDefault();
+    const href = '/artist/' + art.dataset.artist, key = location.pathname + '|' + href;
+    picked.set(key + '|n', [...view.querySelectorAll(`.by[data-artist="${art.dataset.artist}"]`)].indexOf(art));
+    viaName.add(key);
+    navigate(href, true, { morph: art, name: true });
+    return;
+  }
   const a = e.target.closest('a[href^="/"]');
   if (!a || e.metaKey || e.ctrlKey || e.shiftKey || a.target) return;
   e.preventDefault();
@@ -686,6 +759,7 @@ document.addEventListener('click', (e) => {
     navigate(href); cameFrom.delete(href); return; // going back is not a new origin: the page keeps its normal back link
   }
   const cover = isDetail(href) && a.querySelector('.sl,.av');
+  if (cover) viaName.delete(location.pathname + '|' + href);
   if (cover) picked.set(location.pathname + '|' + href, [...view.querySelectorAll(`a[href="${href}"]`)].filter((x) => x.querySelector('.sl,.av')).indexOf(a));
   navigate(href, true, cover ? { morph: cover } : {}).then(() => { if (a.dataset.to) document.getElementById(a.dataset.to)?.scrollIntoView(); });
 });
@@ -694,10 +768,11 @@ addEventListener('popstate', () => { // back/forward: put the page back without 
   if (fwd) trail.push(shown); else if (trail.at(-1) === location.pathname) trail.pop(); else trail.length = 0;
   anim.charts = false;
   // forward to an album: the cover grows out of the tile again; back: it shrinks into the tile you clicked
-  const morph = fwd && isDetail(location.pathname) && !reduced() ? coverIn(location.pathname, shown) : null;
+  const name = viaName.has(fwd ? shown + '|' + location.pathname : location.pathname + '|' + shown);
+  const morph = fwd && isDetail(location.pathname) && !reduced() ? (name ? nameIn : coverIn)(location.pathname, shown) : null;
   const back = !fwd && isDetail(shown) ? shown : '';
   scrollAt.set(shown, scrollY);
-  render(location.pathname, scrollAt.get(location.pathname) ?? 0, false, 0, morph ? { quiet: true, morph } : { quiet: true, back }).finally(() => { anim.charts = true; });
+  render(location.pathname, scrollAt.get(location.pathname) ?? 0, false, 0, morph ? { quiet: true, morph, name } : { quiet: true, back, name }).finally(() => { anim.charts = true; });
 });
 
 let lastPtr = '', armed = null;
@@ -765,8 +840,8 @@ function countUp(root) {
   if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   root.querySelectorAll('.facts b, .stats b, .lead [data-count]').forEach((b) => {
     const t = b.textContent.trim();
-    if (!/^\d{1,3}(,\d{3})+$|^\d+$/.test(t)) return;
-    const to = Number(t.replace(/,/g, ''));
+    if (!/^\d{1,3}([.,]\d{3})+$|^\d+$/.test(t)) return;
+    const to = Number(t.replace(/[.,]/g, ''));
     if (to < 2) return;
     const t0 = performance.now(), D = Math.min(600, 300 + String(to).length * 60);
     b.style.minWidth = b.offsetWidth + 'px'; // the words next to it must not shift while counting
@@ -826,7 +901,7 @@ document.addEventListener('visibilitychange', () => { syncPoll(); if (!document.
 const themeIcons = () => {
   const dark = isDark();
   $('#theme').innerHTML = ic(dark ? 'sun' : 'moon').__raw;
-  $('#theme').setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+  $('#theme').setAttribute('aria-label', tr(dark ? 'Switch to light theme' : 'Switch to dark theme'));
 };
 const flipTheme = () => setScheme(isDark() ? 'light' : 'dark');
 
@@ -839,10 +914,10 @@ function showLogin(msg = '') {
   box.hidden = false;
   const canCancel = Boolean(state.me && !state.me.gate);
   const multi = Boolean(state.me?.multi);
-  box.innerHTML = html`<form><img class="lg-mark" src="/icons/icon.svg" alt="" width="76" height="76"><h1>Playtrail</h1><p class="lg-sub">${msg || 'Log in to see your music.'}</p>
-    ${multi ? html`<input class="field" name="username" placeholder="Username" autocomplete="username" autocapitalize="off" spellcheck="false" autofocus required aria-label="Username">` : ''}
-    <div class="lg-pw"><input class="field" type="password" name="password" placeholder="Password" autocomplete="current-password"${multi ? '' : raw(' autofocus')} required aria-label="Password"><button class="lg-eye" type="button" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="lg-shut" d="M4 4l16 16"/></svg></button></div>
-    <div class="err" role="alert"></div><button class="btn" type="submit">Log in</button>${canCancel ? html`<button class="btn ghost" type="button" id="loginCancel">Back</button>` : ''}</form>`.__raw;
+  box.innerHTML = html`<form><img class="lg-mark" src="/icons/icon.svg" alt="" width="76" height="76"><h1>Playtrail</h1><p class="lg-sub">${msg || tr('Log in to see your music.')}</p>
+    ${multi ? html`<input class="field" name="username" placeholder="${tr('Username')}" autocomplete="username" autocapitalize="off" spellcheck="false" autofocus required aria-label="${tr('Username')}">` : ''}
+    <div class="lg-pw"><input class="field" type="password" name="password" placeholder="${tr('Password')}" autocomplete="current-password"${multi ? '' : raw(' autofocus')} required aria-label="${tr('Password')}"><button class="lg-eye" type="button" aria-label="${tr('Show password')}" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="lg-shut" d="M4 4l16 16"/></svg></button></div>
+    <div class="err" role="alert"></div><button class="btn" type="submit">${tr('Log in')}</button>${canCancel ? html`<button class="btn ghost" type="button" id="loginCancel">${tr('Back')}</button>` : ''}</form>`.__raw;
   $('#loginCancel')?.addEventListener('click', () => { box.hidden = true; $('#app').hidden = false; syncPoll(); render(location.pathname, 0, false); });
   const form = box.querySelector('form'), eye = box.querySelector('.lg-eye');
   form.password.addEventListener('input', () => { box.querySelector('.err').textContent = ''; });
@@ -852,10 +927,10 @@ function showLogin(msg = '') {
   });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const btn = form.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'One moment…';
+    const btn = form.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = tr('One moment…');
     try { await api('login', { method: 'POST', body: { username: form.username?.value || '', password: form.password.value } }); if (multi) { await dropPictures(); return location.reload(); } /* maybe someone else: nothing of the last person may linger */ box.hidden = true; dropHeatCache(); start(); }
     catch (err) {
-      box.querySelector('.err').textContent = err.message; btn.disabled = false; btn.textContent = 'Log in';
+      box.querySelector('.err').textContent = err.message; btn.disabled = false; btn.textContent = tr('Log in');
       form.classList.remove('bad'); void form.offsetWidth; form.classList.add('bad'); form.password.select(); // shake again on every wrong try
     }
   });
@@ -871,12 +946,12 @@ async function start() {
     pollNow();
   } catch (err) {
     $('#login').hidden = true; $('#app').hidden = false;
-    view.innerHTML = html`<h1 class="ttl">Not reachable</h1><p class="muted">${err.message || 'Cannot connect to the server.'}</p><button class="btn" type="button" id="retryBtn" style="margin-top:14px">Try again</button>`.__raw;
+    view.innerHTML = html`<h1 class="ttl">${tr('Not reachable')}</h1><p class="muted">${err.message || tr('Cannot connect to the server.')}</p><button class="btn" type="button" id="retryBtn" style="margin-top:14px">${tr('Try again')}</button>`.__raw;
     $('#retryBtn')?.addEventListener('click', start);
   }
 }
 
-onAuth(() => { if ($('#login').hidden) showLogin('Log in to continue.'); });
+onAuth(() => { if ($('#login').hidden) showLogin(tr('Log in to continue.')); });
 document.addEventListener('playtrail:refresh', () => render(location.pathname, scrollY, false, 0, { quiet: true }));
 let rz; // a resized window moves the segment items, so the thumbs must follow
 addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => segs(view).forEach((g, k) => place(g, k)), 120); });
@@ -889,8 +964,8 @@ $('#theme').onclick = flipTheme; document.addEventListener('playtrail:scheme', t
 $('#openPal').onclick = () => openPalette();
 initPalette({ ic, navigate, NAV });
 initContextMenu({ remove: async (key, title) => { // right-click on Home: the newest listen of that row goes
-  if (!(await confirmModal(`Remove "${title}" from your history? This can't be undone.`, { okLabel: 'Delete', danger: true }))) return;
-  try { await api('listens/' + key, { method: 'DELETE' }); dropHeatCache(); toast('Listen deleted'); await render(location.pathname, scrollY, false, 0, { quiet: true }); }
+  if (!(await confirmModal(tr('Remove "{title}" from your history? This can\'t be undone.', { title }), { okLabel: tr('Delete'), danger: true }))) return;
+  try { await api('listens/' + key, { method: 'DELETE' }); dropHeatCache(); toast(tr('Listen deleted')); await render(location.pathname, scrollY, false, 0, { quiet: true }); }
   catch (err) { if (!(err instanceof AuthError)) toast(err.message); }
 } });
 
@@ -901,6 +976,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'g') { gk = Date.now(); return; }
   if (Date.now() - gk < 900) { const m = { h: '/', a: '/artists', b: '/albums', t: '/tracks', l: '/history', c: '/charts', s: '/settings' }[e.key]; if (m) { navigate(m); gk = 0; } }
 });
+translateStatic(document.body);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 start();
 export { state, navigate, start, showLogin };

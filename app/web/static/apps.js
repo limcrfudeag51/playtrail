@@ -1,8 +1,9 @@
 // The app a listen came from (Tidal, Arpeggi, ...) as an icon, a name or both; chosen in Settings → Display.
 // Simple drawings of our own, no official logos.
 import { html, raw } from './lib.js';
+import { tr } from './i18n.js';
 
-const ICONS = {
+export const ICONS = {
   spotify: '<circle cx="12" cy="12" r="9.5"/><path d="M6.8 9.6c3.5-1 7.4-.7 10.6 1M7.3 12.6c3-.8 6.2-.5 9 1M8 15.4c2.4-.6 4.8-.4 7 .7"/>',
   tidal: '<path d="m2 8 3.5-3.5L9 8l-3.5 3.5zM9 8l3.5-3.5L16 8l-3.5 3.5zM16 8l3.5-3.5L23 8M9 15l3.5-3.5L16 15l-3.5 3.5z" transform="translate(-.5 1)"/>',
   arpeggi: '<circle cx="6" cy="18" r="2"/><circle cx="12" cy="14" r="2"/><circle cx="18" cy="10" r="2"/><path d="M8 18V8M14 14V5M20 10V3"/>',
@@ -18,7 +19,7 @@ const ICONS = {
 };
 const OTHER = '<path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>';
 
-export const MODES = [['both', 'Icon and name'], ['icon', 'Icon only'], ['name', 'Name only']];
+export const MODES = [['both', tr('Icon and name')], ['icon', tr('Icon only')], ['name', tr('Name only')]];
 const KEY = 'playtrail-apps';
 export function appMode() {
   try { const m = localStorage.getItem(KEY); if (MODES.some(([k]) => k === m)) return m; } catch { /* storage blocked */ }

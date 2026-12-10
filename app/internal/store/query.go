@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -12,6 +13,7 @@ type Item struct {
 	ID      int64  `json:"id"`
 	Title   string `json:"title"`
 	Sub     string `json:"sub,omitempty"` // artist name(s) for albums/tracks
+	Ar      []Ref  `json:"ar,omitempty"`  // the same artists with their ids, so the names can link
 	Image   string `json:"image,omitempty"`
 	AlbumID int64  `json:"albumId,omitempty"`
 	Count   int    `json:"count"`
@@ -27,12 +29,40 @@ type Play struct {
 	TrackID int64  `json:"trackId"`
 	Title   string `json:"title"`
 	Sub     string `json:"sub"`
+	Ar      []Ref  `json:"ar,omitempty"`
 	AlbumID int64  `json:"albumId"`
 	Image   string `json:"image,omitempty"`
 }
 
 const artistNames = `(SELECT group_concat(name, ', ') FROM (SELECT a.name FROM track_artists ta JOIN artists a ON a.id=ta.artist_id WHERE ta.track_id=t.id ORDER BY ta.is_primary DESC, a.id))`
 const albumArtistNames = `(SELECT group_concat(name, ', ') FROM (SELECT a.name FROM album_artists aa JOIN artists a ON a.id=aa.artist_id WHERE aa.album_id=al.id ORDER BY aa.is_primary DESC, a.id))`
+
+// artistRefs and albumArtistRefs are the same lists as id\x1fname pairs split by \x1e; splitRefs reads them back.
+const artistRefs = `(SELECT group_concat(r, char(30)) FROM (SELECT a.id||char(31)||a.name r FROM track_artists ta JOIN artists a ON a.id=ta.artist_id WHERE ta.track_id=t.id ORDER BY ta.is_primary DESC, a.id))`
+const albumArtistRefs = `(SELECT group_concat(r, char(30)) FROM (SELECT a.id||char(31)||a.name r FROM album_artists aa JOIN artists a ON a.id=aa.artist_id WHERE aa.album_id=al.id ORDER BY aa.is_primary DESC, a.id))`
+
+// Ref is an artist named under an album, track or listen.
+type Ref struct {
+	ID    int64  `json:"id"`
+	Title string `json:"title"`
+}
+
+// splitRefs turns an artistRefs value into the display names and the refs; plain text (an old now-playing report) stays as it is.
+func splitRefs(v string) (string, []Ref) {
+	if !strings.Contains(v, "\x1f") {
+		return v, nil
+	}
+	parts := strings.Split(v, "\x1e")
+	refs := make([]Ref, 0, len(parts))
+	names := make([]string, 0, len(parts))
+	for _, p := range parts {
+		id, name, _ := strings.Cut(p, "\x1f")
+		n, _ := strconv.ParseInt(id, 10, 64)
+		refs = append(refs, Ref{n, name})
+		names = append(names, name)
+	}
+	return strings.Join(names, ", "), refs
+}
 
 func scanItems(rows *sql.Rows, err error, kind string) ([]Item, error) {
 	if err != nil {
@@ -47,7 +77,8 @@ func scanItems(rows *sql.Rows, err error, kind string) ([]Item, error) {
 		if err := rows.Scan(&it.ID, &it.Title, &sub, &img, &alb, &it.Count, &it.Last); err != nil {
 			return nil, err
 		}
-		it.Sub, it.Image, it.AlbumID = sub.String, img.String, alb.Int64
+		it.Image, it.AlbumID = img.String, alb.Int64
+		it.Sub, it.Ar = splitRefs(sub.String)
 		if kind == "album" {
 			it.AlbumID = it.ID
 		}
@@ -78,11 +109,11 @@ func (s *Store) TopBetween(kind string, since, until int64, limit int, artistID 
 			JOIN track_artists ta ON ta.track_id=l.track_id JOIN artists a ON a.id=ta.artist_id
 			`+where+`GROUP BY a.id ORDER BY c DESC,a.name LIMIT ?`, append(window, limit)...)
 	case "album":
-		return s.items("album", `SELECT al.id,al.title,`+albumArtistNames+`,al.image,NULL,`+from+`
+		return s.items("album", `SELECT al.id,al.title,`+albumArtistRefs+`,al.image,NULL,`+from+`
 			JOIN tracks t ON t.id=l.track_id JOIN albums al ON al.id=t.album_id
 			`+where+`GROUP BY al.id ORDER BY c DESC,al.title LIMIT ?`, append(window, limit)...)
 	case "track":
-		q := `SELECT t.id,t.title,` + artistNames + `,al.image,al.id,` + from + `
+		q := `SELECT t.id,t.title,` + artistRefs + `,al.image,al.id,` + from + `
 			JOIN tracks t ON t.id=l.track_id JOIN albums al ON al.id=t.album_id
 			` + where + map[bool]string{true: `AND t.id IN (SELECT track_id FROM track_artists WHERE artist_id=?) `, false: ``}[artistID > 0] +
 			`GROUP BY t.id ORDER BY c DESC,t.title LIMIT ?`
@@ -107,7 +138,7 @@ func (s *Store) Recent(limit int, beforeTS, beforeTrack int64) ([]Play, error) {
 	if beforeTS == 0 {
 		beforeTS = 1 << 62
 	}
-	rows, err := s.DB.Query(`SELECT l.ts,l.client,t.id,t.title,`+artistNames+`,al.id,al.image FROM listens l
+	rows, err := s.DB.Query(`SELECT l.ts,l.client,t.id,t.title,`+artistRefs+`,al.id,al.image FROM listens l
 		JOIN tracks t ON t.id=l.track_id JOIN albums al ON al.id=t.album_id
 		WHERE (l.ts,l.track_id) < (?,?) ORDER BY l.ts DESC, l.track_id DESC LIMIT ?`, beforeTS, beforeTrack, limit)
 	return scanPlays(rows, err)
@@ -126,7 +157,8 @@ func scanPlays(rows *sql.Rows, err error) ([]Play, error) {
 		if err := rows.Scan(&p.TS, &p.Client, &p.TrackID, &p.Title, &sub, &p.AlbumID, &img); err != nil {
 			return nil, err
 		}
-		p.Sub, p.Image = sub.String, img.String
+		p.Image = img.String
+		p.Sub, p.Ar = splitRefs(sub.String)
 		out = append(out, p)
 	}
 	return out, rows.Err()
@@ -199,7 +231,7 @@ func (s *Store) GetArtist(id int64) (*Artist, error) {
 	if a.Tracks, err = s.Top("track", 0, 10, id); err != nil {
 		return nil, err
 	}
-	a.Albums, err = s.items("album", `SELECT al.id,al.title,`+albumArtistNames+`,al.image,NULL,
+	a.Albums, err = s.items("album", `SELECT al.id,al.title,`+albumArtistRefs+`,al.image,NULL,
 		(SELECT count(*) FROM listens l JOIN tracks t ON t.id=l.track_id WHERE t.album_id=al.id),
 		(SELECT coalesce(max(l.ts),0) FROM listens l JOIN tracks t ON t.id=l.track_id WHERE t.album_id=al.id)
 		FROM albums al JOIN album_artists x ON x.album_id=al.id WHERE x.artist_id=? ORDER BY 6 DESC`, id)
@@ -291,12 +323,12 @@ func (s *Store) ListSorted(kind, q, sort string, limit, offset int) ([]Item, err
 			(SELECT coalesce(max(ts.last_ts),0) FROM track_artists ta JOIN track_stats ts ON ts.track_id=ta.track_id WHERE ta.artist_id=a.id) lt
 			FROM artists a WHERE (?='%%' OR a.id IN (SELECT item_id FROM aliases WHERE kind='artist' AND key LIKE ? ESCAPE '\'))`
 	case "track":
-		inner = `SELECT t.id id,t.title title,` + artistNames + ` sub,al.image img,al.id alb,coalesce(ts.plays,0) c,coalesce(ts.last_ts,0) lt
+		inner = `SELECT t.id id,t.title title,` + artistRefs + ` sub,al.image img,al.id alb,coalesce(ts.plays,0) c,coalesce(ts.last_ts,0) lt
 			FROM tracks t JOIN albums al ON al.id=t.album_id LEFT JOIN track_stats ts ON ts.track_id=t.id
 			WHERE (?='%%' OR t.id IN (SELECT item_id FROM aliases WHERE kind='track' AND key LIKE ? ESCAPE '\'))`
 	default:
 		kind = "album"
-		inner = `SELECT al.id id,al.title title,` + albumArtistNames + ` sub,al.image img,NULL alb,
+		inner = `SELECT al.id id,al.title title,` + albumArtistRefs + ` sub,al.image img,NULL alb,
 			(SELECT coalesce(sum(plays),0) FROM track_stats WHERE track_id IN (SELECT id FROM tracks WHERE album_id=al.id)) c,
 			(SELECT coalesce(max(last_ts),0) FROM track_stats WHERE track_id IN (SELECT id FROM tracks WHERE album_id=al.id)) lt
 			FROM albums al WHERE (?='%%' OR al.id IN (SELECT item_id FROM aliases WHERE kind='album' AND key LIKE ? ESCAPE '\'))`
@@ -334,10 +366,10 @@ func (s *Store) Search(q string, per int) ([]SearchHit, error) {
 		{"artist", `SELECT a.id,a.name,NULL,a.image,NULL,
 			(SELECT coalesce(sum(ts.plays),0) FROM track_artists ta JOIN track_stats ts ON ts.track_id=ta.track_id WHERE ta.artist_id=a.id) c,0
 			FROM ` + match() + ` JOIN artists a ON a.id=m.id ORDER BY m.r,c DESC,a.name COLLATE LGFOLD LIMIT ?`},
-		{"album", `SELECT al.id,al.title,` + albumArtistNames + `,al.image,NULL,
+		{"album", `SELECT al.id,al.title,` + albumArtistRefs + `,al.image,NULL,
 			(SELECT coalesce(sum(ts.plays),0) FROM tracks t JOIN track_stats ts ON ts.track_id=t.id WHERE t.album_id=al.id) c,0
 			FROM ` + match() + ` JOIN albums al ON al.id=m.id ORDER BY m.r,c DESC,al.title COLLATE LGFOLD LIMIT ?`},
-		{"track", `SELECT t.id,t.title,` + artistNames + `,al.image,al.id,coalesce(ts.plays,0) c,0
+		{"track", `SELECT t.id,t.title,` + artistRefs + `,al.image,al.id,coalesce(ts.plays,0) c,0
 			FROM ` + match() + ` JOIN tracks t ON t.id=m.id JOIN albums al ON al.id=t.album_id LEFT JOIN track_stats ts ON ts.track_id=t.id
 			ORDER BY m.r,c DESC,t.title COLLATE LGFOLD LIMIT ?`},
 	}
@@ -371,7 +403,7 @@ func (s *Store) Now() (*Play, error) {
 	var trackID sql.NullInt64
 	var title, sub, img, client sql.NullString
 	err := s.DB.QueryRow(`SELECT p.started,coalesce(p.client,''),t.id,coalesce(t.title,p.title),
-		coalesce(`+artistNames+`,p.sub),coalesce(al.id,p.album_id),coalesce(al.image,p.image)
+		coalesce(`+artistRefs+`,p.sub),coalesce(al.id,p.album_id),coalesce(al.image,p.image)
 		FROM playing p LEFT JOIN tracks t ON t.id=p.track_id LEFT JOIN albums al ON al.id=t.album_id
 		WHERE p.id=1 AND p.expires>?`, time.Now().Unix()).
 		Scan(&p.TS, &client, &trackID, &title, &sub, &p.AlbumID, &img)
@@ -384,7 +416,7 @@ func (s *Store) Now() (*Play, error) {
 	p.Client = client.String
 	p.TrackID = trackID.Int64
 	p.Title = title.String
-	p.Sub = sub.String
+	p.Sub, p.Ar = splitRefs(sub.String)
 	p.Image = img.String
 	return &p, nil
 }

@@ -1,7 +1,8 @@
 // Light/dark and the colour theme (themes.css). boot.js applies them before the first paint; this switches them afterwards.
 import { activate } from './seg.js';
+import { tr } from './i18n.js';
 
-export const SCHEMES = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
+export const SCHEMES = [['system', tr('System')], ['light', tr('Light')], ['dark', tr('Dark')]];
 export const PALETTES = [['std', 'Default'], ['catppuccin', 'Catppuccin'], ['tokyo', 'Tokyo Night'], ['rosepine', 'Rosé Pine'], ['nord', 'Nord'], ['neon', 'Neon'], ['vinyl', 'Vinyl'], ['mono', 'Mono']];
 const KEY = 'playtrail-theme', PKEY = 'playtrail-palette';
 const root = document.documentElement, mq = matchMedia('(prefers-color-scheme: dark)');

@@ -1,4 +1,5 @@
 // Small helpers: escaped templates, API calls, formatting and generated artwork.
+import { tr, LOC } from './i18n.js';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ESC[c]);
@@ -16,7 +17,7 @@ let authHook = null;
 export const onAuth = (fn) => { authHook = fn; };
 
 /** fetch, with a message people understand when the server cannot be reached. Stays a TypeError, like the browser's own. */
-const reach = (url, opts) => fetch(url, opts).catch((e) => { throw e instanceof TypeError ? new TypeError('No connection to Playtrail. Check your network and try again.') : e; });
+const reach = (url, opts) => fetch(url, opts).catch((e) => { throw e instanceof TypeError ? new TypeError(tr('No connection to Playtrail. Check your network and try again.')) : e; });
 
 export async function api(path, opts = {}) {
   const headers = { ...(opts.headers || {}) };
@@ -29,7 +30,7 @@ export async function api(path, opts = {}) {
   const res = await reach('/api/v1/' + path, { ...opts, headers, body, credentials: 'same-origin' });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && path !== 'login') { authHook?.(); throw new AuthError('login'); } // a wrong password is a normal error with its own message
-  if (!res.ok) throw new Error(data.error || 'Something went wrong');
+  if (!res.ok) throw new Error(data.error || tr('Something went wrong'));
   return data;
 }
 
@@ -43,7 +44,7 @@ export async function apiDownload(path, fallbackName = 'download') {
   if (res.status === 401) { authHook?.(); throw new AuthError('login'); }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'Something went wrong');
+    throw new Error(data.error || tr('Something went wrong'));
   }
   const blob = await res.blob();
   const cd = res.headers.get('Content-Disposition') || '';
@@ -56,25 +57,25 @@ export async function apiDownload(path, fallbackName = 'download') {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
-export const fmtNum = (n) => Number(n || 0).toLocaleString('en-GB');
-export const hm = (ts) => new Date(ts * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-export const fmtDate = (ts) => new Date(ts * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+export const fmtNum = (n) => Number(n || 0).toLocaleString(LOC);
+export const hm = (ts) => new Date(ts * 1000).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
+export const fmtDate = (ts) => new Date(ts * 1000).toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' });
 export const dur = (s) => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '');
 
 export function ago(ts) {
   const m = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60));
-  if (m < 1) return 'just now';
-  if (m < 60) return `${m} min ago`;
-  if (m < 1440) { const h = Math.round(m / 60); return `${plural(h, 'hour', 'hours')} ago`; }
+  if (m < 1) return tr('just now');
+  if (m < 60) return tr('{n} min ago', { n: m });
+  if (m < 1440) { const h = Math.round(m / 60); return tr('{n} ago', { n: plural(h, 'hour', 'hours') }); }
   const d = Math.round(m / 1440);
-  return d === 1 ? 'yesterday' : `${d} days ago`;
+  return d === 1 ? tr('yesterday') : tr('{n} days ago', { n: d });
 }
 
 export function dayLabel(ts) {
   const d = new Date(ts * 1000), t = new Date();
   const a = new Date(d.getFullYear(), d.getMonth(), d.getDate()), b = new Date(t.getFullYear(), t.getMonth(), t.getDate());
   const diff = Math.round((b - a) / 864e5);
-  return diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  return diff === 0 ? tr('Today') : diff === 1 ? tr('Yesterday') : d.toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
 /* ---- generated artwork: flat sleeves, used until/unless a real image exists ---- */
@@ -105,10 +106,10 @@ export const sleeve = (id, title, image, size = 128) => html`<span class="sl${im
 export const avatar = (id, name, image, size = 128) => html`<span class="av${image ? ' has-img' : ''}">${raw(avatarSvg(id, name))}${raw(imgTag(image, size))}</span>`;
 
 /** 4500 s -> "1 h 15 min", 1800 s -> "30 min". */
-export const hours = (sec) => { const m = Math.round((sec || 0) / 60); return m >= 60 ? `${fmtNum(Math.floor(m / 60))} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`; };
+export const hours = (sec) => { const m = Math.round((sec || 0) / 60); return m >= 60 ? `${fmtNum(Math.floor(m / 60))} ${tr('h')}${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`; };
 
 /** Singular/plural count, e.g. plural(1, 'track', 'tracks') -> "1 track". */
-export const plural = (n, one, many) => `${fmtNum(n)} ${Number(n || 0) === 1 ? one : many}`;
+export const plural = (n, one, many) => `${fmtNum(n)} ${tr(Number(n || 0) === 1 ? one : many)}`;
 
 /** Announces status or route changes to screen readers via #sr-status. */
 export function announce(msg) {
@@ -133,7 +134,7 @@ export function toast(msg) {
 
 /** Accessible confirmation dialog replacing window.confirm(). */
 export function confirmModal(msg, opts = {}) {
-  const { okLabel = 'Confirm', cancelLabel = 'Cancel', danger = false } = typeof opts === 'string' ? { okLabel: opts } : opts;
+  const { okLabel = tr('Confirm'), cancelLabel = tr('Cancel'), danger = false } = typeof opts === 'string' ? { okLabel: opts } : opts;
   const opener = document.activeElement;
   return new Promise((resolve) => {
     const dlg = document.createElement('dialog');

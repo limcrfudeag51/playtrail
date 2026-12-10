@@ -1,6 +1,7 @@
 // The "Your year" picture (1080×1920, story size), drawn in the current theme colours.
 // Layout: big artist picture on a glow of its own colours, top 5 artists and tracks, minutes, listening age and type, logo at the bottom.
 import { fmtNum } from './lib.js';
+import { tr } from './i18n.js';
 
 const W = 1080, H = 1920, PAD = 81, COL2 = 565;
 const load = (src) => new Promise((ok) => { if (!src) return ok(null); const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
@@ -41,14 +42,14 @@ async function draw(d, w, who) {
       x.fillStyle = text; x.font = F(650, fs); x.fillText(fit(x, it.title, 430 - 50), cx + 50, y);
     });
   };
-  col('Top artists', d.artists, PAD); col('Top tracks', d.tracks, COL2);
+  col(tr('Top artists'), d.artists, PAD); col(tr('Top tracks'), d.tracks, COL2);
   const big = (s, cx, y, px, max) => { x.fillStyle = accent; let p = px; x.font = F(750, p); while (x.measureText(s).width > max && p > px * 0.4) { p -= 4; x.font = F(750, p); } x.fillText(fit(x, s, max), cx, y); }; // shrinks step by step, so a long word fits whole
   if (age) {
-    label('Minutes listened', PAD, 1470); label('Listening age', COL2, 1470);
+    label(tr('Minutes listened'), PAD, 1470); label(tr('Listening age'), COL2, 1470);
     big(fmtNum(Math.round(d.seconds / 60)), PAD, 1565, 90, COL2 - PAD - 30); big(String(age), COL2, 1565, 90, W - COL2 - PAD);
-    label('Type', PAD, 1640); big(who, PAD, 1712, 66, W - 2 * PAD);
+    label(tr('Type'), PAD, 1640); big(who, PAD, 1712, 66, W - 2 * PAD);
   } else {
-    label('Minutes listened', PAD, 1560); label('Type', COL2, 1560);
+    label(tr('Minutes listened'), PAD, 1560); label(tr('Type'), COL2, 1560);
     big(fmtNum(Math.round(d.seconds / 60)), PAD, 1665, 96, COL2 - PAD - 30); big(who, COL2, 1665, 96, W - COL2 - PAD);
   }
   const fy = age ? 1774 : 1752; // footer: logo and name
@@ -64,10 +65,10 @@ export function shareCard(d, w, who) {
     async share() {
       const file = new File([blob], `playtrail-${d.year}.png`, { type: 'image/png' });
       if (navigator.canShare?.({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: `My ${d.year} in music` }); return 'Shared'; } catch (e) { if (e.name === 'AbortError') return 'Sharing cancelled'; }
+        try { await navigator.share({ files: [file], title: tr('My {y} in music', { y: d.year }) }); return tr('Shared'); } catch (e) { if (e.name === 'AbortError') return tr('Sharing cancelled'); }
       }
       Object.assign(document.createElement('a'), { href: this.url, download: file.name }).click();
-      return 'Picture saved';
+      return tr('Picture saved');
     },
   }));
 }

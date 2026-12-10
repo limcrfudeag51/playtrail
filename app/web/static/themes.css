@@ -1,7 +1,7 @@
 /* Colour themes (Settings → Display). Made with a contrast check; Default is in app.css.
    Every theme sets all colours in both light and dark, otherwise a light colour leaks into dark mode.
    The same rules colour the samples in Settings (data-palette + data-theme on a span). */
-[data-palette=std]{--bg:#fff;--text:#1d1d1f;--text-2:#636366;--accent:#fa2d48}
+[data-palette=std]{--bg:#fff;--text:#1d1d1f;--text-2:#636366;--accent:#e61942}
 [data-palette=std][data-theme=dark]{--bg:#000;--text:#f5f5f7;--text-2:#a1a1a6;--accent:#ff4d68}
 [data-palette=catppuccin]{--bg:#eff1f5;--group:#e6e9ef;--raise:#ffffff;--text:#4c4f69;--text-2:#5c5f77;--text-3:#5c5f77;--line:rgba(76,79,105,0.15);--fill:rgba(158,160,175,0.12);--fill-2:rgba(158,160,175,0.2);--live:#8839ef;--accent:#8839ef;--accent-text:#8538ea;--accent-fill:#8839ef;--on-accent:#ffffff;--bar:#a6a8b6;--glass:rgba(239,241,245,0.72);--glass-2:rgba(239,241,245,0.72);--heat0:#e4e6eb;--heat1:#d3c7ec;--heat2:#c5abec;--heat3:#b690ed;--heat4:#a774ee;--heat5:#9856ee;--heat6:#8839ef}
 [data-palette=catppuccin][data-theme=dark]{--bg:#1e1e2e;--group:#313244;--raise:#585b70;--text:#cdd6f4;--text-2:#a6adc8;--text-3:#a6adc8;--line:rgba(205,214,244,0.2);--fill:rgba(118,122,145,0.24);--fill-2:rgba(118,122,145,0.36);--live:#cba6f7;--accent:#cba6f7;--accent-text:#cba6f7;--accent-fill:#cba6f7;--on-accent:#11111b;--bar:#696d83;--glass:rgba(49,50,68,0.74);--glass-2:rgba(88,91,112,0.74);--heat0:#2e2f40;--heat1:#4a4461;--heat2:#63577e;--heat3:#7c6a9c;--heat4:#967eb9;--heat5:#b092d8;--heat6:#cba6f7}

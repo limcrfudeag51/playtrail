@@ -1,6 +1,8 @@
 // Right-click menu on albums, artists and tracks: open, new tab, search on Spotify/Tidal, copy, delete a listen.
 // Shift + right-click, text inputs and selected text keep the browser's own menu.
 import { html, toast } from './lib.js';
+import { tr } from './i18n.js';
+import { ic } from './app.js';
 
 const TARGET = 'a[href^="/album/"], a[href^="/artist/"]';
 let menu = null, ctl = null, remove = null; // remove(key, title): deletes a listen (from app.js)
@@ -22,15 +24,15 @@ function itemsFor(a) {
   const q = encodeURIComponent(`${artist ? '' : sub.split(/,| · /)[0]} ${title}`.trim());
   const del = row.querySelector('[data-del]'), key = row.dataset.listen;
   return [
-    ['Open', () => a.click()],
-    ['Open in new tab', () => open(a.href, '_blank', 'noopener')],
+    [tr('Open'), () => a.click(), false, 'open'],
+    [tr('Open in new tab'), () => open(a.href, '_blank', 'noopener'), false, 'newtab'],
     '-',
-    ['Search on Spotify', () => open(`https://open.spotify.com/search/${q}`, '_blank', 'noopener')],
-    ['Search on Tidal', () => open(`https://tidal.com/search?q=${q}`, '_blank', 'noopener')],
+    [tr('Search on Spotify'), () => open(`https://open.spotify.com/search/${q}`, '_blank', 'noopener'), false, 'spotify'],
+    [tr('Search on Tidal'), () => open(`https://tidal.com/search?q=${q}`, '_blank', 'noopener'), false, 'tidal'],
     '-',
-    ['Copy name', () => copy(title).then(() => toast('Name copied'), () => toast('Copying failed'))],
-    ['Copy link', () => copy(a.href).then(() => toast('Link copied'), () => toast('Copying failed'))],
-    ...(del ? ['-', ['Delete listen', () => del.click(), true]] : key && remove ? ['-', ['Delete listen', () => remove(key, title), true]] : []),
+    [tr('Copy name'), () => copy(title).then(() => toast(tr('Name copied')), () => toast(tr('Copying failed'))), false, 'copy'],
+    [tr('Copy link'), () => copy(a.href).then(() => toast(tr('Link copied')), () => toast(tr('Copying failed'))), false, 'link'],
+    ...(del ? ['-', [tr('Delete listen'), () => del.click(), true, 'trash']] : key && remove ? ['-', [tr('Delete listen'), () => remove(key, title), true, 'trash']] : []),
   ];
 }
 
@@ -46,7 +48,7 @@ function show(a, x, y, kb) {
   const items = itemsFor(a);
   menu = document.createElement('div');
   menu.className = 'pop ctx'; menu.setAttribute('role', 'menu'); menu.from = a;
-  menu.innerHTML = html`${items.map((it, i) => (it === '-' ? html`<hr>` : html`<button type="button" role="menuitem" data-i="${i}" class="${it[2] ? 'danger' : ''}">${it[0]}</button>`))}`.__raw;
+  menu.innerHTML = html`${items.map((it, i) => (it === '-' ? html`<hr>` : html`<button type="button" role="menuitem" data-i="${i}" class="${it[2] ? 'danger' : ''}">${it[3] ? ic(it[3]) : ''}${it[0]}</button>`))}`.__raw;
   document.body.append(menu);
   const r = menu.getBoundingClientRect(); // stays on screen, opens up/left when there is no room
   menu.style.left = Math.max(8, x + r.width > innerWidth - 8 ? x - r.width : x) + 'px';

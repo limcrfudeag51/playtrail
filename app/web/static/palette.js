@@ -1,4 +1,5 @@
 import { html, raw, api, sleeve, avatar } from './lib.js';
+import { tr } from './i18n.js';
 
 const $ = (s) => document.querySelector(s);
 let deps, items = [], hits0 = [], sel = 0, timer, seq = 0, opener = null, ctl = null;
@@ -49,10 +50,10 @@ function mark(text, q) {
 
 function build(hits) {
   const q = $('#q').value.trim().toLowerCase();
-  const pages = deps.NAV.map(([i, l, h]) => ({ g: 'Go to', t: l, s: '', href: h, lead: html`<span class="ic">${deps.ic(i)}</span>` }))
+  const pages = deps.NAV.map(([i, l, h]) => ({ g: tr('Go to'), t: l, s: '', href: h, lead: html`<span class="ic">${deps.ic(i)}</span>` }))
     .filter((p) => !q || p.t.toLowerCase().includes(q));
   const found = hits.map((h) => ({
-    g: { artist: 'Artists', album: 'Albums', track: 'Tracks' }[h.kind], t: h.title, q: true, s: h.sub || '',
+    g: tr({ artist: 'Artists', album: 'Albums', track: 'Tracks' }[h.kind]), t: h.title, q: true, s: h.sub || '',
     href: h.kind === 'artist' ? `/artist/${h.id}` : `/album/${h.albumId || h.id}`,
     lead: h.kind === 'artist' ? avatar(h.id, h.title, h.image, 64) : sleeve(h.albumId || h.id, h.title, h.image, 64),
   }));
@@ -67,7 +68,7 @@ function render(hits) {
   $('#res').innerHTML = items.length
     ? items.map((x, i) => { const head = x.g !== g ? html`<div class="grp" role="presentation">${x.g}</div>`.__raw : ''; g = x.g;
         return head + html`<div class="row ${i === sel ? 'sel' : ''}" id="pal-opt-${i}" role="option" aria-selected="${String(i === sel)}" data-i="${i}">${x.lead}<div class="meta"><div class="t">${x.q ? mark(x.t, $('#q').value.trim().toLowerCase()) : x.t}</div>${x.s ? html`<div class="s">${x.s}</div>` : ''}</div><span class="go" aria-hidden="true">↵</span></div>`.__raw; }).join('')
-    : html`<div class="none" role="status">${$('#q').value.trim() ? html`Nothing found for <b>${$('#q').value.trim()}</b>` : 'Type to search'}</div>`.__raw;
+    : html`<div class="none" role="status">${$('#q').value.trim() ? html`${tr('Nothing found for')} <b>${$('#q').value.trim()}</b>` : tr('Type to search')}</div>`.__raw;
   if (items.length) $('#q').setAttribute('aria-activedescendant', `pal-opt-${sel}`);
   else $('#q').removeAttribute('aria-activedescendant');
   $('#res').querySelectorAll('.sl,.av,.ic').forEach((c) => (c.style.width = '36px'));
