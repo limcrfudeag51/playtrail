@@ -557,7 +557,7 @@ main.slide{overflow-x:clip}
 @media (max-width:480px){.wcta .w-ring:nth-child(n+4){display:none}}
 @media (min-width:861px){
   .wcta{width:auto;margin:18px 0 0;padding:5px 14px 5px 5px;gap:12px;border-radius:99px;background:transparent;box-shadow:0 0 0 1px var(--line)}
-  .wcta:hover{background:color-mix(in srgb,var(--text) 6%,transparent)}
+  .wcta:hover{background:var(--lg),color-mix(in srgb,var(--text) 5%,transparent)} /* keep the glass layer: swapping it out flashed white on leave */
   .wcta .w-ring{width:34px;height:34px;padding:2px;margin-left:-10px}
   .wcta .w-ring .av{border-width:2px}
   .wcta .w-txt{flex-direction:row;align-items:baseline;gap:8px}
