@@ -915,7 +915,7 @@ function showLogin(msg = '') {
   box.hidden = false;
   const canCancel = Boolean(state.me && !state.me.gate);
   const multi = Boolean(state.me?.multi);
-  box.innerHTML = html`<form><img class="lg-mark" src="/icons/icon.svg" alt="" width="76" height="76"><h1>Playtrail</h1><p class="lg-sub">${msg || tr('Log in to see your music.')}</p>
+  box.innerHTML = html`<form><img class="lg-mark" src="/icons/mark.svg" alt="" width="88" height="56"><h1>Playtrail</h1><p class="lg-sub">${msg || tr('Log in to see your music.')}</p>
     ${multi ? html`<input class="field" name="username" placeholder="${tr('Username')}" autocomplete="username" autocapitalize="off" spellcheck="false" autofocus required aria-label="${tr('Username')}">` : ''}
     <div class="lg-pw"><input class="field" type="password" name="password" placeholder="${tr('Password')}" autocomplete="current-password"${multi ? '' : raw(' autofocus')} required aria-label="${tr('Password')}"><button class="lg-eye" type="button" aria-label="${tr('Show password')}" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="lg-shut" d="M4 4l16 16"/></svg></button></div>
     <div class="err" role="alert"></div><button class="btn" type="submit">${tr('Log in')}</button>${canCancel ? html`<button class="btn ghost" type="button" id="loginCancel">${tr('Back')}</button>` : ''}</form>`.__raw;
@@ -956,7 +956,7 @@ onAuth(() => { if ($('#login').hidden) showLogin(tr('Log in to continue.')); });
 document.addEventListener('playtrail:refresh', () => render(location.pathname, scrollY, false, 0, { quiet: true }));
 let rz; // a resized window moves the segment items, so the thumbs must follow
 addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => segs(view).forEach((g, k) => place(g, k)), 120); });
-$('#brand').innerHTML = '<img src="/icons/icon.svg" alt="" width="32" height="32">Playtrail';
+$('#brand').innerHTML = '<img class="lg-l" src="/icons/logo-light.svg" alt="" width="126" height="26"><img class="lg-d" src="/icons/logo-dark.svg" alt="" width="126" height="26"><img class="lg-m" src="/icons/mark.svg" alt="" width="35" height="22">'; // the logo files; which one shows follows the theme
 $('#skip').addEventListener('click', (e) => { e.preventDefault(); view.tabIndex = -1; view.focus(); }); // not a real jump: that would count as a page change
 $('#icSearch').innerHTML = ic('search').__raw;
 $('#cog').href = '/settings'; $('#cog').innerHTML = ic('gear').__raw;
