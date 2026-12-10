@@ -251,3 +251,14 @@ func TestUserChangesOwnPassword(t *testing.T) {
 		t.Fatalf("too many tries: %d", code)
 	}
 }
+
+func TestMeSendsVersion(t *testing.T) {
+	old := Version
+	Version = "v9.9.9"
+	defer func() { Version = old }()
+	h := newHub(t, t.TempDir())
+	defer h.Close()
+	if _, b, _ := call(h, "GET", "/api/v1/me", "", "", ""); !strings.Contains(b, `"version":"v9.9.9"`) {
+		t.Fatalf("no version in /me: %s", b)
+	}
+}

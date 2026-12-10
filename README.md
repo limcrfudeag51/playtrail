@@ -14,34 +14,25 @@ _Follow the trail of everything you play._
 
 </div>
 
-I wanted my own app that keeps track of all the music I listen to. One that looks as nice as Apple Music, clearly shows what I played and when, and is just as easy to use on a phone as on a computer.
+I wanted an app that keeps track of all the music I listen to: one that looks as good as Apple Music, shows what I played and when, and works as well on a phone as on a computer. Playtrail is that app. It runs on your own server and collects what you play in all your music apps.
 
-So I made Playtrail. It runs on your own server and collects what you play in all your music apps.
-
-**[Try the live demo →](https://playtrail-demo.netlify.app)** No account needed. The listening is made up, the albums are real.
+[Try the live demo](https://playtrail-demo.netlify.app). You don't need an account. The listening history is made up; the albums are real.
 
 ![The home page cut into eight diagonal strips, each in another colour theme](docs/screenshots/themes.png)
 
-_One page, eight colour themes. Each comes in light and dark._
+_Eight colour themes, each in light and dark._
 
-## Side A: what you get
+## What it does
 
-| | Track | |
-| ---: | --- | --- |
-| **A1** | [Your year](#a1-your-year) | Your own year in music, as a story you can share |
-| **A2** | [The trail of a song](#a2-the-trail-of-a-song) | One history for all your music apps |
-| **A3** | [Your numbers](#a3-your-numbers) | History, charts and streaks |
-| **A4** | [Bonus tracks](#a4-bonus-tracks) | Imports, more users and cleaning up |
+### Your year
 
-### A1. Your year
-
-Why wait until December? Open your year whenever you like: your minutes, your top five, your summer hit, your records. Are you a night owl or an early bird? And how old is your taste? Playtrail works out your _listening age_ from the years your music came out.
+Open your year in music whenever you like, not only in December. It shows your minutes, your top five, your summer hit, your records, the time of day you listen most, and your listening age, which Playtrail works out from the years your music came out. The last slide is a picture you can share.
 
 ![Four slides of "Your 2026": minutes listened, top 5 artists, your rhythm, and the summary to share](docs/screenshots/your-year.png)
 
-### A2. The trail of a song
+### One history for all your apps
 
-You listen here, there and everywhere. Playtrail keeps it all in one place, and remembers which app played it.
+Playtrail collects listens from Navidrome, from ListenBrainz apps such as Pano Scrobbler, and through multi-scrobbler from Spotify, Tidal, Apple Music, Jellyfin and Plex. Each listen keeps the name of the app that played it.
 
 ```mermaid
 flowchart LR
@@ -54,27 +45,24 @@ flowchart LR
   P -. optional .-> L[Another ListenBrainz<br>server]
 ```
 
-### A3. Your numbers
+### History and charts
 
-Every listen, day by day. See your favourites for a day, a week, a month, a year or all time, how many days in a row you played music, and when you listen most.
+You see every listen, day by day, your top artists, albums and tracks for a day, a week, a month, a year or all time, how many days in a row you played music, and the hours you listen most.
 
 ![Home page: this month you listened 836 times, mostly to Daft Punk](docs/screenshots/home-dark.png)
 
-### A4. Bonus tracks
+### And also
 
-- **Bring your past along.** Import from ListenBrainz, Last.fm, Spotify, Maloja and Tidal, or move a whole Koito database over.
-- **Share the house.** Everyone gets their own history, settings and API keys.
-- **Tidy up.** Find duplicates and merge them, and let Playtrail look for covers and artist pictures.
-- **In your pocket.** Install it as an app on your phone.
-- **No keys needed.** You do not have to sign up anywhere. Spotify keys are optional, for extra pictures.
-- **Yours.** Your history stays on your server. To find pictures and release years, Playtrail looks up artist and album names online; you can [turn those sources off](docs/configuration.md).
+You can import your history from ListenBrainz, Last.fm, Spotify, Maloja and Tidal, or move a whole Koito database over. Everyone in the house can get their own account, with their own history, settings and API keys. Playtrail finds duplicate artists and tracks for you to merge, and looks up covers and artist pictures. On a phone you can install it as an app.
 
-## Side B: press play
+You don't have to sign up anywhere; Spotify keys are optional and only add pictures. Your history stays on your server. To find pictures and release years, Playtrail sends artist and album names to a few online sources, and you can [turn those off](docs/configuration.md).
 
-One way to install it, on any NAS or server with Docker: ZimaOS, CasaOS, Synology, QNAP, TrueNAS, Unraid (with its Docker Compose plugin) and so on, on Intel/AMD and on 64-bit ARM.
+## Install
 
-1. Open the place where your NAS lets you add your own app from a Docker Compose file. It is often called **Custom install**, **Custom app**, **Project** or **Stack**.
-2. Paste this, and change the password and the time zone:
+Playtrail runs on any NAS or server with Docker, on Intel/AMD and 64-bit ARM: ZimaOS, CasaOS, Synology, QNAP, TrueNAS, Unraid with its Docker Compose plugin, and others.
+
+1. On your NAS, open the screen for adding an app from a Docker Compose file. It is often called Custom install, Custom app, Project or Stack.
+2. Paste this, then change the password and the time zone:
    ```yaml
    services:
      playtrail:
@@ -95,9 +83,9 @@ One way to install it, on any NAS or server with Docker: ZimaOS, CasaOS, Synolog
    volumes:
      playtrail-data:
    ```
-3. Install or start it, and open port 4110 of your NAS, for example `http://192.168.1.100:4110`.
+3. Start it and open port 4110 of your NAS in a browser, for example `http://192.168.1.100:4110`.
 
-With a terminal instead: save it as `docker-compose.yml` and run `docker compose up -d`.
+From a terminal, save the file as `docker-compose.yml` and run `docker compose up -d`.
 
 Then [connect your music](docs/connecting.md).
 
@@ -137,22 +125,18 @@ PLAYTRAIL_DATA_DIR=./data PLAYTRAIL_PASSWORD='...' ./playtrail serve
 
 </details>
 
-## The trail ahead
+## Plans
 
-![Roadmap. Released: v0.1 with your history and charts, Your year and eight themes. You are here: v0.2, with easier first steps and changing your own password. Next: genres and a recap every month. After that: milestones, and maybe comparing your taste. Later is still blurred.](docs/screenshots/roadmap.png)
+Next up are genres and a recap every month. After that come milestones, and maybe a way to compare your taste with someone else's. Missing something? [Send in your idea](https://github.com/limcrfudeag51/playtrail/issues/new?title=Idea%3A%20).
 
-_What comes next is still a surprise. Missing something? [Send in your idea](https://github.com/limcrfudeag51/playtrail/issues/new?title=Idea%3A%20)._
+## Documentation
 
-## Liner notes
+- [Connect your music](docs/connecting.md): Navidrome, multi-scrobbler, Apple Music, other apps, and moving from Koito
+- [Configuration](docs/configuration.md): every setting
+- [Users and backups](docs/managing.md): adding people, making and restoring a backup
+- [Contributing](docs/CONTRIBUTING.md)
+- [Security](docs/SECURITY.md): running it safely and reporting a problem
 
-| | |
-| --- | --- |
-| [Connect your music](docs/connecting.md) | Navidrome, multi-scrobbler, Apple Music, other apps, moving from Koito |
-| [Configuration](docs/configuration.md) | Every setting |
-| [Users and backups](docs/managing.md) | Add people, make and restore a backup |
-| [Contributing](docs/CONTRIBUTING.md) | Ideas and fixes are welcome |
-| [Security](docs/SECURITY.md) | Run it safely, report a problem |
+The listening history in the screenshots is made up.
 
-The artists and numbers in the pictures are made up.
-
-MIT, see [LICENSE](LICENSE). The font Bricolage Grotesque is under the SIL Open Font License 1.1 and the Go libraries have their own licenses ([app/licenses](app/licenses)). Playtrail is not affiliated with any of the services named here.
+MIT, see [LICENSE](LICENSE). The font Bricolage Grotesque is under the SIL Open Font License 1.1, and the Go libraries have their own licenses ([app/licenses](app/licenses)). Playtrail is not affiliated with any of the services named here.

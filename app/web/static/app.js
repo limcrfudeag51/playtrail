@@ -173,6 +173,7 @@ async function home() {
   const now = nowRes.now;
   state.now = now;
   state.recentTs = d.recent[0]?.ts || 0;
+  state.recentN = 8; state.recentLimit = 40; // "Load more" raises both; a new visit starts small again
   const first = !now && !d.recent.length && state.me?.authed;
   return { title: tr('Home'), tint: now?.image || d.topAlbums[0]?.image, body: html`
     <div class="top2"><div class="col-l">
@@ -189,7 +190,23 @@ async function home() {
     ${d.topAlbums.length ? html`<h2><a class="hl" href="/albums">${tr('Albums')} ${ic('next')}</a></h2><div class="scroll">${d.topAlbums.map((a) => tile(a, 'album', '', true))}</div>` : ''}
     <h2><a class="hl" href="/history">${tr('Recently played')} ${ic('next')}</a></h2>
     <div class="list"><div id="nowslot" data-key="${now ? now.albumId + '|' + now.title : ''}">${nowCard(now)}</div>${runs(notNow(d.recent, now)).slice(0, 8).map((g) => trackRow(g[0], false, g.length))}</div>
-    ${!now && !d.recent.length ? empty('clock', 'Nothing played yet', 'Your listens show up here as soon as they come in.') : ''}` };
+    ${runs(notNow(d.recent, now)).length > 8 ? html`<button class="btn ghost more" type="button" id="moreRecent">${tr('Load more')}</button>` : ''}
+    ${!now && !d.recent.length ? empty('clock', 'Nothing played yet', 'Your listens show up here as soon as they come in.') : ''}`,
+  after() {
+    const more = $('#moreRecent');
+    more?.addEventListener('click', async () => {
+      if (more.disabled) return;
+      more.disabled = true;
+      const had = $('#nowslot').parentElement.querySelectorAll(':scope > .row').length;
+      state.recentN += 10; state.recentLimit += 60;
+      try {
+        const end = await addFresh($('#nowslot'), true, false);
+        const rows = $('#nowslot').parentElement.querySelectorAll(':scope > .row');
+        riseIn([...rows].slice(had), 0);
+        if (end) more.hidden = true;
+      } finally { more.disabled = false; }
+    });
+  } };
 }
 
 const reduced = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -857,11 +874,12 @@ function countUp(root) {
 }
 
 /** A listen that arrives while Home is open slides in under "Now", instead of the list jumping. */
-async function addFresh(slot, force = false) {
+async function addFresh(slot, force = false, mark = true) {
   let h;
-  try { h = await api('history?limit=40'); } catch { return; }
-  if (!(force || h.items.some((p) => p.ts > state.recentTs)) || slot !== $('#nowslot') || !h.items.length) return;
-  const was = state.recentTs, gs = runs(notNow(h.items, state.now)).slice(0, 8);
+  try { h = await api('history?limit=' + (state.recentLimit || 40)); } catch { return false; }
+  if (!(force || h.items.some((p) => p.ts > state.recentTs)) || slot !== $('#nowslot') || !h.items.length) return false;
+  const all = runs(notNow(h.items, state.now)), n = state.recentN || 8, gs = all.slice(0, n);
+  const was = mark ? state.recentTs : Infinity;
   state.recentTs = h.items[0].ts;
   dropHeatCache();
   const list = slot.parentElement, tmp = document.createElement('div');
@@ -872,6 +890,7 @@ async function addFresh(slot, force = false) {
   });
   slot.after(...tmp.children);
   reveal(list);
+  return all.length <= n && h.items.length < state.recentLimit; // true: nothing older left to show
 }
 
 let pollTimer = null, pollBusy = false, pollVer = null;
@@ -937,11 +956,19 @@ function showLogin(msg = '') {
   });
 }
 
+// Footer: the version links to its release notes; a build without a version tag says nothing about it.
+function footer(v) {
+  const repo = 'https://github.com/limcrfudeag51/playtrail';
+  const ver = /^v\d/.test(v || '') ? html`<a href="${repo}/releases/tag/${v}" target="_blank" rel="noopener">Playtrail ${v}</a>` : html`<span>Playtrail</span>`;
+  $('#foot').innerHTML = html`${ver}<span aria-hidden="true">·</span><a href="${repo}" target="_blank" rel="noopener">${tr('Source code')}</a>`.__raw;
+}
+
 async function start() {
   try {
     state.me = await api('me');
     if (state.me.gate && !state.me.authed) return showLogin();
     $('#login').hidden = true; $('#app').hidden = false;
+    footer(state.me.version);
     syncPoll();
     render(location.pathname);
     pollNow();

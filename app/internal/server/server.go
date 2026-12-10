@@ -167,6 +167,9 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 
+// Version is set at build time: -ldflags "-X playtrail/internal/server.Version=v1.2.3".
+var Version = "dev"
+
 // Handler builds the full route table.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()

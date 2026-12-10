@@ -52,7 +52,7 @@ export default {
   'No connection to Playtrail. Check your network and try again.': 'Geen verbinding met Playtrail. Controleer je netwerk en probeer het opnieuw.',
   'Switch to light theme': 'Naar licht', 'Switch to dark theme': 'Naar donker', 'Light or dark': 'Licht of donker',
   'Log in to see your music.': 'Log in om je muziek te zien.', 'Log in to continue.': 'Log in om verder te gaan.', 'Username': 'Gebruikersnaam', 'Password': 'Wachtwoord',
-  'Show password': 'Wachtwoord tonen', 'Log in': 'Inloggen', 'Back': 'Terug', 'One moment…': 'Moment…', 'Not reachable': 'Niet bereikbaar',
+  'Show password': 'Wachtwoord tonen', 'Log in': 'Inloggen', 'Source code': 'Broncode', 'Back': 'Terug', 'One moment…': 'Moment…', 'Not reachable': 'Niet bereikbaar',
   'Cannot connect to the server.': 'Kan geen verbinding maken met de server.', 'Confirm': 'Bevestig', 'Cancel': 'Annuleer',
   // search, menus, edit
   'Go to': 'Ga naar', 'Nothing found for': 'Niets gevonden voor', 'Type to search': 'Typ om te zoeken',

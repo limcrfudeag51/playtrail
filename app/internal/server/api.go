@@ -64,7 +64,7 @@ func (s *Server) routesAPI(mux *http.ServeMux) {
 			name = s.username()
 		}
 		jsonOK(w, map[string]any{"authed": authed, "gate": s.Cfg.LoginGate, "username": name,
-			"admin": authed && s.isAdmin(), "multi": s.hub != nil && s.hub.multi()})
+			"admin": authed && s.isAdmin(), "multi": s.hub != nil && s.hub.multi(), "version": Version})
 	})
 	mux.HandleFunc("POST /api/v1/login", s.handleLogin)
 	mux.HandleFunc("POST /api/v1/logout", s.handleLogout)
