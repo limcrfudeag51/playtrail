@@ -1,9 +1,9 @@
-import { seg, activate } from './seg.js';
+import { seg, activate, segs, place } from './seg.js';
 import { MODES, appMode, setAppMode, LOGOS, logoMode, setLogoMode, logo } from './apps.js';
 import { SCHEMES, PALETTES, LAYOUTS, scheme, palette, setScheme, setPalette, banner, setBanner, layout, setLayout } from './theme.js';
 import { dupesCard, wireDupes } from './dupes.js';
 import { usersCard, wireUsers } from './users.js';
-import { tr, LANG, LANGS, setLang } from './i18n.js';
+import { tr, LANG, LANGS, setLang, WEEK, CLOCK, NUMS, setPref } from './i18n.js';
 import { ic, navigate } from './app.js';
 import { html, raw, api, apiDownload, dropPictures, AuthError, fmtNum, plural, fmtDate, ago, toast, confirmModal } from './lib.js';
 
@@ -28,7 +28,7 @@ const bad = (what, msg) => html`<div class="warn" role="alert"><div><b>${tr('{wh
 
 const CARD_IC = { 'tokens-card': 'key', 'nd-card': 'navidrome', 'img-card': 'image', 'imp-card': 'inbox', 'dup-card': 'copy', 'bk-card': 'box', 'view-card': 'palette', 'users-card': 'users', 'acc-card': 'user' };
 /** The parts of the page: [section, card id, title], per group. */
-const GROUPS = [['app', 'App', [['display', 'view-card', 'Display']]], ['connect', 'Connect', [['keys', 'tokens-card', 'API keys'], ['navidrome', 'nd-card', 'Navidrome']]],
+const GROUPS = [['app', 'General', [['display', 'view-card', 'Display']]], ['connect', 'Connect', [['keys', 'tokens-card', 'API keys'], ['navidrome', 'nd-card', 'Navidrome']]],
   ['data', 'Data', [['pictures', 'img-card', 'Pictures'], ['import', 'imp-card', 'Import'], ['duplicates', 'dup-card', 'Duplicates'], ['backup', 'bk-card', 'Backup']]],
   ['access', 'Access', [['account', 'acc-card', 'Account'], ['users', 'users-card', 'Users']]]];
 const SEC_OF = Object.fromEntries(GROUPS.flatMap(([, , xs]) => xs.map(([s, c]) => [c, s])));
@@ -59,16 +59,19 @@ export async function settingsPage(win = false) {
     <div class="sbody">
     <nav class="snav" aria-label="${tr('Settings')}"><i class="spill" aria-hidden="true"></i>${groups.map(([g, label, xs]) => html`<p class="sgl" data-gl="${g}">${tr(label)}</p>${xs.map(([sec, id, t]) => html`<button type="button" data-go="${sec}">${cic(id)}<span>${tr(t)}</span>${ic('next')}</button>`)}`)}</nav>
     <div class="spane"><button type="button" class="sback">${ic('back')}${tr('Settings')}</button>
-    ${group('app', 'App', html`
+    ${group('app', 'General', html`
     ${card('view-card', 'Display', '', html`${srow('Light or dark', html`<div id="scheme">${seg(SCHEMES, scheme(), { attr: 'data-scheme', label: tr('Light or dark') })}</div>`)}
       ${srow('Language', html`<div id="lang">${seg(LANGS, LANG, { attr: 'data-lang', label: tr('Language') })}</div>`)}
-      ${srow('Picture banner', html`<button type="button" role="switch" class="tgl" id="banner" aria-checked="${String(banner() === 'on')}" aria-label="${tr('Picture banner')}"><i></i></button>`, 'The cover or artist photo, large behind the title.')}
+      ${srow('Week starts on', html`<div data-pref="playtrail-week">${seg([['mon', tr('Monday')], ['sun', tr('Sunday')]], WEEK, { attr: 'data-v', label: tr('Week starts on') })}</div>`, 'For the calendar and the grid of days on Home.')}
+      ${srow('Time', html`<div data-pref="playtrail-clock">${seg([['24', '13:46'], ['12', '1:46 PM']], CLOCK, { attr: 'data-v', label: tr('Time') })}</div>`)}
+      ${srow('Numbers', html`<div data-pref="playtrail-nums">${seg([['dot', '1.044'], ['comma', '1,044'], ['none', '1044']], NUMS, { attr: 'data-v', label: tr('Numbers') })}</div>`)}
+      ${srow('Picture banner', html`<button type="button" role="switch" class="tgl" id="banner" aria-checked="${String(banner() === 'on')}" aria-label="${tr('Picture banner')}"><i></i></button>`, 'A large cover or artist photo on artist and album pages.')}
       ${srow('Settings layout', html`<div id="slayout">${seg(LAYOUTS.map(([k, l]) => [k, tr(l)]), layout(), { attr: 'data-slay', label: tr('Settings layout') })}</div>`, 'How this page is laid out.')}
-      ${srow('Logos', html`<div id="logos">${seg(LOGOS, logoMode(), { attr: 'data-logo', label: tr('Logos') })}</div>`, 'In your history: drawn in Playtrail\'s style, or the apps\' own.')}
+      ${srow('App logos', html`<div id="logos">${seg(LOGOS, logoMode(), { attr: 'data-logo', label: tr('App logos') })}</div>`, 'How the app logos in your history look.')}
       ${srow('Apps in your history', html`<div id="appmode">${seg(MODES, appMode(), { attr: 'data-appmode', label: tr('Show apps as') })}</div>`, 'Shown as an icon, a name or both.')}
       <div class="sub"><h4>${tr('Theme')}</h4><p>${tr('Every theme has a light and a dark side.')}</p><div class="sws" id="pals">${PALETTES.map(swatch)}</div></div>`)}`)}
     ${group('connect', 'Connect', html`
-    ${card('tokens-card', 'API keys', html`${tr('Use these to send music to Playtrail (for example with multi-scrobbler). Address:')} <span class="code">${url}</span>`, Array.isArray(tokens) ? html`
+    ${card('tokens-card', 'API keys', html`${tr('Use a key to send what you listen to to Playtrail (for example with multi-scrobbler). Address:')} <span class="code">${url}</span>`, Array.isArray(tokens) ? html`
       <div class="list" id="tokens">${tokenRows(tokens)}</div>
       <form class="inline" id="newtoken"><input class="field" name="label" placeholder="${tr('Name, e.g. multi-scrobbler')}" required maxlength="60" aria-label="${tr('Name of the key')}" autocomplete="off"><button class="btn" type="submit">${ic('plus')}${tr('Create key')}</button></form>
       <div id="newtokenout" aria-live="polite"></div>` : bad('API keys', tokens.failed))}
@@ -81,10 +84,10 @@ export async function settingsPage(win = false) {
     ${group('data', 'Data', html`
     ${card('img-card', 'Pictures', '', img.failed ? bad('Pictures', img.failed) : html`<p id="imgstate" aria-live="polite">${imgText(img)}</p>
       <div class="inline"><button class="btn ghost" id="imgretry" type="button">${ic('refresh')}${tr('Search again')}</button><button class="btn ghost" id="imgcheck" type="button">${ic('search')}${tr('Check covers')}</button></div>
-      <p class="note">${tr('Runs in the background. "Check covers" looks again at albums named after one track.')}</p>`)}
-    ${card('imp-card', 'Import', 'Bring in your history from another service. Duplicate listens are skipped.', imp.length ? html`<form id="imp"><div class="inline"><select class="field" name="source" aria-label="${tr('Source')}">${imp.map((i) => html`<option value="${i.id}">${i.name}</option>`)}</select>
+      <p class="note">${tr('Runs in the background. "Check covers" looks for better covers for singles.')}</p>`)}
+    ${card('imp-card', 'Import', 'Bring in your history from another service. Listens already in Playtrail are skipped.', imp.length ? html`<form id="imp"><div class="inline"><select class="field" name="source" aria-label="${tr('Source')}">${imp.map((i) => html`<option value="${i.id}">${i.name}</option>`)}</select>
         ${filePick('multiple', 'Choose files')}<button class="btn" type="submit">${ic('inbox')}${tr('Import')}</button></div>
-        <p id="hint" class="note">${imp[0].hint}</p><div id="impout" class="muted" aria-live="polite"></div></form>` : bad('Import sources', importers.failed || tr('No sources found.')))}
+        <p id="hint" class="note">${tr(imp[0].hint)}</p><div id="impout" class="muted" aria-live="polite"></div></form>` : bad('Import sources', importers.failed || tr('No sources found.')))}
     ${card('dup-card', 'Duplicates', '', dupesCard)}
     ${card('bk-card', 'Backup', 'One file with your listens, settings and pictures. Navidrome and API keys are left out.', html`
       <div class="inline"><button class="btn ghost" id="expbtn" type="button">${ic('download')}${tr('Download backup')}</button></div>
@@ -93,14 +96,14 @@ export async function settingsPage(win = false) {
     ${card('acc-card', 'Account', me.username ? html`${tr('Logged in as')} <b>${me.username}</b>.` : '', html`${me.authed && !me.admin ? html`
       <form class="sub" id="ownpw"><h4>${tr('Change password')}</h4><p>${tr('This logs you out on your other devices.')}</p><input type="text" name="username" value="${me.username}" autocomplete="username" hidden>
         <div class="sfields"><input class="field" name="current" type="password" placeholder="${tr('Current password')}" required aria-label="${tr('Current password')}" autocomplete="current-password">
-        <input class="field" name="password" type="password" placeholder="${tr('New password')}" required minlength="8" aria-label="${tr('New password')}" autocomplete="new-password"></div><div class="inline"><button class="btn" type="submit">${tr('Change')}</button></div></form>` : ''}<div class="sub risky"><button class="btn ghost danger-t" id="logout" type="button">${ic('logout')}${tr('Log out')}</button></div>`)}
+        <input class="field" name="password" type="password" placeholder="${tr('New password')}" required minlength="8" aria-label="${tr('New password')}" autocomplete="new-password"></div><div class="inline"><button class="btn" type="submit">${tr('Save password')}</button></div></form>` : ''}<div class="sub risky"><button class="btn ghost danger-t" id="logout" type="button">${ic('logout')}${tr('Log out')}</button></div>`)}
     ${people ? usersCard(people, card, bad) : ''}`)}
     </div></div></div>`,
   after() {
     const refresh = () => document.dispatchEvent(new Event('playtrail:refresh'));
     const hints = Object.fromEntries(imp.map((i) => [i.id, i.hint]));
     document.querySelectorAll('[data-reload]').forEach((b) => b.addEventListener('click', refresh));
-    document.querySelectorAll('.filebtn input').forEach((i) => i.addEventListener('change', () => { const s = i.nextElementSibling; s.dataset.empty ||= s.textContent; s.textContent = [...i.files].map((f) => f.name).join(', ') || s.dataset.empty; }));
+    document.querySelectorAll('.filebtn input').forEach((i) => i.addEventListener('change', () => { const s = i.parentElement.querySelector('[data-fname]'); s.dataset.empty ||= s.textContent; s.textContent = [...i.files].map((f) => f.name).join(', ') || s.dataset.empty; }));
     wireLayout([...document.querySelectorAll('.sset')].pop());
     $('#slayout')?.addEventListener('click', (e) => {
       const b = e.target.closest('[data-slay]'); if (!b || b.classList.contains('on')) return;
@@ -113,7 +116,7 @@ export async function settingsPage(win = false) {
     document.querySelectorAll('[data-jump]').forEach((a) => a.addEventListener('click', (e) => {
       e.preventDefault(); document.getElementById(a.dataset.jump)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     }));
-    $('#imp select')?.addEventListener('change', (e) => { $('#hint').textContent = hints[e.target.value] || ''; });
+    $('#imp select')?.addEventListener('change', (e) => { $('#hint').textContent = tr(hints[e.target.value] || ''); });
     const reloadTokens = async () => { $('#tokens').innerHTML = tokenRows(await api('tokens')).__raw; };
     $('#tokens')?.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-del]'); if (!b) return;
@@ -189,6 +192,9 @@ export async function settingsPage(win = false) {
       const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
       b.setAttribute('aria-checked', String(on)); setBanner(on ? 'on' : 'off'); toast(tr('Saved'));
     });
+    document.querySelectorAll('[data-pref]').forEach((p) => p.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-v]'); if (b && !b.classList.contains('on')) setPref(p.dataset.pref, b.dataset.v); // reloads, so every list follows
+    }));
     $('#lang')?.addEventListener('click', (e) => {
       const b = e.target.closest('[data-lang]'); if (b && !b.classList.contains('on')) setLang(b.dataset.lang);
     });
@@ -220,6 +226,7 @@ function wireLayout(root) {
   const cards = [...root.querySelectorAll('.sec.card')];
   const before = () => new Map(cards.map((c) => [c, [c.offsetHeight, c.classList.contains('open')]]));
   const glide = () => { // the menu highlight and the tab underline move to the chosen one
+    segs(root).forEach((s) => place(s, s)); // cards that just became visible, sit in the window or changed width were measured at width 0 or at another size
     const on = root.querySelector('.snav .on'), pill = root.querySelector('.spill');
     if (on && pill) { pill.style.transform = `translateY(${on.offsetTop}px)`; pill.style.height = on.offsetHeight + 'px'; }
     const t = root.querySelector('.stabs .on'), bar = root.querySelector('.sbar');
@@ -256,7 +263,7 @@ function wireLayout(root) {
     if (go) {
       const was = before();
       cur = lay === 'list' && cur === go.dataset.go ? '' : go.dataset.go; paint();
-      if (lay === 'side' && phone()) { root.classList.add('open'); slide(root.querySelector('.spane'), 40); (root.closest('.swin-in') || window).scrollTo(0, 0); root.querySelector('.sback').focus({ preventScroll: true }); } else animate(was);
+      if (lay === 'side' && phone()) { root.classList.add('open'); glide(); slide(root.querySelector('.spane'), 40); (root.closest('.swin-in') || window).scrollTo(0, 0); root.querySelector('.sback').focus({ preventScroll: true }); } else animate(was);
     } else if (tab) { const was = before(); cur = tab.dataset.first; paint(); animate(was); }
     else if (e.target.closest('.sback')) { root.classList.remove('open'); slide(root.querySelector('.snav'), -40); glide(); root.querySelector(`[data-go="${cur}"]`)?.focus(); }
   });

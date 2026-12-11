@@ -27,8 +27,6 @@
   --glass:rgba(28,28,30,.74); --glass-2:rgba(58,58,62,.74); --raise:#636366; --scrim:rgba(0,0,0,.5); --overlay:0 0 0 .5px rgba(255,255,255,.12),0 24px 70px rgba(0,0,0,.7);
 }}
 @property --tint{syntax:'<color>';inherits:false;initial-value:#e61942} /* only body::before reads it, so fading it does not restyle the page */
-@property --fade{syntax:'<length>';inherits:false;initial-value:0px}
-@property --fade-l{syntax:'<length>';inherits:false;initial-value:0px}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html{background:var(--bg);-webkit-text-size-adjust:100%;overflow-y:scroll;scrollbar-gutter:stable}
 body{font-family:var(--text-f);background:transparent;color:var(--text);-webkit-font-smoothing:antialiased;font-size:15px;line-height:1.35;min-height:100dvh}
@@ -53,7 +51,7 @@ h1,h2,.lead,.ttl{text-wrap:balance}
 .nav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;min-width:0}
 .nav::-webkit-scrollbar{display:none}
 .nav a{display:inline-flex;align-items:center;padding:7px 14px;border-radius:999px;background:var(--fill);color:var(--text-2);font-weight:500;font-size:14px;white-space:nowrap;transition:background .15s,color .15s,transform .18s ease-out}
-.nav a:active,.find:active,.back:active,.rail-b:active,.del:active,.ext button:active,.pop button:active,.seg button:active,.seg a:active,.jump a:active,.pal .clr:active,.lg-eye:active{transform:scale(.97)}
+.nav a:active,.find:active,.back:active,.rail-b:active,.del:active,.pop button:active,.seg button:active,.seg a:active,.jump a:active,.pal .clr:active,.lg-eye:active{transform:scale(.97)}
 @media (hover:hover){.nav a:hover{background:var(--fill-2);color:var(--text)}}
 .nav a.on{background:var(--accent-fill);color:var(--on-accent)}
 .topright{margin-left:auto;display:flex;align-items:center;gap:6px;flex:none}
@@ -85,7 +83,7 @@ h2 a.hl .i{width:20px;height:20px;fill:none;stroke:var(--text-3);stroke-width:2.
 /* seg: one control for Day/Week/Month, Library and the tabs of the edit window */
 .seg{position:relative;display:inline-flex;background:var(--fill);border-radius:9px;padding:2px;margin:22px 0 6px}
 .seg .thumb{position:absolute;top:2px;bottom:2px;left:2px;width:0;border-radius:7px;background:var(--raise);box-shadow:0 .5px 1px rgba(0,0,0,.12),0 1px 4px rgba(0,0,0,.08);pointer-events:none}
-.seg button,.seg a{display:inline-flex;align-items:center;border:0;background:none;padding:5px 15px;border-radius:7px;font:500 13.5px var(--text-f);color:var(--text);cursor:pointer;min-height:32px;position:relative;z-index:1;transition:color .2s,transform .18s ease-out}
+.seg button,.seg a{display:inline-flex;align-items:center;border:0;background:none;padding:5px 15px;border-radius:7px;font:500 13.5px var(--text-f);color:var(--text);cursor:pointer;min-height:32px;position:relative;z-index:1;transition:color .2s,background .2s,transform .18s ease-out}
 .seg button:not(.on),.seg a:not(.on){color:var(--text-2)}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .libseg{display:none;margin:0 0 18px} /* phone only: on a computer the three are already in the top bar */
@@ -129,10 +127,10 @@ svg.i.ap{width:17px;height:17px;stroke-width:1.7} /* the app a listen came from 
 .row.sub{min-height:44px;padding:4px 0;cursor:default}
 .row .r b{color:var(--text);font-weight:600}
 .del{margin-left:6px;border:0;background:none;color:var(--text-3);width:36px;height:36px;border-radius:8px;display:grid;place-items:center;cursor:pointer;flex:none;opacity:0;transition:opacity .15s,color .15s,transform .18s ease-out}
-@media (pointer:coarse){.del,.ext button{width:44px;height:44px}}
+@media (pointer:coarse){.del{width:44px;height:44px}}
 .del .i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .del:focus-visible{opacity:1} @media (hover:hover){.row:hover .del{opacity:1} .del:hover{color:var(--accent-text)}}
-@media (hover:none){.del{opacity:.7} .row .ext{display:none}} /* on a phone the Spotify/Tidal buttons only take room from the title */
+@media (hover:none){.del{opacity:.7}}
 
 /* sleeves & avatars */
 .sl,.av{position:relative;display:block;aspect-ratio:1;overflow:hidden;flex:none}
@@ -162,10 +160,9 @@ a.tile{display:block;position:relative}
 
 /* horizontal album rows */
 .rail{position:relative}
-.scroll{display:flex;gap:20px;overflow-x:auto;padding:14px 16px 8px;margin:0 -16px;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding:0 16px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--fade-l),#000 calc(100% - var(--fade)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--fade-l),#000 calc(100% - var(--fade)),transparent);transition:--fade .25s var(--ease),--fade-l .25s var(--ease)}
-.rail:not(.at-start) .scroll:is(.moving,.drag){--fade-l:48px} .rail:not(.at-end) .scroll:is(.moving,.drag){--fade:48px} /* the edges fade only while the row moves */
-.scroll::-webkit-scrollbar{display:none} .scroll .tile{width:168px;flex:none;scroll-snap-align:start}
-.scroll-in{display:flex;gap:20px;flex:none;translate:var(--ov,0px) 0}
+.scroll{display:flex;gap:20px;overflow-x:auto;padding:14px 16px 8px;margin:0 -16px;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding:0 16px;container-type:inline-size}
+.scroll::-webkit-scrollbar{display:none} .scroll .tile{width:var(--tw);flex:none;scroll-snap-align:start}
+.scroll-in{--tw:min(168px,(100cqw - 100px) / 6);display:flex;gap:calc((100cqw - 6 * var(--tw)) / 5);flex:none;translate:var(--ov,0px) 0} /* covers keep their size; the gaps stretch so exactly six fill the row */
 .scroll.drag .tile{transform:none}
 .scroll.drag{scroll-snap-type:none;cursor:grabbing;user-select:none}
 @media (hover:hover){.scroll{cursor:grab}}
@@ -190,8 +187,8 @@ a.tile{display:block;position:relative}
 .facts b{font:650 22px var(--display);letter-spacing:-.02em}
 .facts span{color:var(--text-2);font-size:13px}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
-.actions .btn{display:inline-flex;align-items:center;min-height:38px;padding:0 15px;border-radius:var(--r-btn);font:500 14.5px var(--text-f);background:var(--fill);color:var(--text);border:0;transition:background .15s,transform .18s ease-out}
-.actions .btn .br{width:17px;height:17px;margin:0 7px 0 -2px}
+.actions .btn{display:inline-flex;align-items:center;min-height:34px;padding:0 14px;border-radius:9px;font:500 13.5px var(--text-f);background:var(--glass-2);-webkit-backdrop-filter:saturate(1.8) blur(20px);backdrop-filter:saturate(1.8) blur(20px);box-shadow:inset 0 0 0 .5px var(--line);color:var(--text);border:0;transition:background .15s,transform .18s ease-out} /* the same glass and shape as the period tabs and the top bar */
+.actions .btn .br{width:16px;height:16px;margin:0 6px 0 -2px}
 @media (hover:hover){.actions .btn:hover{background:var(--fill-2)}}
 .disc{font:600 14px var(--text-f);color:var(--text-2);margin:22px 0 2px;letter-spacing:0}
 .disc:first-of-type{margin-top:8px}
@@ -308,7 +305,7 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 .login form.bad .lg-pw{animation:lgShake .45s cubic-bezier(.36,.07,.19,.97)}
 @keyframes lgIn{from{opacity:0;transform:translateY(10px) scale(.98)}}
 @keyframes lgShake{15%{translate:-9px 0}30%{translate:9px 0}45%{translate:-6px 0}60%{translate:6px 0}75%{translate:-3px 0}90%{translate:3px 0}}
-@media (prefers-reduced-motion:reduce){.nav a:active,.find:active,.back:active,.rail-b:active,.del:active,.ext button:active,.pop button:active,.seg button:active,.seg a:active,.jump a:active,.pal .clr:active,.lg-eye:active,.ibtn:active,.runbtn:active,.tile:active,.btn:active:not(:disabled),.wcta:active,.sw:active{transform:none}}
+@media (prefers-reduced-motion:reduce){.nav a:active,.find:active,.back:active,.rail-b:active,.del:active,.pop button:active,.seg button:active,.seg a:active,.jump a:active,.pal .clr:active,.lg-eye:active,.ibtn:active,.runbtn:active,.tile:active,.btn:active:not(:disabled),.wcta:active,.sw:active{transform:none}}
 @media (prefers-reduced-motion:reduce){.login form,.login form.bad .lg-pw{animation:none}}
 @media (min-width:861px){.login form{padding:40px 34px 32px;border-radius:26px;background:var(--glass);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);box-shadow:var(--overlay)}}
 .field{width:100%;padding:11px 13px;border-radius:var(--r-btn);border:.5px solid var(--line);background:var(--fill);font-size:16px;outline:none}
@@ -363,19 +360,16 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .sec p{color:var(--text-2);margin:4px 0 12px;font-size:14px}
 .inline{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--fill);padding:3px 7px;border-radius:6px;user-select:all;display:inline-block;max-width:100%;overflow-wrap:anywhere}
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:var(--r-card);font-weight:500;z-index:90;max-width:90vw;animation:toastin .25s var(--out)}
-.toast.out{animation:toastout .15s ease-out forwards}
-@keyframes toastout{to{opacity:0}}
-@keyframes toastin{from{opacity:0;transform:translateX(-50%) translateY(8px)}}
+.toasts{position:fixed;bottom:calc(24px + env(safe-area-inset-bottom));left:50%;translate:-50% 0;z-index:90;display:grid;width:max-content;max-width:90vw}
+.toast{grid-area:1/1;justify-self:center;align-self:end;position:relative;background:var(--text);color:var(--bg);padding:10px 16px;border-radius:var(--r-card);font-weight:500;box-shadow:0 6px 24px rgb(0 0 0 / .22);transform-origin:bottom center;z-index:calc(10 - var(--i,0));transform:translateY(calc(var(--i,0) * -9px)) scale(calc(1 - var(--i,0) * .05));transition:transform .35s var(--out),opacity .25s;animation:toastin .35s var(--out)}
+.toast::after{content:'';position:absolute;inset:0 0 -8px} /* bridges the gap so hovering stays on while moving between toasts */
+.toasts:hover .toast{transform:translateY(calc(var(--y,0px) * -1)) scale(1)}
+.toast.out{opacity:0;pointer-events:none}
+@keyframes toastin{from{opacity:0;translate:0 24px}}
 .empty{color:var(--text-2);padding:28px 0}
 .more{display:block;margin:22px auto 0}
 
 /* service icons on tracks */
-.ext{display:flex;gap:2px;margin-left:8px;flex:none}
-.ext button{border:0;background:none;color:var(--text-3);width:34px;height:34px;border-radius:8px;display:grid;place-items:center;cursor:pointer;transition:color .15s,background .15s,transform .18s ease-out}
-.ext .br{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.ext button:hover{color:var(--accent-text);background:var(--fill)}
-@media (hover:hover){.row .ext{opacity:0;transition:opacity .15s}.row:hover .ext,.ext:focus-within{opacity:1}}
 
 /* menus (sort & calendar) */
 .inline:has(.menu){position:relative;z-index:5}
@@ -505,17 +499,21 @@ main.slide{overflow-x:clip}
   .cols{grid-template-columns:1fr}
   .hero{grid-template-columns:1fr;gap:20px;align-items:start} .hero .sl,.hero .av{width:min(240px,62vw)}
   .facts{gap:14px 28px}
-  .scroll .tile{width:140px}
+  .scroll .tile{width:140px} .scroll-in{gap:20px}
   .scroll{margin:0 -18px;padding-left:18px;padding-right:18px;scroll-padding:0 18px} /* covers run to the screen edge */
   .tiles{grid-template-columns:repeat(2,1fr);gap:22px 16px}
   h2{margin-top:36px}
   .libseg{display:inline-flex}
-  .toast{bottom:calc(84px + env(safe-area-inset-bottom))} /* above the tab bar */
   .scrim{padding-top:max(8dvh,calc(env(safe-area-inset-top) + 8px))}
+  .toasts{bottom:calc(84px + env(safe-area-inset-bottom))} /* above the tab bar */
+  #view-card .srow:not(:has(> .tgl)){flex-direction:column;align-items:stretch;gap:10px} /* choices always sit under their name, full width */
+  #view-card .srow .seg{display:flex} #view-card .srow .seg button{flex:1;justify-content:center}
+  .srow:has(> .tgl){flex-wrap:nowrap} /* a switch always stays beside its text */
   .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--glass);backdrop-filter:saturate(1.8) blur(28px);-webkit-backdrop-filter:saturate(1.8) blur(28px);border-top:.5px solid var(--line);z-index:40}
   .tabbar a,.tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;border:0;background:none;padding:0;font-size:10.5px;font-weight:500;color:var(--text-3);cursor:pointer;transition:transform .18s ease-out}
   .tabbar a svg,.tabbar button svg{width:23px;height:23px} .tabbar a:active,.tabbar button:active{transform:scale(.97)}
   .tabbar a.on,.tabbar button.on{color:var(--accent-text)}
+  @media (max-width:360px){.tabbar a,.tabbar button{font-size:9.5px;padding:0 2px}} /* Dutch labels touch on 320 px */
   .tabbar a.on svg,.tabbar button.on svg{stroke-width:2.2}
   .chart{height:140px}
 }
@@ -595,8 +593,9 @@ main.slide{overflow-x:clip}
 .sset p.note{font-size:13px;color:var(--text-3);margin:10px 0 0}
 .sset .sec .field{max-width:none}
 .sfields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:10px}
-.srow{display:flex;align-items:center;justify-content:space-between;gap:10px 18px;flex-wrap:wrap;padding:12px 0}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:10px 18px;flex-wrap:wrap;padding:16px 0}
 .srow + .srow{border-top:.5px solid var(--line)}
+.srow .seg{margin:0} /* the page-level seg margin made rows tall and pushed the control off-centre */
 .srow h4{font:600 15px var(--text-f);margin:0}
 .srow p{margin:2px 0 0;font-size:13px;color:var(--text-2)}
 .sset .card .sub{margin-top:14px;padding-top:14px;border-top:.5px solid var(--line)}
@@ -693,7 +692,7 @@ main.enter>.banner{animation:bannerin .7s var(--out) backwards}
 .sset [hidden]{display:none!important}
 .snav,.stabs,.sback{display:none}
 .l-side .sbody{display:flex;gap:36px;align-items:flex-start}
-.l-side .snav{display:flex;flex-direction:column;gap:2px;flex:0 0 220px;position:sticky;top:84px}
+.l-side .snav{display:flex;flex-direction:column;gap:2px;flex:0 0 220px;position:sticky;top:56px} /* the first label has an 18px margin: this puts it 10px under the top bar */
 .l-side .spane{flex:1;min-width:0}
 .l-side h2.grp,.l-tabs h2.grp{display:none}
 .l-side .sgrid,.l-list .sgrid{grid-template-columns:minmax(0,1fr)}
@@ -701,7 +700,7 @@ main.enter>.banner{animation:bannerin .7s var(--out) backwards}
 .sgl{margin:18px 10px 4px;font:600 12px var(--text-f);letter-spacing:.04em;text-transform:uppercase;color:var(--text-3)} .sgl:first-child{margin-top:0}
 .snav button{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 8px;border:0;border-radius:12px;background:none;color:var(--text-2);font:500 15px var(--text-f);text-align:left;cursor:pointer;transition:background .15s,color .15s}
 .snav button>span:not(.cic){flex:1} .snav button>.i:last-child{display:none}
-@media (hover:hover){.snav button:hover{background:var(--fill);color:var(--text)}}
+@media (hover:hover){.snav button:hover{background:none;color:var(--text)}} /* only the text lights up, so the sliding highlight stays the one moving block */
 .snav button.on{background:var(--fill);color:var(--text)}
 .sback{align-items:center;gap:2px;margin:-6px 0 14px -4px;padding:6px 4px;border:0;background:none;color:var(--text-2);font:500 15px var(--text-f);cursor:pointer}
 @media (max-width:760px){
@@ -785,7 +784,8 @@ a.muted{transition:color .15s} @media (hover:hover){a.muted:hover{color:var(--te
 
 /* the period tabs with the year overview beside them */
 .perrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:22px 0 6px} .perrow .seg{margin:0}
-.yrlink{color:var(--accent-text);font-weight:600;font-size:14.5px;display:inline-flex;align-items:center;gap:1px} .yrlink .i{width:16px;height:16px;stroke-width:2.2}
+.yrlink{color:var(--accent-text);font-weight:600;font-size:14.5px;display:inline-flex;align-items:center;gap:1px;padding:6px 8px;margin-left:-8px;border-radius:8px;transition:background .2s} .yrlink .i{width:16px;height:16px;stroke-width:2.2;transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
+@media (hover:hover){.seg button:not(.on):hover,.seg a:not(.on):hover{color:var(--text);background:none} .yrlink:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)} .yrlink:hover .i{transform:translateX(3px)}}
 
 /* the year in numbers: three across, each with its own icon and a soft accent glow in the corner */
 .ycards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:30px 0 10px} @media (max-width:600px){.ycards{grid-template-columns:repeat(2,1fr);gap:10px}}
@@ -805,5 +805,4 @@ a.muted{transition:color .15s} @media (hover:hover){a.muted:hover{color:var(--te
 .nav.seg a{padding:5px 14px;background:none;font-size:14px}
 .nav.seg a.on{background:none;color:var(--on-accent)}
 .nav.seg .thumb{background:var(--accent-fill);box-shadow:0 2px 8px -2px color-mix(in srgb,var(--accent) 60%,transparent)} /* the open page in the app's red, as before */
-@media (hover:hover){.nav.seg a:not(.on):hover{background:none;color:var(--text)}}
 @media (max-width:1120px){.nav.seg a{padding:5px 11px}}

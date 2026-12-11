@@ -15,7 +15,7 @@ func init() { register(spotify{}) }
 func (spotify) ID() string   { return "spotify" }
 func (spotify) Name() string { return "Spotify" }
 func (spotify) Hint() string {
-	return "Streaming_History_Audio_*.json from your Spotify data download (one file at a time)"
+	return "Streaming_History_Audio_*.json from your Spotify data download"
 }
 
 type spotifyRow struct {

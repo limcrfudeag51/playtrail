@@ -10,7 +10,7 @@ Bug reports and pull requests are welcome, in English. Please open an issue befo
 
 Where things are:
 
-- `app/web/static/`: the web app. There is no build step, but the files are built into the program, so restart after a change. [DESIGN.md](DESIGN.md) has the design rules.
+- `app/web/static/`: the web app. There is no build step, but the files are built into the program, so restart after a change.
 - `app/internal/importers/`: one type per import source (`ID`, `Name`, `Hint`, `Parse`), added with `register(...)`.
 - `app/internal/artwork/sources.go`: picture sources; add new ones in `Sources()`.
 

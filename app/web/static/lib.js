@@ -1,5 +1,5 @@
 // Small helpers: escaped templates, API calls, formatting and generated artwork.
-import { tr, LOC } from './i18n.js';
+import { tr, LOC, TIME, CLOCK, NUMLOC, NUMOPT } from './i18n.js';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ESC[c]);
@@ -30,7 +30,7 @@ export async function api(path, opts = {}) {
   const res = await reach('/api/v1/' + path, { ...opts, headers, body, credentials: 'same-origin' });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && path !== 'login') { authHook?.(); throw new AuthError('login'); } // a wrong password is a normal error with its own message
-  if (!res.ok) throw new Error(data.error || tr('Something went wrong'));
+  if (!res.ok) throw new Error(tr(data.error || 'Something went wrong'));
   return data;
 }
 
@@ -44,7 +44,7 @@ export async function apiDownload(path, fallbackName = 'download') {
   if (res.status === 401) { authHook?.(); throw new AuthError('login'); }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || tr('Something went wrong'));
+    throw new Error(tr(data.error || 'Something went wrong'));
   }
   const blob = await res.blob();
   const cd = res.headers.get('Content-Disposition') || '';
@@ -57,8 +57,10 @@ export async function apiDownload(path, fallbackName = 'download') {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
-export const fmtNum = (n) => Number(n || 0).toLocaleString(LOC);
-export const hm = (ts) => new Date(ts * 1000).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' });
+export const fmtNum = (n) => Number(n || 0).toLocaleString(NUMLOC, NUMOPT);
+export const hm = (ts) => new Date(ts * 1000).toLocaleTimeString(LOC, TIME);
+/** An hour of the day (0-23) in the chosen clock: 13:00 or 1 PM. */
+export const hourLabel = (h) => (CLOCK === '12' ? new Date(2000, 0, 1, h).toLocaleTimeString(LOC, { hour: 'numeric', hour12: true }) : `${h}:00`);
 export const fmtDate = (ts) => new Date(ts * 1000).toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' });
 export const dur = (s) => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '');
 
@@ -119,17 +121,39 @@ export function announce(msg) {
   requestAnimationFrame(() => { el.textContent = msg; });
 }
 
-let toastTimer = null;
-/** Transient status toast shown at the bottom of the screen. */
+const TOAST_MAX = 3; // at once; a fourth pushes the oldest out
+/** Lays the toasts out as a stack: newest in front, older ones peeking out above it. */
+function restack(box) {
+  let y = 0;
+  live(box).reverse().forEach((t, i) => {
+    t.style.setProperty('--i', i); t.style.setProperty('--y', `${y}px`);
+    y += t.offsetHeight + 8;
+  });
+}
+/** Short status message at the bottom of the screen; several stack, and hovering spreads them out. */
 export function toast(msg) {
-  document.querySelectorAll('.toast').forEach((n) => n.remove());
-  clearTimeout(toastTimer);
+  const host = document.querySelector('dialog.swin[open]') || document.body; // above the settings window, which sits in the top layer
+  let box = host.querySelector(':scope > .toasts');
+  if (!box) {
+    box = document.createElement('div'); box.className = 'toasts'; host.append(box);
+    // reading the opened stack pauses every timer, like the toasts in Next.js apps
+    box.addEventListener('mouseenter', () => live(box).forEach((t) => { clearTimeout(t.timer); t.left -= Date.now() - t.since; }));
+    box.addEventListener('mouseleave', () => live(box).forEach((t) => arm(t, box, t.left)));
+  }
   const el = document.createElement('div');
   el.className = 'toast';
   el.setAttribute('role', 'status');
   el.textContent = msg;
-  (document.querySelector('dialog.swin[open]') || document.body).append(el); // above the settings window, which sits in the top layer
-  toastTimer = setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 150); }, 3000);
+  box.append(el);
+  live(box).slice(0, -TOAST_MAX).forEach((t) => drop(t, box)); // no hidden pile under the stack
+  restack(box);
+  arm(el, box, 4000);
+}
+const live = (box) => [...box.children].filter((t) => !t.classList.contains('out'));
+function arm(t, box, ms) { clearTimeout(t.timer); t.left = ms; t.since = Date.now(); if (!box.matches(':hover')) t.timer = setTimeout(() => drop(t, box), ms); }
+function drop(t, box) {
+  clearTimeout(t.timer); t.classList.add('out'); restack(box);
+  setTimeout(() => { t.remove(); if (!box.children.length) box.remove(); }, 250);
 }
 
 /** Accessible confirmation dialog replacing window.confirm(). */

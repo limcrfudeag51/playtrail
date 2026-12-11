@@ -96,7 +96,7 @@ func (s *Server) buildWrap(plays []store.Play, loc *time.Location, topTrack int6
 	}
 	var best dayTrack
 	for k, n := range repeats {
-		if n > w.RepeatCount || (n == w.RepeatCount && k.day < best.day) {
+		if n > w.RepeatCount || (n == w.RepeatCount && (k.day < best.day || (k.day == best.day && k.track < best.track))) { // ties: the same pick every time
 			best, w.RepeatCount = k, n
 		}
 	}

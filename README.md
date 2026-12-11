@@ -26,7 +26,7 @@ _Eight colour themes, each in light and dark._
 
 ### Your year
 
-Open your year in music whenever you like, not only in December. It shows your minutes, your top five, your summer hit, your records, the time of day you listen most, and your listening age, which Playtrail works out from the years your music came out. The last slide is a picture you can share.
+The year overview shows your numbers all year round. In December, Home also offers Your year: a short story with your minutes, your top five, your summer hit, your records, the time of day you listen most, and your listening age, which Playtrail works out from the years your music came out. The last slide is a picture you can share.
 
 ![Four slides of "Your 2026": minutes listened, top 5 artists, your rhythm, and the summary to share](docs/screenshots/your-year.png)
 

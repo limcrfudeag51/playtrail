@@ -25,3 +25,7 @@ node_modules/
 .playwright-mcp/
 .idea/
 .vscode/
+
+# Own design notes and logo sources: keep them local, never upload
+/design/
+/docs/DESIGN.md

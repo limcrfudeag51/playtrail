@@ -9,6 +9,19 @@ export const LANG = saved === 'nl' ? 'nl' : 'en'; // English unless Dutch was pi
 export const LOC = LANG === 'nl' ? 'nl-NL' : 'en-GB';
 document.documentElement.lang = LANG;
 
+// Display choices read once at start; switching one reloads the page, like the language.
+const pref = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+export const WEEK = pref('playtrail-week') === 'sun' ? 'sun' : 'mon'; // which day a week grid starts with
+export const CLOCK = pref('playtrail-clock') === '12' ? '12' : '24';
+export const TIME = CLOCK === '12' ? { hour: 'numeric', minute: '2-digit', hour12: true } : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+export const NUMS = { dot: 'dot', comma: 'comma', none: 'none' }[pref('playtrail-nums')] || (LANG === 'nl' ? 'dot' : 'comma'); // 1.044, 1,044 or 1044
+export const NUMLOC = NUMS === 'dot' ? 'nl-NL' : 'en-GB';
+export const NUMOPT = { useGrouping: NUMS !== 'none' };
+export function setPref(k, v) {
+  try { localStorage.setItem(k, v); } catch { /* storage blocked: only this page */ }
+  location.reload();
+}
+
 /** tr("Hi {who}", { who }) → the text in the chosen language, with the {placeholders} filled in. */
 export const tr = (s, vars) => {
   const out = (LANG === 'nl' && NL[s]) || s;

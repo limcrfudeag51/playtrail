@@ -32,6 +32,16 @@ export function place(g, key, from) {
   running.set(key, { l, w }); // removed when done, so closed edit windows are not kept
 }
 
+// Arrow keys move along a tablist, as screen-reader users expect; the edit window handles its own tabs.
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  const b = e.target.closest?.('.seg[role="tablist"] > [role="tab"]');
+  if (!b || b.hasAttribute('data-etab')) return;
+  const all = [...b.parentElement.querySelectorAll('[role="tab"]')];
+  const next = all[(all.indexOf(b) + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length];
+  e.preventDefault(); next.focus(); next.click();
+});
+
 /** Marks one item active (used by the edit window, which switches panes itself) and slides the thumb. */
 export function activate(g, btn) {
   const from = measure(g);

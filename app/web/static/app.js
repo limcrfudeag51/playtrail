@@ -1,4 +1,4 @@
-import { html, raw, esc, api, dropPictures, AuthError, onAuth, fmtNum, plural, hm, fmtDate, dur, ago, dayLabel, sleeve, avatar, imgTag, hours, announce, toast, confirmModal } from './lib.js';
+import { html, raw, esc, api, dropPictures, AuthError, onAuth, fmtNum, plural, hm, fmtDate, dur, ago, dayLabel, sleeve, avatar, imgTag, hours, announce, toast, confirmModal, hourLabel } from './lib.js';
 import { initPalette, openPalette } from './palette.js';
 import { initContextMenu } from './ctxmenu.js';
 import { spring, project, rubberband } from './spring.js';
@@ -6,7 +6,7 @@ import { tintOf } from './color.js';
 import { seg, segs, measure, place } from './seg.js';
 import { appTag, ICONS } from './apps.js';
 import { isDark, setScheme, syncMeta, layout } from './theme.js';
-import { tr, LOC, translateStatic } from './i18n.js';
+import { tr, LOC, TIME, WEEK, translateStatic } from './i18n.js';
 
 const $ = (s) => document.querySelector(s);
 const view = $('#view');
@@ -31,11 +31,6 @@ async function getHeatmap() {
 const dropHeatCache = () => { heatCache = null; };
 
 // simple drawings of our own, no official logos
-const BR = {
-  spotify: '<circle cx="12" cy="12" r="9.5"/><path d="M6.8 9.6c3.5-1 7.4-.7 10.6 1M7.3 12.6c3-.8 6.2-.5 9 1M8 15.4c2.4-.6 4.8-.4 7 .7"/>',
-  tidal: '<path d="m3 8 3.5-3.5L10 8l-3.5 3.5zM10 8l3.5-3.5L17 8l-3.5 3.5zM17 8l3.5-3.5L24 8M10 15l3.5-3.5L17 15l-3.5 3.5z" transform="translate(-1.5 .5)"/>',
-};
-const brand = (k) => (BR[k] ? html`<svg class="i br" aria-hidden="true" viewBox="0 0 24 24">${raw(BR[k])}</svg>` : '');
 const IC = {
   home: '<path d="m3 10.5 9-7 9 7V20a1 1 0 0 1-1 1h-5v-6.5h-6V21H4a1 1 0 0 1-1-1z"/>',
   mic: '<rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
@@ -86,10 +81,10 @@ const skeleton = (path) => /^\/(artists|albums)$/.test(path)
   : html`<div class="sk" style="width:260px;height:44px;margin:10px 0 24px"></div>${Array.from({ length: 8 }, (_, i) => html`<div class="sk-row"><span class="sk"></span><span class="sk" style="height:16px;width:${60 - (i % 3) * 12}%"></span></div>`)}`;
 
 function bars(counts, labelAt, opts = {}) {
-  const max = Math.max(...counts, 0), top = max || 1, last = counts.length - 1;
+  const max = Math.max(...counts, 0), top = max || 1, last = counts.length - 1, hi = opts.hi ?? last;
   const mid = max >= 2 ? Math.round(max / 2) : ''; // with 0 or 1 plays a middle number would only repeat the top one
   return html`<div class="chart ${(opts.grow ?? anim.charts) ? 'grow' : ''}"><div class="ax num"><span>${max || ''}</span><span>${mid}</span><span>0</span></div>
-    <div class="plot" ${opts.wide ? raw('style="gap:clamp(6px,1.4vw,18px)"') : ''}>${counts.map((v, i) => html`<button type="button" class="b ${i === last ? 'hi' : ''}${v ? '' : ' z'}" style="--i:${i};${v ? `height:${Math.max((v / top) * 100, 1.5)}%` : ''}" aria-label="${labelAt(i)}: ${plural(v, 'listen', 'listens')}" data-tip="${labelAt(i)}: ${plural(v, 'listen', 'listens')}"></button>`)}</div></div>
+    <div class="plot" ${opts.wide ? raw('style="gap:clamp(6px,1.4vw,18px)"') : ''}>${counts.map((v, i) => html`<button type="button" class="b ${i === hi ? 'hi' : ''}${v ? '' : ' z'}" style="--i:${i};${v ? `height:${Math.max((v / top) * 100, 1.5)}%` : ''}" aria-label="${labelAt(i)}: ${plural(v, 'listen', 'listens')}" data-tip="${labelAt(i)}: ${plural(v, 'listen', 'listens')}"></button>`)}</div></div>
     <div class="xl"><span>${labelAt(0)}</span><span>${labelAt(Math.floor(last / 2))}</span><span>${opts.lastLabel || labelAt(last)}</span></div>`;
 }
 const monthLabelAt = (from) => (i) => { const [y, m] = from.split('-').map(Number); return new Date(y, m - 1 + i, 1).toLocaleDateString(LOC, { month: 'short', year: '2-digit' }); };
@@ -164,6 +159,10 @@ const startStep = (n, to, title, sub) => html`<a class="step" href="/settings" d
 const steps = () => html`<div id="welcome">${startStep(1, 'keys', 'Connect your music', 'Navidrome, Spotify, Tidal and more')}${startStep(2, 'import', 'Import your history', 'From Last.fm, Spotify and others')}</div>`;
 const ghosts = (kind) => html`<div class="ghosts ${kind}" aria-hidden="true">${[60, 44, 52, 32, 40].map((w, i) => html`<div style="opacity:${1 - i * 0.17}"><span>${i + 1}</span><i></i><i style="width:${w}%"></i></div>`)}</div>`;
 
+/** "11:28 · Friday 11 December" above Home; ticks along every minute. */
+const clock = () => { const d = new Date(); return `${d.toLocaleTimeString(LOC, TIME)} · ${d.toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long' })}`; };
+setInterval(() => document.querySelectorAll('[data-clock]').forEach((el) => { el.textContent = clock(); }), 10000);
+
 async function home() {
   const dec = new Date().getMonth() === 11, wy = new Date().getFullYear();
   const [d, heat, nowRes, wAr] = await Promise.all([api('home?period=' + state.period), getHeatmap(), api('now'),
@@ -177,7 +176,7 @@ async function home() {
   const first = !now && !d.recent.length && state.me?.authed;
   return { title: tr('Home'), tint: now?.image || d.topAlbums[0]?.image, body: html`
     <div class="top2"><div class="col-l">
-      <div class="date">${new Date().toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+      <div class="date" data-clock>${clock()}</div>
       <h1 class="lead">${first ? tr('Nothing played yet.') : sentence}</h1>
       <div class="perrow">${seg(PERIODS, state.period, { attr: 'data-per', label: tr('Period') })}${first ? '' : html`<a href="/year" class="yrlink">${tr('Year overview')} ${ic('next')}</a>`}</div>
       ${first ? steps() : html`<div class="stats"><span class="num">${ic('clock')}<b>${hours(d.seconds)}</b> ${tr('listened')}</span>${d.streak ? html`<span class="num">${ic('flame')}<b>${d.streak}</b> ${tr(d.streak === 1 ? 'day in a row' : 'days in a row')}</span>` : ''}${d.bestStreak > d.streak ? html`<span class="num">${ic('trophy')}${tr('record')} <b>${d.bestStreak}</b> ${tr(d.bestStreak === 1 ? 'day' : 'days')}</span>` : ''}</div>`}
@@ -236,11 +235,9 @@ const SORTS = [['plays', tr('Most played')], ['recent', tr('Recently played')], 
 const KIND_WORD = { artist: ['artist', 'artists'], album: ['album', 'albums'], track: ['track', 'tracks'] };
 const libCell = (it, kind, sort) => {
   const extra = sort === 'recent' || sort === 'oldest' ? ago(it.last) : '';
-  if (kind === 'track') return html`<div class="row"><a class="rl" href="/album/${it.albumId}">${sleeve(it.albumId, it.title, it.image, 128)}<div class="meta"><div class="t">${it.title}</div><div class="s">${by(it)}${extra ? ' · ' + extra : ''}</div></div><div class="r num">${it.count}×</div></a>${ext(it)}</div>`;
+  if (kind === 'track') return html`<div class="row"><a class="rl" href="/album/${it.albumId}">${sleeve(it.albumId, it.title, it.image, 128)}<div class="meta"><div class="t">${it.title}</div><div class="s">${by(it)}${extra ? ' · ' + extra : ''}</div></div><div class="r num">${it.count}×</div></a></div>`;
   return tile(it, kind, extra);
 };
-const q = (it) => encodeURIComponent(`${(it.sub || '').split(',')[0]} ${it.title}`.trim());
-const ext = (it) => html`<span class="ext"><button type="button" data-open="https://open.spotify.com/search/${q(it)}" title="${tr('Search on Spotify')}" aria-label="${tr('Search on Spotify')}">${brand('spotify')}</button><button type="button" data-open="https://tidal.com/search?q=${q(it)}" title="${tr('Search on Tidal')}" aria-label="${tr('Search on Tidal')}">${brand('tidal')}</button></span>`;
 
 /** Filter or sort in the library: tiles that stay glide to their new place, new ones rise in one after another. */
 function swapAnimated(grid, markup) {
@@ -344,7 +341,7 @@ function calHook(day) {
       pop.innerHTML = `<div class="calh"><button type="button" data-y="-1" aria-label="${tr('Previous year')}">${ic('back').__raw}</button><b>${y}</b><button type="button" data-y="1" aria-label="${tr('Next year')}"${y >= now.getFullYear() ? ' disabled' : ''}>${ic('next').__raw}</button></div><div class="calm">${months}</div>`;
       return;
     }
-    const first = new Date(y, m, 1), lead = (first.getDay() + 6) % 7, n = new Date(y, m + 1, 0).getDate();
+    const first = new Date(y, m, 1), lead = (first.getDay() + W0) % 7, n = new Date(y, m + 1, 0).getDate();
     const title = first.toLocaleDateString(LOC, { month: 'long', year: 'numeric' });
     const cells = Array.from({ length: lead }, () => '<i></i>').concat(Array.from({ length: n }, (_, i) => {
       const d = ymd(new Date(y, m, i + 1));
@@ -467,7 +464,7 @@ function goneRow(row, after) {
 const HEAT = ['--heat0', '--heat1', '--heat2', '--heat3', '--heat4', '--heat5', '--heat6'];
 function heatmap(heat) {
   const first = new Date(heat.from + 'T12:00:00');
-  const offset = (first.getDay() + 6) % 7; // grid is Monday-first
+  const offset = (first.getDay() + W0) % 7; // the grid starts on the chosen first day
   const cells = [...Array(offset).fill(null), ...heat.counts];
   while (cells.length % 7) cells.push(null);
   const cols = cells.length / 7, mx = Math.max(...heat.counts, 1);
@@ -530,14 +527,15 @@ async function albumPage(id) {
 }
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(LOC, { month: 'short' }).replace('.', ''));
-const WD = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(LOC, { weekday: 'short' }).replace('.', '').slice(0, 2)); // Monday first
+const W0 = WEEK === 'sun' ? 7 : 6; // getDay() + W0, mod 7: how far a day is from the start of the week
+const WD = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, (WEEK === 'sun' ? 0 : 1) + i).toLocaleDateString(LOC, { weekday: 'short' }).replace('.', '').slice(0, 2)); // 1 Jan 2024 was a Monday
 /** The year in numbers: records and comparisons from the same data Wrapped uses. */
 function yearCards(d, w, prev) {
   const card = (icon, big, label, sub = '') => html`<div class="ycard"><span class="yic" aria-hidden="true">${ic(icon)}</span><b class="num">${big}</b><span class="yl">${label}</span>${sub ? html`<small>${sub}</small>` : ''}</div>`;
   const day = (s) => new Date(s + 'T12:00').toLocaleDateString(LOC, { day: 'numeric', month: 'long' });
   const cards = [];
   if (prev) { const pct = Math.round((d.total - prev) * 100 / prev); cards.push(card('chart', `${pct > 0 ? '+' : ''}${pct}%`, tr('compared to {y}', { y: d.year - 1 }), plural(prev, 'listen', 'listens'))); }
-  if (w.longestStreak) cards.push(card('flame', fmtNum(w.longestStreak), tr('days in a row'), tr('your longest streak')));
+  if (w.longestStreak > 1) cards.push(card('flame', fmtNum(w.longestStreak), tr('days in a row'), tr('your longest streak')));
   if (w.busiestCount) cards.push(card('trophy', fmtNum(w.busiestCount), tr('on your busiest day'), day(w.busiestDay)));
   cards.push(card('clock', fmtNum(Math.round(d.total / Math.max(1, d.activeDays))), tr('per active day'), tr('on average')));
   if (w.repeat && w.repeatCount > 1) cards.push(card('music', `${w.repeatCount}×`, w.repeat.title, tr('on repeat on {d}', { d: day(w.repeatDay) })));
@@ -567,8 +565,8 @@ async function yearPage(y) {
     ${seg(d.years.map((x) => [String(x), String(x)]), String(d.year), { attr: 'data-year', label: tr('Year') })}
     <div class="stats"><span class="num"><b>${hours(d.seconds)}</b> ${tr('listened')}</span><span class="num"><b>${fmtNum(d.activeDays)}</b> ${tr(d.activeDays === 1 ? 'active day' : 'active days')}</span><span class="num">${tr('busiest month')} <b>${MONTHS[best]}</b> (${fmtNum(d.months[best])}×)</span></div>
     ${w ? yearCards(d, w, p?.total) : ''}
-    <h2>${tr('Per month')}</h2>${bars(d.months, (i) => MONTHS[i], { wide: true, lastLabel: MONTHS[11] })}
-    ${w?.hours?.some(Boolean) ? html`<h2>${tr('Time of day')}</h2><p class="sub muted small">${dayPart(w.hours)}</p>${bars(w.hours, (i) => `${i}:00`)}` : ''}
+    <h2>${tr('Per month')}</h2>${bars(d.months, (i) => MONTHS[i], { wide: true, lastLabel: MONTHS[11], hi: best })}
+    ${w?.hours?.some(Boolean) ? html`<h2>${tr('Time of day')}</h2><p class="sub muted small">${dayPart(w.hours)}</p>${bars(w.hours, hourLabel, { hi: w.hours.indexOf(Math.max(...w.hours)) })}` : ''}
     <div class="cols"><div><h2>${tr('Top artists')}</h2>${topList(d.artists, 'artist')}</div><div><h2>${tr('Top tracks')}</h2>${topList(d.tracks, 'track')}</div></div>
     <h2>${tr('Top albums')}</h2><div class="scroll">${d.albums.map((a) => tile(a, 'album'))}</div>
     ${w?.apps?.length ? html`<h2>${tr('Where you listened')}</h2>${yearApps(w.apps)}` : ''}
@@ -776,8 +774,6 @@ function switchView(change) {
 }
 
 document.addEventListener('click', (e) => {
-  const op = e.target.closest('[data-open]');
-  if (op) { e.preventDefault(); e.stopPropagation(); open(op.dataset.open, '_blank', 'noopener'); return; }
   const dayCell = e.target.closest('[data-day]');
   if (dayCell) {
     if (lastPtr === 'touch' && armed !== dayCell) { armed = dayCell; const r = dayCell.getBoundingClientRect(); showTip(dayCell.dataset.tip + ' · ' + tr('tap again'), r.left + r.width / 2, r.top); clearTimeout(tipTimer); tipTimer = setTimeout(hideTip, 3500); return; } // a 10 px square: look first, open on the second tap
@@ -965,6 +961,7 @@ const flipTheme = () => setScheme(isDark() ? 'light' : 'dark');
 /* login */
 function showLogin(msg = '') {
   $('#app').hidden = true;
+  dropPictures(); // the session ended (logged out, expired or revoked): no covers may stay behind
   syncPoll();
   const box = $('#login');
   if (!box.hidden && !msg) return; // several requests failed at once: one login screen is enough

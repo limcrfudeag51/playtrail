@@ -29,7 +29,7 @@ export function appMode() {
 }
 export function setAppMode(m) { try { localStorage.setItem(KEY, m); } catch { /* storage blocked: only this page */ } }
 
-export const LOGOS = [['drawn', tr('Drawn')], ['real', tr('Real')]];
+export const LOGOS = [['drawn', tr('Drawn')], ['real', tr('Original')]];
 const LKEY = 'playtrail-logos';
 export function logoMode() { try { return localStorage.getItem(LKEY) === 'real' ? 'real' : 'drawn'; } catch { return 'drawn'; } }
 export function setLogoMode(m) { try { if (m === 'real') localStorage.setItem(LKEY, m); else localStorage.removeItem(LKEY); } catch { /* storage blocked */ } }

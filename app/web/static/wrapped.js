@@ -1,5 +1,5 @@
 // "Your year": the year as a full-screen story of slides, ending in a picture to share.
-import { html, raw, api, fmtNum, plural, sleeve, avatar, announce, toast } from './lib.js';
+import { html, raw, api, fmtNum, plural, sleeve, avatar, announce, toast, hourLabel } from './lib.js';
 import { appTag } from './apps.js';
 import { shareCard } from './wrapcard.js';
 import { tr, LOC } from './i18n.js';
@@ -38,7 +38,7 @@ function slides(d, w) {
   if (d.tracks.length > 1) add(d.tracks[1].image, html`<p class="k">${tr('Your top 5 tracks')}</p>${list(d.tracks, 'track')}`, tr('Top 5 tracks'));
   if (al) add(al.image, html`<p class="k">${tr('Your album of the year')}</p>${hero(al, 'album')}<h2 class="name">${al.title}</h2><p class="sub">${al.sub}</p><p class="fine">${plural(al.count, 'play', 'plays')}</p>`, tr('Album of the year'));
   const best = d.months.indexOf(Math.max(...d.months)), peak = w.hours.indexOf(Math.max(...w.hours));
-  add(tk?.image, html`<p class="k">${tr('Your rhythm')}</p><h2 class="name">${tr(YOU[who])}</h2><p class="sub">${tr(WHY[who])} ${tr('Peak hour: {h}:00.', { h: peak })}</p>${cols(w.hours, tr('Listens per hour of the day'), peak)}<div class="wr-ax"><span>0:00</span><span>12:00</span><span>23:00</span></div><p class="fine">${tr('Busiest month: {m}', { m: MONTH(best) })} (${fmtNum(d.months[best])}×)</p>${cols(d.months, tr('Listens per month'), best)}<div class="wr-ax">${[0, 5, 11].map((m) => html`<span>${new Date(2000, m, 1).toLocaleDateString(LOC, { month: 'short' }).replace('.', '')}</span>`)}</div>`, tr('Rhythm'));
+  add(tk?.image, html`<p class="k">${tr('Your rhythm')}</p><h2 class="name">${tr(YOU[who])}</h2><p class="sub">${tr(WHY[who])} ${tr('Peak hour: {h}.', { h: hourLabel(peak) })}</p>${cols(w.hours, tr('Listens per hour of the day'), peak)}<div class="wr-ax"><span>0:00</span><span>12:00</span><span>23:00</span></div><p class="fine">${tr('Busiest month: {m}', { m: MONTH(best) })} (${fmtNum(d.months[best])}×)</p>${cols(d.months, tr('Listens per month'), best)}<div class="wr-ax">${[0, 5, 11].map((m) => html`<span>${new Date(2000, m, 1).toLocaleDateString(LOC, { month: 'short' }).replace('.', '')}</span>`)}</div>`, tr('Rhythm'));
   if (w.listenAge) {
     const then = w.listenAge - (d.year - w.ageYear), now = d.year === new Date().getFullYear() ? tr('is {a} now', { a: w.listenAge }) : tr('was {a} in {y}', { a: w.listenAge, y: d.year });
     add(d.albums[1]?.image || al?.image, html`<p class="k">${tr('Your listening age')}</p><h2 class="big num"><span data-to="${w.listenAge}">${w.listenAge}</span></h2><p class="sub">${tr('On average, what you heard came out in {y}. Someone who was {then} then {now}.', { y: w.ageYear, then, now })}</p><p class="fine">${tr('Based on the release year of {p}% of what you heard', { p: w.ageShare })}</p>`, tr('Listening age'));
