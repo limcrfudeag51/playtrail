@@ -49,7 +49,7 @@ flowchart LR
 
 You see every listen, day by day, your top artists, albums and tracks for a day, a week, a month, a year or all time, how many days in a row you played music, and the hours you listen most.
 
-![Home page: this month you listened 836 times, mostly to Daft Punk](docs/screenshots/home-dark.png)
+![Home page: this month you listened 801 times, mostly to Daft Punk](docs/screenshots/home-dark.png)
 
 ### And also
 
