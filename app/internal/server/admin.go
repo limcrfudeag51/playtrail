@@ -29,6 +29,7 @@ func (s *Server) routesAdmin(mux *http.ServeMux) {
 	w("POST /api/v1/images/retry", s.imageRetry)
 	w("POST /api/v1/images/recheck", s.imageRecheck)
 	mux.HandleFunc("GET /api/v1/importers", s.requireLogin(s.listImporters, false))
+	mux.HandleFunc("GET /api/v1/update", s.requireLogin(s.handleUpdate, false))
 	w("POST /api/v1/import/{source}", s.runImport)
 	w("POST /api/v1/export", s.exportAll)
 	w("POST /api/v1/restore", s.restore)

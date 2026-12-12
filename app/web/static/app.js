@@ -1,4 +1,4 @@
-import { html, raw, esc, api, dropPictures, AuthError, onAuth, fmtNum, plural, hm, fmtDate, dur, ago, dayLabel, sleeve, avatar, imgTag, hours, announce, toast, confirmModal, hourLabel } from './lib.js';
+import { html, raw, esc, api, dropPictures, AuthError, onAuth, fmtNum, plural, hm, fmtDate, dur, ago, dayLabel, sleeve, avatar, imgTag, hours, announce, toast, confirmModal, hourLabel, updatesOn, checkUpdate } from './lib.js';
 import { initPalette, openPalette } from './palette.js';
 import { initContextMenu } from './ctxmenu.js';
 import { spring, project, rubberband } from './spring.js';
@@ -174,7 +174,7 @@ async function home() {
   state.recentTs = d.recent[0]?.ts || 0;
   state.recentN = 8; state.recentLimit = 40; // "Load more" raises both; a new visit starts small again
   const first = !now && !d.recent.length && state.me?.authed;
-  return { title: tr('Home'), tint: now?.image || d.topAlbums[0]?.image, body: html`
+  return { title: tr('Home'), tint: d.topArtists[0]?.image || d.topAlbums[0]?.image, body: html`
     <div class="top2"><div class="col-l">
       <div class="date" data-clock>${clock()}</div>
       <h1 class="lead">${first ? tr('Nothing played yet.') : sentence}</h1>
@@ -951,9 +951,12 @@ function syncPoll() {
 document.addEventListener('visibilitychange', () => { syncPoll(); if (!document.hidden) pollNow(); });
 
 /* theme */
+let shownDark = null;
 const themeIcons = () => {
   const dark = isDark();
   $('#theme').innerHTML = ic(dark ? 'sun' : 'moon').__raw;
+  if (shownDark !== null && shownDark !== dark) $('#theme').firstElementChild.classList.add('swap'); // not at page load
+  shownDark = dark;
   $('#theme').setAttribute('aria-label', tr(dark ? 'Switch to light theme' : 'Switch to dark theme'));
 };
 const flipTheme = () => setScheme(isDark() ? 'light' : 'dark');
@@ -995,6 +998,7 @@ function footer(v) {
   const repo = 'https://github.com/limcrfudeag51/playtrail';
   const ver = /^v\d/.test(v || '') ? html`<a href="${repo}/releases/tag/${v}" target="_blank" rel="noopener">Playtrail ${v}</a>` : html`<span>Playtrail</span>`;
   $('#foot').innerHTML = html`${ver}<span aria-hidden="true">·</span><a href="${repo}" target="_blank" rel="noopener">${tr('Source code')}</a>`.__raw;
+  if (state.me.authed && updatesOn()) checkUpdate().then((u) => { if (u?.newer) $('#foot').insertAdjacentHTML('beforeend', html`<span aria-hidden="true">·</span><a class="upd" href="${u.url}" target="_blank" rel="noopener">${tr('{v} is available', { v: u.latest })}</a>`.__raw); });
 }
 
 async function start() {

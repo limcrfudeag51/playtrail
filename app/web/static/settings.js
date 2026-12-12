@@ -5,7 +5,7 @@ import { dupesCard, wireDupes } from './dupes.js';
 import { usersCard, wireUsers } from './users.js';
 import { tr, LANG, LANGS, setLang, WEEK, CLOCK, NUMS, setPref } from './i18n.js';
 import { ic, navigate } from './app.js';
-import { html, raw, api, apiDownload, dropPictures, AuthError, fmtNum, plural, fmtDate, ago, toast, confirmModal } from './lib.js';
+import { html, raw, esc, api, apiDownload, dropPictures, AuthError, fmtNum, plural, fmtDate, ago, toast, confirmModal, updatesOn, setUpdates, checkUpdate } from './lib.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -26,9 +26,9 @@ async function act(btn, fn) {
 
 const bad = (what, msg) => html`<div class="warn" role="alert"><div><b>${tr('{what} failed to load.', { what: tr(what) })}</b><div>${msg}</div></div><button class="btn ghost" type="button" data-reload>${tr('Try again')}</button></div>`;
 
-const CARD_IC = { 'tokens-card': 'key', 'nd-card': 'navidrome', 'img-card': 'image', 'imp-card': 'inbox', 'dup-card': 'copy', 'bk-card': 'box', 'view-card': 'palette', 'users-card': 'users', 'acc-card': 'user' };
+const CARD_IC = { 'tokens-card': 'key', 'nd-card': 'navidrome', 'img-card': 'image', 'imp-card': 'inbox', 'dup-card': 'copy', 'bk-card': 'box', 'view-card': 'palette', 'upd-card': 'refresh', 'users-card': 'users', 'acc-card': 'user' };
 /** The parts of the page: [section, card id, title], per group. */
-const GROUPS = [['app', 'General', [['display', 'view-card', 'Display']]], ['connect', 'Connect', [['keys', 'tokens-card', 'API keys'], ['navidrome', 'nd-card', 'Navidrome']]],
+const GROUPS = [['app', 'General', [['display', 'view-card', 'Display'], ['updates', 'upd-card', 'Updates']]], ['connect', 'Connect', [['keys', 'tokens-card', 'API keys'], ['navidrome', 'nd-card', 'Navidrome']]],
   ['data', 'Data', [['pictures', 'img-card', 'Pictures'], ['import', 'imp-card', 'Import'], ['duplicates', 'dup-card', 'Duplicates'], ['backup', 'bk-card', 'Backup']]],
   ['access', 'Access', [['account', 'acc-card', 'Account'], ['users', 'users-card', 'Users']]]];
 const SEC_OF = Object.fromEntries(GROUPS.flatMap(([, , xs]) => xs.map(([s, c]) => [c, s])));
@@ -69,7 +69,9 @@ export async function settingsPage(win = false) {
       ${srow('Settings layout', html`<div id="slayout">${seg(LAYOUTS.map(([k, l]) => [k, tr(l)]), layout(), { attr: 'data-slay', label: tr('Settings layout') })}</div>`, 'How this page is laid out.')}
       ${srow('App logos', html`<div id="logos">${seg(LOGOS, logoMode(), { attr: 'data-logo', label: tr('App logos') })}</div>`, 'How the app logos in your history look.')}
       ${srow('Apps in your history', html`<div id="appmode">${seg(MODES, appMode(), { attr: 'data-appmode', label: tr('Show apps as') })}</div>`, 'Shown as an icon, a name or both.')}
-      <div class="sub"><h4>${tr('Theme')}</h4><p>${tr('Every theme has a light and a dark side.')}</p><div class="sws" id="pals">${PALETTES.map(swatch)}</div></div>`)}`)}
+      <div class="sub"><h4>${tr('Theme')}</h4><p>${tr('Every theme has a light and a dark side.')}</p><div class="sws" id="pals">${PALETTES.map(swatch)}</div></div>`)}
+    ${card('upd-card', 'Updates', '', html`${srow('Check for updates', html`<button type="button" role="switch" class="tgl" id="upd" aria-checked="${String(updatesOn())}" aria-label="${tr('Check for updates')}"><i></i></button>`, 'Your server asks GitHub every few hours whether a newer Playtrail is out.')}
+      <div class="srow"><p class="updstate" id="updstate" aria-live="polite"></p><button type="button" class="btn ghost" id="updnow">${ic('refresh')}${tr('Check now')}</button></div>`)}`)}
     ${group('connect', 'Connect', html`
     ${card('tokens-card', 'API keys', html`${tr('Use a key to send what you listen to to Playtrail (for example with multi-scrobbler). Address:')} <span class="code">${url}</span>`, Array.isArray(tokens) ? html`
       <div class="list" id="tokens">${tokenRows(tokens)}</div>
@@ -187,6 +189,13 @@ export async function settingsPage(win = false) {
     $('#logos')?.addEventListener('click', (e) => {
       const b = e.target.closest('[data-logo]'); if (!b || b.classList.contains('on')) return;
       setLogoMode(b.dataset.logo); activate(b.closest('.seg'), b); toast(tr('Saved'));
+    });
+    const updState = (now = false) => { const box = $('#updstate'); if (!box) return; if (!now && !updatesOn()) { box.textContent = tr('Automatic checks are off.'); return; } box.textContent = tr('Checking…'); return checkUpdate(now).then((u) => { box.innerHTML = !u ? esc(tr('Could not check for updates.')) : u.newer ? html`<a href="${u.url}" target="_blank" rel="noopener">${tr('{v} is available', { v: u.latest })} ${ic('next')}</a>`.__raw : esc(tr('You have the newest version ({v}).', { v: u.current })); return u; }); };
+    updState();
+    $('#updnow')?.addEventListener('click', (e) => { const b = e.currentTarget; b.classList.add('spin'); act(b, async () => { const [u] = await Promise.all([updState(true), new Promise((ok) => setTimeout(ok, 700))]); toast(!u ? tr('Could not check for updates.') : u.newer ? tr('New update found: {v}', { v: u.latest }) : tr('No new update')); }).finally(() => b.classList.remove('spin')); }); // at least one turn, so a fast answer still shows it looked
+    $('#upd')?.addEventListener('click', (e) => {
+      const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
+      b.setAttribute('aria-checked', String(on)); setUpdates(on); updState(); toast(tr('Saved'));
     });
     $('#banner')?.addEventListener('click', (e) => {
       const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';

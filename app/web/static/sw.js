@@ -1,5 +1,5 @@
 // Offline shell + image cache. API calls are never cached (they hold private data).
-const SHELL = 'playtrail-shell-v47', IMG = 'playtrail-img-v1', IMG_MAX = 600; // pictures are cached for good, so keep the newest ones only
+const SHELL = 'playtrail-shell-v57', IMG = 'playtrail-img-v1', IMG_MAX = 600; // pictures are cached for good, so keep the newest ones only
 const FILES = ['/', '/app.css', '/app.js', '/lib.js', '/palette.js', '/ctxmenu.js', '/settings.js', '/dupes.js', '/users.js', '/edit.js', '/spring.js', '/seg.js', '/apps.js', '/logos.js', '/logos/spotify.svg', '/logos/tidal.svg', '/logos/apple-music.svg', '/logos/deezer.svg', '/logos/youtube.svg', '/logos/youtube-music.svg', '/logos/soundcloud.svg', '/logos/bandcamp.svg', '/logos/lastfm.svg', '/logos/navidrome.png', '/logos/listenbrainz.svg', '/theme.js', '/boot.js', '/themes.css', '/color.js', '/wrapped.js', '/wrapcard.js', '/wrapped.css', '/i18n.js', '/nl.js', '/bricolage.woff2', '/icons/icon.svg', '/icons/mark.svg', '/icons/favicon.svg', '/icons/logo-light.svg', '/icons/logo-dark.svg'];
 let trimming = Promise.resolve();
 async function trim(c) { // oldest entries first (keys come in insertion order)

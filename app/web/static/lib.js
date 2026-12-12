@@ -144,6 +144,7 @@ export function toast(msg) {
   el.className = 'toast';
   el.setAttribute('role', 'status');
   el.textContent = msg;
+  el.addEventListener('click', () => drop(el, box)); // no need to wait for it
   box.append(el);
   live(box).slice(0, -TOAST_MAX).forEach((t) => drop(t, box)); // no hidden pile under the stack
   restack(box);
@@ -181,3 +182,10 @@ export function confirmModal(msg, opts = {}) {
     dlg.querySelector(danger ? '[value="cancel"]' : '[value="ok"]')?.focus();
   });
 }
+
+/** "Check for updates" in Settings; on unless switched off. The page asks its own server, which asks GitHub. */
+const UPD = 'playtrail-updates';
+export const updatesOn = () => { try { return localStorage.getItem(UPD) !== 'off'; } catch { return true; } };
+export const setUpdates = (on) => { try { localStorage.setItem(UPD, on ? 'on' : 'off'); } catch { /* storage blocked: only this page */ } };
+let upd = null;
+export const checkUpdate = (now = false) => (now || !upd ? (upd = api(now ? 'update?now' : 'update').catch(() => { upd = null; return null; })) : upd); // now: the Check now button
