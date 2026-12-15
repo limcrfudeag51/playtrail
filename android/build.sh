@@ -50,6 +50,8 @@ cp "$ROOT/app/web/static/icons/icon-192.png" "$OUT/apk/res/mipmap-xxxhdpi/ic_lau
 
 # 3. Java -> dex
 javac -encoding UTF-8 -source 11 -target 11 -nowarn -classpath "$JAR" -d "$OUT/apk/classes" $(find src -name '*.java')
+# Net.java is plain Java: check its rules on the computer before packing
+mkdir -p "$OUT/test" && javac -encoding UTF-8 -d "$OUT/test" src/app/playtrail/local/Net.java test/app/playtrail/local/NetTest.java && java -cp "$OUT/test" app.playtrail.local.NetTest
 "$BT/d8$BAT" --release --min-api 29 --lib "$JAR" --output "$OUT/apk" $(find "$OUT/apk/classes" -name '*.class')
 
 # 4. Add dex + native lib, align, sign

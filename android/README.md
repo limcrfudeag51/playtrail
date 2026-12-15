@@ -57,6 +57,8 @@ No NAS? Choose **On this phone**. The same Playtrail server runs on the phone, w
 
 ### Settings → This phone
 
+![Settings in the app: the menu with This phone under Connect, the part itself, and the app switches with Change server](../docs/screenshots/android-settings.png)
+
 Inside the app, Playtrail's own Settings get a part **This phone** under **Connect**. There you see the last song sent and when, or why it did not go through. Each app has its own switch, so you can leave out a podcast app or a radio app. You also turn on following your music, battery optimisation and **Home network** there, and **Change server** brings you back to the start menu. The app adds this part to the page itself (`assets/phone.js`), so it works with any Playtrail server, also one that is not updated. It is only there inside the app, not in a browser.
 
 The app asks once to skip battery optimisation, so Android does not stop it in the background.

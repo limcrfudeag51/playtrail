@@ -298,13 +298,14 @@ public class MediaListener extends NotificationListenerService {
         SharedPreferences p = prefs(c);
         String mode = mode(c);
         if (StartMenu.LOCAL.equals(mode)) {
-            String tok = p.getString("token", null);
+            String tok = Secret.get(p, "token", null);
             return tok == null ? null : new String[]{BASE, tok};
         }
         if (StartMenu.REMOTE.equals(mode)) {
-            String url = p.getString("url", ""), tok = p.getString("nas_token", null);
+            String url = p.getString("url", ""), tok = Secret.get(p, "nas_token", null);
             // the key belongs to the server it was made on; a new address needs a new key
             if (tok == null || !url.equals(p.getString("nas_token_url", ""))) return null;
+            if (!Net.allowed(url)) return null; // an http address on the internet: the key would go over the internet unencrypted
             return new String[]{url.replaceAll("/+$", ""), tok};
         }
         return null;
@@ -313,7 +314,7 @@ public class MediaListener extends NotificationListenerService {
     /** Cloudflare Access service token for your own server, sent so the app gets past the Access login; empty when not set. */
     static java.util.Map<String, String> cfHeaders(Context c) {
         SharedPreferences p = prefs(c);
-        return cfHeaders(p.getString("cf_id", ""), p.getString("cf_secret", ""));
+        return cfHeaders(p.getString("cf_id", ""), Secret.get(p, "cf_secret", ""));
     }
 
     static java.util.Map<String, String> cfHeaders(String id, String secret) {
@@ -368,8 +369,8 @@ public class MediaListener extends NotificationListenerService {
     /** Logs in with the app's password and makes the API key this listener uses. Runs off the main thread. */
     static void ensureToken(Context ctx) throws Exception {
         SharedPreferences p = prefs(ctx);
-        if (p.getString("token", null) != null) return;
-        p.edit().putString("token", makeToken(BASE, "", p.getString("password", ""), KEY_LABEL, null)).apply();
+        if (Secret.get(p, "token", null) != null) return;
+        Secret.put(p.edit(), "token", makeToken(BASE, "", Secret.get(p, "password", ""), KEY_LABEL, null)).apply();
     }
 
     /** Logs in to a Playtrail server as its main user and makes an API key. Runs off the main thread. */

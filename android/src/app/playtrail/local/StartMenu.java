@@ -160,7 +160,7 @@ final class StartMenu {
                     pw.setError(err);
                     return;
                 }
-                e.putString("password", p);
+                Secret.put(e, "password", p);
             }
             e.putString("mode", LOCAL);
         } else if (sel == 1) {
@@ -171,14 +171,19 @@ final class StartMenu {
                 return;
             }
             if (!u.endsWith("/")) u += "/";
+            if (!Net.allowed(u)) {
+                url.setError(T.t("Gebruik https:// voor een server buiten je thuisnetwerk, anders gaan je wachtwoord en sleutel onversleuteld over internet",
+                        "Use https:// for a server outside your home network, or your password and key go over the internet unencrypted"));
+                return;
+            }
             String id = cfId.getText().toString().trim(), secret = cfSecret.getText().toString().trim();
-            if (secret.isEmpty()) secret = prefs.getString("cf_secret", "");
+            if (secret.isEmpty()) secret = Secret.get(prefs, "cf_secret", "");
             if (id.isEmpty()) secret = ""; // no ID: no service token at all
             if (!id.isEmpty() && secret.isEmpty()) {
                 cfSecret.setError(T.t("Vul ook het Client Secret in", "Fill in the Client Secret too"));
                 return;
             }
-            prefs.edit().putString("cf_id", id).putString("cf_secret", secret).apply();
+            Secret.put(prefs.edit().putString("cf_id", id), "cf_secret", secret).apply();
             String nas = nasPw.getText().toString();
             if (!nas.isEmpty()) {
                 String user = nasUser.getText().toString().trim();
@@ -205,7 +210,7 @@ final class StartMenu {
         new Thread(() -> {
             try {
                 String tok = MediaListener.makeToken(u.replaceAll("/+$", ""), user, password, MediaListener.NAS_KEY_LABEL, cf);
-                prefs.edit().putString("mode", REMOTE).putString("url", u).putString("nas_token", tok).putString("nas_token_url", u).commit();
+                Secret.put(prefs.edit().putString("mode", REMOTE).putString("url", u), "nas_token", tok).putString("nas_token_url", u).commit();
                 a.runOnUiThread(() -> {
                     ComponentName cn = new ComponentName(a, MediaListener.class);
                     if (!a.getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(cn)) {

@@ -149,6 +149,8 @@ The Android app sends what you play on your phone (Spotify, YouTube Music, Tidal
 
 ![The Android app: the start menu, Home and the charts](docs/screenshots/android.png)
 
+![Settings in the app: the menu with This phone under Connect, the part itself, and the app switches with Change server](docs/screenshots/android-settings.png)
+
 </details>
 
 ## Plans

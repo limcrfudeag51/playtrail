@@ -56,7 +56,7 @@ public class ServerService extends Service {
 
     private void startServer() {
         if (proc != null && proc.isAlive()) return;
-        String password = getSharedPreferences("cfg", MODE_PRIVATE).getString("password", null);
+        String password = Secret.get(MediaListener.prefs(this), "password", null);
         if (password == null) return; // MainActivity asks for it first
         try {
             File data = new File(getFilesDir(), "data");

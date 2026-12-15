@@ -63,6 +63,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = MediaListener.prefs(this);
+        Secret.migrate(prefs);
         m3 = new M3(this);
         paintSystemBars();
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != 0) {
