@@ -309,7 +309,13 @@ func (s *Server) lbListens(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	num := func(k string) int64 { n, _ := strconv.ParseInt(q.Get(k), 10, 64); return n }
-	rows, err := s.St.Listens(num("min_ts"), num("max_ts"), int(num("count")))
+	count := num("count")
+	if count < 0 {
+		count = 0
+	} else if count > 1000 {
+		count = 1000
+	}
+	rows, err := s.St.Listens(num("min_ts"), num("max_ts"), int(count))
 	if err != nil {
 		s.Log.Error("lb listens", "err", err)
 		lbErr(w, 500, "Could not read listens.")

@@ -165,8 +165,12 @@ final class StartMenu {
             e.putString("mode", LOCAL);
         } else if (sel == 1) {
             String u = url.getText().toString().trim();
-            if (!u.matches("(?i)https?://.*")) u = "http://" + u;
-            if (!u.matches("(?i)https?://[^/\\s]+.*")) {
+            String low = u.toLowerCase(Locale.ROOT);
+            if (!low.startsWith("http://") && !low.startsWith("https://")) u = "http://" + u;
+            String hostPart = u.substring(u.indexOf("://") + 3);
+            int slash = hostPart.indexOf('/');
+            if (slash >= 0) hostPart = hostPart.substring(0, slash);
+            if (hostPart.isEmpty() || u.indexOf(' ') >= 0 || u.indexOf('\t') >= 0 || u.indexOf('\n') >= 0) {
                 url.setError(T.t("Vul een adres in", "Fill in an address"));
                 return;
             }

@@ -10,8 +10,23 @@ final class Net {
         String u = url.trim().toLowerCase(Locale.ROOT);
         if (u.startsWith("https://")) return true;
         if (!u.startsWith("http://")) return false;
-        String host = u.substring(7).replaceFirst("[/?#].*$", "").replaceFirst("^.*@", "");
-        host = host.startsWith("[") ? host.substring(1, Math.max(1, host.indexOf(']'))) : host.replaceFirst(":\\d*$", "");
+        String rest = u.substring(7);
+        int end = rest.length();
+        for (char sep : new char[]{'/', '?', '#'}) {
+            int i = rest.indexOf(sep);
+            if (i >= 0 && i < end) end = i;
+        }
+        String auth = rest.substring(0, end);
+        int at = auth.lastIndexOf('@');
+        if (at >= 0) auth = auth.substring(at + 1);
+        String host;
+        if (auth.startsWith("[")) {
+            int close = auth.indexOf(']');
+            host = close > 1 ? auth.substring(1, close) : "";
+        } else {
+            int colon = auth.lastIndexOf(':');
+            host = colon >= 0 ? auth.substring(0, colon) : auth;
+        }
         return home(host);
     }
 

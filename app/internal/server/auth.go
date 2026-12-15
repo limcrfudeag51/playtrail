@@ -1,6 +1,7 @@
 package server
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -130,9 +131,23 @@ func (s *Server) authed(r *http.Request) bool {
 	return exp > time.Now().Unix()
 }
 
+var runtimePWKey = func() []byte {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	return b
+}()
+
+func hmacPassword(pw string) []byte {
+	m := hmac.New(sha256.New, runtimePWKey)
+	m.Write([]byte(pw))
+	return m.Sum(nil)
+}
+
 func (s *Server) mainPasswordOK(pw string) bool {
-	got, want := sha256.Sum256([]byte(pw)), sha256.Sum256([]byte(s.Cfg.Password))
-	return s.Cfg.Password != "" && subtle.ConstantTimeCompare(got[:], want[:]) == 1
+	got, want := hmacPassword(pw), hmacPassword(s.Cfg.Password)
+	return s.Cfg.Password != "" && subtle.ConstantTimeCompare(got, want) == 1
 }
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
