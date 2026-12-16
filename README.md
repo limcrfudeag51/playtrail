@@ -288,6 +288,10 @@ I wanted a listening history that looks as good as Apple Music and works just as
 
 Playtrail is available in English and Dutch. Adding another language takes a single JavaScript file (use [nl.js](app/web/static/nl.js) as a starting point and run `node app/web/nl-check.mjs` to check for missing texts). Pull requests with new languages are very welcome.
 
+## AI use
+
+I built Playtrail with the help of AI. You’re welcome to use AI when contributing, too.
+
 ## Contributing & license
 
 Playtrail is under the **GNU AGPL-3.0** license, see [LICENSE](LICENSE). Bug reports, pull requests, ideas and translations are all welcome (see [Contributing](docs/CONTRIBUTING.md)). If you fork Playtrail and publish or host a changed version, your changes must stay under AGPL-3.0 with credit to the project.
