@@ -63,10 +63,14 @@ KS_PASS="${ANDROID_KEYSTORE_PASS:-playtrail}"
 KS_ALIAS="${ANDROID_KEY_ALIAS:-playtrail}"
 if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
   printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KS"
+elif [ -n "${GITHUB_ACTIONS:-}" ]; then
+  # A throwaway key would stop every installed copy from updating, so a GitHub build needs the real one.
+  echo "ANDROID_KEYSTORE_BASE64 is not set: add the signing key as a repository secret." >&2
+  exit 1
 elif [ ! -f "$KS" ]; then
   keytool -genkeypair -keystore "$KS" -alias "$KS_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
     -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=Playtrail local build" >/dev/null
 fi
 "$BT/apksigner$BAT" sign --ks "$KS" --ks-key-alias "$KS_ALIAS" --ks-pass "pass:$KS_PASS" --out "$OUT/playtrail.apk" "$OUT/apk/aligned.apk"
-"$BT/apksigner$BAT" verify "$OUT/playtrail.apk"
+"$BT/apksigner$BAT" verify --print-certs "$OUT/playtrail.apk"
 ls -la "$OUT/playtrail.apk"
