@@ -35,15 +35,15 @@ _Eight colour themes, each in light and dark._
 - **Works with all your apps:** Navidrome, ListenBrainz scrobblers (like Pano Scrobbler), and Spotify, Tidal, Apple Music, Jellyfin and Plex via multi-scrobbler.
 - **Easy to move over:** import history from ListenBrainz, Last.fm, Spotify, Maloja and Tidal, or move a whole Koito database over.
 - **Built for households:** separate accounts with their own history, settings and API keys.
-- **Made to look and feel native:** eight colour themes (light and dark), "Your year" recaps, phone app support, and English + Dutch UI.
+- **Made to look and feel native:** eight colour themes (light and dark), "Playtrail Rewind" recaps, phone app support, and English + Dutch UI.
 
 ## What it does
 
-### Your year
+### Playtrail Rewind
 
-The year overview shows your numbers all year round. In December, Home also offers Your year: a short story with your minutes, your top five, your summer hit, your records, the time of day you listen most, and your listening age, which Playtrail works out from the years your music came out. The last slide is a picture you can share.
+The year overview shows your numbers all year round. In December, Home also offers Playtrail Rewind: a short story with your minutes, your top five, your summer hit, your records, the time of day you listen most, and your listening age, which Playtrail works out from the years your music came out. The last slide is a picture you can share.
 
-![Four slides of "Your 2026": minutes listened, top 5 artists, your rhythm, and the summary to share](docs/screenshots/your-year.png)
+![Four slides of "Playtrail Rewind 2026": minutes listened, top 5 artists, your rhythm, and the summary to share](docs/screenshots/your-year.png)
 
 ### One history for all your apps
 
@@ -56,7 +56,7 @@ flowchart LR
   S[Spotify, Tidal, Apple Music,<br>Jellyfin, Plex] --> M[multi-scrobbler] --> P
   F[Your old history<br>as a file] --> P
   P((Playtrail)) --> C[History and charts]
-  P --> Y[Your year]
+  P --> Y[Playtrail Rewind]
   P -. optional .-> L[Another ListenBrainz<br>server]
 ```
 
@@ -76,10 +76,20 @@ You don't have to sign up anywhere; Spotify keys are optional and only add pictu
 
 ## Install
 
-Playtrail runs on any NAS or server with Docker, on Intel/AMD and 64-bit ARM: ZimaOS, CasaOS, Synology, QNAP, TrueNAS, Unraid with its Docker Compose plugin, and others.
+Playtrail runs on Intel/AMD and 64-bit ARM servers or NAS systems (ZimaOS, CasaOS, Synology, QNAP, TrueNAS, Unraid, and others).
 
-1. On your NAS, open the screen for adding an app from a Docker Compose file. It is often called Custom install, Custom app, Project or Stack.
-2. Paste this, then change the password and the time zone:
+### Umbrel
+
+Available in [dennysubke's community store](https://appstore.subke.cloud/) (packaged by [dennysubke](https://github.com/dennysubke)):
+
+1. Open [the community store](https://appstore.subke.cloud/) and select **Add to Umbrel**.
+2. Search for **Playtrail** on your Umbrel and install it.
+3. Find your initial password under **Default credentials**.
+
+### Docker (NAS or terminal)
+
+1. On your NAS, open the screen for adding an app from a Docker Compose file (often called *Custom install*, *Custom app*, *Project*, or *Stack*).
+2. Paste this, then change the password and time zone:
    ```yaml
    services:
      playtrail:
@@ -100,11 +110,10 @@ Playtrail runs on any NAS or server with Docker, on Intel/AMD and 64-bit ARM: Zi
    volumes:
      playtrail-data:
    ```
-3. Start it and open port 4110 of your NAS in a browser, for example `http://192.168.1.100:4110`.
+3. Start it and open port `4110` of your NAS in a browser, for example `http://192.168.1.100:4110`.
+   *(From a terminal: save the file as `docker-compose.yml` and run `docker compose up -d`.)*
 
-From a terminal, save the file as `docker-compose.yml` and run `docker compose up -d`.
-
-Then [connect your music](docs/connecting.md).
+Once Playtrail is running, [connect your music](docs/connecting.md).
 
 <details>
 <summary><b>Update</b></summary>
