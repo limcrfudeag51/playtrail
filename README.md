@@ -5,13 +5,9 @@
   <img src="docs/logo-light.png" alt="Playtrail" width="400">
 </picture>
 
-_Follow the trail of everything you play._
-
 **One listening history across your music apps, hosted on your own server.**
 
 Find the song you played on repeat last summer, see which artists you keep coming back to and compare your listening across Navidrome, Spotify, Tidal and more.
-
-**Playtrail is still in beta.** I’m planning to add lots of new features over the next few months. [See what’s coming](#roadmap).
 
 [![Live Demo](https://img.shields.io/badge/live%20demo-c91432?style=for-the-badge)](https://playtrail-demo.netlify.app)
 [![Release](https://img.shields.io/github/v/release/limcrfudeag51/playtrail?style=for-the-badge&color=1d1d1f)](https://github.com/limcrfudeag51/playtrail/releases/latest)
@@ -265,6 +261,8 @@ See [Updates and backups](#updates-and-backups) for NAS and Docker Compose instr
 </details>
 
 ## Roadmap
+
+Playtrail is still in beta. More features are coming over the next few months.
 
 - [ ] Genre statistics
 - [ ] Monthly recaps
