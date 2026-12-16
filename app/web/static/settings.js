@@ -90,11 +90,17 @@ export async function settingsPage(win = false) {
       <div class="list" id="tokens">${tokenRows(tokens)}</div>
       <form class="inline" id="newtoken"><input class="field" name="label" placeholder="${tr('Name, e.g. multi-scrobbler')}" required maxlength="60" aria-label="${tr('Name of the key')}" autocomplete="off"><button class="btn" type="submit">${ic('plus')}${tr('Create key')}</button></form>
       <div id="newtokenout" aria-live="polite"></div>` : bad('API keys', tokens.failed))}
-    ${card('nd-card', 'Navidrome', 'Shows which app plays through Navidrome. Your password is not stored.', nd.failed ? bad('Navidrome', nd.failed) : html`
+    ${card('nd-card', 'Navidrome', 'Shows which app plays through Navidrome. Playtrail stores the API key or a login token on your server.', nd.failed ? bad('Navidrome', nd.failed) : html`
       <div id="ndstate">${ndState(nd)}</div>
       ${nd.env ? '' : html`<form id="nd"><div class="sfields"><input class="field" name="url" value="${nd.url || 'http://' + location.hostname + ':4533'}" placeholder="${tr('Navidrome address')}" required aria-label="${tr('Navidrome address')}" autocomplete="off" inputmode="url" autocapitalize="off" spellcheck="false">
+        <select class="field" name="authMode" aria-label="${tr('Navidrome sign-in method')}">
+          <option value="key">${tr('API key')}</option>
+          <option value="password">${tr('Username and password')}</option>
+        </select>
+        <input class="field" name="apiKey" type="password" placeholder="${tr('Navidrome API key')}" required aria-label="${tr('Navidrome API key')}" autocomplete="off" spellcheck="false">
         <input class="field" name="user" value="${nd.user}" placeholder="${tr('Username')}" required aria-label="${tr('Navidrome username')}" autocomplete="off" autocapitalize="off">
         <input class="field" name="password" type="password" placeholder="${tr('Password')}" required aria-label="${tr('Navidrome password')}" autocomplete="new-password"></div>
+        <p id="ndhint" class="note">${tr('Create a key in Navidrome under Players & API keys. For older servers, choose Username and password.')}</p>
         <div class="inline"><button class="btn" type="submit">${ic('plug')}${tr(nd.on ? 'Reconnect' : 'Connect')}</button>${nd.on ? html`<button class="btn ghost" type="button" id="ndoff">${tr('Disconnect')}</button>` : ''}</div></form>`}`, nd.failed ? '' : nd.on ? 'Connected' : nd.env ? 'Set on the server' : 'Not connected')}`)}
     ${group('data', 'Data', html`
     ${card('img-card', 'Pictures', '', img.failed ? bad('Pictures', img.failed) : html`<p id="imgstate" aria-live="polite">${imgText(img)}</p>
@@ -161,11 +167,30 @@ export async function settingsPage(win = false) {
         toast(tr('Copying does not work here; the key is selected, copy it yourself'));
       }
     });
-    $('#nd')?.addEventListener('submit', (e) => {
+    const ndForm = $('#nd');
+    if (ndForm) {
+      const mode = ndForm.elements.authMode;
+      mode.value = nd.on && !nd.usesKey ? 'password' : 'key';
+      const syncMode = () => {
+        const key = mode.value === 'key';
+        for (const name of ['apiKey', 'user', 'password']) {
+          const field = ndForm.elements[name];
+          field.disabled = field.hidden = (name === 'apiKey') !== key;
+          if (field.disabled && name !== 'user') field.value = '';
+        }
+        $('#ndhint').hidden = !key;
+      };
+      mode.addEventListener('change', syncMode);
+      syncMode();
+    }
+    ndForm?.addEventListener('submit', (e) => {
       e.preventDefault(); const f = e.target;
       act(f.querySelector('button[type=submit]'), async () => {
-        await api('navidrome', { method: 'POST', body: { url: f.url.value, user: f.user.value, password: f.password.value } });
-        f.password.value = '';
+        const credentials = f.elements.authMode.value === 'key'
+          ? { apiKey: f.elements.apiKey.value.trim() }
+          : { user: f.user.value, password: f.password.value };
+        await api('navidrome', { method: 'POST', body: { url: f.url.value, ...credentials } });
+        f.elements.apiKey.value = f.password.value = '';
       }, tr('Saved')).then((ok) => { if (ok) { toast(tr('Connected to Navidrome')); refresh(); } });
     });
     $('#imgretry')?.addEventListener('click', (e) => act(e.currentTarget, async () => {

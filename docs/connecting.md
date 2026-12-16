@@ -33,7 +33,15 @@ Use a separate key for each connection. In the examples below, replace `http://1
 2. Restart Navidrome.
 3. In your personal Navidrome settings, enable **Scrobble to ListenBrainz** and paste your Playtrail key.
 
-For player names and album covers from your library, also open **Settings → Navidrome** in Playtrail and connect your account. This optional step is separate from sending plays. Playtrail does not store your Navidrome password.
+To show player names and album covers from your library, you can also connect Playtrail to Navidrome. Existing connections keep working.
+
+1. In Navidrome, open your user menu and create a dedicated key under **Players & API keys**.
+2. In Playtrail, open **Settings → Navidrome** and enter the server address.
+3. Choose **API key**, paste the key from Navidrome and select **Connect** or **Reconnect**.
+
+If your server doesn't support API keys, choose **Username and password**. Playtrail stores the Navidrome key or a login token in its local database. The password isn't saved. Playtrail's exported backups exclude both connection methods.
+
+Local HTTP still works on a trusted network. Use HTTPS whenever possible, especially when entering a key. To revoke a key, delete it in Navidrome. Disconnecting in Playtrail only removes the local connection.
 
 ## multi-scrobbler
 

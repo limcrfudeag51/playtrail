@@ -258,7 +258,7 @@ func (f *Fetcher) try(ctx context.Context, kind string, m store.Missing) (saved,
 		if u == "" {
 			continue
 		}
-		raw, err := f.download(ctx, f.HC, u)
+		raw, err := f.download(ctx, u)
 		if err != nil {
 			failed = true
 			f.Log.Warn("picture download failed", "source", src.ID(), "name", m.Name, "err", err)
@@ -382,9 +382,14 @@ func newPublicHTTPClient() *http.Client {
 
 var publicHC = newPublicHTTPClient()
 
-func (f *Fetcher) download(ctx context.Context, hc *http.Client, u string) ([]byte, error) {
-	if hc == nil {
-		hc = http.DefaultClient
+// Enforce the same public-only policy for provider images and pasted links.
+// Navidrome covers use the separate authenticated client and FromBytes.
+func (f *Fetcher) download(ctx context.Context, u string) ([]byte, error) {
+	hc := publicHC
+	if f.AllowPrivateURLs && f.HC != nil {
+		hc = f.HC
+	} else if err := validatePublicURL(u); err != nil {
+		return nil, err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
@@ -430,16 +435,7 @@ func (f *Fetcher) FromBytes(raw []byte) (string, error) { return f.save(raw) }
 
 // FromURL downloads a picture from a public link someone pasted (http/https only) and returns its id.
 func (f *Fetcher) FromURL(ctx context.Context, u string) (string, error) {
-	if p, err := url.Parse(u); err != nil || (p.Scheme != "http" && p.Scheme != "https") || p.Host == "" {
-		return "", fmt.Errorf("that is not a valid link (start with http:// or https://)")
-	}
-	hc := publicHC
-	if f.AllowPrivateURLs {
-		hc = f.HC
-	} else if err := validatePublicURL(u); err != nil {
-		return "", err
-	}
-	raw, err := f.download(ctx, hc, u)
+	raw, err := f.download(ctx, u)
 	if err != nil {
 		return "", fmt.Errorf("download failed: %w", err)
 	}

@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode"
 
+	"playtrail/internal/subsonic"
 	"playtrail/internal/textnorm"
 )
 
@@ -120,7 +121,7 @@ func (r *Resolver) poll(ctx context.Context) (int, error) {
 	if url == "" || params == "" {
 		return 0, errNotConfigured
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(url, "/")+"/rest/getNowPlaying?"+params+"&f=json&v=1.13.0&c=playtrail", nil)
+	req, err := subsonic.NewRequest(ctx, strings.TrimRight(url, "/")+"/rest/getNowPlaying", params+"&f=json&v=1.13.0&c=playtrail")
 	if err != nil {
 		return 0, err
 	}

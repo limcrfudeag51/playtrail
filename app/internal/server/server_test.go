@@ -200,6 +200,7 @@ func TestBackupHoldsNoDeletedSecrets(t *testing.T) {
 	e := newEnv(t)
 	e.login()
 	e.st.SetSetting("subsonic_params", "u=demo&t=secret-token-xyz")
+	e.st.SetSetting("subsonic_api_key", "fictional-nav-key-xyz")
 	zipRes := e.do("POST", "/api/v1/export", nil, map[string]string{"X-Playtrail": "1"})
 	if zipRes.Code != 200 {
 		t.Fatalf("export: %d", zipRes.Code)
@@ -212,7 +213,7 @@ func TestBackupHoldsNoDeletedSecrets(t *testing.T) {
 		rc, _ := f.Open()
 		b, _ := io.ReadAll(rc)
 		rc.Close()
-		if bytes.Contains(b, []byte("secret-token-xyz")) {
+		if bytes.Contains(b, []byte("secret-token-xyz")) || bytes.Contains(b, []byte("fictional-nav-key-xyz")) {
 			t.Fatalf("%s still contains the Navidrome credentials", f.Name)
 		}
 	}

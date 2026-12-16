@@ -76,7 +76,7 @@ func TestNavidromeLoginStaysOutOfErrors(t *testing.T) {
 	}
 	addr := l.Addr().String()
 	l.Close() // nothing listens here any more
-	_, err = subsonicGet(context.Background(), http.DefaultClient, "http://"+addr+"/rest/x?u=demo&t=secret-token")
+	_, err = subsonicGet(context.Background(), http.DefaultClient, "http://"+addr+"/rest/x", "u=demo&t=secret-token")
 	if err == nil || strings.Contains(err.Error(), "secret-token") {
 		t.Fatalf("got %v", err)
 	}

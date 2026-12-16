@@ -116,7 +116,12 @@ func (s *Server) clientIP(r *http.Request) string {
 }
 
 func (s *Server) cookieSecure(r *http.Request) bool {
-	return s.Cfg.Secure || r.TLS != nil || (s.isTrustedProxy(r) && strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https"))
+	return s.Cfg.Secure || r.TLS != nil || (s.isTrustedProxy(r) && strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https"))
+}
+
+// Keep login and logout consistent, including installations served over local HTTP.
+func (s *Server) sessionCookie(r *http.Request) *http.Cookie {
+	return &http.Cookie{Name: cookieName, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: s.cookieSecure(r)}
 }
 
 func (s *Server) authed(r *http.Request) bool {
@@ -185,7 +190,9 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 500, "Login failed")
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: tok, Path: "/", Expires: exp, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: s.cookieSecure(r)})
+	cookie := s.sessionCookie(r)
+	cookie.Value, cookie.Expires = tok, exp
+	http.SetCookie(w, cookie)
 	who.St.DB.Exec(`DELETE FROM sessions WHERE expires<?`, time.Now().Unix())
 	jsonOK(w, map[string]any{"ok": true})
 }
@@ -199,7 +206,9 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 		s.St.DB.Exec(`DELETE FROM sessions WHERE id=?`, hashToken(c.Value))
 	}
 	w.Header().Set("Clear-Site-Data", `"cache"`)
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: s.cookieSecure(r)})
+	cookie := s.sessionCookie(r)
+	cookie.MaxAge = -1
+	http.SetCookie(w, cookie)
 	jsonOK(w, map[string]any{"ok": true})
 }
 

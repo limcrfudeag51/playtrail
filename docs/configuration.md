@@ -37,7 +37,7 @@ To send plays, first follow [Connect Navidrome](connecting.md#navidrome). For ar
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `PLAYTRAIL_SUBSONIC_URL` | Unset | Navidrome base URL. Set together with `PLAYTRAIL_SUBSONIC_PARAMS`. |
-| `PLAYTRAIL_SUBSONIC_PARAMS` | Unset | Connection parameters in the form `u=USER&t=TOKEN&s=SALT`. Keep this value private. |
+| `PLAYTRAIL_SUBSONIC_PARAMS` | Unset | Use `u=USER&apiKey=KEY` with the Navidrome key owner’s username, or keep `u=USER&t=TOKEN&s=SALT` for password connections. In key mode the username is only used locally to filter plays. URL-encode each value and keep the parameters private. |
 | `PLAYTRAIL_ALLOW_PRIVATE_NAVIDROME` | `true` | Allow a Navidrome address on your private network. |
 | `PLAYTRAIL_ALLOW_LOCAL_NAVIDROME` | `false` | Allow a Navidrome address on localhost. |
 

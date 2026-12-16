@@ -17,6 +17,7 @@ import (
 	"playtrail/internal/artwork"
 	"playtrail/internal/players"
 	"playtrail/internal/store"
+	"playtrail/internal/subsonic"
 	"playtrail/internal/textnorm"
 )
 
@@ -46,6 +47,9 @@ func (s *Server) validateNavidromeURL(raw string) error {
 	}
 	if u.User != nil {
 		return errors.New("Username or password in the URL is not allowed")
+	}
+	if u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Opaque != "" {
+		return errors.New("Enter the Navidrome base address without a query or fragment")
 	}
 	host := strings.ToLower(u.Hostname())
 	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
@@ -112,21 +116,53 @@ func (s *Server) subsonicClient() *http.Client {
 	}
 }
 
-// subsonic returns the Navidrome address and query parameters: environment first, then the settings page.
+type navSettings struct {
+	base, user, token, salt, key string
+}
+
+// Read a single snapshot so reconnecting cannot mix servers and credentials.
+func (s *Server) navSettings() (navSettings, error) {
+	var n navSettings
+	err := s.St.DB.QueryRow(`SELECT
+ COALESCE((SELECT v FROM settings WHERE k='subsonic_url'),''),
+ COALESCE((SELECT v FROM settings WHERE k='subsonic_user'),''),
+ COALESCE((SELECT v FROM settings WHERE k='subsonic_token'),''),
+ COALESCE((SELECT v FROM settings WHERE k='subsonic_salt'),''),
+ COALESCE((SELECT v FROM settings WHERE k='subsonic_api_key'),'')`).Scan(&n.base, &n.user, &n.token, &n.salt, &n.key)
+	return n, err
+}
+
+func (s *Server) saveNavSettings(n navSettings) error {
+	_, err := s.St.DB.Exec(`INSERT INTO settings(k,v) VALUES
+ ('subsonic_url',?),('subsonic_user',?),('subsonic_token',?),('subsonic_salt',?),('subsonic_api_key',?)
+ ON CONFLICT(k) DO UPDATE SET v=excluded.v`, n.base, n.user, n.token, n.salt, n.key)
+	return err
+}
+
 func (s *Server) subsonic() (string, string) {
 	if s.Cfg.SubsonicURL != "" {
 		return s.Cfg.SubsonicURL, s.Cfg.SubsonicParams
 	}
-	u, user, t, salt := s.St.Setting("subsonic_url", ""), s.St.Setting("subsonic_user", ""), s.St.Setting("subsonic_token", ""), s.St.Setting("subsonic_salt", "")
-	if u == "" || user == "" || t == "" {
+	n, err := s.navSettings()
+	if err != nil || n.base == "" || n.user == "" || s.validateNavidromeURL(n.base) != nil {
 		return "", ""
 	}
-	return u, url.Values{"u": {user}, "t": {t}, "s": {salt}}.Encode()
+	if n.key != "" {
+		return n.base, url.Values{"apiKey": {n.key}, "u": {n.user}}.Encode()
+	}
+	if n.token == "" {
+		return "", ""
+	}
+	return n.base, url.Values{"u": {n.user}, "t": {n.token}, "s": {n.salt}}.Encode()
 }
 
 func (s *Server) getNavidrome(w http.ResponseWriter, r *http.Request) {
-	jsonOK(w, map[string]any{"url": s.St.Setting("subsonic_url", ""), "user": s.St.Setting("subsonic_user", ""),
-		"on": s.St.Setting("subsonic_token", "") != "", "env": s.Cfg.SubsonicURL != ""})
+	n, err := s.navSettings()
+	if err != nil {
+		jsonErr(w, 500, "Could not read settings")
+		return
+	}
+	jsonOK(w, map[string]any{"url": n.base, "user": n.user, "on": n.key != "" || n.token != "", "usesKey": n.key != "", "env": s.Cfg.SubsonicURL != ""})
 }
 
 func (s *Server) setNavidrome(w http.ResponseWriter, r *http.Request) {
@@ -134,7 +170,7 @@ func (s *Server) setNavidrome(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 409, "Navidrome is set through the server's environment variables; change it there")
 		return
 	}
-	var in struct{ URL, User, Password string }
+	var in struct{ URL, User, Password, APIKey string }
 	if !decode(w, r, &in) {
 		return
 	}
@@ -143,16 +179,32 @@ func (s *Server) setNavidrome(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 400, err.Error())
 		return
 	}
-	if in.User == "" || in.Password == "" {
-		jsonErr(w, 400, "Enter a username and password")
-		return
+	n := navSettings{base: in.URL, user: in.User, key: strings.TrimSpace(in.APIKey)}
+	q := url.Values{"f": {"json"}, "v": {"1.13.0"}, "c": {"playtrail"}}
+	endpoint := "ping"
+	failure := "Wrong username or password"
+	if n.key != "" {
+		if in.Password != "" || in.User != "" {
+			jsonErr(w, 400, "Choose one sign-in method")
+			return
+		}
+		endpoint = "tokenInfo"
+		failure = "Check your API key and make sure Navidrome supports API keys."
+		q.Set("apiKey", n.key)
+	} else {
+		if n.user == "" || in.Password == "" {
+			jsonErr(w, 400, "Enter a username and password")
+			return
+		}
+		// Subsonic token authentication requires MD5. Only for legacy password connections.
+		n.salt = randToken(6)
+		sum := md5.Sum([]byte(in.Password + n.salt))
+		n.token = hex.EncodeToString(sum[:])
+		q.Set("u", n.user)
+		q.Set("s", n.salt)
+		q.Set("t", n.token)
 	}
-	// Only a token (md5 of password + salt) is stored, never the password itself.
-	salt := randToken(6)
-	sum := md5.Sum([]byte(in.Password + salt))
-	token := hex.EncodeToString(sum[:])
-	q := url.Values{"u": {in.User}, "t": {token}, "s": {salt}, "f": {"json"}, "v": {"1.13.0"}, "c": {"playtrail"}}
-	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, in.URL+"/rest/ping?"+q.Encode(), nil)
+	req, err := subsonic.NewRequest(r.Context(), n.base+"/rest/"+endpoint, q.Encode())
 	if err != nil {
 		jsonErr(w, 400, "The address must start with http:// or https://")
 		return
@@ -169,18 +221,26 @@ func (s *Server) setNavidrome(w http.ResponseWriter, r *http.Request) {
 	defer resp.Body.Close()
 	var out struct {
 		R struct {
-			Status string `json:"status"`
+			Status    string `json:"status"`
+			TokenInfo struct {
+				Username string `json:"username"`
+			} `json:"tokenInfo"`
 		} `json:"subsonic-response"`
 	}
-	if json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out) != nil || out.R.Status != "ok" {
-		jsonErr(w, 400, "Wrong username or password")
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out) != nil || out.R.Status != "ok" {
+		jsonErr(w, 400, failure)
 		return
 	}
-	for k, v := range map[string]string{"subsonic_url": in.URL, "subsonic_user": in.User, "subsonic_token": token, "subsonic_salt": salt} {
-		if err := s.St.SetSetting(k, v); err != nil {
-			jsonErr(w, 500, "Saving failed")
+	if n.key != "" {
+		n.user = strings.TrimSpace(out.R.TokenInfo.Username)
+		if n.user == "" {
+			jsonErr(w, 400, failure)
 			return
 		}
+	}
+	if err := s.saveNavSettings(n); err != nil {
+		jsonErr(w, 500, "Saving failed")
+		return
 	}
 	jsonOK(w, map[string]any{"ok": true})
 }
@@ -190,8 +250,9 @@ func (s *Server) clearNavidrome(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 409, "Navidrome is set through the server's environment variables; change it there")
 		return
 	}
-	for _, k := range []string{"subsonic_url", "subsonic_user", "subsonic_token", "subsonic_salt"} {
-		s.St.SetSetting(k, "")
+	if err := s.saveNavSettings(navSettings{}); err != nil {
+		jsonErr(w, 500, "Saving failed")
+		return
 	}
 	jsonOK(w, map[string]any{"ok": true})
 }

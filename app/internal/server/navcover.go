@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"playtrail/internal/store"
+	"playtrail/internal/subsonic"
 	"playtrail/internal/textnorm"
 )
 
@@ -55,7 +56,7 @@ func (s *Server) navidromeCover(ctx context.Context, l store.Listen, coverID str
 	if coverID == "" || (s.St.Setting(key, "") == coverID && s.St.Image("album", album) != "") {
 		return
 	}
-	raw, err := subsonicGet(ctx, hc, base+"/rest/getCoverArt?"+params+"&id="+url.QueryEscape(coverID)+"&size=600&v=1.13.0&c=playtrail")
+	raw, err := subsonicGet(ctx, hc, base+"/rest/getCoverArt", params+"&id="+url.QueryEscape(coverID)+"&size=600&v=1.13.0&c=playtrail")
 	if err == nil {
 		var id string
 		if id, err = s.Art.FromBytes(raw); err == nil {
@@ -77,7 +78,7 @@ func (s *Server) navidromeCover(ctx context.Context, l store.Listen, coverID str
 // findCoverID searches Navidrome for the song and returns the cover id of the hit with the same title and artist.
 func findCoverID(ctx context.Context, hc *http.Client, base, params string, l store.Listen) string {
 	q := url.Values{"query": {l.Track}, "songCount": {"10"}, "albumCount": {"0"}, "artistCount": {"0"}}
-	raw, err := subsonicGet(ctx, hc, base+"/rest/search3?"+params+"&"+q.Encode()+"&f=json&v=1.13.0&c=playtrail")
+	raw, err := subsonicGet(ctx, hc, base+"/rest/search3", params+"&"+q.Encode()+"&f=json&v=1.13.0&c=playtrail")
 	if err != nil {
 		return ""
 	}
@@ -100,8 +101,8 @@ func findCoverID(ctx context.Context, hc *http.Client, base, params string, l st
 	return ""
 }
 
-func subsonicGet(ctx context.Context, hc *http.Client, u string) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+func subsonicGet(ctx context.Context, hc *http.Client, u, params string) ([]byte, error) {
+	req, err := subsonic.NewRequest(ctx, u, params)
 	if err != nil {
 		return nil, err
 	}

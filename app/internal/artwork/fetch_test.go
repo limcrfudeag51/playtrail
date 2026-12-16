@@ -65,7 +65,7 @@ func TestFetcherSavesAlbumCover(t *testing.T) {
 		t.Fatal(err)
 	}
 	hc := srv.Client()
-	f := &Fetcher{Store: st, Dir: filepath.Join(dir, "images"), HC: hc, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	f := &Fetcher{AllowPrivateURLs: true, Store: st, Dir: filepath.Join(dir, "images"), HC: hc, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Sources: Sources(map[string]bool{"deezer": true}, Endpoints{Deezer: srv.URL}, hc)}
 
 	if _, n := f.round(t.Context(), 10); n != 1 {

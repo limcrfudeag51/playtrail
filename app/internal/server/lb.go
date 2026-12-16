@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"math"
 	"net/http"
@@ -301,6 +302,15 @@ func (s *Server) lbPlayingNow(w http.ResponseWriter, r *http.Request) {
 	jsonOK(w, map[string]any{"payload": map[string]any{"count": len(payload), "listens": payload, "playing_now": true, "user_id": r.PathValue("name")}})
 }
 
+// listenCount returns zero for the store default and caps oversized requests.
+func listenCount(raw string) int {
+	count, err := strconv.Atoi(raw)
+	if err != nil && !errors.Is(err, strconv.ErrRange) {
+		return 0
+	}
+	return min(max(count, 0), 1000)
+}
+
 // lbListens lets clients (multi-scrobbler) read recent listens back to avoid scrobbling duplicates.
 func (s *Server) lbListens(w http.ResponseWriter, r *http.Request) {
 	if !s.tokenAuth(r) && !s.authed(r) {
@@ -309,13 +319,7 @@ func (s *Server) lbListens(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	num := func(k string) int64 { n, _ := strconv.ParseInt(q.Get(k), 10, 64); return n }
-	count := num("count")
-	if count < 0 {
-		count = 0
-	} else if count > 1000 {
-		count = 1000
-	}
-	rows, err := s.St.Listens(num("min_ts"), num("max_ts"), int(count))
+	rows, err := s.St.Listens(num("min_ts"), num("max_ts"), listenCount(q.Get("count")))
 	if err != nil {
 		s.Log.Error("lb listens", "err", err)
 		lbErr(w, 500, "Could not read listens.")
