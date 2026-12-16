@@ -1,10 +1,14 @@
-import { html, api, fmtNum, plural, fmtDate, sleeve, hours, hourLabel } from './lib.js';
+import { html, api, fmtNum, plural, fmtDate, sleeve, avatar, hours, hourLabel } from './lib.js';
 import { seg } from './seg.js';
 import { appTag, mergeApps } from './apps.js';
 import { tr, LOC } from './i18n.js';
 import { $, MONTHS, ic, empty, bars, by, topList, tile } from './ui.js';
 
-/** The year in numbers: records and comparisons from the same data Wrapped uses. */
+export function wrapCta(y, artists) {
+  return html`<button class="wcta" type="button" data-wrap="${y}"><span class="w-rings">${artists.slice(0, 5).map((a, i) => html`<span class="w-ring" style="--i:${i}">${avatar(a.id, a.title, a.image, 128)}</span>`)}</span><span class="w-txt"><b>${tr('Playtrail Rewind {y}', { y })}</b><small>${tr('See your highlights')}</small></span><span class="w-go">${ic('next')}</span></button>`;
+}
+
+/** The year in numbers: records and comparisons from the same data Playtrail Rewind uses. */
 function yearCards(d, w, prev) {
   const card = (icon, big, label, sub = '') => html`<div class="ycard"><span class="yic" aria-hidden="true">${ic(icon)}</span><b class="num">${big}</b><span class="yl">${label}</span>${sub ? html`<small>${sub}</small>` : ''}</div>`;
   const day = (s) => new Date(s + 'T12:00').toLocaleDateString(LOC, { day: 'numeric', month: 'long' });
@@ -48,6 +52,7 @@ export async function yearPage(y, onYear) {
   return { title: `${tr('Year overview')} ${d.year}`, tint: d.albums[0]?.image, body: html`
     <div class="date">${tr('Year overview')}</div><h1 class="lead">${d.year}: <span class="num cnt" data-count="${d.total}">${fmtNum(d.total)}</span> ${tr(d.total === 1 ? 'listen' : 'listens')}.</h1>
     ${seg(d.years.map((x) => [String(x), String(x)]), String(d.year), { attr: 'data-year', label: tr('Year') })}
+    ${wrapCta(d.year, d.artists)}
     <div class="stats"><span class="num"><b>${hours(d.seconds)}</b> ${tr('listened')}</span><span class="num"><b>${fmtNum(d.activeDays)}</b> ${tr(d.activeDays === 1 ? 'active day' : 'active days')}</span><span class="num">${tr('busiest month')} <b>${MONTHS[best]}</b> (${fmtNum(d.months[best])}×)</span></div>
     ${w ? yearCards(d, w, p?.total) : ''}
     <div class="own"><h2>${tr('Per month')}</h2>${bars(d.months, (i) => MONTHS[i], { wide: true, lastLabel: MONTHS[11], hi: best })}

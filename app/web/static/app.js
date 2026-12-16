@@ -1,4 +1,4 @@
-import { html, raw, api, dropPictures, AuthError, onAuth, fmtNum, avatar, hours, announce, toast, confirmModal, updatesOn, checkUpdate } from './lib.js';
+import { html, raw, api, dropPictures, AuthError, onAuth, fmtNum, hours, announce, toast, confirmModal, updatesOn, checkUpdate } from './lib.js';
 import { initPalette, openPalette } from './palette.js';
 import { initContextMenu, openMenu } from './ctxmenu.js';
 import { spring, project, rubberband } from './spring.js';
@@ -10,7 +10,7 @@ import { $, PERIODS, WHEN, anim, ls, state, reduced, getHeatmap, dropHeatCache, 
 import { libraryPage } from './library.js';
 import { historyPage, bindDelete } from './history.js';
 import { artistPage, albumPage } from './detail.js';
-import { yearPage } from './year.js';
+import { yearPage, wrapCta } from './year.js';
 
 const view = $('#view');
 const scrollAt = new Map();
@@ -22,11 +22,6 @@ const skeleton = (path) => /^\/(artists|albums)$/.test(path)
   : html`<div class="sk" style="width:260px;height:44px;margin:10px 0 24px"></div>${Array.from({ length: 8 }, (_, i) => html`<div class="sk-row"><span class="sk"></span><span class="sk" style="height:16px;width:${60 - (i % 3) * 12}%"></span></div>`)}`;
 
 /* ---------- home & charts ---------- */
-/** "Your year" on Home in December: story rings of the year's top artists. */
-function wrapCta(y, artists) {
-  return html`<button class="wcta" type="button" data-wrap="${y}"><span class="w-rings">${artists.slice(0, 5).map((a, i) => html`<span class="w-ring" style="--i:${i}">${avatar(a.id, a.title, a.image, 128)}</span>`)}</span><span class="w-txt"><b>${tr('Your {y}', { y })}</b><small>${tr('Your year in music is ready')}</small></span><span class="w-go">${ic('next')}</span></button>`;
-}
-
 /** Home before the first listen: the two ways to get music in, and grey rows where the lists will be. */
 const startStep = (n, to, title, sub) => html`<a class="step" href="/settings" data-to="${to}"><span class="n">${n}</span><span class="tx"><b>${tr(title)}</b><small>${tr(sub)}</small></span>${ic('next')}</a>`;
 // In the Android app, step 1 is one tap: it lets the app itself follow Spotify and other players on the phone.
@@ -353,7 +348,7 @@ document.addEventListener('click', (e) => {
   const tab = e.target.closest('[data-tab]');
   if (tab) { const dir = side(['artist', 'track', 'album'], state.tab, tab.dataset.tab); switchView(() => { state.tab = tab.dataset.tab; }).then(() => slideIn(dir)); return; }
   const wr = e.target.closest('[data-wrap]');
-  if (wr) { import('./wrapped.js').then((m) => m.openWrap(wr.dataset.wrap)).catch(() => toast(tr('Could not load your year'))); return; }
+  if (wr) { import('./wrapped.js').then((m) => m.openWrap(wr.dataset.wrap)).catch(() => toast(tr('Could not load your Rewind'))); return; }
   if (e.target.closest('[data-pal]')) { e.preventDefault(); openPalette(); return; }
   const art = e.target.closest('[data-artist]');
   if (art && !e.metaKey && !e.ctrlKey && !e.shiftKey) {

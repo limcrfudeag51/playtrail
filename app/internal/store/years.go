@@ -3,7 +3,7 @@ package store
 import "time"
 
 // MissingYears lists albums whose release year was never looked up: the most played this year first
-// (that is what "Your year" needs), then the most played ever.
+// (that is what "Playtrail Rewind" needs), then the most played ever.
 // Compilations are left out: their year says little about when their songs came out.
 func (s *Store) MissingYears(limit int) ([]Missing, error) {
 	jan1 := time.Date(time.Now().Year(), 1, 1, 0, 0, 0, 0, time.UTC).Unix()
@@ -39,4 +39,36 @@ func (s *Store) ReleaseYears(from, to int64) (map[int]int, error) {
 		out[y] = n
 	}
 	return out, rows.Err()
+}
+
+// DatedAlbum identifies an endpoint of the listener's known release years.
+type DatedAlbum struct {
+	ID    int64  `json:"id"`
+	Image string `json:"image,omitempty"`
+	Title string `json:"title"`
+	Year  int    `json:"year"`
+}
+
+func (s *Store) AlbumRange(from, to int64, year int) (*DatedAlbum, *DatedAlbum, error) {
+	rows, err := s.DB.Query(`SELECT DISTINCT y.year,a.title,a.id,coalesce(a.image,'') FROM listens l
+ JOIN tracks t ON t.id=l.track_id JOIN albums a ON a.id=t.album_id
+ JOIN album_years y ON y.album_id=a.id
+ WHERE l.ts>=? AND l.ts<? AND y.year BETWEEN 1 AND ?
+ ORDER BY y.year,a.title,a.id`, from, to, year)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	var oldest, newest *DatedAlbum
+	for rows.Next() {
+		var a DatedAlbum
+		if err := rows.Scan(&a.Year, &a.Title, &a.ID, &a.Image); err != nil {
+			return nil, nil, err
+		}
+		if oldest == nil {
+			oldest = &a
+		}
+		newest = &a
+	}
+	return oldest, newest, rows.Err()
 }

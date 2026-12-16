@@ -154,7 +154,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        // Blob downloads (backup, "Your year" picture): read the blob in the page and save it via the bridge.
+        // Blob downloads (backup, "Playtrail Rewind" picture): read the blob in the page and save it via the bridge.
         web.setDownloadListener((url, ua, cd, mime, len) -> {
             if (!url.startsWith("blob:") || StartMenu.DEMO.equals(mode)) {
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));

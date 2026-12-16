@@ -17,8 +17,9 @@ type wrapApp struct {
 	Count int    `json:"count"`
 }
 
-// wrapStats holds what "Your year" shows on top of the year overview.
+// wrapStats holds what "Playtrail Rewind" shows on top of the year overview.
 type wrapStats struct {
+	wrapFacts
 	Hours         []int       `json:"hours"`         // listens per hour of the day (local time)
 	Apps          []wrapApp   `json:"apps"`          // most used first; listens without an app are left out
 	BusiestDay    string      `json:"busiestDay"`    // YYYY-MM-DD
@@ -69,14 +70,14 @@ func (s *Server) buildWrap(plays []store.Play, loc *time.Location, topTrack int6
 	apps := map[string]*wrapApp{} // lower-case name -> app; the most used spelling wins
 	spellings := map[string]map[string]int{}
 	months := make([]int, 12)
-	ts := make([]int64, 0, len(plays))
+
 	for _, p := range plays {
 		t := time.Unix(p.TS, 0).In(loc)
 		day := t.Format("2006-01-02")
 		w.Hours[t.Hour()]++
 		perDay[day]++
 		repeats[dayTrack{day, p.TrackID}]++
-		ts = append(ts, p.TS)
+
 		if p.TrackID == topTrack {
 			months[t.Month()-1]++
 		}
@@ -138,7 +139,7 @@ func (s *Server) buildWrap(plays []store.Play, loc *time.Location, topTrack int6
 			}
 		}
 	}
-	_, w.LongestStreak = s.streaks(ts)
+	w.facts(plays, loc, topTrack)
 	return w
 }
 
@@ -170,6 +171,18 @@ func (s *Server) apiWrapped(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		w := s.buildWrap(plays, loc, topID)
+		artists, err := s.St.TopBetween("artist", f, t, 5, 0)
+		if err != nil {
+			return nil, err
+		}
+		w.artistCards(plays, artists, loc)
+		if w.LoyalMonths >= 2 {
+			w.LoyalImage = s.St.Image("artist", w.LoyalID)
+		}
+		w.Oldest, w.Newest, err = s.St.AlbumRange(f, t, y)
+		if err != nil {
+			return nil, err
+		}
 		w.ListenAge, w.AgeYear, w.AgeShare = listenAge(hist, len(plays), y)
 		return w, nil
 	})

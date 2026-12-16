@@ -308,7 +308,7 @@ main.enter>.banner{animation:bannerin .7s var(--out) backwards}
 .ghosts span{width:18px;text-align:right;color:var(--text-2)}
 .ghosts i{height:11px;border-radius:var(--r-s);background:var(--fill)} .ghosts span+i{width:44px;height:44px;flex:none} .ghosts.artist span+i{border-radius:50%}
 
-/* "Your year" on Home (December): story rings of the top artists; a card on the phone, a quiet pill on desktop */
+/* Playtrail Rewind on Home (December): story rings of the top artists; a card on the phone, a quiet pill on desktop */
 @property --wang{syntax:'<angle>';inherits:false;initial-value:0deg}
 .wcta{all:unset;position:relative;box-sizing:border-box;display:flex;align-items:center;gap:16px;width:100%;margin:22px 0 4px;padding:14px 16px;border-radius:var(--r-l);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform var(--mid) var(--ease),background var(--mid)}
 .wcta:active{transform:scale(.98)} .wcta:focus-visible{outline:2px solid var(--text);outline-offset:3px}
@@ -320,7 +320,13 @@ main.enter>.banner{animation:bannerin .7s var(--out) backwards}
 .wcta b{font:750 21px/1.1 var(--display);letter-spacing:-.02em} .wcta small{color:var(--text-2);font-size:13.5px;margin-top:2px}
 .wcta .w-go{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:var(--accent-fill);color:var(--on-accent);flex:none}
 .wcta .w-go .i{width:16px;height:16px}
-@media (max-width:480px){.wcta .w-ring:nth-child(n+4){display:none}}
+@media (max-width:520px){
+  .wcta{gap:10px;padding-inline:10px}
+  .wcta b{font-size:clamp(16px,4.5vw,20px);text-wrap:balance}
+  .wcta .w-ring{width:38px;height:38px}
+  .wcta .w-ring:nth-child(n+4){display:none}
+}
+@media (max-width:380px){.wcta .w-ring:not(:first-child){display:none}}
 @media (min-width:861px){
   .wcta{width:auto;margin:18px 0 0;padding:5px 14px 5px 5px;gap:12px;border-radius:999px;background:transparent;box-shadow:0 0 0 1px var(--line)}
   .wcta:hover{background:var(--lg),color-mix(in srgb,var(--text) 5%,transparent)}
