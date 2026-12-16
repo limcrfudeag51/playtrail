@@ -5,7 +5,7 @@
   <img src="../docs/logo-light.png" alt="Playtrail" width="400">
 </picture>
 
-_Playtrail for Android: everything you play on your phone, on your trail._
+**Playtrail for Android**
 
 [![Download APK](https://img.shields.io/badge/download-APK-c91432?style=for-the-badge)](https://github.com/limcrfudeag51/playtrail/releases/latest)
 [![Android 10+](https://img.shields.io/badge/android-10%2B-1d1d1f?style=for-the-badge)](#install)
@@ -13,116 +13,105 @@ _Playtrail for Android: everything you play on your phone, on your trail._
 
 <p>
   <a href="#install">Install</a> ·
+  <a href="#troubleshooting">Troubleshooting</a> ·
   <a href="#build-it-yourself">Build it yourself</a> ·
   <a href="#tested">Tested</a>
 </p>
 
 </div>
 
-Playtrail for Android follows what you play in Spotify and other music apps on your phone and sends it to Playtrail. I made it because Spotify on a phone had no simple way into Playtrail: no multi-scrobbler, no extra account, just one tap.
+Track music from your Android players without signing in to each service again. Send plays to your [Playtrail server](../README.md#install) or keep your history on the phone itself.
 
-![Three screens of the app: the start menu, Home with this month's listens, and the charts](../docs/screenshots/android.png)
-
-_The start menu, Home and the charts, in the demo with a made-up history._
-
-## At a glance
-
-- **One tap for Spotify:** the app reads the playing song from the media notification. No Spotify login, no API keys, no multi-scrobbler.
-- **Works with your music apps:** Spotify, YouTube Music, Tidal, Deezer, Apple Music, SoundCloud, Amazon Music and TuneIn. Regular YouTube videos are never counted.
-- **Your NAS or your phone:** send your listens to Playtrail on your own server, or run Playtrail on the phone itself.
-- **Works behind Cloudflare Access**, and for every user on a shared server.
-- **Made to feel native:** Material You colours, its own part in Settings, and English + Dutch, following your phone's language.
-
-## What it does
-
-### Your phone as a source
-
-Choose **My own server** in the start menu and fill in its address and password. The app makes its own API key named `Playtrail Android` on the server, and does not keep your password. Then allow notification access, and every song you play arrives in Playtrail with the logo of the app that played it.
-
-```mermaid
-flowchart LR
-  S[Spotify, YouTube Music,<br>Tidal, Deezer and more] --> N[Media notification]
-  N --> A[Playtrail for Android]
-  A --> P((Playtrail on your NAS))
-  A -. no NAS .-> L((Playtrail on the phone))
-```
-
-A song counts after half of it (at least 30 seconds, at most 4 minutes), like Last.fm and ListenBrainz. The song that is playing shows as **Now** on Home. Without internet, listens wait on the phone and go out later.
-
-If you are not the main user on the server, fill in your username too. If the server is behind Cloudflare Access, ask its owner for a **service token** with an Access policy set to **Service Auth**, and fill in its Client ID and Client Secret. The app sends them only to your own server.
-
-### Playtrail on the phone itself
-
-No NAS? Choose **On this phone**. The same Playtrail server runs on the phone, with your history stored on the phone. Turn on **Home network** in **Settings → This phone** to open it from a computer on your Wi-Fi at port 4110; it is off by default.
-
-### Settings → This phone
-
-![Settings in the app: the menu with This phone under Connect, the part itself, and the app switches with Change server](../docs/screenshots/android-settings.png)
-
-Inside the app, Playtrail's own Settings get a part **This phone** under **Connect**. There you see the last song sent and when, or why it did not go through. Each app has its own switch, so you can leave out a podcast app or a radio app. You also turn on following your music, battery optimisation and **Home network** there, and **Change server** brings you back to the start menu. The app adds this part to the page itself (`assets/phone.js`), so it works with any Playtrail server, also one that is not updated. It is only there inside the app, not in a browser.
-
-The app asks once to skip battery optimisation, so Android does not stop it in the background.
-
-Until you have opened **Settings → This phone** once, **Listening along** in the start menu shows the same status and switches.
-
-Press and hold the app icon and choose **Start menu** to come back to these choices. **View the demo** shows the app with a made-up history; nothing is saved.
+![Start menu, Home and Charts with fictional listening history](../docs/screenshots/android.png)
 
 ## Install
 
-1. On your phone, download `playtrail.apk` from the [latest release](https://github.com/limcrfudeag51/playtrail/releases/latest) and open it. Android asks once to allow installing from your browser.
-2. Open Playtrail and choose how you want to use it.
-3. Tap **Connect Spotify** on Home, or **Continue** in the start menu, and allow notification access for Playtrail.
+You need **Android 10 or newer** on a **64-bit ARM phone**. The app follows your phone’s language and supports English and Dutch.
 
-It needs Android 10 or newer on a 64-bit ARM phone (almost every phone from 2019 on).
+1. Open the [latest release](https://github.com/limcrfudeag51/playtrail/releases/latest) on your phone and download `playtrail.apk` under **Assets**.
+2. Open the APK. If prompted, allow your browser to install it.
+3. Launch Playtrail and choose a mode from the start menu.
 
-<details>
-<summary><b>Does it not work?</b></summary>
+| Choose | What happens |
+| --- | --- |
+| **My own server** | Enter your server address and password. On a shared server, enter your username too. Plays go to your existing account. |
+| **On this phone** | Playtrail runs locally and stores your history on the phone. No NAS required. |
+| **View the demo** | Explore fictional listening history without saving plays. |
 
-Open **Settings → This phone**: it shows the last error. If Settings do not open at all, use the start menu (press and hold the app icon).
+To switch later, press and hold the app icon and select **Start menu**.
 
-- `login page in front of the server`: the server is behind Cloudflare Access. Fill in a service token, or ask the owner to renew it.
-- `wrong password (your own account on the NAS? ...)`: fill in your username.
-- Nothing arrives after a few days: allow Playtrail to skip battery optimisation. Some phone brands stop background apps more strictly; see [dontkillmyapp.com](https://dontkillmyapp.com).
+## Record your first play
 
-</details>
+1. Tap **Continue** in the start menu or **Connect Spotify** on Home.
+2. Allow notification access for Playtrail. The app uses the media notification to identify the track and player.
+3. Start a song in a supported music app. Look for **Now** on Home.
+4. Let the track play and check **History**. A listen counts halfway through a song, with a minimum of 30 seconds and a maximum of four minutes.
+
+Supported players include Spotify, YouTube Music, Tidal, Deezer, Apple Music, SoundCloud, Amazon Music and TuneIn. Regular YouTube videos do not count.
+
+When connected to a server, the app creates a key named `Playtrail Android` for your account and does not keep your password. Plays wait on your phone while the server is unreachable. You do not need to configure multi-scrobbler for these phone plays.
+
+## Manage this phone
+
+Open **Settings → Connect → This phone** inside the Android app. This section shows the last track sent and any delivery error. The app adds it to the settings page, so it only appears inside the app. Before your first visit, **Listening along** in the start menu also shows the status and player switches.
+
+![This phone settings, player switches and the Change server option](../docs/screenshots/android-settings.png)
+
+- **Follow your music** turns tracking on or off. Use the individual switches to exclude a player.
+- **Battery optimisation** controls background operation. Android may ask once to let Playtrail run without battery restrictions.
+- **Home network** appears in local mode. Turn it on to open the displayed address on another device on your Wi-Fi. Playtrail uses port `4110`. Access from other devices is off by default.
+- **Change server** returns to the start menu.
+
+## Troubleshooting
+
+Start with the status under **This phone**. If Settings will not open, use the app icon’s **Start menu** shortcut.
+
+| Symptom | What to check |
+| --- | --- |
+| The password works in your browser but the app cannot sign in | On a shared server, enter the username for your own account. |
+| A login page appears in front of Playtrail | For Cloudflare Access, ask the server owner for a service token covered by a **Service Auth** policy. Enter its Client ID and Client Secret in the app. |
+| Only one player is missing | Check its switch under **This phone** and confirm the player shows a media notification. |
+| Plays stop arriving after a few days | Check notification access and battery optimisation. Some manufacturers apply [additional background limits](https://dontkillmyapp.com). |
 
 ## Build it yourself
 
-You need Go (see `app/go.mod`), JDK 17 and the Android SDK with build-tools 35 and platform 35. Gradle is not used. From Git Bash or any bash:
+Install the Go version specified in [go.mod](../app/go.mod), JDK 17 and the Android SDK with platform 35 and build-tools 35. Set `ANDROID_HOME` to your SDK directory. Run this from the repository root in Bash or Git Bash.
 
 ```bash
 bash android/build.sh
 ```
 
-The APK is `android/build/playtrail.apk`. The first build makes a signing key `android/playtrail.keystore`; it stays local and is never committed. Keep it: an update signed with another key cannot replace the installed app.
+The output is `android/build/playtrail.apk`. Keep the signing key generated at `android/playtrail.keystore` private and backed up. Future builds need the same signing key to update an installed copy.
 
-The build makes the Go server as `libplaytrail.so` for arm64 and puts it next to a small Java app with a WebView. The server code is the same as on the NAS; only these parts are Android-specific:
+<details>
+<summary>How the Android build fits together</summary>
 
-- `app/cmd/playtrail/dns_android.go`: Android has no `/etc/resolv.conf`, so the app passes the phone's DNS servers in `PLAYTRAIL_DNS`.
-- `PLAYTRAIL_HOST` (in `serve.go`): `127.0.0.1` keeps the server on the phone private until **Home network** is on.
-- The `Playtrail Android` key sends for several players, so its listens keep the player from the payload (`PhoneKeyLabel` in `lb.go`).
-- Home shows **Connect Spotify** instead of the usual first step when the page runs inside the app (`window.PlaytrailAndroid`).
+The [build script](build.sh) packages the arm64 Go server as `libplaytrail.so` alongside a Java WebView app. It runs without Gradle.
 
-The app's own text is in `T.t("Dutch", "English")` calls and in `res/values*/values.xml`.
+| Component | Role |
+| --- | --- |
+| [Android DNS](../app/cmd/playtrail/dns_android.go) | Reads the phone’s DNS servers from `PLAYTRAIL_DNS`. |
+| [Server startup](../app/cmd/playtrail/serve.go) | Uses `PLAYTRAIL_HOST` to keep the local server on `127.0.0.1` until home network access is enabled. |
+| [ListenBrainz receiver](../app/internal/server/lb.go) | Preserves the original player name for plays sent by the Android key. |
+| [Phone settings](assets/phone.js) | Adds the Android controls to Settings. Home uses `window.PlaytrailAndroid` to show **Connect Spotify**. |
+
+Native strings use `T.t("Dutch", "English")` and the XML resources in `res/values*`.
+
+</details>
 
 ## Tested
 
-Tested by hand on a Samsung Galaxy S25 Ultra (Android 16) with Spotify, against a Playtrail server behind Cloudflare Access as a second user:
+The following results are from an earlier manual test with Spotify on a Samsung Galaxy S25 Ultra running Android 16. The test used a second account on a server behind Cloudflare Access.
 
-| What | Result |
-|---|---|
-| Linking to a server with username, password and service token | Works; the key is made and listens arrive with the Spotify logo |
-| Wrong password, missing username, service token not accepted, Cloudflare login page | Each shows its own clear message |
-| Listens while the app is closed and removed from Recents | Arrive |
-| Now playing | Shows as **Now** on Home |
-| Status line in the start menu | Shows the last song sent and when |
-| Switching Spotify off, then on | Nothing is sent while off, also not the song that is playing; sent again after |
-| Battery optimisation | Asked once; after you allow it the button is gone |
-| **This phone** in Settings | Shows the status; app switches, battery, notification access, home network and **Change server** call the app (in a browser with the app simulated) |
-| **This phone** on a server without changes | Added by the app to the unchanged Settings page; menu, switches and refresh work |
-| Phone in Dutch, app set to English | All text follows the language |
-| Regular YouTube video | Not counted |
+| Check | Observed result |
+| --- | --- |
+| Sign-in and delivery | A key was created and Spotify plays appeared with the correct logo. |
+| Incorrect credentials or Cloudflare login page | The app displayed a message for each case, including a missing username and a rejected service token. |
+| Closed app, including removal from Recents | Plays still arrived. Home showed **Now** during playback. |
+| Start menu and battery settings | The status showed the last track and time. The battery prompt disappeared after approval. |
+| Spotify switch | Turning it off excluded the current song. Tracking resumed after turning it back on. |
+| Language and video playback | The English app setting worked on a Dutch phone. Regular YouTube videos were ignored. |
 
-Not tested yet: the offline queue after a long time without internet, a phone restart, and other phone brands.
+The **This phone** controls were also checked in a browser simulating the app, including the menu, status refresh, permissions, player switches and server changes on an existing installation.
 
-`go test ./...` covers the server part (`TestPhoneKeyKeepsPlayerName`). The Java app has no automated tests.
+Long offline periods, phone restarts and other manufacturers still need device testing. The build runs [NetTest](test/app/playtrail/local/NetTest.java) for server addresses. The Go test `TestPhoneKeyKeepsPlayerName` covers player attribution.

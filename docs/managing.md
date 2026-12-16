@@ -1,16 +1,44 @@
 # Users and backups
 
+Each account has its own listening history, pictures, settings and connections. A downloaded backup covers **one account**. If several people use your server, each person needs their own backup.
+
 ## More users
 
-The main user is the one with `PLAYTRAIL_PASSWORD`. Log in as that user and go to **Settings → Users** to add people, give them a new password or remove them. After that, the login page also asks for a username; the main user's is `admin`, unless you set `PLAYTRAIL_USERNAME`.
+1. Sign in as the main user, whose password is set by `PLAYTRAIL_PASSWORD`.
+2. Open **Settings → Users** and add a user.
+3. Have them sign in with their own username and password. They can now [connect their music](connecting.md).
 
-The people you added can change their own password under **Settings → Account**. The main user's password is the one in your Compose file.
+Once there is more than one account, the sign-in screen also asks for a username. The main account uses `admin` unless you set `PLAYTRAIL_USERNAME`.
 
-Everyone makes their own API keys and connects their own Navidrome account. Each user's data is in `users/<name>` in the data folder. Removing a user keeps that data, in a folder that starts with `removed.`. A backup only holds the data of the user who downloads it, so everyone makes their own.
+| Task | Where to do it |
+| --- | --- |
+| Change the main password | Update `PLAYTRAIL_PASSWORD` in the server configuration and restart with the new setting. |
+| Change your own password as an added user | Open **Settings → Account**. |
+| Reset another user's password or remove their account | Sign in as the main user and open **Settings → Users**. |
+
+Added users' data lives in `users/<name>` under the data directory. Removing an account keeps its data in a folder whose name starts with `removed.`.
 
 ## Backup and restore
 
-- **Backup:** **Settings → Download backup** gives one zip with your history, settings and pictures. API keys, sessions and the Navidrome connection are left out.
-- **Restore:** choose that zip in the same place. This replaces your current data; the app first puts a copy in `backups/` in the data folder. On a new server you then make new API keys.
+### Download a backup
 
-With Docker the data is in the volume `playtrail-data`, which Docker manages; it may not show up between the files on your NAS. `docker compose down` keeps it; `docker compose down -v` **deletes** it.
+Open **Settings → Backup → Download backup**. Save the ZIP somewhere separate from the server and keep it private.
+
+| Included | Left out |
+| --- | --- |
+| Listening history, settings and pictures | API keys, active sessions and the Navidrome connection |
+
+### Restore an account
+
+**Restoring replaces the current account's data.** Playtrail first saves a copy in `backups/` inside the data directory.
+
+1. Check that you are signed in to the account you want to restore.
+2. Open **Settings → Backup** and select **Choose backup**.
+3. Select the ZIP, then **Restore** and confirm.
+4. Check a familiar date in **History**. On a new server, create fresh API keys and reconnect Navidrome if you use it.
+
+## Docker storage
+
+The example [Compose file](../docker-compose.yml) uses a named volume called `playtrail-data`, mounted at `/data`. Docker manages the files, so they may not appear in your NAS file browser.
+
+`docker compose down` keeps the volume. **Adding `-v` removes the volume and its data.** Follow the [update instructions](../README.md#updates-and-backups) for routine upgrades.

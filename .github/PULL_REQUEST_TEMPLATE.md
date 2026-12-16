@@ -1,11 +1,17 @@
 ## What changed
 
-<!-- Describe what this pull request changes and why. Link the related issue if there is one. -->
+<!-- What problem does this solve? Link the issue if there is one. -->
 
-## Checklist
+## How to verify
 
-- [ ] `gofmt -l .`, `go vet ./...` and `go test ./...` pass in `app/`
-- [ ] Added or updated tests for the change (if applicable)
-- [ ] Any new user-facing text uses `tr('...')` with a Dutch translation (`node app/web/nl-check.mjs` reports `0 without Dutch`)
-- [ ] Bumped `SHELL` in `app/web/static/sw.js` if frontend files changed
-- [ ] No real listening data, passwords, API keys or private addresses included
+<!-- Give the steps and the expected result. For UI changes, show the result with fictional data. -->
+
+## Checks
+
+<!-- Tick the relevant checks. Mention anything you could not test. -->
+
+- [ ] Added or updated tests for new behaviour or a bug fix.
+- [ ] Ran `gofmt -l .`, `go build ./...`, `go vet ./...` and `go test ./...` in `app/`.
+- [ ] Added Dutch translations for new web interface text and checked `node app/web/nl-check.mjs` from the repository root.
+- [ ] Bumped `SHELL` in `app/web/static/sw.js` for frontend changes.
+- [ ] Checked the diff, logs and screenshots for real listening data, passwords, keys and private addresses.

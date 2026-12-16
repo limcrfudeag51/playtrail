@@ -1,19 +1,70 @@
-# Contributing
+# Contributing to Playtrail
 
-Bug reports, ideas, translations and pull requests are welcome, in English. Please open an issue before you start on something big. Fork this repository, make your changes on a branch, and open a pull request back to Playtrail.
+Bug reports, translations, documentation and code changes are welcome. Please use English for issues and pull requests.
 
-1. Install Go 1.27.5 or newer.
-2. Go to the folder `app` and start the app: `PLAYTRAIL_DATA_DIR=./data PLAYTRAIL_PASSWORD='your own password' go run ./cmd/playtrail serve`
-3. Make your change. Add a test for a new feature or a fixed bug.
-4. Before you send it: `gofmt -l .` shows nothing, and `go vet ./...` and `go test ./...` pass.
-5. Commit messages: `feat:`, `fix:`, `docs:`, `refactor:`, `test:` or `chore:`, then a short sentence.
+| What you want to do | Where to start |
+| --- | --- |
+| Report a bug | [Open a bug report](https://github.com/limcrfudeag51/playtrail/issues/new?template=bug.yml) with the version, device and steps to reproduce it. |
+| Suggest a feature | [Describe the idea](https://github.com/limcrfudeag51/playtrail/issues/new?template=feature.yml). Please discuss larger changes before starting work. |
+| Report a security issue | Follow the [private reporting instructions](SECURITY.md#reporting-a-problem). |
+| Translate the interface | Start with the [Dutch translations](../app/web/static/nl.js) and see [Translations](../README.md#translations). |
 
-Where things are:
+## Run Playtrail locally
 
-- `app/web/static/`: the web app. There is no build step, but the files are built into the program, so restart after a change.
-- `app/internal/importers/`: one type per import source (`ID`, `Name`, `Hint`, `Parse`), added with `register(...)`.
-- `app/internal/artwork/sources.go`: picture sources; add new ones in `Sources()`.
+Fork the repository and create a branch in your fork. Install the Go version listed in [go.mod](../app/go.mod) or newer. From the repository root, enter the app directory.
 
-Never add real listening data, passwords, keys or private addresses. Use made-up names, `example.com` and `192.168.1.100`.
+```bash
+cd app
+```
+
+Choose a local test password and use a separate data directory. In Bash, replace the example password before running this command.
+
+```bash
+PLAYTRAIL_DATA_DIR=./data PLAYTRAIL_PASSWORD='CHANGE-THIS-PASSWORD' go run ./cmd/playtrail serve
+```
+
+Open [localhost on port 4110](http://localhost:4110). Use fictional listening data throughout development. Keep real histories, passwords, keys and private addresses out of screenshots, logs and commits.
+
+## Find the right files
+
+| Area | Starting point |
+| --- | --- |
+| Web interface | [Static files](../app/web/static/). Restart the Go process after edits because it embeds these files. There is no separate frontend build. |
+| Translations | Wrap visible strings in `tr('...')` and add a Dutch entry in [nl.js](../app/web/static/nl.js). |
+| Imports | [Importers](../app/internal/importers/) implement `ID`, `Name`, `Hint` and `Parse`. Add a source with `register(...)`. |
+| Artwork | Register providers in `Sources()` in [sources.go](../app/internal/artwork/sources.go). |
+| Android | See [Build it yourself](../android/README.md#build-it-yourself). |
+
+## Check your change
+
+Add a test for a new feature or bug fix. For frontend changes, bump `SHELL` in [sw.js](../app/web/static/sw.js) so installed clients pick up the updated files.
+
+Run the following checks from `app/`. The formatting check should print no filenames.
+
+```bash
+gofmt -l .
+```
+
+```bash
+go build ./...
+```
+
+```bash
+go vet ./...
+```
+
+```bash
+go test ./...
+```
+
+For interface text, run this from the same directory with Node.js. Look for `0 without Dutch`.
+
+```bash
+node web/nl-check.mjs
+```
+
+## Open a pull request
+
+Use a short commit message starting with `feat:`, `fix:`, `docs:`, `refactor:`, `test:` or `chore:`. Explain what changed, how to verify it and which checks you ran. Include the relevant issue if one exists.
 
 Contributions are licensed under the project's [GNU AGPL-3.0 license](../LICENSE).
