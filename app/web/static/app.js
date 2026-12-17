@@ -11,6 +11,8 @@ import { libraryPage } from './library.js';
 import { historyPage, bindDelete } from './history.js';
 import { artistPage, albumPage } from './detail.js';
 import { yearPage, wrapCta } from './year.js';
+import { editionOf } from './wrapedition.js';
+import { followPointer, growFrom } from './wrappill.js';
 
 const view = $('#view');
 const scrollAt = new Map();
@@ -52,7 +54,7 @@ async function home() {
       <h1 class="lead">${first ? tr('Nothing played yet.') : sentence}</h1>
       <div class="perrow">${seg(PERIODS, state.period, { attr: 'data-per', label: tr('Period') })}${first ? '' : html`<a href="/year" class="yrlink">${tr('Year overview')} ${ic('next')}</a>`}</div>
       ${first ? steps() : html`<div class="stats"><span class="num">${ic('clock')}<b>${hours(d.seconds)}</b> ${tr('listened')}</span>${d.streak ? html`<span class="num">${ic('flame')}<b>${d.streak}</b> ${tr(d.streak === 1 ? 'day in a row' : 'days in a row')}</span>` : ''}${d.bestStreak > d.streak ? html`<span class="num">${ic('trophy')}${tr('record')} <b>${d.bestStreak}</b> ${tr(d.bestStreak === 1 ? 'day' : 'days')}</span>` : ''}</div>`}
-      ${dec && wAr.length ? wrapCta(wy, wAr) : ''}
+      ${dec && wAr.length ? wrapCta(wy, wAr, { href: '/year/' + wy }) : ''}
     </div><div class="col-r">
       <h2 class="h2s">${tr('Per day')}</h2><p class="sub muted small">${tr('Last 26 weeks')}</p>
       ${heatmap(heat)}
@@ -335,6 +337,7 @@ function slideIn(dir) {
 }
 const side = (order, from, to) => (order.indexOf(to) < order.indexOf(from) ? -1 : 1);
 
+followPointer();
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-android-connect]')) { e.preventDefault(); window.PlaytrailAndroid.connectMusic(); return; }
   const dayCell = e.target.closest('[data-day]');
@@ -348,7 +351,12 @@ document.addEventListener('click', (e) => {
   const tab = e.target.closest('[data-tab]');
   if (tab) { const dir = side(['artist', 'track', 'album'], state.tab, tab.dataset.tab); switchView(() => { state.tab = tab.dataset.tab; }).then(() => slideIn(dir)); return; }
   const wr = e.target.closest('[data-wrap]');
-  if (wr) { import('./wrapped.js').then((m) => m.openWrap(wr.dataset.wrap)).catch(() => toast(tr('Could not load your Rewind'))); return; }
+  if (wr) {
+    const from = wr.getBoundingClientRect(); // the story opens up out of the pill
+    document.documentElement.classList.add('wgrow'); // hidden until it starts growing, so it never flashes in at full size
+    import(editionOf(wr.dataset.wrap) === 'classic' ? './wrapclassic.js' : './wrapped.js').then((m) => m.openWrap(wr.dataset.wrap)).then(() => growFrom(from)).catch(() => toast(tr('Could not load your Rewind'))).finally(() => document.documentElement.classList.remove('wgrow'));
+    return;
+  }
   if (e.target.closest('[data-pal]')) { e.preventDefault(); openPalette(); return; }
   const art = e.target.closest('[data-artist]');
   if (art && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
@@ -465,6 +473,7 @@ function countUp(root) {
       const p = Math.min(1, (now - t0) / D);
       b.textContent = fmtNum(Math.round(to * (1 - (1 - p) ** 3)));
       if (p < 1) requestAnimationFrame(step);
+      else b.style.minWidth = '';
     };
     requestAnimationFrame(step);
   });

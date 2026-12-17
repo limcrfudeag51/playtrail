@@ -309,41 +309,38 @@ main.enter>.banner{animation:bannerin .7s var(--out) backwards}
 .ghosts i{height:11px;border-radius:var(--r-s);background:var(--fill)} .ghosts span+i{width:44px;height:44px;flex:none} .ghosts.artist span+i{border-radius:50%}
 
 /* Playtrail Rewind on Home (December): story rings of the top artists; a card on the phone, a quiet pill on desktop */
-@property --wang{syntax:'<angle>';inherits:false;initial-value:0deg}
-.wcta{all:unset;position:relative;box-sizing:border-box;display:flex;align-items:center;gap:16px;width:100%;margin:22px 0 4px;padding:14px 16px;border-radius:var(--r-l);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform var(--mid) var(--ease),background var(--mid)}
-.wcta:active{transform:scale(.98)} .wcta:focus-visible{outline:2px solid var(--text);outline-offset:3px}
+/* The Rewind pill, the same round shape on every screen: on Home, and one step bigger (.lg) in the Year overview */
+.wcta{all:unset;position:relative;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:fit-content;max-width:100%;margin:18px 0 0;padding:5px 14px 5px 5px;border-radius:999px;box-shadow:0 0 0 1px var(--line);cursor:pointer;-webkit-tap-highlight-color:transparent;transform:perspective(700px) translate(var(--tx,0px),var(--ty,0px)) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .5s cubic-bezier(.2,.8,.2,1),scale var(--mid) var(--ease),background var(--mid)}
+/* wrappill.js: with a mouse the pill leans towards the pointer, with a soft light under it */
+.wcta.lean{transition:transform .15s linear,scale var(--mid) var(--ease),background var(--mid)}
+.wcta::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(150px circle at var(--mx,50%) var(--my,50%),rgb(255 255 255/.2),transparent 70%);opacity:0;transition:opacity .3s}
+.wcta.lean::after{opacity:1}
+.wcta:active{scale:.98} .wcta:focus-visible{outline:2px solid var(--text);outline-offset:3px}
+@media (hover:hover){.wcta:hover{background:var(--lg),color-mix(in srgb,var(--text) 5%,transparent)}}
 .wcta .w-rings{display:flex;flex:none}
-.wcta .w-ring{width:48px;height:48px;padding:2.5px;box-sizing:border-box;border-radius:50%;background:conic-gradient(from 0deg,var(--accent),#ffb347,#ff4fd8,var(--accent));margin-left:-14px;position:relative;z-index:calc(5 - var(--i))}
+.wcta .w-ring{width:34px;height:34px;padding:2px;box-sizing:border-box;border-radius:50%;background:conic-gradient(from 0deg,var(--accent),#ffb347,#ff4fd8,var(--accent));margin-left:-10px;position:relative;z-index:calc(5 - var(--i))}
 .wcta .w-ring:first-child{margin-left:0}
-.wcta .w-ring .av{display:block;width:100%;height:100%;border-radius:50%;border:2.5px solid var(--bg);overflow:hidden;box-sizing:border-box}
-.wcta .w-txt{display:flex;flex-direction:column;flex:1;min-width:0}
-.wcta b{font:750 21px/1.1 var(--display);letter-spacing:-.02em} .wcta small{color:var(--text-2);font-size:13.5px;margin-top:2px}
-.wcta .w-go{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:var(--accent-fill);color:var(--on-accent);flex:none}
+.wcta .w-ring .av{display:block;width:100%;height:100%;border-radius:50%;border:2px solid var(--bg);overflow:hidden;box-sizing:border-box}
+.wcta .w-txt{display:flex;flex:1;min-width:0}
+.wcta b{font:750 15px/1.1 var(--display);letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wcta .w-go{display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--text-2)}
 .wcta .w-go .i{width:16px;height:16px}
-@media (max-width:520px){
-  .wcta{gap:10px;padding-inline:10px}
-  .wcta b{font-size:clamp(16px,4.5vw,20px);text-wrap:balance}
-  .wcta .w-ring{width:38px;height:38px}
-  .wcta .w-ring:nth-child(n+4){display:none}
+.wcta.lg{margin:10px 0 16px;padding:6px 7px 6px 6px;gap:14px} /* 16px to the year tabs above (they keep 6px) and to the stats below */
+.wcta.lg .w-ring{width:42px;height:42px;padding:3px;margin-left:-12px} .wcta.lg .w-ring:first-child{margin-left:0} .wcta.lg .w-ring .av{border-width:2px} /* whole pixels: half ones blur the bottom edge thinner */
+.wcta.lg b{font-size:18px} .wcta.lg .w-go{width:32px;height:32px;border-radius:50%;background:var(--accent-fill);color:var(--on-accent)}
+@media (max-width:520px){.wcta .w-ring:nth-child(n+4){display:none} .wcta.lg .w-ring{width:38px;height:38px;margin-left:-11px} .wcta.lg b{font-size:17px}}
+@media (max-width:340px){.wcta .w-ring:nth-child(n+3){display:none} .wcta.lg{gap:10px} .wcta.lg .w-ring{width:34px;height:34px} .wcta.lg b{font-size:15.5px}}
+/* Hover: a ring of light goes out from the arrow, like a signal; older years also light up their artist glow */
+.wcta{overflow:hidden}
+.wcta .w-go{position:relative}
+.wcta .w-go::before,.wcta .w-go::after{content:"";position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;box-shadow:0 0 0 1.5px var(--wwave,var(--accent)),0 0 12px color-mix(in srgb,var(--wwave,var(--accent)) 45%,transparent);opacity:0;pointer-events:none}
+@keyframes wwave{0%{opacity:0}8%{opacity:1}100%{opacity:0;width:440px;height:440px;margin:-220px 0 0 -220px}} /* size, not scale: the line stays thin */
+.wcta .w-bg img{transition:opacity .5s,filter .5s}
+@media (hover:hover){
+  .wcta:hover .w-go::before{animation:wwave 1.4s cubic-bezier(.25,.6,.35,1) both} .wcta:hover .w-go::after{animation:wwave 1.4s .3s cubic-bezier(.25,.6,.35,1) both}
+  .wcta:hover .w-bg img{opacity:1;filter:blur(26px) saturate(2.1) brightness(1.15)}
 }
-@media (max-width:380px){.wcta .w-ring:not(:first-child){display:none}}
-@media (min-width:861px){
-  .wcta{width:auto;margin:18px 0 0;padding:5px 14px 5px 5px;gap:12px;border-radius:999px;background:transparent;box-shadow:0 0 0 1px var(--line)}
-  .wcta:hover{background:var(--lg),color-mix(in srgb,var(--text) 5%,transparent)}
-  .wcta .w-ring{width:34px;height:34px;padding:2px;margin-left:-10px}
-  .wcta .w-ring .av{border-width:2px}
-  .wcta .w-txt{flex-direction:row;align-items:baseline;gap:8px}
-  .wcta b{font-size:15px;white-space:nowrap} .wcta small{font-size:13px;margin:0;white-space:nowrap}
-  .wcta .w-go{width:auto;height:auto;background:none;color:var(--text-2)}
-}
-@media (min-width:861px) and (max-width:1120px){.wcta small{display:none}}
-.wcta::before,.wcta::after{content:"";position:absolute;border-radius:inherit;pointer-events:none;background:conic-gradient(from var(--wang),transparent 0 62%,color-mix(in srgb,var(--accent) 70%,transparent),color-mix(in srgb,#ff4fd8 55%,transparent),transparent 90%);animation:wspin 6s linear infinite;opacity:0;transition:opacity var(--slow);animation-play-state:paused}
-.wcta::before{inset:-1px;padding:1px;-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-.wcta::after{inset:6px;z-index:-1;filter:blur(18px)}
-.wcta:hover::before,.wcta:focus-visible::before{opacity:.8;animation-play-state:running}
-.wcta:hover::after,.wcta:focus-visible::after{opacity:.25;animation-play-state:running}
-@keyframes wspin{to{--wang:360deg}}
-@media (prefers-reduced-motion:reduce){.wcta::before,.wcta::after{animation:none}}
+@media (prefers-reduced-motion:reduce){.wcta .w-go::before,.wcta .w-go::after{animation:none!important} .wcta{transform:none!important} .wcta:active{scale:1}}
 
 /* now playing & new listen */
 .eq{display:inline-flex;gap:2px;align-items:flex-end;height:13px;margin-right:7px;vertical-align:-1px}
@@ -426,6 +423,21 @@ body .own .chart .b.z{background:var(--line)}
 }
 @media (max-width:500px){.login.split .lg-wall>div{grid-template-columns:repeat(4,1fr)}} /* 4 or 8 columns: 112 covers per half stay whole rows */
 .wcta,.login form{background:var(--lg);border:0;-webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%);box-shadow:inset 0 1px 0 var(--lg-edge),inset 0 -1px 0 var(--lg-rim),inset 0 0 0 1px var(--lg-rim),var(--lg-drop)}
+/* The Rewind card in its edition's look. Signaal (2026): the colours of the 2026 block in wrapped.css, in every app theme. */
+.wcta[data-edition="signal"],.wcta[data-edition="signal"]:hover{--wwave:#7ee0ff;--bg:#070a1c;--text:#f3f1ff;--text-2:#b6bbdb;--line:#ffffff24;--accent:#ff5b47;--accent-fill:#ff5b47;--on-accent:#fff;color:var(--text);
+  background:repeating-radial-gradient(circle at 104% 50%,transparent 0 13px,#7ee0ff40 14px 15px,transparent 16px 22px) right/55% 100% no-repeat,radial-gradient(70% 140% at 0% 0%,#ff5b4733,transparent 70%),radial-gradient(60% 140% at 100% 100%,#a58bff38,transparent 70%),#070a1c;
+  box-shadow:inset 0 0 0 1px #ffffff1f,0 10px 30px #070a1c40}
+.wcta[data-edition="signal"] .w-ring{background:conic-gradient(from 0deg,#ff5b47,#a58bff,#7ee0ff,#ffb3a3,#ff5b47)}
+.wcta[data-edition="signal"] b{font-weight:800;font-stretch:75%;letter-spacing:-.025em;width:fit-content;background:linear-gradient(100deg,#ffb3a3,#ff5b47 30%,#a58bff 64%,#7ee0ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* Before 2026: the look of the v0.4.5 story, the app's theme with the #1 artist blurred behind */
+.wcta[data-edition="classic"]{isolation:isolate}
+.wcta .w-bg{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden;border-radius:inherit}
+.wcta .w-bg .av{position:absolute;inset:-60% -10%;width:auto;height:auto;aspect-ratio:auto;border-radius:0}
+.wcta .w-bg svg{display:none}
+.wcta .w-bg img{width:100%;height:100%;object-fit:cover;filter:blur(30px) saturate(1.7);opacity:.8}
+.wcta .w-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--bg) 55%,transparent))}
+.wcta[data-edition="classic"] b{font-weight:750;letter-spacing:-.035em}
+@media (prefers-reduced-transparency:reduce){.wcta .w-bg{display:none}}
 .field{width:100%;padding:11px 13px;border-radius:var(--r-btn);border:.5px solid var(--line);background:var(--fill);font-size:16px;outline:none}
 .field:focus-visible{outline:none;box-shadow:0 0 0 2px var(--text)} /* one focus ring, not outline plus shadow */
 select.field{appearance:none;-webkit-appearance:none;padding-right:36px;color:var(--text);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.5 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center;background-size:16px}
@@ -559,3 +571,4 @@ main.slide{overflow-x:clip}
 @media (max-width:380px){.seg button,.seg a{padding-inline:9px}}
 @media (prefers-reduced-transparency:reduce){.top,body::after,.tabbar{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--bg)}}
 @media (prefers-contrast:more){.top,.tabbar,.btn.ghost,.field{border-color:var(--text-3)}}
+html.wgrow :is(.wr,.wc){visibility:hidden} /* the Rewind waits for its grow-out-of-the-pill to start */

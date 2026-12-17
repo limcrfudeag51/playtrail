@@ -88,7 +88,7 @@ export default {
   'Nothing played yet this month.': 'Deze maand nog niets gespeeld.', 'Nothing played yet this year.': 'Dit jaar nog niets gespeeld.',
   'listened': 'geluisterd', 'day in a row': 'dag op rij', 'days in a row': 'dagen op rij', 'record': 'record',
   'Per day': 'Per dag', 'Last 26 weeks': 'Laatste 26 weken', 'Recently played': 'Laatst gespeeld', 'Now': 'Nu', 'Playtrail Rewind {y}': 'Playtrail Rewind {y}',
-  'See your highlights': 'Bekijk je hoogtepunten', 'Connect your music': 'Koppel je muziek', 'Connect Spotify': 'Koppel Spotify', 'One tap: Spotify and other music apps on this phone': 'Eén tik: Spotify en andere muziek-apps op deze telefoon', 'Navidrome, Spotify, Tidal and more': 'Navidrome, Spotify, Tidal en meer',
+  'Connect your music': 'Koppel je muziek', 'Connect Spotify': 'Koppel Spotify', 'One tap: Spotify and other music apps on this phone': 'Eén tik: Spotify en andere muziek-apps op deze telefoon', 'Navidrome, Spotify, Tidal and more': 'Navidrome, Spotify, Tidal en meer',
   'Import your history': 'Importeer je geschiedenis', 'From Last.fm, Spotify and others': 'Uit Last.fm, Spotify en andere',
   'Nothing in this period yet': 'Nog niets in deze periode', 'As soon as you listen to something, it shows up here.': 'Zodra je iets luistert, zie je het hier.',
   'Nothing played yet': 'Nog niets gespeeld', 'Your listens show up here as soon as they come in.': 'Wat je luistert, verschijnt hier zodra het binnenkomt.',
@@ -188,6 +188,8 @@ export default {
   'Merge selected': 'Selectie samenvoegen', 'No duplicates found.': 'Geen dubbelen gevonden.', 'Select something first.': 'Selecteer eerst iets.',
   'Merge {n} of {kind}? This can\'t be undone. A safety copy of your database is put in the backups folder first.': '{n} {kind} samenvoegen? Dit kun je niet ongedaan maken. Er komt eerst een reservekopie van je database in de map backups.',
   '{a} merged, {b} skipped.': '{a} samengevoegd, {b} overgeslagen.', '{a} merged.': '{a} samengevoegd.',
+  // Playtrail Rewind before 2026 (wrapclassic.js, as in v0.4.5)
+  'Your {y}': 'Jouw {y}', 'Share your year': 'Deel je jaar', 'Your year {y}': 'Jouw jaar {y}', 'Close your year': 'Sluit je jaar', 'My {y} in music': 'Mijn {y} in muziek',
   // Playtrail Rewind
   'A year of music, in a few taps.': 'Een jaar muziek, in een paar tikken.', 'Tap right for next, left for back': 'Tik rechts voor verder, links voor terug', 'Intro': 'Intro',
   'You listened to': 'Je luisterde', 'minutes of music': 'minuten muziek', 'That is': 'Dat is', 'non-stop': 'non-stop', '{a} on {b}': '{a} op {b}', 'Listening time': 'Luistertijd',

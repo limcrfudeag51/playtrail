@@ -6,6 +6,8 @@ const signal = {
 };
 const editions = new Map([[2026, signal]]);
 export const editionFor = year => editions.get(Number(year)) || signal;
+// Years before the first edition keep the story they had in v0.4.5 (wrapclassic.js).
+export const editionOf = year => (Number(year) < 2026 ? 'classic' : editionFor(year).id);
 
 export function palette(root) {
   const css = getComputedStyle(root);

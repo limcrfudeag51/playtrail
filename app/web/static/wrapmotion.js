@@ -4,6 +4,11 @@ const glide = 'cubic-bezier(.56,.02,.15,1)';
 function play(node, frames, duration, delay = 0, easing = out) {
   return node?.animate(frames, { duration, delay, easing, fill: 'backwards' });
 }
+// a soft rise out of a little blur: for content that arrives while a cover is still flying in
+const soft = (node, delay, distance = 12) => play(node, [
+  {opacity:0, transform:'translateY('+distance+'px)', filter:'blur(6px)'},
+  {opacity:1, transform:'none', filter:'blur(0)'}
+], 560, delay, 'cubic-bezier(.2,.8,.2,1)');
 const reveal = (node, delay, distance = 14) => play(node, [
   {opacity:0, transform:'translateY('+distance+'px)', clipPath:'inset(0 0 98% 0)'},
   {opacity:1, transform:'none', clipPath:'inset(-12% -8%)'}
@@ -76,14 +81,15 @@ function carry(frame, source, target, poster = false) {
   const x = q.left+q.width/2-r.left-r.width/2;
   const y = q.top+q.height*(poster ? 395/960 : .5)-r.top-r.height/2;
   const k = q.width*(poster ? 524/540 : 1)/r.width;
-  const duration = poster ? 1080 : 680;
+  const duration = poster ? 1080 : 620;
   source.style.visibility='hidden';
   if (!poster) play(target,[{opacity:0},{opacity:0}],duration-16);
   const a = play(ghost,[
     {transform:'none',opacity:1},
     {transform:'translate('+x*.64+'px,'+(y*.57-12)+'px) scale('+(1+(k-1)*.6)+')',offset:.52,opacity:1},
     {transform:'translate('+x+'px,'+y+'px) scale('+k+')',opacity:poster?0:1}
-  ],duration,0,glide);
+  ],duration,0,poster?glide:'cubic-bezier(.45,0,.2,1)');
+  a.effect.updateTiming({fill:'both'}); // stay on the landing spot until removed, no one-frame flash back to the start
   a.onfinish = () => ghost.remove();
 }
 
@@ -142,7 +148,7 @@ function scatter(old, art) {
     play(ray,[{opacity:0,transform:'scale(.3)'},{opacity:1,offset:.25},
       {opacity:0,transform:'translate('+dx+'px,'+dy+'px) rotate('+i*18+'deg)'}],680,i*5,glide);
   }
-  old.querySelector('.wr-fact').animate([{opacity:1},{opacity:0}],{duration:240,fill:'forwards'});
+  old.querySelectorAll('.wr-fact,.wr-copy').forEach(n=>n.animate([{opacity:1},{opacity:0}],{duration:240,fill:'forwards'}));
 }
 
 export function transition(frame, old, slide, forward) {
@@ -169,9 +175,11 @@ export function transition(frame, old, slide, forward) {
       });
       old.querySelector('.wr-copy').animate([{opacity:1},{opacity:0}],{duration:220,fill:'forwards'});
     }
-    const fade = old.animate([{opacity:1},{opacity:0}],{
-      duration:quiet||merge||burst?155:260,delay:merge?390:burst?605:quiet?515:0,fill:'forwards',easing:'ease-out'
-    });
+    const fade = matched
+      ? old.animate([{opacity:1},{opacity:0,transform:'translateY(-10px)'}],{duration:220,fill:'forwards',easing:'ease-in'})
+      : old.animate([{opacity:1},{opacity:0}],{
+        duration:quiet||merge||burst?155:260,delay:merge?390:burst?605:quiet?515:0,fill:'forwards',easing:'ease-out'
+      });
     fade.onfinish=()=>old.remove();
   }
   if(signal) return;
@@ -184,12 +192,14 @@ export function transition(frame, old, slide, forward) {
   if (!merge) roll(title,delay+60);
   for(const [i,node] of slide.querySelectorAll('.wr-copy > *, .wr-rank-title > *, .wr-rewind-title > *, .wr-rewind-foot').entries()){
     if (merge && node===title) play(node,[{opacity:0,transform:'scale(.88)'},{opacity:1,transform:'none'}],390,365);
-    else reveal(node,(matched && forward ? 340 : delay)+65*i);
+    else if (matched) soft(node,170+70*i);
+    else reveal(node,delay+65*i);
   }
   for(const [i,row] of slide.querySelectorAll('li').entries()){
     if(i===0 && matched){
-      for(const child of row.children) if(child!==matched) reveal(child,365,6);
-    }else play(row,[{opacity:0,transform:'translateX('+(forward?24:-24)+'px)'},{opacity:1,transform:'none'}],510,(matched?325:delay)+i*65);
+      for(const child of row.children) if(child!==matched) soft(child,400,6);
+    }else if(matched) soft(row,300+i*70,14);
+    else play(row,[{opacity:0,transform:'translateX('+(forward?24:-24)+'px)'},{opacity:1,transform:'none'}],510,(matched?325:delay)+i*65);
   }
   const portraits = to==='7';
   for(const [i,node] of slide.querySelectorAll('.wr-picture > *:first-child').entries()){

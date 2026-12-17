@@ -1,8 +1,9 @@
 // Playtrail Rewind: the year as a full-screen story of slides, ending in a picture to share.
 import { html, raw, api, fmtNum, plural, sleeve, avatar, announce, toast, hours, hourLabel } from './lib.js';
-import { mergeApps } from './apps.js';
+import { mergeApps, logo, logoMode } from './apps.js';
 import { editionFor, palette } from './wrapedition.js';
 import { shareCard } from './wrapcard.js';
+import { shrinkInto, holdPage } from './wrappill.js';
 import { tr, LOC } from './i18n.js';
 import { spring, project, rubberband } from './spring.js';
 
@@ -131,7 +132,7 @@ export function slides(d, w) {
           ${items.map(
             (it, i) =>
               html`<li style="--i:${i};--portion:${pct(it.count, items[0].count)}%">
-                <span class="n">${i + 1}</span>${kind === 'app' ? '' : art(it, kind, 128)}
+                <span class="n">${i + 1}</span>${kind === 'app' ? html`<span class="app" aria-hidden="true">${raw(logo(it.name, 'i ap', logoMode() === 'real'))}</span>` : art(it, kind, 128)}
                 <div class="wr-meta"><b title="${it.title || it.name}">${it.title || it.name}</b>${it.sub ? html`<small>${it.sub}</small>` : ''}</div>
                 ${!i ? equalizer : ''}<span class="num">${sharePcts ? sharePcts[i] + '%' : fmtNum(it.count) + '×'}</span>
               </li>`,
@@ -330,7 +331,8 @@ export async function openWrap(y) {
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', tr('Playtrail Rewind {y}', { y: d.year }));
-  el.innerHTML = html`<div class="wr-frame">
+  // the buttons as in the Rewind before 2026: round icons at the top, and on wide screens big arrows beside the frame
+  el.innerHTML = html`<button class="wr-nav" type="button" data-wr="prev" aria-label="${tr('Previous')}">${svg(I.prev)}</button><div class="wr-frame">
       <div class="wr-bg" aria-hidden="true"><div class="wr-grain"></div></div>
       <div class="wr-top">
         <div class="wr-bars" aria-hidden="true">${S.map(() => html`<span><i></i></span>`)}</div>
@@ -338,27 +340,11 @@ export async function openWrap(y) {
         ><button class="wr-ib" type="button" data-wr="close" aria-label="${tr('Close Rewind')}">${svg(I.close)}</button>
       </div>
       <section class="wr-stage" aria-live="polite"></section>
-      <div class="wr-controls">
-        <button class="wr-ib" data-wr="index" aria-label="${tr('Stories')}">
-          ${svg('<path d="M8 6h13M8 12h13M8 18h13M3 6h.2M3 12h.2M3 18h.2"/>')}
-        </button>
-        <button class="wr-ib" data-wr="prev" aria-label="${tr('Previous')}">${svg(I.prev)}</button>
-        <button class="wr-ib" data-wr="next" aria-label="${tr('Next')}">${svg(I.next)}</button>
-        <button class="wr-ib" data-wr="share" aria-label="${tr('Share your Rewind')}">
-          ${svg('<path d="M12 15V3m-5 5 5-5 5 5M5 12H3v9h18v-9h-2"/>')}
-        </button>
-      </div>
-      <dialog class="wr-index" aria-label="${tr('Stories')}">
-        <div class="wr-index-head">
-          <h2>${tr('Stories')}</h2>
-          <button class="wr-ib" data-wr="dismiss" aria-label="${tr('Close')}">${svg(I.close)}</button>
-        </div>
-        ${S.map((s, k) => html`<button data-wr="jump" data-index="${k}">${k + 1} · ${s.label}</button>`)}
-      </dialog>
-    </div>`.__raw;
+    </div><button class="wr-nav" type="button" data-wr="next" aria-label="${tr('Next')}">${svg(I.next)}</button>`.__raw;
   document.body.append(el);
   app.inert = true;
   document.documentElement.classList.add('wr-on');
+  holdPage(el);
   const stage = el.querySelector('.wr-stage'),
     background = el.querySelector('.wr-bg'),
     fills = [...el.querySelectorAll('.wr-bars i')],
@@ -411,14 +397,6 @@ export async function openWrap(y) {
     pauseBtn.setAttribute('aria-label', tr(p ? 'Resume' : 'Pause'));
     run();
   };
-  const menu = el.querySelector('dialog');
-  let resumeAfterMenu = false;
-  const restorePlayback = () => {
-    if (!resumeAfterMenu) return;
-    resumeAfterMenu = false;
-    if (!closing && !media.matches && i < S.length - 1) setPaused(false);
-  };
-  menu.onclose = restorePlayback;
   // Measure the final text, not the animated entrance or the decorative overflow.
   function fitSlide(slide) {
     const body = slide.querySelector('.wr-ranking,.wr-feature,.wr-fact');
@@ -574,7 +552,6 @@ export async function openWrap(y) {
     document.removeEventListener('visibilitychange', run);
     if (closing) return;
     closing = true;
-    lights?.close();
     pullSpring?.stop();
     resize.disconnect();
     cancelAnimationFrame(raf);
@@ -585,16 +562,13 @@ export async function openWrap(y) {
     removeEventListener('keydown', key, true);
     const done = () => {
       el.remove();
+      lights?.close(); // only once the story is gone: a lost WebGL canvas paints white, which flashed the whole card
       app.inert = false;
       document.documentElement.classList.remove('wr-on');
       back?.focus?.({ preventScroll: true });
     };
     if (reduced()) done();
-    else
-      el.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.97)' }], { duration: 220, easing: 'cubic-bezier(.4,0,1,1)' }).finished.then(
-        done,
-        done,
-      );
+    else shrinkInto(el).then(done, done);
   };
   const go = (n) => {
     if (n < 0 || n >= S.length || n === i) return;
@@ -602,7 +576,6 @@ export async function openWrap(y) {
     show(n);
   }; // at either end nothing replays
   const key = (e) => {
-    if (menu.open) return;
     if (S[i].scene === 'cards' && ['ArrowUp', 'ArrowDown'].includes(e.key)) {
       e.preventDefault();
       e.stopPropagation();
@@ -644,26 +617,6 @@ export async function openWrap(y) {
     const b = e.target.closest('[data-wr]');
     if (!b) return;
     const a = b.dataset.wr;
-    if (a === 'index') {
-      resumeAfterMenu = !paused;
-      setPaused(true);
-      for (const b of menu.querySelectorAll('[data-index]')) b.setAttribute('aria-current', String(+b.dataset.index === i));
-      menu.showModal();
-      menu.querySelector('[aria-current=true]').scrollIntoView({ block: 'center' });
-      return;
-    }
-    if (a === 'dismiss') {
-      menu.close();
-      return;
-    }
-    if (a === 'jump') {
-      menu.close();
-      // Dialog close events run later. Restore the story clock before mounting
-      // the destination so its entrance uses the user's actual pause state.
-      restorePlayback();
-      go(Number(b.dataset.index));
-      return;
-    }
     if (a === 'close') close();
     else if (a === 'pause') {
       resumeDeck=false;

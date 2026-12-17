@@ -2,10 +2,15 @@ import { html, api, fmtNum, plural, fmtDate, sleeve, avatar, hours, hourLabel } 
 import { seg } from './seg.js';
 import { appTag, mergeApps } from './apps.js';
 import { tr, LOC } from './i18n.js';
+import { editionOf } from './wrapedition.js';
 import { $, MONTHS, ic, empty, bars, by, topList, tile } from './ui.js';
 
-export function wrapCta(y, artists) {
-  return html`<button class="wcta" type="button" data-wrap="${y}"><span class="w-rings">${artists.slice(0, 5).map((a, i) => html`<span class="w-ring" style="--i:${i}">${avatar(a.id, a.title, a.image, 128)}</span>`)}</span><span class="w-txt"><b>${tr('Playtrail Rewind {y}', { y })}</b><small>${tr('See your highlights')}</small></span><span class="w-go">${ic('next')}</span></button>`;
+/** Home links to the Year overview (href); there the bigger card (big) opens the story. */
+export function wrapCta(y, artists, { href, big } = {}) {
+  const ed = editionOf(y), a = artists[0];
+  // before 2026 the card looks like the story of v0.4.5: the #1 artist blurred behind it
+  const inner = html`${ed === 'classic' && a?.image ? html`<span class="w-bg" aria-hidden="true">${avatar(a.id, a.title, a.image, 128)}</span>` : ''}<span class="w-rings">${artists.slice(0, 5).map((a, i) => html`<span class="w-ring" style="--i:${i}">${avatar(a.id, a.title, a.image, 128)}</span>`)}</span><span class="w-txt"><b>${tr('Playtrail Rewind {y}', { y })}</b></span><span class="w-go">${ic('next')}</span>`;
+  return href ? html`<a class="wcta" href="${href}" data-edition="${ed}">${inner}</a>` : html`<button class="wcta${big ? ' lg' : ''}" type="button" data-wrap="${y}" data-edition="${ed}">${inner}</button>`;
 }
 
 /** The year in numbers: records and comparisons from the same data Playtrail Rewind uses. */
@@ -52,7 +57,7 @@ export async function yearPage(y, onYear) {
   return { title: `${tr('Year overview')} ${d.year}`, tint: d.albums[0]?.image, body: html`
     <div class="date">${tr('Year overview')}</div><h1 class="lead">${d.year}: <span class="num cnt" data-count="${d.total}">${fmtNum(d.total)}</span> ${tr(d.total === 1 ? 'listen' : 'listens')}.</h1>
     ${seg(d.years.map((x) => [String(x), String(x)]), String(d.year), { attr: 'data-year', label: tr('Year') })}
-    ${wrapCta(d.year, d.artists)}
+    ${wrapCta(d.year, d.artists, { big: true })}
     <div class="stats"><span class="num"><b>${hours(d.seconds)}</b> ${tr('listened')}</span><span class="num"><b>${fmtNum(d.activeDays)}</b> ${tr(d.activeDays === 1 ? 'active day' : 'active days')}</span><span class="num">${tr('busiest month')} <b>${MONTHS[best]}</b> (${fmtNum(d.months[best])}×)</span></div>
     ${w ? yearCards(d, w, p?.total) : ''}
     <div class="own"><h2>${tr('Per month')}</h2>${bars(d.months, (i) => MONTHS[i], { wide: true, lastLabel: MONTHS[11], hi: best })}

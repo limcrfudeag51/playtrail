@@ -147,14 +147,28 @@ export function clock(slide, w, colors, motion) {
   if (!motion) return;
   group.style.transformOrigin = 'center';
   effect(group, [{ transform: 'perspective(500px) rotateX(65deg) rotate(-260deg)' }, { transform: 'none' }], 2050);
+  // the disc's own fill is a gradient, which a colour animation cannot end on: a solid copy on top runs the colours,
+  // then fades away so the gradient underneath shows through, instead of snapping to it in one frame
   const disc = svg.querySelector('circle[r="82"]');
-  if (disc)
-    effect(
-      disc,
-      [{ fill: colors.ice }, { fill: colors.coral }, { fill: hour >= 18 ? colors.violet : colors.soft }],
-      1850,
-    );
-  fade(slide.querySelector('.wr-copy'), 1050);
+  if (disc) {
+    const tint = disc.cloneNode();
+    tint.removeAttribute('data-move');
+    disc.after(tint);
+    tint.animate(
+      [
+        { fill: colors.ice, opacity: 1 },
+        { fill: colors.coral, opacity: 1, offset: 0.38 },
+        { fill: hour >= 18 ? colors.violet : colors.soft, opacity: 1, offset: 0.62 },
+        { fill: hour >= 18 ? colors.violet : colors.soft, opacity: 0 },
+      ],
+      { duration: 2600, easing: 'ease-in-out', fill: 'forwards' },
+    ).onfinish = () => tint.remove();
+  }
+  // the words arrive as a slow, soft fade (out of a little blur) once the clock has nearly settled
+  slide.querySelector('.wr-copy')?.animate(
+    [{ opacity: 0, filter: 'blur(8px)', transform: 'translateY(8px)' }, { opacity: 1, filter: 'blur(0)', transform: 'none' }],
+    { duration: 900, delay: 1150, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'backwards' },
+  );
 }
 function tunnel(slide) {
   const spot = slide.querySelector('.wr-spot'),

@@ -1,4 +1,6 @@
-html.wr-on{overflow:hidden;scrollbar-gutter:auto}
+html.wr-on{overflow:hidden} /* keep the scrollbar space, so the page and its pill do not jump sideways on close */
+@media (hover:hover) and (pointer:fine){html.wr-on{overflow-y:scroll}} /* the scrollbar stays put (scrolling is held in wrappill.js), so closing has no flash at the edge */
+.wr h2{display:block} /* the app's section-heading h2 is a flex row, which pushed centred story titles to the left */
 .wr{position:fixed;inset:0;z-index:100;background:var(--bg);color:var(--text);touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;--ink:var(--text);--wave:color-mix(in srgb,var(--accent-fill) 68%,var(--bg))}
 /* Edition 2026 · "Signaal". Every year gets its own block here; wrapart.js and the share card (wrapcard.js) read these colours too.
    The story keeps this palette in every app theme, so a Rewind looks like its year everywhere. */
@@ -17,22 +19,19 @@ html.wr-on{overflow:hidden;scrollbar-gutter:auto}
 .wr-bg{position:absolute;inset:0;overflow:hidden;z-index:-1;pointer-events:none;mask-image:linear-gradient(black,transparent 90%)}
 .wr-bg img{position:absolute;inset:-10%;width:120%;height:120%;object-fit:cover;filter:blur(20px);opacity:0}
 .wr-bg img.on{opacity:.21}
-.wr-top,.wr-controls,.wr-bars,.wr-act{display:flex;align-items:center}
+.wr-top,.wr-bars,.wr-act{display:flex;align-items:center}
 .wr:focus{outline:none}
 .wr-top{padding-inline:max(16px,env(safe-area-inset-left)) max(6px,env(safe-area-inset-right));width:min(100%,1040px);margin-inline:auto}
 .wr-top .wr-ib{flex:none}
-.wr-top .wr-ib .i{width:19px;height:19px}
 .wr-bars{flex:1;gap:3px;margin-right:8px}
 .wr-bars span{flex:1;height:3px;border-radius:4px;overflow:hidden;background:var(--fill-2)}
 .wr-bars i{display:block;height:100%;background:var(--accent);transform-origin:left;transform:scaleX(var(--p,0))}
-.wr-controls{position:relative;isolation:isolate;margin:4px auto 0;width:fit-content;padding:0 3px}
-.wr-controls::before{content:"";position:absolute;inset:3px 0;z-index:-1;border:1px solid var(--line);border-radius:999px;background:var(--glass);backdrop-filter:blur(18px);box-shadow:0 3px 12px #0000000a}
-.wr-controls .wr-ib .i{width:18px;height:18px}
-.wr-ib{display:grid;place-items:center;background:none;cursor:pointer;color:var(--text);border:0;border-radius:50%;width:44px;height:44px;transition:transform 140ms var(--out,cubic-bezier(.23,1,.32,1))}
+.wr-ib{display:grid;place-items:center;background:transparent;cursor:pointer;color:var(--text);border:0;border-radius:50%;width:44px;height:44px;transition:background var(--mid,.2s),transform 140ms var(--out,cubic-bezier(.23,1,.32,1))}
 .wr-ib:active:not(:disabled){transform:scale(.97)}
-.wr-ib:disabled{opacity:.35}.wr-ib .i{width:21px;height:21px}
-.wr-ib[data-wr=share]{color:var(--accent-text)}
-@media(hover:hover) and (pointer:fine){.wr-ib:hover:not(:disabled){color:var(--accent-text)}}
+.wr-ib:disabled{opacity:.35}.wr-ib .i{width:22px;height:22px}
+@media(hover:hover){.wr-ib:hover:not(:disabled){background:var(--fill)}}
+/* As in the Rewind before 2026: big round arrows beside the frame, on wide screens only; on phones you tap left or right */
+.wr-nav{display:none}
 .wr-stage{position:relative;flex:1;min-height:0;overflow:hidden;cursor:pointer;container-type:size}
 .wr-slide,.wr-fact,.wr-feature,.wr-copy{display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:clamp(8px,2cqh,22px)}
 .wr-slide{position:absolute;inset:0;padding:0 max(5cqw,env(safe-area-inset-left),env(safe-area-inset-right));overflow:hidden;touch-action:none}
@@ -73,7 +72,8 @@ html.wr-on{overflow:hidden;scrollbar-gutter:auto}
 .wr-list{list-style:none;padding:0;margin:0}
 .wr-list li{display:flex;align-items:center;gap:min(3cqw,16px);min-height:min(12cqh,96px);padding-block:4px;border-bottom:1px solid var(--line);color:var(--text-2)}
 .wr-list li:last-child{border:0}.wr-list .n{width:1em}.wr-list li:first-child{color:var(--accent-text)}
-.wr-list :is(.av,.sl,.app){width:min(12cqw,9cqh,62px);flex:none}.wr-list .app .ap{width:80%;height:auto;aspect-ratio:1}
+.wr-list :is(.av,.sl,.app){width:min(12cqw,9cqh,62px);flex:none}.wr-list .app .ap{width:56%;height:auto;aspect-ratio:1}
+.wr-list .app{display:grid;place-items:center;aspect-ratio:1;border-radius:24%;background:color-mix(in srgb,var(--text) 9%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 8%,transparent);color:var(--text)} /* the app's icon, like the covers in the other lists */
 .wr-meta{min-width:0;flex:1}.wr-meta b,.wr-meta small{display:block;overflow-wrap:anywhere;line-height:1.2}
 .wr-meta b{color:var(--text);font:650 clamp(15px,4.2cqw,20px) var(--text-f);letter-spacing:-.025em}
 .wr-meta small{color:var(--text-2);font-size:14px}
@@ -83,13 +83,7 @@ html.wr-on{overflow:hidden;scrollbar-gutter:auto}
 .wr-card{min-height:0;max-width:100%;max-height:min(68cqh,580px);object-fit:contain;aspect-ratio:9/16;border-radius:12px}
 .wr-card:not([src]){height:min(68cqh,580px);background:var(--fill)} /* holds the card's place while it is drawn */
 .wr-act{gap:10px;flex-shrink:0}.wr-act button{min-height:44px}.wr-act .btn:focus-visible{border-radius:var(--r-btn)}
-.wr-last .wr-controls [data-wr=share]{display:none}
-.wr-index{margin:auto;padding:16px;width:min(92vw,440px);max-height:80dvh;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:20px;touch-action:pan-y}
-.wr-index::backdrop{background:#0009;backdrop-filter:blur(14px)}
-.wr-index-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:8px;margin-bottom:4px;border-bottom:1px solid var(--line)}
-.wr-index-head h2{margin:0;font:700 18px/1.2 var(--display);letter-spacing:-.02em}
-.wr-index .wr-ib{margin-left:auto}.wr-index [data-wr=jump]{text-align:left;width:100%;min-height:46px;color:inherit;background:none;border:0;border-bottom:1px solid var(--line);cursor:pointer}
-.wr-index [aria-current=true]{color:var(--accent-text)}
+
 @media(prefers-reduced-motion:no-preference){
  .wr-tiles>*{animation:wr-rise .4s var(--out) backwards;animation-delay:calc(24ms * var(--i,0))}
  @keyframes wr-rise{from{opacity:0;translate:0 18px}}
@@ -98,7 +92,9 @@ html.wr-on{overflow:hidden;scrollbar-gutter:auto}
 @media(prefers-reduced-transparency:reduce){.wr-bg{display:none}}
 /* Anywhere with room for it, the story keeps the shape of a phone screen, so it looks and moves the same everywhere */
 @media(min-width:600px) and (min-height:600px){
- .wr{display:grid;place-items:center;background:var(--wr-backdrop,color-mix(in srgb,var(--bg) 35%,#000))}
+ .wr{display:flex;align-items:center;justify-content:center;gap:24px;background:var(--scrim);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)} /* the same dim + blur as every overlay in the app */
+ .wr-nav{display:grid;place-items:center;flex:none;width:52px;height:52px;border:0;border-radius:50%;background:var(--glass-2);color:var(--text);cursor:pointer;box-shadow:0 0 0 .5px var(--line);transition:background var(--mid,.2s),transform var(--mid,.2s) var(--ease,ease)}
+ .wr-nav:hover:not(:disabled){background:var(--fill-2)} .wr-nav:active:not(:disabled){transform:scale(.97)} .wr-nav:disabled{opacity:.35;cursor:default} .wr-nav .i{width:24px;height:24px}
  .wr-frame{height:min(calc(100dvh - 48px),940px);width:auto;aspect-ratio:9/16;border-radius:34px;background:var(--bg);box-shadow:0 0 0 1px color-mix(in srgb,var(--text) 12%,transparent),0 40px 100px #0008}
 }
 
@@ -154,7 +150,7 @@ html.wr-on{overflow:hidden;scrollbar-gutter:auto}
  .wr-fact,.wr-feature{padding-block:6px}
  .wr .sub,.wr .fine,.wr .k{font-size:14px}
  .wr-fact .big{font-size:min(14cqw,10cqh)}
- .wr-index{max-height:85dvh}
+
  .wr-ranking .big{font-size:min(7cqw,12cqh)}
  .wr-stack{padding-top:2cqh}
  .wr-list li{min-height:17cqh;padding-block:2px;gap:8px;font-size:14px}
@@ -211,7 +207,7 @@ html.wr-on{overflow:hidden;scrollbar-gutter:auto}
 .wr .big.word{font-size:min(12.4cqw,10cqh,80px);line-height:1.04}
 .wr .wr-ranking .big{font-size:min(14cqw,10cqh,74px)}
 .wr .k,.wr .wr-ranking .num{font-variant-numeric:tabular-nums}
-.wr .wr-top{background:linear-gradient(to bottom,color-mix(in srgb,var(--bg) 42%,transparent),transparent)}
+.wr .wr-top{background:linear-gradient(to bottom,color-mix(in srgb,var(--bg) 42%,transparent),transparent);margin-top:calc(-1 * max(6px,env(safe-area-inset-top)));padding-top:max(6px,env(safe-area-inset-top))} /* the shade runs right up to the frame's edge, no light strip above it */
 .wr .wr-bars span{background:color-mix(in srgb,var(--text) 29%,transparent)}
 .wr-list .n{font-weight:650;color:var(--text-2)}
 .wr-list .num{flex-shrink:0}
@@ -246,9 +242,6 @@ html.wr-on{overflow:hidden;scrollbar-gutter:auto}
 .wr .wr-signal h2{padding-bottom:.12em}
 .wr-slide[data-scene="5"] .wr-art,.wr-slide[data-scene="2"] .wr-art{width:98cqw;max-width:100%}
 .wr[data-edition=signal] .wr-slide[data-scene="halfway"] .wr-art{transform:rotate(180deg);mask-image:linear-gradient(transparent 46%,black 47%)}
-@media(min-width:600px) and (min-height:600px){
- .wr[data-edition=signal]{--wr-backdrop:radial-gradient(ellipse at 38% 38%,color-mix(in srgb,var(--ed-3) 9%,#02030a),transparent 54%),radial-gradient(ellipse at 65% 68%,color-mix(in srgb,var(--ed-1) 6%,#02030a),transparent 52%),#02030a}
-}
 .wr-bg{transition:opacity .8s ease;mask-image:linear-gradient(black 15%,#000b 58%,#0005)}
 .wr-bg::before,.wr-bg::after{content:"";position:absolute;inset:-22%;pointer-events:none;mask-image:radial-gradient(ellipse 50% 50% at center,black 64%,transparent 100%)}
 .wr-bg::before{background:radial-gradient(ellipse 42% 34% at 25% 22%,color-mix(in srgb,var(--ed-1) 37%,transparent),transparent),radial-gradient(ellipse 42% 48% at 77% 55%,color-mix(in srgb,var(--ed-3) 34%,transparent),transparent)}
