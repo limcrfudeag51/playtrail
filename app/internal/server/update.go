@@ -115,7 +115,7 @@ func newer(tag, cur string) bool {
 			return a[i] > b[i]
 		}
 	}
-	return false
+	return !strings.Contains(tag, "-") && strings.Contains(cur, "-") // v0.6.0 is newer than v0.6.0-beta.1
 }
 
 func semver(v string) ([3]int, bool) {
