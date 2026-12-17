@@ -27,6 +27,8 @@ Find the song you played on repeat last summer, see which artists you keep comin
 
 [Explore the live demo](https://playtrail-demo.netlify.app) with real albums and fictional listening history. No sign-in required.
 
+> **Beta: Playtrail 0.6.0** brings a new Year overview, tappable charts and a fresh look. Try it with the image tag `v0.6.0-beta.1` or the APK from the [beta release](https://github.com/limcrfudeag51/playtrail/releases/tag/v0.6.0-beta.1). `:latest` stays on the stable release. Found a bug or something that feels off? [Open an issue](https://github.com/limcrfudeag51/playtrail/issues/new/choose).
+
 ## What you can do
 
 | Feature | What you get |
