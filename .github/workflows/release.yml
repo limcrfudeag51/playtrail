@@ -34,11 +34,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          tags=(-t "$image:$GITHUB_REF_NAME")
+          [[ "$GITHUB_REF_NAME" == *-* ]] || tags+=(-t "$image:latest") # a pre-release (v0.6.0-beta.1) leaves :latest where it is
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker buildx build --push --platform linux/amd64,linux/arm64 \
             --build-arg VERSION="$GITHUB_REF_NAME" \
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
-            -t "$image:latest" -t "$image:$GITHUB_REF_NAME" app
+            "${tags[@]}" app
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -52,4 +54,10 @@ jobs:
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" android/build/playtrail.apk --verify-tag --generate-notes
+        # A pre-release takes its text from .github/release-notes/<tag>.md
+        run: |
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            gh release create "$GITHUB_REF_NAME" android/build/playtrail.apk --verify-tag --prerelease --notes-file ".github/release-notes/$GITHUB_REF_NAME.md"
+          else
+            gh release create "$GITHUB_REF_NAME" android/build/playtrail.apk --verify-tag --generate-notes
+          fi
