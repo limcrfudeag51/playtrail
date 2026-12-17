@@ -61,6 +61,7 @@ function laterMerge(path, into, msg, after) {
   toast(msg, { action: [tr('Undo'), () => { sent = true; removeEventListener('pagehide', onHide); toast(tr('Not merged')); }], onDrop: () => send() });
 }
 
+let dropKey;
 /** Wires the panel. `refresh` redraws the page; `go` navigates. */
 export function bindEdit(kind, item, { refresh, go }) {
   const box = $('#editbox');
@@ -106,7 +107,9 @@ export function bindEdit(kind, item, { refresh, go }) {
     if (!box.isConnected) { setInert(false); removeEventListener('keydown', onKey); return; }
     if (e.key === 'Escape' && !box.hidden) shut();
   };
+  dropKey?.(); // the previous artist or album page's handler
   addEventListener('keydown', onKey);
+  dropKey = () => removeEventListener('keydown', onKey);
   tabs.addEventListener('click', (e) => {
     const b = e.target.closest('[data-etab]'); if (!b || b.classList.contains('on')) return;
     selectTab(b);

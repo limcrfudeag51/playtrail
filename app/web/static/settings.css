@@ -38,7 +38,7 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 @media (max-width:600px){.sec .field{max-width:none}.card .inline .btn{flex:1 1 auto}}
 
 /* shared parts of the settings designs */
-.sset .sec.card{max-width:none;margin:0;scroll-margin-top:84px;padding:20px 22px 22px;border-radius:var(--r-l);background:var(--lg);border:0;-webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%);box-shadow:inset 0 1px 0 var(--lg-edge),inset 0 -1px 0 var(--lg-rim),inset 0 0 0 1px var(--lg-rim),var(--lg-drop)}
+.sset .sec.card{max-width:none;margin:0;scroll-margin-top:84px;padding:20px 22px 22px;border-radius:var(--r-l);background:var(--lg);border:0;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 1px 0 var(--lg-edge),inset 0 -1px 0 var(--lg-rim),inset 0 0 0 1px var(--lg-rim),var(--lg-drop)}
 .sset .card p{margin:4px 0 0}
 .sset .card > p + *, .sset .card > .chead + .list, .sset .card > .chead + .inline{margin-top:14px}
 .sset .card form, .sset .card > .inline, .sset #tokens + form{margin-top:14px}
@@ -104,8 +104,8 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .sx>.i:last-child{margin-left:auto;color:var(--text-3);transition:transform var(--mid) var(--ease)} .open .sx>.i:last-child{transform:rotate(180deg)}
 
 /* settings dialog window */
-dialog.swin{margin:auto;width:min(980px,calc(100% - 32px));height:min(740px,calc(100dvh - 48px));max-width:none;max-height:none;padding:0;border:0;border-radius:var(--r-l);color:var(--text);overflow:hidden;background:var(--lg),var(--lg-solid);-webkit-backdrop-filter:blur(40px) saturate(180%);backdrop-filter:blur(40px) saturate(180%);box-shadow:inset 0 1px 0 var(--lg-edge),inset 0 0 0 1px var(--lg-rim),var(--overlay)}
-dialog.swin::backdrop{background:var(--scrim);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+dialog.swin{margin:auto;width:min(980px,calc(100% - 32px));height:min(740px,calc(100dvh - 48px));max-width:none;max-height:none;padding:0;border:0;border-radius:var(--r-l);color:var(--text);overflow:hidden;background:var(--lg),var(--lg-solid);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 1px 0 var(--lg-edge),inset 0 0 0 1px var(--lg-rim),var(--overlay)}
+dialog.swin::backdrop{background:var(--scrim);-webkit-backdrop-filter:var(--blur-scrim);backdrop-filter:var(--blur-scrim)}
 .swin-in{height:calc(100% - 20px);margin:10px 6px 10px 0;padding:16px 24px 16px 30px;overflow:auto;box-sizing:border-box;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--text) 22%,transparent) transparent}
 .swx{position:absolute;top:14px;right:14px;z-index:3;background:var(--fill)}
 .swin .sset{padding-bottom:8px} .swin .ttl{font-size:28px;margin-bottom:22px} .swin .l-side .snav{top:0;flex-basis:200px}
@@ -119,7 +119,7 @@ dialog.swin::backdrop{background:var(--scrim);-webkit-backdrop-filter:blur(8px);
 
 /* settings motion: the menu highlight and tab underline glide, the window rises in and folds away */
 .snav,.stabs{position:relative} .snav button,.stabs button{position:relative;z-index:1}
-.spill{position:absolute;left:0;right:0;top:0;border-radius:var(--r-m);background:var(--fill);pointer-events:none}
+.spill{position:absolute;left:0;right:0;top:0;border-radius:var(--r-m);background:var(--fill);pointer-events:none;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 0 0 .5px var(--line)} /* the glass of the Edit button */
 .l-side .snav button.on{background:none}
 .sbar{position:absolute;left:0;bottom:0;height:2px;border-radius:2px;background:var(--accent);pointer-events:none}
 .stabs button.on{box-shadow:none}
@@ -147,7 +147,6 @@ dialog.swin.out{animation:swout .17s ease-in forwards} dialog.swin.out::backdrop
 /* updates & release notes */
 .updstate{display:flex;flex-direction:column;gap:2px;min-width:0} .upd-title{display:inline-flex;align-items:center;gap:7px;font:600 15px var(--text-f);color:var(--text)} .upd-pip{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none} .upd-ver{font-size:13px;color:var(--text-2)} .upd-ver b{color:var(--accent-text);font-weight:600}
 .sec.card > .srow:last-child,.sec.card > .srow:has(+ #updnotes){padding-bottom:0} /* the card's own padding is the space below, as in the other cards */
-@media (prefers-reduced-motion:no-preference){#updnow.spin .i{animation:turn .7s var(--ease) infinite}}
 .updnotes{margin-top:16px;padding:15px 16px;border-radius:var(--r-m);background:var(--fill);font-size:13.5px;line-height:1.55;color:var(--text-2)}
 .updnotes-h{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
 .updnotes-h h4{margin:0;font-size:14px;font-weight:600;color:var(--text)}
@@ -186,6 +185,7 @@ dialog.swin.out{animation:swout .17s ease-in forwards} dialog.swin.out::backdrop
   dialog.swin[open],dialog.swin.out,dialog.swin[open]::backdrop,dialog.swin.out::backdrop{animation:none}
 }
 @media (prefers-reduced-transparency:reduce){
+  .spill{backdrop-filter:none;-webkit-backdrop-filter:none}
   .sset .sec.card,dialog.swin{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--group)}
   dialog.swin::backdrop{backdrop-filter:none;-webkit-backdrop-filter:none}
 }

@@ -8,13 +8,13 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"time"
 
 	"github.com/google/uuid"
@@ -25,13 +25,12 @@ import (
 
 // Fetcher fills in missing pictures in the background.
 type Fetcher struct {
-	Store            *store.Store
-	Dir              string // <data>/images
-	Sources          []Source
-	HC               *http.Client
-	Log              *slog.Logger
-	OnSaved          func() // called after new pictures were stored (to drop cached pages)
-	AllowPrivateURLs bool   // tests only; keep false in production to block SSRF
+	Store          *store.Store
+	Dir            string // <data>/images
+	Sources        []Source
+	ImageTransport http.RoundTripper // nil uses the shared public-only transport
+	Log            *slog.Logger
+	OnSaved        func() // called after new pictures were stored (to drop cached pages)
 
 	mu    sync.RWMutex // held while a restore replaces the database and pictures
 	epoch atomic.Int64 // goes up with every restore: item ids from before it mean nothing any more
@@ -328,15 +327,17 @@ func IsPublicIP(ip net.IP) bool {
 	return true
 }
 
-func validatePublicURL(raw string) error {
-	p, err := url.Parse(raw)
-	if err != nil || (p.Scheme != "http" && p.Scheme != "https") || p.Hostname() == "" {
-		return fmt.Errorf("that is not a valid link (start with http:// or https://)")
+func validatePublicURL(p *url.URL) error {
+	if p == nil || (p.Scheme != "http" && p.Scheme != "https") || p.Hostname() == "" || p.Opaque != "" {
+		return errors.New("that is not a valid link (start with http:// or https://)")
 	}
 	if p.User != nil {
 		return fmt.Errorf("username or password in the URL is not allowed")
 	}
-	host := strings.ToLower(p.Hostname())
+	host := strings.TrimRight(strings.ToLower(p.Hostname()), ".")
+	if host == "" || strings.Contains(host, "%") {
+		return errors.New("invalid image host")
+	}
 	if host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") {
 		return fmt.Errorf("local host names are not allowed")
 	}
@@ -346,56 +347,79 @@ func validatePublicURL(raw string) error {
 	return nil
 }
 
-func newPublicHTTPClient() *http.Client {
-	dialer := &net.Dialer{
-		Timeout: 10 * time.Second,
-		Control: func(network, address string, c syscall.RawConn) error {
-			host, _, err := net.SplitHostPort(address)
-			if err != nil {
-				return err
-			}
-			ip := net.ParseIP(host)
-			if !IsPublicIP(ip) {
-				return errors.New("private or local network address blocked")
-			}
-			return nil
-		},
-	}
-	return &http.Client{
-		Timeout: 15 * time.Second,
-		Transport: &http.Transport{
-			DialContext:           dialer.DialContext,
-			ForceAttemptHTTP2:     true,
-			MaxIdleConns:          10,
-			IdleConnTimeout:       30 * time.Second,
-			TLSHandshakeTimeout:   10 * time.Second,
-			ResponseHeaderTimeout: 10 * time.Second,
-		},
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) >= 5 {
-				return errors.New("too many redirects")
-			}
-			return validatePublicURL(req.URL.String())
-		},
-	}
+// Resolve once per new connection. Only numeric destinations from the checked
+// answer set are dialled. HTTP Host, TLS verification and pooling use the original name.
+type imageDialer struct {
+	lookup func(context.Context, string, string) ([]netip.Addr, error)
+	dial   func(context.Context, string, string) (net.Conn, error)
 }
 
-var publicHC = newPublicHTTPClient()
-
-// Enforce the same public-only policy for provider images and pasted links.
-// Navidrome covers use the separate authenticated client and FromBytes.
-func (f *Fetcher) download(ctx context.Context, u string) ([]byte, error) {
-	hc := publicHC
-	if f.AllowPrivateURLs && f.HC != nil {
-		hc = f.HC
-	} else if err := validatePublicURL(u); err != nil {
-		return nil, err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+func (d imageDialer) dialContext(ctx context.Context, network, address string) (net.Conn, error) {
+	host, port, err := net.SplitHostPort(address)
 	if err != nil {
 		return nil, err
 	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	ips, err := d.lookup(ctx, "ip", host)
+	if err != nil {
+		return nil, err
+	}
+	if len(ips) == 0 {
+		return nil, errors.New("image host has no addresses")
+	}
+	for _, ip := range ips {
+		if ip.Zone() != "" || !IsPublicIP(net.IP(ip.AsSlice())) {
+			return nil, errors.New("image host must resolve only to public addresses")
+		}
+	}
+	for i, ip := range ips {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		// Leave time for the next address on dual-stack networks.
+		deadline, _ := ctx.Deadline()
+		attempt, stop := context.WithTimeout(ctx, time.Until(deadline)/time.Duration(len(ips)-i))
+		var conn net.Conn
+		conn, err = d.dial(attempt, network, net.JoinHostPort(ip.Unmap().String(), port))
+		stop()
+		if err == nil {
+			return conn, nil
+		}
+	}
+	return nil, err
+}
+
+var publicImageTransport = &http.Transport{
+	DialContext:           imageDialer{lookup: net.DefaultResolver.LookupNetIP, dial: (&net.Dialer{}).DialContext}.dialContext,
+	ForceAttemptHTTP2:     true,
+	MaxIdleConns:          10,
+	IdleConnTimeout:       30 * time.Second,
+	TLSHandshakeTimeout:   10 * time.Second,
+	ResponseHeaderTimeout: 10 * time.Second,
+}
+
+// Both provider results and pasted links follow this policy. Navidrome uses
+// its authenticated client and supplies image bytes separately.
+func (f *Fetcher) download(ctx context.Context, raw string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
+	if err != nil {
+		return nil, errors.New("invalid image link")
+	}
+	if err := validatePublicURL(req.URL); err != nil {
+		return nil, err
+	}
 	req.Header.Set("User-Agent", "Playtrail/1.0 (self-hosted scrobbler)")
+	hc := http.Client{Timeout: 15 * time.Second, Transport: publicImageTransport,
+		CheckRedirect: func(next *http.Request, via []*http.Request) error {
+			if len(via) >= 5 {
+				return errors.New("too many redirects")
+			}
+			return validatePublicURL(next.URL)
+		}}
+	if f.ImageTransport != nil {
+		hc.Transport = f.ImageTransport
+	}
 	resp, err := hc.Do(req)
 	if err != nil {
 		return nil, err

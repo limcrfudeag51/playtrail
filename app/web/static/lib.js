@@ -62,6 +62,19 @@ export const hm = (ts) => new Date(ts * 1000).toLocaleTimeString(LOC, TIME);
 /** An hour of the day (0-23) in the chosen clock: 13:00 or 1 PM. */
 export const hourLabel = (h) => (CLOCK === '12' ? new Date(2000, 0, 1, h).toLocaleTimeString(LOC, { hour: 'numeric', hour12: true }) : `${h}:00`);
 export const fmtDate = (ts) => new Date(ts * 1000).toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' });
+
+// Shared by both Rewind stories and the Year overview, so they always agree.
+export const monthName = (m) => new Date(2000, m, 1).toLocaleDateString(LOC, { month: 'long' });
+export const dayName = (s) => new Date(s + 'T12:00').toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long' });
+export const pct = (n, of) => (of ? Math.round((n / of) * 100) : 0);
+export const storySvg = (p) => raw(`<svg class="i" aria-hidden="true" viewBox="0 0 24 24">${p}</svg>`);
+export const STORY_ICONS = { close: '<path d="m6 6 12 12M18 6 6 18"/>', prev: '<path d="m15 5-7 7 7 7"/>', next: '<path d="m9 5 7 7-7 7"/>', pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="m7 4.5 13 7.5-13 7.5z"/>' };
+/** Morning person, night owl...: the part of the day with the most listens (night ends at 5). */
+export function persona(h) {
+  const sum = (a, b) => h.slice(a, b).reduce((x, y) => x + y, 0);
+  const parts = [['Night owl', sum(0, 5)], ['Early bird', sum(5, 12)], ['Afternoon listener', sum(12, 18)], ['Evening listener', sum(18, 24)]];
+  return parts.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+}
 export const dur = (s) => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '');
 
 export function ago(ts) {
@@ -132,22 +145,43 @@ function restack(box) {
 }
 /** Short status message at the bottom of the screen; several stack, and hovering spreads them out. */
 const CHECK = '<svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
-/** A save button that spins while `fn` runs, then shows a check and `done` for a moment. Returns what `fn` returns. */
+/** A button that spins while `fn` runs, then says `done` with a check for a moment and grows or shrinks smoothly to fit it,
+ * so the click is confirmed where it happened (no toast needed). `done` may be a function of what `fn` returns.
+ * A file input inside the button (a label) stays in place, with its listeners and focus. Returns what `fn` returns. */
 export async function morph(btn, fn, done) {
   if (!btn) return fn();
-  const was = btn.innerHTML;
-  btn.style.minWidth = btn.offsetWidth + 'px'; // the label changes, the button must not jump
+  const was = label(btn);
+  btn.style.minWidth = btn.offsetWidth + 'px'; // the spinner keeps the button's width
   btn.classList.add('busy'); btn.setAttribute('aria-busy', 'true');
   try {
-    const r = await fn();
-    btn.classList.remove('busy');
-    btn.innerHTML = CHECK + esc(done); btn.classList.add('done');
-    await new Promise((ok) => setTimeout(ok, 800));
+    const r = await fn(), text = typeof done === 'function' ? done(r) : done;
+    btn.classList.remove('busy'); btn.removeAttribute('aria-busy'); btn.style.minWidth = '';
+    relabel(btn, CHECK + '<span>' + esc(text) + '</span>'); btn.classList.add('done');
+    say(text);
+    await new Promise((ok) => setTimeout(ok, 1400));
     return r;
   } finally {
-    btn.classList.remove('busy', 'done'); btn.removeAttribute('aria-busy');
-    btn.innerHTML = was; btn.style.minWidth = '';
+    btn.classList.remove('busy', 'done'); btn.removeAttribute('aria-busy'); btn.style.minWidth = '';
+    if (label(btn) !== was) relabel(btn, was);
   }
+}
+/** New label, with the width eased from the old one to the new one. */
+const label = (btn) => [...btn.childNodes].filter((n) => n.nodeName !== 'INPUT').map((n) => n.outerHTML ?? esc(n.textContent)).join('');
+function relabel(btn, html) {
+  const from = btn.getBoundingClientRect().width;
+  [...btn.childNodes].forEach((n) => { if (n.nodeName !== 'INPUT') n.remove(); }); // the input is never moved: it keeps focus and listeners
+  btn.insertAdjacentHTML('beforeend', html);
+  const to = btn.getBoundingClientRect().width;
+  if (Math.abs(from - to) < 1 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  btn.style.whiteSpace = 'nowrap'; btn.style.overflow = 'hidden'; // the label never wraps while the width moves
+  btn.animate([{ width: from + 'px' }, { width: to + 'px' }], { duration: 340, easing: 'cubic-bezier(.2,.8,.2,1)' })
+    .finished.catch(() => {}).finally(() => { btn.style.whiteSpace = btn.style.overflow = ''; });
+}
+/** Screen readers hear the new label even when the button lost focus. */
+function say(text) {
+  let box = document.getElementById('say');
+  if (!box) { box = Object.assign(document.createElement('div'), { id: 'say', className: 'vh' }); box.setAttribute('role', 'status'); document.body.append(box); }
+  box.textContent = ''; requestAnimationFrame(() => { box.textContent = text; });
 }
 
 /** A short message at the bottom. `action` ([label, fn]) adds a button; `onDrop` runs once when the toast goes away. */

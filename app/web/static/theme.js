@@ -12,22 +12,23 @@ const save = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStor
 
 export const scheme = () => { const t = read(KEY); return t === 'light' || t === 'dark' ? t : 'system'; };
 export const palette = () => (PALETTES.some(([k]) => k === root.dataset.palette) ? root.dataset.palette : 'std');
-export const isDark = () => root.dataset.theme === 'dark';
 
 /** The picture banner on album and artist pages; off hides it with CSS, so no page has to be rebuilt. */
 const BKEY = 'playtrail-banner';
 export const banner = () => (read(BKEY) === 'off' ? 'off' : 'on');
 export function setBanner(v) { save(BKEY, v === 'off' ? 'off' : ''); if (v === 'off') root.dataset.banner = 'off'; else delete root.dataset.banner; }
 if (banner() === 'off') root.dataset.banner = 'off';
+/** The arrows on Home that show how far an artist or track moved; off hides them with CSS, the charts keep theirs. */
+const MKEY = 'playtrail-home-moves';
+export const homeMoves = () => (read(MKEY) === 'off' ? 'off' : 'on');
+export function setHomeMoves(v) { save(MKEY, v === 'off' ? 'off' : ''); if (v === 'off') root.dataset.homeMoves = 'off'; else delete root.dataset.homeMoves; }
+if (homeMoves() === 'off') root.dataset.homeMoves = 'off';
 
 
 /** How the settings are laid out: a side menu, one fold-out list, tabs, or a window over the page. */
-const LKEY = 'playtrail-settings-layout';
-export const LAYOUTS = [['side', 'Sidebar'], ['list', 'List'], ['tabs', 'Tabs'], ['window', 'Window']];
-// shortcut: list, tabs and window do not work well yet, so everyone gets the sidebar; to bring the choice back:
-// return read(LKEY) when it is one of LAYOUTS, and put the 'Settings layout' row back in settings.js.
+// shortcut: list, tabs and window do not work well yet, so everyone gets the sidebar; to bring the choice back,
+// read 'playtrail-settings-layout' (side, list, tabs or window) here and put the 'Settings layout' row back in settings.js.
 export const layout = () => 'side';
-export const setLayout = (v) => save(LKEY, v === 'side' ? '' : v);
 
 /** The browser bar takes the page colour. Read from the token: the html background itself may still be fading. */
 export function syncMeta() {

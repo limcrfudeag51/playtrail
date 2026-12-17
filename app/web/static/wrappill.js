@@ -6,8 +6,8 @@ export function followPointer(root = document) {
   let raf = 0, last = null;
   root.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse' || still()) return;
-    const pill = e.target.closest?.('.wcta');
-    if (last && last !== pill) settle(last);
+    const pill = e.target.closest?.('.wcta, .yplay'); // the Rewind card on Home and the Rewind button on the Year overview
+    if (last && last !== pill) { cancelAnimationFrame(raf); settle(last); }
     last = pill;
     if (!pill) return;
     cancelAnimationFrame(raf);
@@ -22,41 +22,38 @@ export function followPointer(root = document) {
       pill.classList.add('lean');
     });
   }, { passive: true });
-  root.addEventListener('pointerout', (e) => { if (last && !last.contains(e.relatedTarget)) { settle(last); last = null; } });
+  root.addEventListener('pointerout', (e) => { if (last && !last.contains(e.relatedTarget)) { cancelAnimationFrame(raf); settle(last); last = null; } });
 }
 function settle(pill) {
   pill.classList.remove('lean');
   for (const k of ['--tx', '--ty', '--rx', '--ry']) pill.style.removeProperty(k);
 }
 
-/** The story grows out of the pill (open) or, the very same motion played backwards, back into it (close). */
-function morph(el, pill, back) {
+/** The story grows out of the pill: the whole story scales down to the pill's width (so it really shrinks, not just
+ *  crops), cut to the pill's height and round shape, and eases out to its full size. */
+function morph(el, pill) {
   const frame = el.querySelector('.wr-frame, .wc-frame');
-  frame.style.transform = ''; // a swipe down may have moved it
+  frame.style.transform = '';
   const r = frame.getBoundingClientRect(), round = getComputedStyle(frame).borderRadius || '0px';
-  // the whole story scales down to the pill's width (so it really shrinks, not just crops), cut to the pill's height and round shape
   const k = Math.min(1, pill.width / r.width), v = Math.max(0, (r.height - pill.height / k) / 2), h = Math.max(0, (r.width - pill.width / k) / 2);
   const dx = pill.left + pill.width / 2 - (r.left + r.width / 2), dy = pill.top + pill.height / 2 - (r.top + r.height / 2);
-  const small = { transform: `translate(${dx}px,${dy}px) scale(${k})`, clipPath: `inset(${v}px ${h}px round ${pill.height / 2 / k}px)` };
-  const full = { transform: 'none', clipPath: `inset(0 round ${round})` };
-  // open eases out of the pill; close eases in and out (no sudden start), dissolving into the pill underneath
-  const o = back ? { duration: 520, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' } : { duration: 600, easing: 'cubic-bezier(.2,.8,.2,1)' };
-  const way = (from, to) => (back ? [to, from] : [from, to]);
-  el.animate(way({ backgroundColor: 'transparent', backdropFilter: 'blur(0px)' }, {}), o);
-  el.querySelectorAll('.wr-nav, .wc-nav').forEach((b) => b.animate(way({ opacity: 0 }, {}), back ? { ...o, duration: 200 } : o));
-  frame.animate(back ? [{ opacity: 1 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 1 }], { duration: o.duration, fill: o.fill }); // linear, so it fades at a steady pace
-  return frame.animate(way(small, full), o).finished;
+  const o = { duration: 600, easing: 'cubic-bezier(.2,.8,.2,1)' };
+  el.animate([{ backgroundColor: 'transparent', backdropFilter: 'blur(0px)' }, {}], o);
+  el.querySelectorAll('.wr-nav, .wc-nav').forEach((b) => b.animate([{ opacity: 0 }, {}], o));
+  frame.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 1 }], { duration: o.duration }); // linear, so it fades at a steady pace
+  frame.animate([{ transform: `translate(${dx}px,${dy}px) scale(${k})`, clipPath: `inset(${v}px ${h}px round ${pill.height / 2 / k}px)` }, { transform: 'none', clipPath: `inset(0 round ${round})` }], o);
 }
 
 /** After the story is in the page: it grows out of the pill's place. */
 export function growFrom(from) {
   const el = document.querySelector('.wr, .wc');
-  if (el?.querySelector('.wr-frame, .wc-frame') && !still()) morph(el, from, false);
+  if (el?.querySelector('.wr-frame, .wc-frame') && !still()) morph(el, from);
   document.documentElement.classList.remove('wgrow'); // same frame as the first step of the morph
+  if (el && !el.contains(document.activeElement)) (el.querySelector('[data-wc=close]') || el).focus({ preventScroll: true }); // it could not take focus while hidden
 }
 
 /** Closing, kept simple: the card sinks back a little and fades while the page behind clears. Resolves when done. */
-export function shrinkInto(el) {
+export function fadeAway(el) {
   if (still()) return Promise.resolve();
   const frame = el.querySelector('.wr-frame, .wc-frame') || el;
   const o = { duration: 380, easing: 'cubic-bezier(.33,0,.15,1)', fill: 'forwards' };
@@ -70,5 +67,9 @@ export function shrinkInto(el) {
 export function holdPage(el) {
   const inner = (t) => { for (let n = t; n && n !== el; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return true; return false; };
   el.addEventListener('wheel', (e) => { if (!inner(e.target)) e.preventDefault(); }, { passive: false });
-  el.addEventListener('keydown', (e) => { if ([' ', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key) && !inner(e.target)) e.preventDefault(); });
+  el.addEventListener('keydown', (e) => {
+    if (e.key === ' ' && e.target.closest?.('button, a, input, textarea, [role=button]')) return; // Space presses the focused button
+    if ([' ', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key) && !inner(e.target)) e.preventDefault();
+  });
 }
+

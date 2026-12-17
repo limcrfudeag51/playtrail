@@ -1,23 +1,12 @@
 // Playtrail Rewind before 2026: the story as it was in v0.4.5. Classes are wc-, so it never mixes with the edition story (wrapped.js, .wr).
-import { html, raw, api, fmtNum, plural, sleeve, avatar, announce, toast, hourLabel } from './lib.js';
+import { html, api, fmtNum, plural, sleeve, avatar, announce, toast, hourLabel, monthName as MONTH, dayName as DAY, pct, storySvg as svg, STORY_ICONS as I, persona } from './lib.js';
 import { appTag, mergeApps } from './apps.js';
 import { shareCard } from './wrapclassiccard.js';
-import { shrinkInto, holdPage } from './wrappill.js';
+import { fadeAway, holdPage } from './wrappill.js';
 import { tr, LOC } from './i18n.js';
 
 const DUR = 6500; // ms per slide
-const MONTH = (m) => new Date(2000, m, 1).toLocaleDateString(LOC, { month: 'long' });
-const DAY = (s) => new Date(s + 'T12:00').toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long' });
-const pct = (n, of) => (of ? Math.round((n / of) * 100) : 0);
-const svg = (p) => raw(`<svg class="i" aria-hidden="true" viewBox="0 0 24 24">${p}</svg>`);
-const I = { close: '<path d="m6 6 12 12M18 6 6 18"/>', prev: '<path d="m15 5-7 7 7 7"/>', next: '<path d="m9 5 7 7-7 7"/>', pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="m7 4.5 13 7.5-13 7.5z"/>' };
 
-/** Morning person, night owl...: the part of the day with the most listens. */
-export function persona(h) {
-  const sum = (a, b) => h.slice(a, b).reduce((x, y) => x + y, 0);
-  const parts = [['Night owl', sum(0, 5)], ['Early bird', sum(5, 12)], ['Afternoon listener', sum(12, 18)], ['Evening listener', sum(18, 24)]];
-  return parts.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
-}
 const YOU = { 'Night owl': 'You’re a night owl', 'Early bird': 'You’re an early bird', 'Afternoon listener': 'You’re an afternoon listener', 'Evening listener': 'You’re an evening listener' };
 const WHY = { 'Night owl': 'You listen most between midnight and 5 am.', 'Early bird': 'You listen most before noon.', 'Afternoon listener': 'You listen most between noon and 6 pm.', 'Evening listener': 'You listen most after 6 pm.' };
 
@@ -127,7 +116,7 @@ export async function openWrap(y) {
     if (closing) return; closing = true;
     cancelAnimationFrame(raf); card.then((c) => URL.revokeObjectURL(c.url), () => {}); removeEventListener('keydown', key, true);
     const done = () => { el.remove(); app.inert = false; document.documentElement.classList.remove('wc-on'); back?.focus?.({ preventScroll: true }); };
-    if (reduced()) done(); else shrinkInto(el, d.year).then(done, done); // back into the pill it came from
+    if (reduced()) done(); else fadeAway(el).then(done, done);
   };
   const go = (n) => { if (n < 0 || n >= S.length || n === i) return; if (i === S.length - 1) setPaused(false); show(n); }; // at either end nothing replays
   const key = (e) => {

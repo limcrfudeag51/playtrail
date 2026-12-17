@@ -4,7 +4,7 @@
 .scrim{position:fixed;inset:0;isolation:isolate;z-index:60;display:flex;align-items:flex-start;justify-content:center;padding-top:13dvh;visibility:hidden;transition:visibility 0s var(--fast)}
 .scrim::before{opacity:0;transition:opacity var(--fast)} .scrim.open::before{opacity:1}
 .scrim.open{visibility:visible;transition-delay:0s}
-.pal{width:min(600px,calc(100vw - 24px));background:var(--glass);backdrop-filter:saturate(1.8) blur(40px);-webkit-backdrop-filter:saturate(1.8) blur(40px);border-radius:var(--r-sheet);box-shadow:var(--overlay);overflow:hidden;opacity:0;transform:scale(.92);transform-origin:50% 0;transition:transform var(--fast) var(--ease),opacity var(--fast)}
+.pal{width:min(600px,calc(100vw - 24px));background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border-radius:var(--r-sheet);box-shadow:var(--overlay);overflow:hidden;opacity:0;transform:scale(.92);transform-origin:50% 0;transition:transform var(--fast) var(--ease),opacity var(--fast)}
 .scrim.open .pal{opacity:1;transform:none;transition:transform var(--mid) var(--ease),opacity var(--mid)}
 .scrim.kb .pal,.scrim.kb.open .pal{transform:none;transition:opacity var(--fast)} /* opened with the keyboard: only a quick fade */
 @keyframes pop{from{opacity:0;transform:scale(.95)}}
@@ -47,7 +47,7 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 .menu .btn{display:inline-flex;align-items:center;gap:6px;background:var(--fill);color:var(--text);border:.5px solid var(--line);border-radius:var(--r-m);font:500 15px var(--text-f);padding:0 14px}
 .menu .btn .i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform var(--mid) var(--ease)}
 .menu .btn[aria-expanded=true] .i{transform:rotate(180deg)}
-.pop{position:absolute;top:calc(100% + 6px);left:0;min-width:230px;padding:6px;border-radius:var(--r-card);background:var(--glass-2);border:.5px solid var(--line);backdrop-filter:saturate(1.8) blur(28px);-webkit-backdrop-filter:saturate(1.8) blur(28px);box-shadow:var(--overlay);z-index:60;transform-origin:top left;animation:pop .16s var(--out)}
+.pop{position:absolute;top:calc(100% + 6px);left:0;min-width:230px;padding:6px;border-radius:var(--r-card);background:var(--glass-2);border:.5px solid var(--line);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--overlay);z-index:60;transform-origin:top left;animation:pop .16s var(--out)}
 .pop.out{animation:popout .12s ease-out forwards}
 .pop{max-width:calc(100vw - 36px)} #sortmenu .pop{left:auto;right:0;transform-origin:top right}
 @media (max-width:600px){#calmenu .pop{left:50%;translate:-50% 0;transform-origin:top center}} /* the day bar sits mid-screen on a phone */
@@ -67,8 +67,12 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 .pop.cal .calh button:disabled{opacity:.3;pointer-events:none}
 .calh .i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .calt{border:0;background:none;color:var(--text);font:650 15px var(--text-f);padding:6px 10px;border-radius:var(--r-s);cursor:pointer}
-@media (hover:hover){.calt:hover{background:var(--fill)}}
-.pop.cal .calt{width:auto;justify-content:center;white-space:nowrap}
+@media (hover:hover){button.calt:hover{background:var(--fill)}}
+.pop.cal .calh .calt{width:auto;height:32px;padding:0 12px;justify-content:center;white-space:nowrap} /* the title button is as wide as its text, not a 32px square like the arrows */
+.calh b.calt{display:flex;align-items:center;cursor:default}
+.pop.cal .calbody{will-change:transform}
+.pop.cal .calg button,.pop.cal .calm button{transition:background var(--mid),scale .18s var(--out)}
+.pop.cal .calg button:active,.pop.cal .calm button:active{scale:.9}
 .calg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
 .calg span{font:600 11.5px var(--text-f);color:var(--text-3);padding:4px 0}
 .pop.cal .calg button{justify-content:center;padding:0;width:36px;height:36px;margin:0 auto;border-radius:50%;font:500 14px var(--text-f)}
@@ -128,7 +132,7 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 /* confirm dialog */
 dialog.confirm-dlg{margin:auto;width:min(400px,calc(100vw - 32px));padding:22px;border:0;border-radius:var(--r-sheet);background:var(--group);color:var(--text);box-shadow:var(--overlay);animation:sheetin .18s var(--out)}
 dialog.confirm-dlg.out{animation:sheetout .14s ease-out forwards} dialog.confirm-dlg.out::backdrop{animation:scrimout .14s ease-out forwards}
-dialog.confirm-dlg::backdrop{background:var(--scrim);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+dialog.confirm-dlg::backdrop{background:var(--scrim);-webkit-backdrop-filter:var(--blur-scrim);backdrop-filter:var(--blur-scrim)}
 .confirm-msg{margin:0 0 18px;font-size:15px;line-height:1.45;color:var(--text)}
 .confirm-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
 
@@ -144,8 +148,9 @@ dialog.confirm-dlg::backdrop{background:var(--scrim);-webkit-backdrop-filter:blu
 .tact:hover{background:color-mix(in srgb,var(--bg) 12%,transparent)}
 
 /* Glass, final pass: every floating panel is the same even frost, every modal backdrop the same dim + soft blur */
-.sheet-card,dialog.confirm-dlg,.pal,.pop{background:var(--lg),var(--lg-solid);border:0;-webkit-backdrop-filter:blur(40px) saturate(180%);backdrop-filter:blur(40px) saturate(180%);box-shadow:inset 0 1px 0 var(--lg-edge),inset 0 0 0 1px var(--lg-rim),var(--overlay)}
-.scrim::before,.sheet::before,dialog.confirm-dlg::backdrop{background:var(--scrim);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.sheet-card,dialog.confirm-dlg,.pal,.pop{background:var(--lg),var(--lg-solid);border:0;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 1px 0 var(--lg-edge),inset 0 0 0 1px var(--lg-rim),var(--overlay)}
+.pop{background:var(--lg),color-mix(in srgb,var(--lg-solid) 70%,transparent)} /* the calendar and menus: thinner, so the blur behind them shows, as on the settings cards */
+.scrim::before,.sheet::before,dialog.confirm-dlg::backdrop{background:var(--scrim);-webkit-backdrop-filter:var(--blur-scrim);backdrop-filter:var(--blur-scrim)}
 
 /* mobile & reduced motion */
 @media (max-width:860px){

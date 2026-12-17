@@ -185,7 +185,11 @@ func (s *Server) lbSubmit(w http.ResponseWriter, r *http.Request) {
 				l.TS = 0
 			}
 			if l.Track == "" || len(l.Artists) == 0 || l.TS <= 0 {
-				lbErr(w, 400, "Listen "+itoa(i)+" needs artist_name, track_name and listened_at.")
+				lbErr(w, 400, "Listen "+strconv.Itoa(i)+" needs artist_name, track_name and listened_at.")
+				return
+			}
+			if l.TS > time.Now().Unix()+86400 { // same limit as an import: a day of clock drift, never milliseconds
+				lbErr(w, 400, "Listen "+strconv.Itoa(i)+" has a listened_at in the future; send seconds since 1970.")
 				return
 			}
 		}
@@ -236,11 +240,7 @@ func (s *Server) lbSubmit(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		// the same track within a minute via two routes (e.g. Sonora and Navidrome) counts once
-		window := dupWindow(l.Duration)
-		if b.ListenType == "import" {
-			window = 0
-		}
-		ok, err := s.St.AddListenNear(l, window)
+		ok, err := s.St.AddListenNear(l, dupWindow(l.Duration)) // imports went in above, all at once
 		s.Log.Info("scrobble", "client", l.Client, "track", l.Track, "type", b.ListenType, "added", ok, "err", err)
 		if err != nil {
 			s.Log.Error("add listen", "err", err)
@@ -286,8 +286,6 @@ func nowTTL(durationSec int) int {
 	}
 	return 240
 }
-
-func itoa(i int) string { b, _ := json.Marshal(i); return string(b) }
 
 func (s *Server) lbPlayingNow(w http.ResponseWriter, r *http.Request) {
 	if s.Cfg.LoginGate && !s.authed(r) && !s.tokenAuth(r) {

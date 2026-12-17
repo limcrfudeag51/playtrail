@@ -3,10 +3,12 @@ import { initPalette, openPalette } from './palette.js';
 import { initContextMenu, openMenu } from './ctxmenu.js';
 import { spring, project, rubberband } from './spring.js';
 import { tintOf } from './color.js';
+import { setAmbient } from './ambient.js';
 import { seg, segs, measure, place } from './seg.js';
-import { syncMeta, layout } from './theme.js';
+import { syncMeta, layout, homeMoves } from './theme.js';
 import { tr, LOC, TIME, translateStatic } from './i18n.js';
-import { $, PERIODS, WHEN, anim, ls, state, reduced, getHeatmap, dropHeatCache, ic, userAvatar, empty, trackRow, runs, recentRow, bindRuns, topList, tile, nowCard, notNow, heatmap, clearObs, menuClear, reveal, riseIn } from './ui.js';
+import { albumRail, $, PERIODS, WHEN, anim, ls, state, reduced, getHeatmap, dropHeatCache, ic, userAvatar, empty, trackRow, runs, recentRow, bindRuns, topList, tile, nowCard, notNow, heatmap, clearObs, menuClear, reveal, riseIn } from './ui.js';
+import { chartsPage, setRanking, comparisonLabel } from './rankings.js';
 import { libraryPage } from './library.js';
 import { historyPage, bindDelete } from './history.js';
 import { artistPage, albumPage } from './detail.js';
@@ -16,8 +18,8 @@ import { followPointer, growFrom } from './wrappill.js';
 
 const view = $('#view');
 const scrollAt = new Map();
-const NAV = [['home', tr('Home'), '/'], ['mic', tr('Artists'), '/artists'], ['disc', tr('Albums'), '/albums'], ['music', tr('Tracks'), '/tracks'], ['clock', tr('History'), '/history'], ['chart', tr('Charts'), '/charts']];
-const TABS = [['home', tr('Home'), '/'], ['disc', tr('Library'), '/artists'], ['clock', tr('History'), '/history'], ['chart', tr('Charts'), '/charts'], ['search', tr('Search'), '#search']];
+const NAV = [['home', tr('Home'), '/'], ['mic', tr('Artists'), '/artists'], ['disc', tr('Albums'), '/albums'], ['music', tr('Tracks'), '/tracks'], ['clock', tr('History'), '/history'], ['annual', tr('Year overview'), '/year']];
+const TABS = [['home', tr('Home'), '/'], ['disc', tr('Library'), '/artists'], ['clock', tr('History'), '/history'], ['annual', tr('Year overview'), '/year'], ['search', tr('Search'), '#search']];
 
 const skeleton = (path) => /^\/(artists|albums)$/.test(path)
   ? html`<div class="sk" style="width:220px;height:44px;margin:10px 0 24px"></div><div class="sk-tiles${path === '/artists' ? ' c' : ''}">${Array.from({ length: 12 }, () => html`<span class="sk"></span>`)}</div>`
@@ -39,6 +41,9 @@ async function home() {
   const dec = new Date().getMonth() === 11, wy = new Date().getFullYear();
   const [d, heat, nowRes, wAr] = await Promise.all([api('home?period=' + state.period), getHeatmap(), api('now'),
     dec ? api('top?kind=artist&period=year&limit=5') : []]);
+  const moves = homeMoves() === 'on', rewind = dec && wAr.length && ls.get('playtrail-rewind-hidden') !== String(wy);
+  const comparison = moves && d.period!=='all' && d.total ? html`<p class="rankhint">${comparisonLabel(d.period)}</p>` : '';
+  const chartsLink = html`<a class="cplink" href="/charts">${ic('chart')}${tr("All charts")} ${ic('next')}</a>`;
   const sentence = d.total === 0 ? html`${tr(d.period === 'all' ? 'Nothing played yet.' : 'Nothing played yet ' + WHEN[d.period].toLowerCase() + '.')}`
     : html`${tr(WHEN[d.period] + ' you listened')} <span class="num cnt" data-count="${d.total}">${fmtNum(d.total)}</span> ${tr(d.total === 1 ? 'time' : 'times')}${d.topArtists[0] ? tr(', mostly to {name}', { name: d.topArtists[0].title }) : ''}.`;
   const now = nowRes.now;
@@ -48,24 +53,28 @@ async function home() {
   const shownRuns = runs(notNow(recent, now)).slice(0, n), moreRuns = runs(notNow(recent, now)).length > n || (n > 8 && limit < 200 && recent.length === limit);
   state.recentTs = recent[0]?.ts || 0;
   const first = !now && !d.recent.length && state.me?.authed;
+  const linkUp = !moves && !rewind; // nothing else in the period row: All charts takes the Rewind spot
+  const inStats = !moves && rewind && !first; // Rewind has that spot: All charts goes under the heatmap, on the line of the stats
   return { title: tr('Home'), tint: d.topArtists[0]?.image || d.topAlbums[0]?.image, body: html`
     <div class="top2"><div class="col-l">
       <div class="date" data-clock>${clock()}</div>
       <h1 class="lead">${first ? tr('Nothing played yet.') : sentence}</h1>
-      <div class="perrow">${seg(PERIODS, state.period, { attr: 'data-per', label: tr('Period') })}${first ? '' : html`<a href="/year" class="yrlink">${tr('Year overview')} ${ic('next')}</a>`}</div>
-      ${first ? steps() : html`<div class="stats"><span class="num">${ic('clock')}<b>${hours(d.seconds)}</b> ${tr('listened')}</span>${d.streak ? html`<span class="num">${ic('flame')}<b>${d.streak}</b> ${tr(d.streak === 1 ? 'day in a row' : 'days in a row')}</span>` : ''}${d.bestStreak > d.streak ? html`<span class="num">${ic('trophy')}${tr('record')} <b>${d.bestStreak}</b> ${tr(d.bestStreak === 1 ? 'day' : 'days')}</span>` : ''}</div>`}
-      ${dec && wAr.length ? wrapCta(wy, wAr, { href: '/year/' + wy }) : ''}
+      <div class="perrow">${seg(PERIODS, state.period, { attr: 'data-per', label: tr('Period') })}${rewind ? wrapCta(wy, wAr, { href: '/year/' + wy }) : ''}${linkUp ? chartsLink : inStats ? html`<span class="pcharts">${chartsLink}</span>` : ''}</div>
+      ${first ? steps() : html`<div class="stats"><span class="num r-annual">${ic('clock')}<b>${hours(d.seconds)}</b> ${tr('listened')}</span>${d.streak ? html`<span class="num r-flame">${ic('flame')}<b>${d.streak}</b> ${tr(d.streak === 1 ? 'day in a row' : 'days in a row')}</span>` : ''}${d.bestStreak > d.streak ? html`<span class="num r-trophy">${ic('trophy')}${tr('record')} <b>${d.bestStreak}</b> ${tr(d.bestStreak === 1 ? 'day' : 'days')}</span>` : ''}</div>${inStats ? html`<div class="lcharts">${chartsLink}</div>` : ''}`}
     </div><div class="col-r">
       <h2 class="h2s">${tr('Per day')}</h2><p class="sub muted small">${tr('Last 26 weeks')}</p>
       ${heatmap(heat)}
+      ${inStats ? html`<div class="hcharts">${chartsLink}</div>` : ''}
     </div></div>
-    <div class="cols"><div><h2><a class="hl" href="/artists">${tr('Artists')} ${ic('next')}</a></h2>${first ? ghosts('artist') : topList(d.topArtists, 'artist')}</div><div><h2><a class="hl" href="/tracks">${tr('Tracks')} ${ic('next')}</a></h2>${first ? ghosts('track') : topList(d.topTracks, 'track')}</div></div>
-    ${d.topAlbums.length ? html`<h2><a class="hl" href="/albums">${tr('Albums')} ${ic('next')}</a></h2><div class="scroll">${d.topAlbums.map((a) => tile(a, 'album', '', true))}</div>` : ''}
+    ${linkUp || inStats ? '' : html`<div class="cpentry${moves ? '' : ' solo'}">${moves ? chartsLink : ''}${comparison}${moves ? '' : chartsLink}</div>`}
+    <div class="cols hcols"><div><h2><a class="hl" href="/artists">${tr('Artists')} ${ic('next')}</a></h2>${first ? ghosts('artist') : topList(d.topArtists, 'artist')}</div><div><h2><a class="hl" href="/tracks">${tr('Tracks')} ${ic('next')}</a></h2>${first ? ghosts('track') : topList(d.topTracks, 'track')}</div></div>
+    ${d.topAlbums.length ? html`<h2><a class="hl" href="/albums">${tr('Albums')} ${ic('next')}</a></h2>${albumRail(d.topAlbums)}` : ''}
     <h2><a class="hl" href="/history">${tr('Recently played')} ${ic('next')}</a></h2>
     <div class="list"><div id="nowslot" data-key="${now ? now.albumId + '|' + now.title : ''}">${nowCard(now)}</div>${shownRuns.map(recentRow)}</div>
     ${moreRuns ? html`<button class="btn ghost more" type="button" id="moreRecent">${tr('Load more')}</button>` : ''}
     ${!now && !d.recent.length ? empty('clock', 'Nothing played yet', 'Your listens show up here as soon as they come in.') : ''}`,
   after() {
+    chartsSpot(view.querySelector('.top2'));
     const recent = $('#nowslot').parentElement;
     [...recent.children].slice(1).forEach((r, i) => stamp(r, shownRuns[i]));
     bindRuns(recent); bindDelete(recent, () => {});
@@ -85,17 +94,17 @@ async function home() {
   } };
 }
 
-async function chartsPage() {
-  const [rows, heat] = await Promise.all([api(`top?kind=${state.tab}&period=${state.period}&limit=15`), getHeatmap()]);
-  return { title: tr('Charts'), body: html`<h1 class="ttl">${tr('Charts')}</h1>
-    <div class="tabs">${seg(PERIODS, state.period, { attr: 'data-per', label: tr('Period') })}${seg([['artist', tr('Artists')], ['track', tr('Tracks')], ['album', tr('Albums')]], state.tab, { attr: 'data-tab', label: tr('Category') })}</div>
-    <div class="${rows.length ? 'st' : ''}" style="margin-top:12px">${topList(rows, state.tab === 'artist' ? 'artist' : state.tab)}</div>
-    <h2>${tr('Activity')}</h2><p class="sub muted small">${tr('Last 26 weeks, each square is one day')}</p>
-    ${heatmap(heat)}` };
+function changeChartLimit(value) {
+  switchView(() => setRanking(state.tab, value)).then(() => $('#sortbtn')?.focus({ preventScroll: true }));
 }
 
 /* ---------- router ---------- */
 const editHooks = { refresh: () => render(location.pathname, scrollY, false, 0, { quiet: true }), go: (p) => navigate(p) };
+/** Another month: it slides in like another year, but the header, totals and month bar stay where they are. */
+function switchMonth(dir) {
+  anim.charts = false;
+  return render(location.pathname, scrollY, false, dir, { quiet: true, hold: true }).finally(() => { anim.charts = true; });
+}
 function switchYear(to, from) {
   segPrev = segs(view).map(measure);
   const path = '/year/' + to;
@@ -106,8 +115,8 @@ function switchYear(to, from) {
 
 const ROUTES = [
   [/^\/$/, home], [/^\/artists$/, () => libraryPage('artist', tr('Artists'))], [/^\/albums$/, () => libraryPage('album', tr('Albums'))],
-  [/^\/tracks$/, () => libraryPage('track', tr('Tracks'))], [/^\/history(?:\/(\d{4}-\d{2}-\d{2}))?$/, (m) => historyPage(m[1], navigate)], [/^\/charts$/, chartsPage],
-  [/^\/settings$/, async () => (await import('./settings.js')).settingsPage()], [/^\/year(?:\/(\d{4}))?$/, (m) => yearPage(m[1], switchYear)],
+  [/^\/tracks$/, () => libraryPage('track', tr('Tracks'))], [/^\/history(?:\/(\d{4}-\d{2}-\d{2}))?$/, (m) => historyPage(m[1], navigate)], [/^\/charts$/, () => chartsPage(changeChartLimit)],
+  [/^\/settings$/, async () => (await import('./settings.js')).settingsPage()], [/^\/year(?:\/(\d{4}))?$/, (m) => yearPage(m[1], switchYear, switchMonth)],
   [/^\/artist\/(\d+)$/, (m) => artistPage(m[1], editHooks)], [/^\/album\/(\d+)$/, (m) => albumPage(m[1], editHooks)],
 ];
 
@@ -115,7 +124,7 @@ document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG') e.tar
 document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') { e.target.closest('.sl,.av')?.classList.remove('has-img'); e.target.remove(); } }, true); // keep the generated artwork
 
 function chrome(path, title) {
-  const cur = path.startsWith('/artist/') ? '/artists' : path.startsWith('/album/') ? '/albums' : path.startsWith('/history') ? '/history' : path.startsWith('/year') ? '/charts' : path;
+  const cur = path.startsWith('/artist/') ? '/artists' : path.startsWith('/album/') ? '/albums' : path.startsWith('/history') ? '/history' : path.startsWith('/year') ? '/year' : path === '/charts' ? `/${state.tab}s` : path; // Charts sits in the library: light up the category it shows
   const nav = $('#nav'), from = measure(nav), cog = $('#cog'), wasCog = cog.classList.contains('on'); // the thumb glides from the old page to the new one, like Day/Week/Month
   const fromBox = nav.querySelector('.thumb')?.getBoundingClientRect();
   nav.innerHTML = '<i class="thumb" aria-hidden="true"></i>' + NAV.map(([, l, h]) => `<a href="${h}" class="${h === cur ? 'on' : ''}"${h === cur ? ' aria-current="page"' : ''}>${l}</a>`).join('');
@@ -130,7 +139,7 @@ function chrome(path, title) {
     cog.style.transition = 'none'; // the red leaves the cog at once
     fly(cog.getBoundingClientRect(), t.getBoundingClientRect(), () => { t.style.opacity = ''; cog.style.transition = ''; });
   } else place(nav, 'nav', from?.width ? from : null);
-  const tab = cur === '/albums' || cur === '/tracks' ? '/artists' : cur; // Library = artists, albums and tracks
+  const tab = cur === '/charts' || cur === '/albums' || cur === '/tracks' ? '/artists' : cur; // Library = artists, albums and tracks
   $('#tabbar').innerHTML = TABS.map(([i, l, h]) => h === '#search'
     ? `<button type="button" data-pal>${ic(i).__raw}${l}</button>`
     : `<a href="${h}" class="${h === tab ? 'on' : ''}"${h === tab ? ' aria-current="page"' : ''}>${ic(i).__raw}${l}</a>`).join('');
@@ -166,6 +175,54 @@ function fly(a, b, done, arrive) {
   flying = end;
 }
 
+// A wide monthly portrait and a round avatar crop the same image differently.
+// Animate a single photo in its natural aspect ratio, moving the crop with it.
+function portraitFrame(el, img) {
+  const box = el.getBoundingClientRect();
+  const poster = el.closest('.yposter');
+  const scale = Math.max(box.width / img.naturalWidth, box.height / img.naturalHeight);
+  const x = (img.naturalWidth - box.width / scale) / 2;
+  const y = (img.naturalHeight - box.height / scale) * (poster ? 0.32 : 0.5);
+  const radius = (poster ? parseFloat(getComputedStyle(poster).borderRadius) : box.width / 2) / scale;
+  return {
+    transform: `translate(${box.left - x * scale}px,${box.top - y * scale}px) scale(${scale})`,
+    crop: `inset(${y}px ${x}px ${Math.max(0,img.naturalHeight - box.height / scale - y)}px ${x}px round ${radius}px)`,
+    area: `${x}px ${y}px / ${box.width / scale}px ${box.height / scale}px`, // where the poster's dark gradient lies on the photo
+    below: `${x}px ${y + box.height / scale}px / ${box.width / scale}px ${img.naturalHeight}px`, // its darkest tone goes on under it: no hard edge as the crop grows
+    poster: Boolean(poster),
+    // the thin rim of the poster or the round photo: a layer flies along with the crop, so it is there when the photo lands
+    rim: { left: x + 'px', top: y + 'px', width: box.width / scale + 'px', height: box.height / scale + 'px', radius: radius + 'px',
+      shadow: `inset 0 0 0 ${1 / scale}px ${rimColor(poster ? getComputedStyle(poster, '::before') : getComputedStyle(el, '::after'))}` },
+  };
+}
+/** The colour of an inset 1px rim, from its computed box-shadow ("<colour> 0px 0px 0px 1px inset"). */
+function rimColor(cs) {
+  const s = cs.content === 'none' ? '' : cs.boxShadow;
+  if (!s || s === 'none') return 'transparent';
+  return s.includes('(') ? s.slice(0, s.indexOf(')') + 1) : s.split(' ')[0];
+}
+
+function preparePortrait(img, start, end) {
+  const root = document.documentElement;
+  const styles = {
+    image: 'url(' + JSON.stringify(img.currentSrc || img.src) + ')',
+    width: img.naturalWidth + 'px', height: img.naturalHeight + 'px',
+    from: start.transform, to: end.transform, before: start.crop, after: end.crop,
+    area: (start.poster ? start : end).area, below: (start.poster ? start : end).below,
+  };
+  for (const [k, v] of Object.entries(start.rim)) styles['rim-' + k + '-a'] = v;
+  for (const [k, v] of Object.entries(end.rim)) styles['rim-' + k + '-b'] = v;
+  for (const [k,v] of Object.entries(styles)) root.style.setProperty('--portrait-' + k, v);
+  root.classList.add('portrait-flight');
+  root.classList.toggle('portrait-back', end.poster); // back to the poster: the gradient comes up as it lands
+  return () => {
+    root.classList.remove('portrait-flight', 'portrait-back');
+    for (const k of Object.keys(styles)) root.style.removeProperty('--portrait-' + k);
+  };
+}
+let clearPortrait;
+/** A named group paints above the flying photo; the root snapshot would sit below it. */
+const titleAbove = () => view.querySelector('.hero h1')?.style.setProperty('view-transition-name', 'hero-title');
 let navToken = 0;
 let shown = location.pathname; // the page on screen: going back flies its cover into the tile that led to it
 let segPrev = null;
@@ -173,6 +230,7 @@ let segPrev = null;
 let tinted; // the picture the page colour comes from
 async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
   const token = ++navToken;
+  clearPortrait?.(); clearPortrait = null;
   const prevThumbs = segPrev; segPrev = null; // belongs to this render only; a render that gets overtaken must not leave it behind
   const hit = ROUTES.map(([re, fn]) => [path.match(re), fn]).find(([m]) => m);
   let page;
@@ -196,14 +254,16 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     chrome(path, page.title);
     reveal(view);
     segs(view).forEach((g, k) => place(g, k, prevThumbs?.[k]));
-    rails();
-    view.classList.remove('enter', 'slide', 'm', 'nm');
+    rails(opts.pop);
+    view.classList.remove('enter', 'slide', 'm', 'nm', 'hold');
+    if (opts.hold) view.classList.add('hold');
     view.classList.toggle('still', Boolean(opts.still)); // going back: the page is simply there again, only the cover flies home
     if (opts.name && !opts.back) view.classList.add('nm'); // the photo scales in while the name flies to the title
     if (dir) { view.style.setProperty('--dx', dir * 56 + 'px'); void view.offsetWidth; view.classList.add('slide'); }
     else if (enter && !opts.still) { void view.offsetWidth; view.classList.add('enter'); if (opts.morph) view.classList.add('m'); } // 'm': the hero must not fade in while the cover flies to it
     anim.still = Boolean(opts.still); page.after?.(); anim.still = false;
-    if ((enter || dir) && !opts.still) { countUp(view); stagger(view); }
+    if ((enter || dir) && !opts.still && !opts.hold) { countUp(view); stagger(view); } // hold: the totals did not change, so they do not count up again
+    glassSafe(view);
     window.scrollTo(0, scroll);
     if (enter) {
       const h1 = view.querySelector('h1');
@@ -211,19 +271,46 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
       announce(path === '/' ? tr('Home page') : page.title);
     }
     if (page.tint !== tinted) { tinted = page.tint; document.body.classList.remove('tinted'); document.body.style.removeProperty('--tint-target'); } // never the colour of the page before
+    setAmbient(); // the ambient background (ambient.js), the same on every page
     tintOf(page.tint).then((c) => { if (c && token === navToken) { document.body.style.setProperty('--tint-target', c); document.body.classList.add('tinted'); } });
   };
   // forward: the tile's cover grows into the hero. back (opts.back = the page we leave): the hero shrinks into that tile.
   const from = opts.morph || (opts.back && hero());
+  let medal = null;
   const landing = () => (opts.back ? (opts.name ? nameIn : coverIn)(opts.back, path) : hero());
   if (from && document.startViewTransition && !reduced()) { // the data is in already, so the old page stays until the swap
     const big = !opts.back && page.tint && new Image();
     if (big) { big.src = `/img/${encodeURIComponent(page.tint)}/640`; await Promise.race([big.decode().catch(() => {}), new Promise((r) => setTimeout(r, 250))]); if (token !== navToken) return; } // the sharp cover is ready when it lands
     document.querySelectorAll('[style*="view-transition-name"]').forEach((x) => x.style.removeProperty('view-transition-name')); // a quick second click left one behind
+    const image = from.querySelector('img');
+    const start = image?.naturalWidth && (from.closest('.yposter') || (opts.back && path.startsWith('/year'))) ?
+      portraitFrame(from, image) : null;
+    if (start && from.closest('.yposter')) from.nextElementSibling.style.viewTransitionName = 'month-caption';
+    if (start && opts.back) titleAbove(); // the shrinking photo passes under the artist name, not over it
     from.style.viewTransitionName = 'hero';
-    const vt = document.startViewTransition(() => { from.style.viewTransitionName = ''; commit(); const h = landing(); if (h) h.style.viewTransitionName = 'hero'; });
+    const vt = document.startViewTransition(() => {
+      from.style.viewTransitionName = '';
+      if (token !== navToken) return;
+      commit();
+      const h = landing();
+      if (!h) return;
+      h.style.viewTransitionName = 'hero';
+      medal = opts.back && h.parentElement.matches('.cpimage') ? h.parentElement.querySelector(':scope>b') : null; // the podium number: the cover lands over it
+      medal?.style.setProperty('opacity', '0');
+      if (start && (!opts.back || h.closest('.yposter')) && h.querySelector('img')?.src === image.src) {
+        if (opts.back) h.nextElementSibling.style.viewTransitionName = 'month-caption'; else titleAbove();
+        clearPortrait = preparePortrait(image, start, portraitFrame(h, image));
+      }
+    });
     await vt.finished.catch(() => {});
-    if (token === navToken) landing()?.style.removeProperty('view-transition-name');
+    if (medal) { medal.style.removeProperty('opacity'); medal.animate([{ opacity: 0, transform: 'translateX(-50%) scale(.4)' }, { opacity: 1, transform: 'translateX(-50%)' }], { duration: 420, easing: getComputedStyle(document.documentElement).getPropertyValue('--spring') }); medal = null; } // it pops back once the cover has landed
+    if (token === navToken) {
+      const target = landing();
+      target?.style.removeProperty('view-transition-name');
+      if (target?.closest('.yposter')) target.nextElementSibling.style.removeProperty('view-transition-name');
+      view.querySelector('.hero h1')?.style.removeProperty('view-transition-name');
+      clearPortrait?.(); clearPortrait = null;
+    }
   } else commit();
 }
 
@@ -268,15 +355,16 @@ function dragRail(sc, signal) {
 }
 
 /** Horizontal rows (albums): arrows left and right for people without a trackpad. */
-function rails() {
+function rails(restore) { // restore: back or forward, where the rows stood; a fresh render (another period) starts at the left
   railCtl?.abort(); railCtl = new AbortController();
-  view.querySelectorAll('.scroll').forEach((sc) => {
+  view.querySelectorAll('.scroll').forEach((sc, index) => {
     const inner = document.createElement('div'); inner.className = 'scroll-in'; inner.append(...sc.childNodes); sc.append(inner); // one layer moves instead of every tile separately
     const wrap = document.createElement('div'); wrap.className = 'rail';
     sc.replaceWith(wrap); wrap.append(sc);
     const mk = (dir) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'rail-b ' + (dir < 0 ? 'l' : 'r'); b.setAttribute('aria-label', tr(dir < 0 ? 'Previous' : 'Next')); b.innerHTML = ic(dir < 0 ? 'back' : 'next').__raw; b.addEventListener('click', () => sc.scrollBy({ left: dir * sc.clientWidth * 0.8, behavior: reduced() ? 'auto' : 'smooth' })); return b; };
     wrap.append(mk(-1), mk(1));
     const upd = () => { wrap.classList.toggle('at-start', sc.scrollLeft < 4); wrap.classList.toggle('at-end', sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 4); };
+    if (restore && history.state?.railPositions?.[index]) sc.scrollLeft = history.state.railPositions[index];
     let still;
     sc.addEventListener('scroll', () => { upd(); sc.classList.add('moving'); clearTimeout(still); still = setTimeout(() => sc.classList.remove('moving'), 350); }, { passive: true }); addEventListener('resize', upd, { signal: railCtl.signal }); upd(); dragRail(sc, railCtl.signal);
   });
@@ -316,7 +404,7 @@ function navigate(path, push = true, opts = {}) {
 function switchView(change) {
   segPrev = segs(view).map(measure);
   const f = document.activeElement?.closest?.('.seg [data-per],.seg [data-tab]'), refocus = f && `[${f.hasAttribute('data-per') ? 'data-per' : 'data-tab'}="${f.dataset.per || f.dataset.tab}"]`;
-  change();
+  change?.();
   anim.charts = false;
   return render(location.pathname, scrollY, false, 0, { quiet: true }).finally(() => { anim.charts = true; if (refocus) view.querySelector(refocus)?.focus({ preventScroll: true }); }); // keyboard focus stays on the chosen tab
 }
@@ -325,7 +413,7 @@ function switchView(change) {
 function slideIn(dir) {
   if (reduced()) return;
   const nth = new Map(); // each list counts for itself, so the albums do not wait for the lists above them
-  view.querySelectorAll('.lead, .stats, .cols .row, .cols .empty, .scroll .tile, .tabs + div .row, .tabs + div > .empty').forEach((el) => {
+  view.querySelectorAll('.lead, .stats, .cpentry, .cols .row, .cols .empty, .scroll .tile, .tabs + div .row, .tabs + div > .empty').forEach((el) => {
     const r = el.getBoundingClientRect();
     if (r.top > innerHeight || r.bottom < 0) return; // off screen: nothing to see
     const n = nth.get(el.parentElement) || 0;
@@ -334,6 +422,15 @@ function slideIn(dir) {
     for (const part of el.classList.contains('tile') ? el.children : [el]) part.animate([{ opacity: 0, translate: dir * 16 + 'px 0' }, { opacity: 1, translate: '0 0' }], { duration: 380, delay: Math.min(n, 7) * 24, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
   });
   countUp(view);
+  glassSafe(view);
+}
+/** All charts under the heatmap only when the stats line is free there; else it goes under the stats. */
+let spotRO;
+function chartsSpot(top) {
+  spotRO?.disconnect();
+  if (!top?.querySelector('.hcharts')) return;
+  const place = () => { const lg = top.querySelector('.col-r .legend'), st = top.querySelector('.stats'); if (lg && st) top.classList.toggle('lowcharts', st.getBoundingClientRect().top < lg.getBoundingClientRect().bottom + 6); };
+  spotRO = new ResizeObserver(place); spotRO.observe(top); place();
 }
 const side = (order, from, to) => (order.indexOf(to) < order.indexOf(from) ? -1 : 1);
 
@@ -347,9 +444,12 @@ document.addEventListener('click', (e) => {
   }
   const per = e.target.closest('[data-per]');
   if (per?.classList.contains('on') || e.target.closest('[data-tab]')?.classList.contains('on')) return; // already showing that
-  if (per) { const dir = side(PERIODS.map(([k]) => k), state.period, per.dataset.per); switchView(() => { state.period = per.dataset.per; ls.set('playtrail-period', state.period); }).then(() => slideIn(dir)); return; }
+  if (per) { // the library keeps its own period: a week chosen on Home must not shrink your whole library
+    const lib = Boolean(view.querySelector('#tiles')), key = lib ? 'libPeriod' : 'period';
+    const dir = side(PERIODS.map(([k]) => k), state[key], per.dataset.per);
+    switchView(() => { state[key] = per.dataset.per; if (lib) delete state.kept[location.pathname]; ls.set(lib ? 'playtrail-library-period' : 'playtrail-period', state[key]); }).then(() => slideIn(dir)); return; }
   const tab = e.target.closest('[data-tab]');
-  if (tab) { const dir = side(['artist', 'track', 'album'], state.tab, tab.dataset.tab); switchView(() => { state.tab = tab.dataset.tab; }).then(() => slideIn(dir)); return; }
+  if (tab) { const dir = side(['artist', 'album', 'track'], state.tab, tab.dataset.tab); switchView(() => { setRanking(tab.dataset.tab); }).then(() => slideIn(dir)); return; }
   const wr = e.target.closest('[data-wrap]');
   if (wr) {
     const from = wr.getBoundingClientRect(); // the story opens up out of the pill
@@ -373,8 +473,10 @@ document.addEventListener('click', (e) => {
   if (!a || e.metaKey || e.ctrlKey || e.shiftKey || a.target) return;
   e.preventDefault();
   const href = a.getAttribute('href');
-  if (href === location.pathname && isDetail(href)) { scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' }); return; }
+  if (a.classList.contains('ycta')) state.rewindHint = true; // the Year overview then points at its Rewind button
+  if (href === location.pathname) { scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' }); return; } // the page you are on (its tab, the logo on Home): back to the top, nothing reloads
   if (isDetail(href) && !a.querySelector('.sl,.av') && trail.at(-1) === href) { history.back(); return; } // album → the artist you came from: the same way back, the cover flies into its tile
+  if (href === '/charts' && ['/artists', '/albums', '/tracks'].includes(location.pathname)) setRanking(location.pathname.slice(1, -1));
   if (a.closest('.libseg')) segPrev = segs(view).map(measure); // the thumb glides to the new tab
   if (a.hasAttribute('data-back')) {
     if (trail.at(-1) === href) { history.back(); return; } // popstate takes it off the trail
@@ -382,6 +484,10 @@ document.addEventListener('click', (e) => {
   }
   if (href === '/settings' && (a.dataset.to || layout() === 'window')) { import('./settings.js').then((m) => m.openSettings(a.dataset.to, () => navigate(href))); return; } // one part, or the settings window
   const cover = isDetail(href) && a.querySelector('.sl,.av');
+  if (cover && a.closest('.scroll')) {
+    const railPositions = [...view.querySelectorAll('.scroll')].map(sc => sc.scrollLeft);
+    history.replaceState({...history.state, railPositions}, '');
+  }
   if (cover) viaName.delete(location.pathname + '|' + href);
   if (cover) picked.set(location.pathname + '|' + href, [...view.querySelectorAll(`a[href="${href}"]`)].filter((x) => x.querySelector('.sl,.av')).indexOf(a));
   navigate(href, true, cover ? { morph: cover } : {}).then(() => { if (a.dataset.to) document.getElementById(a.dataset.to)?.scrollIntoView(); });
@@ -392,10 +498,10 @@ addEventListener('popstate', () => { // back/forward: the same intro animations 
   // forward to an album: the cover grows out of the tile again; back: it shrinks into the tile you clicked
   const name = viaName.has(fwd ? shown + '|' + location.pathname : location.pathname + '|' + shown);
   const morph = fwd && isDetail(location.pathname) && !reduced() ? (name ? nameIn : coverIn)(location.pathname, shown) : null;
-  const back = !fwd && isDetail(shown) ? shown : '';
+  const back = !fwd && isDetail(shown) ? shown : '', still = Boolean(back); // only leaving an album or artist page keeps the page still (its cover flies home); every other way back comes in like after a click
   scrollAt.set(shown, scrollY);
   anim.charts = fwd; // bars do not grow again either
-  render(location.pathname, scrollAt.get(location.pathname) ?? 0, true, 0, morph ? { quiet: true, morph, name } : { quiet: true, back, name, still: !fwd }).finally(() => { anim.charts = true; });
+  render(location.pathname, scrollAt.get(location.pathname) ?? 0, true, 0, morph ? { quiet: true, morph, name, pop: true } : { quiet: true, back, name, still, pop: true }).finally(() => { anim.charts = true; });
 });
 
 let lastPtr = '', armed = null;
@@ -490,6 +596,23 @@ function grow(el, open = true) {
   el.style.overflow = 'hidden';
   const a = el.animate(open ? [none, full] : [full, none], { duration: 450, easing: 'cubic-bezier(.3,.7,.2,1)', fill: open ? 'none' : 'forwards' });
   a.onfinish = () => { if (open) el.style.overflow = ''; else el.remove(); };
+}
+/** A fading block cuts the blur of the glass inside it (the browser blurs only what is inside the faded block), so the glass
+ *  would snap in at the end. Such a block keeps its movement but drops the fade, and its parts fade one by one instead: each
+ *  glass surface fades as a whole, which keeps its blur. */
+const isGlass = (el) => getComputedStyle(el).backdropFilter !== 'none';
+function glassSafe(root) {
+  for (const a of root.getAnimations({ subtree: true })) {
+    const el = a.effect?.target;
+    if (!(el instanceof Element) || a.effect.pseudoElement || isGlass(el)) continue;
+    const kf = a.effect.getKeyframes();
+    if (!kf.some((k) => 'opacity' in k) || ![...el.querySelectorAll('*')].some(isGlass)) continue;
+    a.effect.setKeyframes(kf.map(({ opacity, computedOffset, ...k }) => k));
+    const t = a.effect.getComputedTiming(), ease = kf[0].easing || 'linear';
+    const fade = (n) => n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: t.duration, delay: t.delay, easing: ease, fill: 'backwards' });
+    const keep = view.classList.contains('hold'); // another month: the glass stays put, only what is around it fades
+    (function walk(n) { for (const c of n.children) isGlass(c) ? (keep || fade(c)) : ![...c.querySelectorAll('*')].some(isGlass) ? fade(c) : walk(c); })(el);
+  }
 }
 const fadeIn = (el) => el?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });
 

@@ -92,8 +92,8 @@ html.wr-on{overflow:hidden} /* keep the scrollbar space, so the page and its pil
 @media(prefers-reduced-transparency:reduce){.wr-bg{display:none}}
 /* Anywhere with room for it, the story keeps the shape of a phone screen, so it looks and moves the same everywhere */
 @media(min-width:600px) and (min-height:600px){
- .wr{display:flex;align-items:center;justify-content:center;gap:24px;background:var(--scrim);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)} /* the same dim + blur as every overlay in the app */
- .wr-nav{display:grid;place-items:center;flex:none;width:52px;height:52px;border:0;border-radius:50%;background:var(--glass-2);color:var(--text);cursor:pointer;box-shadow:0 0 0 .5px var(--line);transition:background var(--mid,.2s),transform var(--mid,.2s) var(--ease,ease)}
+ .wr{display:flex;align-items:center;justify-content:center;gap:24px;background:var(--scrim);-webkit-backdrop-filter:var(--blur-scrim);backdrop-filter:var(--blur-scrim)} /* the same dim + blur as every overlay in the app */
+ .wr-nav{display:grid;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);place-items:center;flex:none;width:52px;height:52px;border:0;border-radius:50%;background:var(--glass-2);color:var(--text);cursor:pointer;box-shadow:0 0 0 .5px var(--line);transition:background var(--mid,.2s),transform var(--mid,.2s) var(--ease,ease)}
  .wr-nav:hover:not(:disabled){background:var(--fill-2)} .wr-nav:active:not(:disabled){transform:scale(.97)} .wr-nav:disabled{opacity:.35;cursor:default} .wr-nav .i{width:24px;height:24px}
  .wr-frame{height:min(calc(100dvh - 48px),940px);width:auto;aspect-ratio:9/16;border-radius:34px;background:var(--bg);box-shadow:0 0 0 1px color-mix(in srgb,var(--text) 12%,transparent),0 40px 100px #0008}
 }

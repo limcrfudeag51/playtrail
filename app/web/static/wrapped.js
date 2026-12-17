@@ -1,9 +1,9 @@
 // Playtrail Rewind: the year as a full-screen story of slides, ending in a picture to share.
-import { html, raw, api, fmtNum, plural, sleeve, avatar, announce, toast, hours, hourLabel } from './lib.js';
+import { html, raw, api, fmtNum, plural, sleeve, avatar, announce, toast, hours, hourLabel, monthName as MONTH, dayName as DAY, pct, storySvg as svg, STORY_ICONS as I, persona } from './lib.js';
 import { mergeApps, logo, logoMode } from './apps.js';
 import { editionFor, palette } from './wrapedition.js';
 import { shareCard } from './wrapcard.js';
-import { shrinkInto, holdPage } from './wrappill.js';
+import { fadeAway, holdPage } from './wrappill.js';
 import { tr, LOC } from './i18n.js';
 import { spring, project, rubberband } from './spring.js';
 
@@ -11,9 +11,6 @@ import { collection, mountDeck } from './wrapdeck.js';
 import { cinema, atmosphere, clock } from './wrapcinema.js';
 import { transition, signalPlayer } from './wrapmotion.js';
 import { drawScene, animateArt, yearCard, rewindPlayer } from './wrapart.js';
-const MONTH = (m) => new Date(2000, m, 1).toLocaleDateString(LOC, { month: 'long' });
-const DAY = (s) => new Date(s + 'T12:00').toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long' });
-const pct = (n, of) => (of ? Math.round((n / of) * 100) : 0);
 function pctList(items, total) {
   if (!total) return items.map(() => 0);
   const rawPcts = items.map((it) => (it.count / total) * 100);
@@ -28,26 +25,7 @@ function pctList(items, total) {
     .forEach(([, idx]) => floored[idx]++);
   return floored;
 }
-const svg = (p) => raw(`<svg class="i" aria-hidden="true" viewBox="0 0 24 24">${p}</svg>`);
-const I = {
-  close: '<path d="m6 6 12 12M18 6 6 18"/>',
-  prev: '<path d="m15 5-7 7 7 7"/>',
-  next: '<path d="m9 5 7 7-7 7"/>',
-  pause: '<path d="M8 5v14M16 5v14"/>',
-  play: '<path d="m7 4.5 13 7.5-13 7.5z"/>',
-};
 
-/** Morning person, night owl...: the part of the day with the most listens. */
-export function persona(h) {
-  const sum = (a, b) => h.slice(a, b).reduce((x, y) => x + y, 0);
-  const parts = [
-    ['Night owl', sum(0, 5)],
-    ['Early bird', sum(5, 12)],
-    ['Afternoon listener', sum(12, 18)],
-    ['Evening listener', sum(18, 24)],
-  ];
-  return parts.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
-}
 const equalizer = html`<em class="wr-eq" aria-hidden="true"><u></u><u></u><u></u></em>`;
 const date = (s) => new Date(s + 'T12:00').toLocaleDateString(LOC, { day: 'numeric', month: 'short' });
 const art = (it, kind, size) => (kind === 'artist' ? avatar(it.id, it.title, it.image, size) : sleeve(it.albumId || it.id, it.title, it.image, size));
@@ -568,7 +546,7 @@ export async function openWrap(y) {
       back?.focus?.({ preventScroll: true });
     };
     if (reduced()) done();
-    else shrinkInto(el).then(done, done);
+    else fadeAway(el).then(done, done);
   };
   const go = (n) => {
     if (n < 0 || n >= S.length || n === i) return;

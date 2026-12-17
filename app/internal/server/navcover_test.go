@@ -41,7 +41,7 @@ func TestNavidromeCoverWins(t *testing.T) {
 	defer st.Close()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	s := New(st, Config{DataDir: dir, TZ: time.UTC, SubsonicURL: nd.URL, SubsonicParams: "u=demo&t=x&s=y", AllowLocalNavidrome: true}, fstest.MapFS{"index.html": {Data: []byte("x")}}, log)
-	s.Art = &artwork.Fetcher{Store: st, Dir: filepath.Join(dir, "images"), HC: http.DefaultClient, Log: log}
+	s.Art = &artwork.Fetcher{Store: st, Dir: filepath.Join(dir, "images"), Log: log}
 	l := store.Listen{Artists: []string{"Gorillaz"}, Track: "Tune", Album: "Record", TS: 100}
 	if _, _, err := st.AddListen(l); err != nil {
 		t.Fatal(err)

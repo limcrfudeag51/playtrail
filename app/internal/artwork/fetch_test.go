@@ -44,11 +44,9 @@ func TestFetcherSavesAlbumCover(t *testing.T) {
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/search/album":
-			fmt.Fprintf(w, `{"data":[{"title":"First Test","cover_xl":"%s/pic.jpg"}]}`, srv.URL)
+			fmt.Fprint(w, `{"data":[{"title":"First Test","cover_xl":"https://covers.example/pic.jpg"}]}`)
 		case "/search/artist":
 			fmt.Fprint(w, `{"data":[{"name":"Someone else","picture_xl":"x"}]}`)
-		case "/pic.jpg":
-			w.Write(pic)
 		default:
 			http.NotFound(w, r)
 		}
@@ -65,7 +63,7 @@ func TestFetcherSavesAlbumCover(t *testing.T) {
 		t.Fatal(err)
 	}
 	hc := srv.Client()
-	f := &Fetcher{AllowPrivateURLs: true, Store: st, Dir: filepath.Join(dir, "images"), HC: hc, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	f := &Fetcher{Store: st, Dir: filepath.Join(dir, "images"), ImageTransport: imageFixture(pic), Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Sources: Sources(map[string]bool{"deezer": true}, Endpoints{Deezer: srv.URL}, hc)}
 
 	if _, n := f.round(t.Context(), 10); n != 1 {
@@ -156,7 +154,7 @@ func TestITunesFindsBiggerCover(t *testing.T) {
 }
 
 func TestFromURLBlocksSSRFTargets(t *testing.T) {
-	f := &Fetcher{Dir: t.TempDir(), HC: http.DefaultClient, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	f := &Fetcher{Dir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	for _, bad := range []string{
 		"http://127.0.0.1:8080/a.png",
 		"http://169.254.169.254/latest/meta-data/",

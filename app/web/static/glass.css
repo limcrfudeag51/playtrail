@@ -1,0 +1,15 @@
+/* One blur for every glass surface in the app: the top bar and tab bar, buttons, the search, popovers, sheets,
+   the settings cards and window, tooltips, badges. Change it here and everything follows.
+   --blur-scrim: the dimmed page behind a window or sheet; the same blur, kept as its own name so it can differ again later.
+   ::backdrop is listed because it does not inherit from :root everywhere. */
+:root,::backdrop{
+  --blur:saturate(1.4) blur(17px);
+  --blur-scrim:var(--blur);
+}
+/* the Rewind button on Home, the podium in Charts */
+.yplay.ycta,.cppodium{-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+/* controls with a see-through fill (Go to a day, Load more, Sort, the filter fields, the period tabs): the same glass */
+.btn.ghost,.seg,.field,.runbtn,.find{-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+@media (prefers-reduced-transparency:reduce){.btn.ghost,.seg,.field,.runbtn,.find,.yplay.ycta,.cppodium{-webkit-backdrop-filter:none;backdrop-filter:none}}
+/* glass on glass adds nothing (what is behind is blurred already), and a card that fades in would make it snap */
+:is(.sec.card,.sheet-card,.pal,.pop,dialog,.top,.tabbar,.wcta) :is(.btn.ghost,.seg,.field,.runbtn,.find,.actions .btn){-webkit-backdrop-filter:none;backdrop-filter:none}

@@ -22,8 +22,7 @@ export function wireUsers(act, refresh) {
     act(btn, async () => {
       if (change) await api(`users/${name}/password`, { method: 'POST', body: { password } });
       else await api('users', { method: 'POST', body: { name, password } });
-      toast(tr(change ? 'Password changed' : 'User added')); refresh();
-    });
+    }, tr(change ? 'Password changed' : 'User added')).then((ok) => { if (ok) refresh(); }); // the button says it first, then the list updates
   });
   $('#users').addEventListener('click', async (e) => {
     const pw = e.target.closest('[data-pw]'), rm = e.target.closest('[data-rm]');

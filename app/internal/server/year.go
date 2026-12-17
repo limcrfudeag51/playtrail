@@ -27,6 +27,13 @@ func (s *Server) streaks(ts []int64) (current, longest int) {
 		days = append(days, d)
 	}
 	slices.Sort(days)
+	today := daySerial(time.Now(), loc)
+	for len(days) > 0 && days[len(days)-1] > today { // a listen stamped in the future must not end the current run
+		days = days[:len(days)-1]
+	}
+	if len(days) == 0 {
+		return 0, 0
+	}
 	run := 0
 	prev := 0
 	for i, d := range days {
@@ -38,9 +45,8 @@ func (s *Server) streaks(ts []int64) (current, longest int) {
 		longest = max(longest, run)
 		prev = d
 	}
-	today := daySerial(time.Now(), loc)
 	last := days[len(days)-1]
-	if last < today-1 || last > today {
+	if last < today-1 {
 		return 0, longest
 	}
 	current = 1
@@ -72,7 +78,7 @@ func (s *Server) apiYear(w http.ResponseWriter, r *http.Request) {
 		jsonOK(w, map[string]any{"year": y, "years": s.yearsSince(first, now), "total": 0})
 		return
 	}
-	s.cachedJSON(w, "year:"+strconv.Itoa(y), func() (any, error) {
+	s.cachedJSON(w, "year:"+strconv.Itoa(y), func() (any, error) { // the cache starts over every day, so "so far last year" moves along
 		from := time.Date(y, 1, 1, 0, 0, 0, 0, loc)
 		to := from.AddDate(1, 0, 0)
 		f, t := from.Unix(), to.Unix()
@@ -120,9 +126,17 @@ func (s *Server) apiYear(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"year": y, "years": years, "total": len(ts), "seconds": secs, "activeDays": len(days), "months": months,
+		out := map[string]any{"year": y, "years": years, "total": len(ts), "seconds": secs, "activeDays": len(days), "months": months,
 			"artists": artists, "albums": albums, "tracks": tracks, "summer": summer, "discoveries": news, "discoveryCount": newCount,
-			"firstPlay": fp, "lastPlay": lp}, nil
+			"firstPlay": fp, "lastPlay": lp}
+		if y == now.Year() { // a year in progress is compared with last year up to the same moment, not with all of it
+			prev, err := s.St.Timestamps(from.AddDate(-1, 0, 0).Unix(), now.AddDate(-1, 0, 0).Unix(), 0, 0)
+			if err != nil {
+				return nil, err
+			}
+			out["prevSoFar"] = len(prev)
+		}
+		return out, nil
 	})
 }
 
@@ -157,4 +171,35 @@ func (s *Server) mergeAlbum(w http.ResponseWriter, r *http.Request) {
 	}
 	s.Changed()
 	jsonOK(w, map[string]any{"ok": true, "into": in.Into})
+}
+
+// Month boundaries follow the server's listening timezone, including DST.
+func (s *Server) apiYearMonth(w http.ResponseWriter, r *http.Request) {
+	y, m := qInt(r, "y", 0), qInt(r, "m", 0)
+	loc := s.loc()
+	if y < 1970 || y > time.Now().In(loc).Year() || m < 1 || m > 12 {
+		jsonErr(w, 400, "invalid month")
+		return
+	}
+	s.cachedJSON(w, "year-month:"+strconv.Itoa(y)+":"+strconv.Itoa(m), func() (any, error) {
+		start := time.Date(y, time.Month(m), 1, 0, 0, 0, 0, loc)
+		end := start.AddDate(0, 1, 0)
+		days := make([]int, end.AddDate(0, 0, -1).Day())
+		ts, err := s.St.Timestamps(start.Unix(), end.Unix(), 0, 0)
+		if err != nil {
+			return nil, err
+		}
+		for _, t := range ts {
+			days[time.Unix(t, 0).In(loc).Day()-1]++
+		}
+		out := map[string]any{"days": days}
+		for _, kind := range []string{"artist", "album", "track"} {
+			items, err := s.St.TopBetween(kind, start.Unix(), end.Unix(), 5, 0)
+			if err != nil {
+				return nil, err
+			}
+			out[kind+"s"] = items
+		}
+		return out, nil
+	})
 }

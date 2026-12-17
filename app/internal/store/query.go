@@ -10,16 +10,19 @@ import (
 
 // Item is a row in any ranked or listed view (artist, album or track).
 type Item struct {
-	ID      int64  `json:"id"`
-	Title   string `json:"title"`
-	Sub     string `json:"sub,omitempty"` // artist name(s) for albums/tracks
-	Ar      []Ref  `json:"ar,omitempty"`  // the same artists with their ids, so the names can link
-	Image   string `json:"image,omitempty"`
-	AlbumID int64  `json:"albumId,omitempty"`
-	Count   int    `json:"count"`
-	Last    int64  `json:"last,omitempty"`
-	Dur     int    `json:"dur,omitempty"`
-	N       int    `json:"n,omitempty"`
+	Rank     int    `json:"rank,omitempty"`
+	Shift    *int   `json:"shift,omitempty"`
+	NewEntry bool   `json:"newEntry,omitempty"`
+	ID       int64  `json:"id"`
+	Title    string `json:"title"`
+	Sub      string `json:"sub,omitempty"` // artist name(s) for albums/tracks
+	Ar       []Ref  `json:"ar,omitempty"`  // the same artists with their ids, so the names can link
+	Image    string `json:"image,omitempty"`
+	AlbumID  int64  `json:"albumId,omitempty"`
+	Count    int    `json:"count"`
+	Last     int64  `json:"last,omitempty"`
+	Dur      int    `json:"dur,omitempty"`
+	N        int    `json:"n,omitempty"`
 }
 
 // Play is one listen in the history.
@@ -65,6 +68,10 @@ func splitRefs(v string) (string, []Ref) {
 }
 
 func scanItems(rows *sql.Rows, err error, kind string) ([]Item, error) {
+	return scanItemRows(rows, err, kind, false)
+}
+
+func scanItemRows(rows *sql.Rows, err error, kind string, ranked bool) ([]Item, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +81,11 @@ func scanItems(rows *sql.Rows, err error, kind string) ([]Item, error) {
 		var it Item
 		var sub, img sql.NullString
 		var alb sql.NullInt64
-		if err := rows.Scan(&it.ID, &it.Title, &sub, &img, &alb, &it.Count, &it.Last); err != nil {
+		fields := []any{&it.ID, &it.Title, &sub, &img, &alb, &it.Count, &it.Last}
+		if ranked {
+			fields = append(fields, &it.Rank)
+		}
+		if err := rows.Scan(fields...); err != nil {
 			return nil, err
 		}
 		it.Image, it.AlbumID = img.String, alb.Int64
@@ -107,16 +118,16 @@ func (s *Store) TopBetween(kind string, since, until int64, limit int, artistID 
 	case "artist":
 		return s.items("artist", `SELECT a.id,a.name,NULL,a.image,NULL,`+from+`
 			JOIN track_artists ta ON ta.track_id=l.track_id JOIN artists a ON a.id=ta.artist_id
-			`+where+`GROUP BY a.id ORDER BY c DESC,a.name LIMIT ?`, append(window, limit)...)
+			`+where+`GROUP BY a.id ORDER BY c DESC,a.name,a.id LIMIT ?`, append(window, limit)...)
 	case "album":
 		return s.items("album", `SELECT al.id,al.title,`+albumArtistRefs+`,al.image,NULL,`+from+`
 			JOIN tracks t ON t.id=l.track_id JOIN albums al ON al.id=t.album_id
-			`+where+`GROUP BY al.id ORDER BY c DESC,al.title LIMIT ?`, append(window, limit)...)
+			`+where+`GROUP BY al.id ORDER BY c DESC,al.title,al.id LIMIT ?`, append(window, limit)...)
 	case "track":
 		q := `SELECT t.id,t.title,` + artistRefs + `,al.image,al.id,` + from + `
 			JOIN tracks t ON t.id=l.track_id JOIN albums al ON al.id=t.album_id
 			` + where + map[bool]string{true: `AND t.id IN (SELECT track_id FROM track_artists WHERE artist_id=?) `, false: ``}[artistID > 0] +
-			`GROUP BY t.id ORDER BY c DESC,t.title LIMIT ?`
+			`GROUP BY t.id ORDER BY c DESC,t.title,t.id LIMIT ?`
 		if artistID > 0 {
 			return s.items("track", q, append(window, artistID, limit)...)
 		}

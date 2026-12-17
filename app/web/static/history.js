@@ -1,6 +1,6 @@
 import { html, api, AuthError, plural, dayLabel, toast, confirmModal } from './lib.js';
 import { tr, LOC } from './i18n.js';
-import { $, state, MONTHS, W0, WD, ymd, dropHeatCache, ic, empty, runs, histRow, refreshRun, bindRuns, popIsOpen, popShut, popOpen, menuAbort, reveal, riseIn, goneRow } from './ui.js';
+import { $, state, MONTHS, W0, WD, ymd, dropHeatCache, ic, empty, runs, histRow, refreshRun, bindRuns, popIsOpen, popShut, popOpen, menuAbort, reveal, riseIn, goneRow, reduced } from './ui.js';
 
 const step = (day, n) => ymd(new Date(new Date(day + 'T12:00:00').getTime() + n * 864e5));
 const dayText = (day) => new Date(day + 'T12:00:00').toLocaleDateString(LOC, { weekday: 'short', day: 'numeric', month: 'long' });
@@ -12,37 +12,82 @@ const jumpBar = (day) => html`<div class="inline jump" style="margin:14px 0 6px"
   ${day ? html`<a class="btn ghost" href="/history">${tr('All')}</a>` : ''}</div>`;
 
 /** Calendar in the menu: month back and forward, the future is disabled. */
+// What has listens: the first year, and per year the listens of each month. Kept a minute, so an import shows up the next time the menu opens.
+let known = { ts: 0 };
+const fresh = () => { if (Date.now() - known.ts > 60000) known = { ts: Date.now(), months: {} }; return known; };
+// shortcut: years before 1970 take the cheap path of the year endpoint, which only returns the list of years; a small endpoint of its own if that ever changes
+const firstYear = () => { const k = fresh(); return k.first || (k.first = api('year?y=0').then((d) => Math.min(...d.years, new Date().getFullYear())).catch(() => { k.first = null; return 0; })); };
+const monthsOf = (y) => { const k = fresh(); return k.months[y] || (k.months[y] = api('year?y=' + y).then((d) => d.months || null).catch(() => { delete k.months[y]; return null; })); };
 function calHook(day, navigate) {
   const menu = $('#calmenu'), pop = menu.querySelector('.pop'), btn = $('#calbtn');
   const today = ymd(new Date());
   let [y, m] = (day || today).split('-').map(Number); m -= 1;
-  let pick = false; // true: choosing a month or year instead of a day
-  const hd = (label, nextOff) => `<div class="calh"><button type="button" data-m="-1" aria-label="${tr('Previous')}">${ic('back').__raw}</button><button type="button" class="calt cap" data-pick>${label}</button><button type="button" data-m="1" aria-label="${tr('Next')}"${nextOff ? ' disabled' : ''}>${ic('next').__raw}</button></div>`;
-  const draw = () => {
-    if (pick) {
-      const now = new Date(), cur = ymd(now).slice(0, 7);
-      const months = MONTHS.map((n, i) => { const k = `${y}-${String(i + 1).padStart(2, '0')}`; return `<button type="button" data-mo="${i}"${k > cur ? ' disabled' : ''}${k === (day || '').slice(0, 7) ? ' class="sel"' : k === cur ? ' class="td"' : ''}>${n}</button>`; }).join('');
-      pop.innerHTML = `<div class="calh"><button type="button" data-y="-1" aria-label="${tr('Previous year')}">${ic('back').__raw}</button><b>${y}</b><button type="button" data-y="1" aria-label="${tr('Next year')}"${y >= now.getFullYear() ? ' disabled' : ''}>${ic('next').__raw}</button></div><div class="calm">${months}</div>`;
-      return;
+  let level = 'day'; // 'day', 'month' or 'year': what the grid shows
+  let first = 0; // years before this one have no listens and cannot be picked
+  firstYear().then((v) => { first = v; redraw(); });
+  const counts = {}; // year → listens per month, once known; unknown counts as having data
+  const need = (...ys) => ys.forEach((v) => { if (!(v in counts)) { counts[v] = null; monthsOf(v).then((c) => { counts[v] = c; redraw(); }); } });
+  // new counts while the menu is open: draw again, focus staying on the same button (or the first that can still be picked)
+  const redraw = () => {
+    if (!popIsOpen(pop)) return;
+    const a = pop.contains(document.activeElement) ? document.activeElement : null;
+    const sel = a && ['data-d', 'data-mo', 'data-yr', 'data-m', 'data-pick'].filter((n) => a.hasAttribute(n)).map((n) => `[${n}="${a.getAttribute(n)}"]`).join('');
+    draw();
+    if (a) (pop.querySelector(`${sel}:not(:disabled)`) || pop.querySelector('.calbody button:not(:disabled)'))?.focus({ preventScroll: true });
+  };
+  const none = (v, i) => (i == null ? counts[v]?.every((n) => !n) : counts[v]?.[i] === 0) === true;
+  const hd = (label, prevOff, nextOff, pickable) => `<div class="calh"><button type="button" data-m="-1" aria-label="${tr('Previous')}"${prevOff ? ' disabled' : ''}>${ic('back').__raw}</button>${pickable ? `<button type="button" class="calt cap" data-pick>${label}</button>` : `<b class="calt">${label}</b>`}<button type="button" data-m="1" aria-label="${tr('Next')}"${nextOff ? ' disabled' : ''}>${ic('next').__raw}</button></div>`;
+  /** dir: -1/1 slides the new page in from that side; zoom: -1 out to a bigger unit (day → month → year), 1 back in. */
+  const draw = (dir = 0, zoom = 0) => {
+    const now = new Date(), thisYear = now.getFullYear();
+    if (level === 'year') {
+      const top = thisYear - Math.floor((thisYear - Math.min(y, thisYear)) / 12) * 12, from = top - 11; // pages of twelve years, the newest ends at this year
+      if (first) need(...Array.from({ length: 12 }, (_, i) => from + i).filter((v) => v >= first && v <= thisYear));
+      const years = Array.from({ length: 12 }, (_, i) => from + i).map((v) => `<button type="button" data-yr="${v}"${v > thisYear || v < first || none(v) ? ' disabled' : ''}${v === Number((day || '').slice(0, 4)) ? ' class="sel"' : v === thisYear ? ' class="td"' : ''}>${v}</button>`).join('');
+      pop.innerHTML = hd(`${from} – ${top}`, from <= first, top >= thisYear, false) + `<div class="calm calbody">${years}</div>`;
+      pop.dataset.top = top;
+    } else if (level === 'month') {
+      const cur = ymd(now).slice(0, 7);
+      need(y);
+      const months = MONTHS.map((n, i) => { const k = `${y}-${String(i + 1).padStart(2, '0')}`; return `<button type="button" data-mo="${i}"${k > cur || none(y, i) ? ' disabled' : ''}${k === (day || '').slice(0, 7) ? ' class="sel"' : k === cur ? ' class="td"' : ''}>${n}</button>`; }).join('');
+      pop.innerHTML = hd(String(y), y <= first, y >= thisYear, true) + `<div class="calm calbody">${months}</div>`;
+    } else {
+      const start = new Date(y, m, 1), lead = (start.getDay() + W0) % 7, n = new Date(y, m + 1, 0).getDate(); // not 'first': that is the oldest year with listens
+      need(y);
+      const title = start.toLocaleDateString(LOC, { month: 'long', year: 'numeric' });
+      const cells = Array.from({ length: lead }, () => '<i></i>').concat(Array.from({ length: n }, (_, i) => {
+        const d = ymd(new Date(y, m, i + 1));
+        return `<button type="button" data-d="${d}"${d > today || none(y, m) ? ' disabled' : ''}${d === day ? ' class="sel"' : d === today ? ' class="td"' : ''}>${i + 1}</button>`;
+      }));
+      pop.innerHTML = hd(title, y < first || (y === first && m === 0), ymd(new Date(y, m + 1, 1)) > today, true) + `<div class="calg">${WD.map((x) => `<span>${x}</span>`).join('')}</div><div class="calg calbody">${cells.join('')}</div>`;
     }
-    const first = new Date(y, m, 1), lead = (first.getDay() + W0) % 7, n = new Date(y, m + 1, 0).getDate();
-    const title = first.toLocaleDateString(LOC, { month: 'long', year: 'numeric' });
-    const cells = Array.from({ length: lead }, () => '<i></i>').concat(Array.from({ length: n }, (_, i) => {
-      const d = ymd(new Date(y, m, i + 1));
-      return `<button type="button" data-d="${d}"${d > today ? ' disabled' : ''}${d === day ? ' class="sel"' : d === today ? ' class="td"' : ''}>${i + 1}</button>`;
-    }));
-    pop.innerHTML = hd(title, ymd(new Date(y, m + 1, 1)) > today) + `<div class="calg">${WD.map((x) => `<span>${x}</span>`).join('')}${cells.join('')}</div>`;
+    if (reduced() || (!dir && !zoom)) return;
+    const body = pop.querySelector('.calbody'), title = pop.querySelector('.calt'), ease = 'cubic-bezier(.2,.8,.2,1)';
+    if (dir) {
+      body.animate([{ opacity: 0, transform: `translateX(${dir * 22}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: ease });
+      title.animate([{ opacity: 0, transform: `translateX(${dir * 10}px)` }, { opacity: 1, transform: 'none' }], { duration: 220, easing: ease });
+    } else {
+      body.animate([{ opacity: 0, transform: `scale(${zoom < 0 ? 1.08 : 0.92})` }, { opacity: 1, transform: 'none' }], { duration: 280, easing: ease });
+      title.animate([{ opacity: 0, transform: `translateY(${zoom < 0 ? 6 : -6}px)` }, { opacity: 1, transform: 'none' }], { duration: 220, easing: ease });
+      [...body.children].forEach((c, i) => c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: Math.min(i * 12, 160), easing: 'ease-out', fill: 'backwards' })); // the new grid comes in as a quick ripple
+    }
   };
   const shut = () => { const inside = pop.contains(document.activeElement); popShut(pop); btn.setAttribute('aria-expanded', 'false'); if (inside) btn.focus({ preventScroll: true }); };
-  btn.addEventListener('click', (e) => { e.stopPropagation(); if (popIsOpen(pop)) { shut(); return; } pick = false; draw(); popOpen(pop); btn.setAttribute('aria-expanded', 'true'); (pop.querySelector('.sel,.td') || pop.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true }); }); // focus goes into the calendar
+  btn.addEventListener('click', (e) => { e.stopPropagation(); if (popIsOpen(pop)) { shut(); return; } level = 'day'; draw(); popOpen(pop); btn.setAttribute('aria-expanded', 'true'); (pop.querySelector('.sel,.td') || pop.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true }); }); // focus goes into the calendar
   document.addEventListener('click', (e) => { if (!pop.contains(e.target)) shut(); }, { signal: menuAbort() });
   pop.addEventListener('click', (e) => {
     e.stopPropagation();
-    const mv = e.target.closest('[data-m]'), d = e.target.closest('[data-d]'), yr = e.target.closest('[data-y]'), mo = e.target.closest('[data-mo]');
-    if (e.target.closest('[data-pick]')) { pick = true; draw(); return; }
-    if (yr && !yr.disabled) { y += Number(yr.dataset.y); draw(); return; }
-    if (mo && !mo.disabled) { m = Number(mo.dataset.mo); pick = false; draw(); return; }
-    if (mv && !mv.disabled) { const t = new Date(y, m + Number(mv.dataset.m), 1); y = t.getFullYear(); m = t.getMonth(); draw(); }
+    const mv = e.target.closest('[data-m]'), d = e.target.closest('[data-d]'), yr = e.target.closest('[data-yr]'), mo = e.target.closest('[data-mo]');
+    if (e.target.closest('[data-pick]')) { level = level === 'day' ? 'month' : 'year'; draw(0, -1); pop.querySelector('.sel,.td,.calbody button:not(:disabled)')?.focus({ preventScroll: true }); return; }
+    if (yr && !yr.disabled) { y = Number(yr.dataset.yr); level = 'month'; draw(0, 1); pop.querySelector('.calbody .sel,.calbody .td,.calbody button:not(:disabled)')?.focus({ preventScroll: true }); return; }
+    if (mo && !mo.disabled) { m = Number(mo.dataset.mo); level = 'day'; draw(0, 1); pop.querySelector('.calbody .sel,.calbody .td,.calbody button:not(:disabled)')?.focus({ preventScroll: true }); return; }
+    if (mv && !mv.disabled) {
+      const k = Number(mv.dataset.m);
+      if (level === 'year') y = Number(pop.dataset.top) + k * 12; // the next or previous page of twelve
+      else if (level === 'month') y += k;
+      else { const t = new Date(y, m + k, 1); y = t.getFullYear(); m = t.getMonth(); }
+      draw(k);
+    }
     if (d && !d.disabled) { shut(); navigate('/history/' + d.dataset.d); }
   });
 }

@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"playtrail/internal/store"
 )
 
 var periodDays = map[string]int{"day": 1, "week": 7, "month": 30, "year": 365, "all": 0}
@@ -79,7 +81,15 @@ func (s *Server) routesAPI(mux *http.ServeMux) {
 		jsonOK(w, map[string]any{"now": n, "ver": s.ver.Load()}) // ver goes up on every change, so the page knows when to reload the list
 	})
 	r("home", s.apiHome)
-	r("counts", func(w http.ResponseWriter, _ *http.Request) { // the library header only needs these, not the whole home page
+	r("counts", func(w http.ResponseWriter, r *http.Request) {
+		if period := r.URL.Query().Get("period"); period != "" {
+			if _, ok := periodDays[period]; !ok {
+				jsonErr(w, 400, "invalid period")
+				return
+			}
+			s.cachedJSON(w, "library-counts:"+period, func() (any, error) { return s.St.PeriodCounts(s.since(period)) })
+			return
+		}
 		g, err := s.homeGlobal()
 		if err != nil {
 			jsonErr(w, 500, "counting failed")
@@ -88,6 +98,7 @@ func (s *Server) routesAPI(mux *http.ServeMux) {
 		jsonOK(w, g.Counts)
 	})
 	r("year", s.apiYear)
+	r("year/month", s.apiYearMonth)
 	r("wrapped", s.apiWrapped)
 	r("top", s.apiTop)
 	r("history", s.apiHistory)
@@ -148,11 +159,11 @@ func (s *Server) apiHome(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		ta, err := s.St.Top("artist", from, 5, 0)
+		ta, err := s.ranked("artist", p, 5)
 		if err != nil {
 			return nil, err
 		}
-		tt, err := s.St.Top("track", from, 5, 0)
+		tt, err := s.ranked("track", p, 5)
 		if err != nil {
 			return nil, err
 		}
@@ -181,6 +192,21 @@ func (s *Server) apiHome(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (s *Server) ranked(kind, p string, limit int) ([]store.Item, error) {
+	from := s.since(p)
+	start := time.Unix(from, 0).In(s.loc())
+	prev, end := start.AddDate(0, 0, -periodDays[p]), start
+	now := time.Now().In(s.loc())
+	switch p {
+	case "day":
+		end = now.AddDate(0, 0, -1)
+	case "year":
+		prev = start.AddDate(-1, 0, 0)
+		end = now.AddDate(-1, 0, 0)
+	}
+	return s.St.Rankings(kind, from, prev.Unix(), end.Unix(), limit)
+}
+
 func (s *Server) apiTop(w http.ResponseWriter, r *http.Request) {
 	kind, p := r.URL.Query().Get("kind"), r.URL.Query().Get("period")
 	if kind != "artist" && kind != "album" && kind != "track" {
@@ -193,6 +219,10 @@ func (s *Server) apiTop(w http.ResponseWriter, r *http.Request) {
 	lim := qInt(r, "limit", 15)
 	if lim < 1 || lim > 200 {
 		lim = 15
+	}
+	if r.URL.Query().Get("compare") == "1" {
+		s.cachedJSON(w, "ranking:"+kind+":"+p+":"+strconv.Itoa(lim), func() (any, error) { return s.ranked(kind, p, lim) })
+		return
 	}
 	s.cachedJSON(w, "top:"+kind+":"+p+":"+strconv.Itoa(lim), func() (any, error) { return s.St.Top(kind, s.since(p), lim, 0) })
 }
@@ -212,7 +242,17 @@ func (s *Server) apiHistory(w http.ResponseWriter, r *http.Request) {
 func (s *Server) apiList(kind string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query().Get("q")
-		rows, err := s.St.ListSorted(kind, q, r.URL.Query().Get("sort"), qInt(r, "limit", 60), qInt(r, "offset", 0))
+		list := s.St.ListSorted
+		if p := r.URL.Query().Get("period"); p != "" {
+			if _, ok := periodDays[p]; !ok {
+				jsonErr(w, 400, "invalid period")
+				return
+			}
+			list = func(k, q, sort string, limit, offset int) ([]store.Item, error) {
+				return s.St.PeriodList(k, q, sort, s.since(p), limit, offset)
+			}
+		}
+		rows, err := list(kind, q, r.URL.Query().Get("sort"), qInt(r, "limit", 60), qInt(r, "offset", 0))
 		if err != nil {
 			jsonErr(w, 500, "Something went wrong")
 			return

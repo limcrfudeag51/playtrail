@@ -48,7 +48,7 @@ main p{max-width:65ch}
 h1,h2,.lead,.ttl{text-wrap:balance}
 
 /* top bar */
-.top{position:sticky;top:0;z-index:20;height:calc(64px + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(32px,calc(50% - 558px)) 0;display:flex;align-items:center;gap:22px;background:var(--glass);-webkit-backdrop-filter:saturate(1.8) blur(24px);backdrop-filter:saturate(1.8) blur(24px);border-bottom:.5px solid var(--line)}
+.top{position:sticky;top:0;z-index:20;height:calc(64px + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(32px,calc(50% - 558px)) 0;display:flex;align-items:center;gap:22px;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-bottom:.5px solid var(--line)}
 .brand{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;font-family:var(--display);font-weight:700;font-size:21px;letter-spacing:-.03em;flex:none}
 .brand img{width:auto;height:24.7px;flex:none} .brand .lg-l{display:var(--logo-l,block)} .brand .lg-d{display:var(--logo-d,none)} .brand .lg-m{display:none;height:20.9px}
 .nav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;min-width:0}
@@ -194,7 +194,7 @@ main.still .sl img,main.still .av img{opacity:1;transition:none} /* a cover must
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:26px 20px}
 .tile{cursor:pointer;min-width:0;transition:transform var(--mid) var(--ease)} .tile:active{transform:scale(.97)}
 a.tile{display:block;position:relative}
-.badge{position:absolute;left:8px;top:8px;padding:3px 8px;border-radius:999px;font:600 12px var(--text-f);color:#fff;background:rgba(20,20,22,.72);backdrop-filter:blur(10px) saturate(1.6);-webkit-backdrop-filter:blur(10px) saturate(1.6);box-shadow:0 0 0 .5px rgba(255,255,255,.18);pointer-events:none;transition:transform var(--mid) var(--ease)} /* how often the album was played */
+.badge{position:absolute;left:8px;top:8px;padding:3px 8px;border-radius:999px;font:600 12px var(--text-f);color:#fff;background:rgba(20,20,22,.72);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:0 0 0 .5px rgba(255,255,255,.18);pointer-events:none;transition:transform var(--mid) var(--ease)} /* how often the album was played */
 @media (hover:hover){.tile:hover .badge{transform:translateY(-3px)}}
 .tile .sl,.tile .av{width:100%;margin-bottom:9px;transition:transform var(--mid) var(--ease),box-shadow var(--mid)}
 @media (hover:hover){.tile:hover .sl,.tile:hover .av{transform:translateY(-3px)} .tile:hover .sl{box-shadow:0 10px 24px rgba(0,0,0,.22)}}
@@ -212,7 +212,7 @@ a.tile{display:block;position:relative}
 @media (hover:hover){.scroll{cursor:grab}}
 .rail.at-start.at-end .scroll{cursor:auto}
 .scroll img{-webkit-user-drag:none}
-.rail-b{position:absolute;top:calc(50% - 30px);width:38px;height:38px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;color:var(--text);background:var(--glass-2);backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6);box-shadow:0 0 0 .5px var(--line),0 4px 16px rgba(0,0,0,.18);opacity:0;transition:opacity var(--mid),transform var(--mid) var(--ease);z-index:3}
+.rail-b{position:absolute;top:calc(50% - 30px);width:38px;height:38px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;color:var(--text);background:var(--glass-2);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:0 0 0 .5px var(--line),0 4px 16px rgba(0,0,0,.18);opacity:0;transition:opacity var(--mid),transform var(--mid) var(--ease);z-index:3}
 .rail-b.l{left:-8px}.rail-b.r{right:-8px}
 .rail-b .i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 @media (hover:hover){.rail:hover .rail-b{opacity:1}.rail.at-start .rail-b.l,.rail.at-end .rail-b.r{opacity:0;pointer-events:none}}
@@ -232,7 +232,7 @@ a.tile{display:block;position:relative}
 .facts b{font:650 22px var(--display);letter-spacing:-.02em}
 .facts span{color:var(--text-2);font-size:13px}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
-.actions .btn{display:inline-flex;align-items:center;min-height:34px;padding:0 14px;border-radius:var(--r-s);font:500 13.5px var(--text-f);background:var(--glass-2);-webkit-backdrop-filter:saturate(1.8) blur(20px);backdrop-filter:saturate(1.8) blur(20px);box-shadow:inset 0 0 0 .5px var(--line);color:var(--text);border:0;transition:background var(--mid),transform var(--mid) var(--ease)} /* the same glass and shape as the period tabs and the top bar */
+.actions .btn{display:inline-flex;align-items:center;min-height:34px;padding:0 14px;border-radius:var(--r-s);font:500 13.5px var(--text-f);background:var(--glass-2);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 0 0 .5px var(--line);color:var(--text);border:0;transition:background var(--mid),transform var(--mid) var(--ease)} /* the same glass and shape as the period tabs and the top bar */
 .actions .btn .br{width:16px;height:16px;margin:0 6px 0 -2px}
 @media (hover:hover){.actions .btn:hover{background:var(--fill-2)}}
 .disc{font:600 14px var(--text-f);color:var(--text-2);margin:22px 0 2px;letter-spacing:0}
@@ -276,24 +276,24 @@ main.enter>.banner{animation:bannerin .7s var(--out) backwards}
 .heat button:focus-visible{outline:2px solid var(--text);position:relative;z-index:1}
 @media (hover:hover){.heat button:hover,.heat i:hover{outline-color:var(--text);position:relative;z-index:1}}
 .legend{display:flex;gap:4px;align-items:center;justify-content:flex-end;margin-top:10px;font-size:11.5px;color:var(--text-3)} .legend i{width:11px;height:11px;border-radius:2.5px}
-.tip{position:fixed;pointer-events:none;background:rgba(20,20,22,.72);backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6);color:#fff;box-shadow:0 0 0 .5px rgba(255,255,255,.14),0 8px 24px rgba(0,0,0,.28);padding:6px 11px;border-radius:var(--r-s);font-size:12px;font-weight:600;opacity:0;transition:opacity var(--fast);z-index:80;white-space:nowrap}
+.tip{position:fixed;pointer-events:none;background:rgba(20,20,22,.72);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);color:#fff;box-shadow:0 0 0 .5px rgba(255,255,255,.14),0 8px 24px rgba(0,0,0,.28);padding:6px 11px;border-radius:var(--r-s);font-size:12px;font-weight:600;opacity:0;transition:opacity var(--fast);z-index:80;white-space:nowrap}
 
 /* Home: text on the left, now playing and heatmap on the right */
 .top2{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:20px 56px;align-items:start}
 .top2 .lead{font-size:clamp(32px,3.6vw,46px)}
-.top2 .h2s{margin-top:22px;font-size:17px}
+.top2 .h2s{margin-top:0;font-size:17px} /* level with the date: then the legend also ends on the line of the stats */
 .top2 .heatw{margin-top:8px}
 .top2 .heat{gap:2px}
 .top2 .legend{margin-top:8px}
-@media (max-width:860px){.top2{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:860px){.top2{grid-template-columns:minmax(0,1fr)}.top2 .h2s{margin-top:22px}}
 .sub{margin:-2px 0 6px}
 .top2 .sub{margin-bottom:0}
 .stats{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:baseline;margin:14px 0 4px;color:var(--text-2);font-size:14.5px}
 .stats b{color:var(--text);font-weight:650;display:inline-block} .stats a{color:var(--accent-text);font-weight:600;display:inline-flex;align-items:center;gap:1px}
 .stats a .i{width:16px;height:16px;stroke-width:2.2}
 .stats button{border:0;background:none;padding:0;font:inherit;color:var(--accent-text);font-weight:600;display:inline-flex;align-items:center;gap:1px;cursor:pointer} .stats button .i{width:16px;height:16px;stroke-width:2.2}
-.stats .num > .i{width:15px;height:15px;stroke-width:2;vertical-align:-2px;margin-right:5px;color:var(--accent-text)}
-.perrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:22px 0 6px} .perrow .seg{margin:0}
+.stats .num > .i{width:15px;height:15px;stroke-width:2;vertical-align:-2px;margin-right:5px;color:var(--rc,var(--accent-text))} /* coloured like the records on the Year overview (year.css) */
+.perrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:22px 0 6px} .top2 .stats{margin-top:18px} .perrow .seg{margin:0}
 .yrlink{color:var(--text);font-weight:600;font-size:14.5px;display:inline-flex;align-items:center;gap:1px;padding:6px 8px;margin-left:-8px;border-radius:var(--r-s);transition:color var(--mid)} .yrlink .i{width:16px;height:16px;stroke:var(--text-3);stroke-width:2.2;transition:transform var(--mid) var(--ease),stroke var(--mid)}
 @media (hover:hover){.seg button:not(.on):hover,.seg a:not(.on):hover{color:var(--text);background:none} .yrlink:hover .i{transform:translateX(3px);stroke:var(--accent)}}
 
@@ -392,7 +392,7 @@ body .own .chart .b.z{background:var(--line)}
 .lg-pw .field{min-height:50px;padding-right:50px;text-align:left}
 .lg-eye{position:absolute;right:3px;top:50%;translate:0 -50%;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:var(--r-s);background:none;color:var(--text-2);cursor:pointer;transition:transform var(--mid) var(--ease)}
 .lg-eye svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.lg-eye[aria-pressed=true] .lg-shut,.lg-eye[aria-pressed=false] .lg-open{display:none}
+.lg-eye[aria-pressed=true] .lg-shut{display:none}
 .login .btn[type=submit]{min-height:50px;font-size:16px;background:var(--accent-fill);color:var(--on-accent)}
 .login form.bad .lg-pw{animation:lgShake .45s cubic-bezier(.36,.07,.19,.97)}
 @keyframes lgIn{from{opacity:0;transform:translateY(10px) scale(.98)}}
@@ -422,7 +422,7 @@ body .own .chart .b.z{background:var(--line)}
   .login.split .lg-mark{height:44px}
 }
 @media (max-width:500px){.login.split .lg-wall>div{grid-template-columns:repeat(4,1fr)}} /* 4 or 8 columns: 112 covers per half stay whole rows */
-.wcta,.login form{background:var(--lg);border:0;-webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%);box-shadow:inset 0 1px 0 var(--lg-edge),inset 0 -1px 0 var(--lg-rim),inset 0 0 0 1px var(--lg-rim),var(--lg-drop)}
+.wcta,.login form{background:var(--lg);border:0;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 1px 0 var(--lg-edge),inset 0 -1px 0 var(--lg-rim),inset 0 0 0 1px var(--lg-rim),var(--lg-drop)}
 /* The Rewind card in its edition's look. Signaal (2026): the colours of the 2026 block in wrapped.css, in every app theme. */
 .wcta[data-edition="signal"],.wcta[data-edition="signal"]:hover{--wwave:#7ee0ff;--bg:#070a1c;--text:#f3f1ff;--text-2:#b6bbdb;--line:#ffffff24;--accent:#ff5b47;--accent-fill:#ff5b47;--on-accent:#fff;color:var(--text);
   background:repeating-radial-gradient(circle at 104% 50%,transparent 0 13px,#7ee0ff40 14px 15px,transparent 16px 22px) right/55% 100% no-repeat,radial-gradient(70% 140% at 0% 0%,#ff5b4733,transparent 70%),radial-gradient(60% 140% at 100% 100%,#a58bff38,transparent 70%),#070a1c;
@@ -466,7 +466,9 @@ select.field option{background-color:var(--group);color:var(--text)}
 .btn.busy{position:relative;-webkit-text-fill-color:transparent}
 .btn.busy .i{opacity:0}
 .btn.busy::after{content:"";position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:turn .7s linear infinite}
-@media (prefers-reduced-motion:no-preference){.btn.done .i{animation:icswap var(--mid) var(--ease)}}
+@media (prefers-reduced-motion:no-preference){.btn.done .i{animation:icswap var(--mid) var(--ease)} .btn.done>span{display:inline-block;animation:lblin var(--mid) var(--ease)}}
+@keyframes lblin{from{opacity:0;filter:blur(3px);transform:translateY(3px)}}
+.btn.done{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 
 /* history: day bar & days as cards */
 .jump{display:flex;gap:8px;margin:18px 0 4px;flex-wrap:wrap}
@@ -530,7 +532,7 @@ main.slide{overflow-x:clip}
   .top{height:calc(54px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 18px 0;gap:10px;transition:transform var(--slow) var(--ease)}
   .top.away{transform:translateY(-100%)} /* scrolled down: the bar slides away, body::after keeps the strip under the clock */
   .top .nav,.find{display:none}
-  body::after{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);z-index:19;pointer-events:none;background:var(--glass);-webkit-backdrop-filter:saturate(1.8) blur(24px);backdrop-filter:saturate(1.8) blur(24px)}
+  body::after{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);z-index:19;pointer-events:none;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
   body::before{position:absolute;top:calc(54px + env(safe-area-inset-top))} /* the glow starts below the bar and scrolls with the page */
   body:has(#login:not([hidden]))::before{top:0} /* the login screen has no bar */
   main{margin:0 auto;padding:18px 18px 40px} .foot{padding:0 18px calc(92px + env(safe-area-inset-bottom))}
@@ -543,7 +545,7 @@ main.slide{overflow-x:clip}
   .tiles{grid-template-columns:repeat(2,1fr);gap:22px 16px}
   h2{margin-top:36px}
   .libseg{display:inline-flex}
-  .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--glass);backdrop-filter:saturate(1.8) blur(28px);-webkit-backdrop-filter:saturate(1.8) blur(28px);border-top:.5px solid var(--line);z-index:40}
+  .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border-top:.5px solid var(--line);z-index:40}
   .tabbar a,.tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;border:0;background:none;padding:0;font-size:10.5px;font-weight:500;color:var(--text-3);cursor:pointer;transition:transform var(--mid) var(--ease)}
   .tabbar a svg,.tabbar button svg{width:23px;height:23px} .tabbar a:active,.tabbar button:active{transform:scale(.97)}
   .tabbar a.on,.tabbar button.on{color:var(--accent-text)}

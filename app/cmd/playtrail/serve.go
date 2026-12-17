@@ -19,7 +19,7 @@ import (
 )
 
 // startUser opens one user's data and starts their background jobs; the returned func stops those and closes the database.
-func startUser(parent context.Context, cfg server.Config, sources []artwork.Source, hc *http.Client, log *slog.Logger) (*server.Server, func(), error) {
+func startUser(parent context.Context, cfg server.Config, sources []artwork.Source, log *slog.Logger) (*server.Server, func(), error) {
 	if err := os.MkdirAll(filepath.Join(cfg.DataDir, "images"), 0o755); err != nil {
 		return nil, nil, err
 	}
@@ -31,7 +31,7 @@ func startUser(parent context.Context, cfg server.Config, sources []artwork.Sour
 	ctx, cancel := context.WithCancel(parent) // also aborts image checks that are still running
 	srv.SetContext(ctx)
 	srv.SplitFeatArtists()
-	fetcher := &artwork.Fetcher{Store: st, Dir: filepath.Join(cfg.DataDir, "images"), HC: hc, Log: log, Sources: sources, OnSaved: srv.Changed}
+	fetcher := &artwork.Fetcher{Store: st, Dir: filepath.Join(cfg.DataDir, "images"), Log: log, Sources: sources, OnSaved: srv.Changed}
 	// New sources or new search rules: retry everything once, not on every restart.
 	if sig := fetcher.Signature(); st.Setting("image_sources", "") != sig {
 		st.ClearTries()
@@ -71,7 +71,7 @@ func serve() error {
 	ep.SpotifyID, ep.SpotifySecret = cfg.SpotifyID, cfg.SpotifySecret
 	sources := artwork.Sources(cfg.ImageSrc, ep, hc) // shared, so all users together stay within the sources' rate limits
 	hub, err := server.NewHub(cfg, func(c server.Config) (*server.Server, func(), error) {
-		return startUser(ctx, c, sources, hc, log)
+		return startUser(ctx, c, sources, log)
 	})
 	if err != nil {
 		return err

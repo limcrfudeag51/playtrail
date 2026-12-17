@@ -1,12 +1,13 @@
 import { seg, activate, segs, place, bounce } from './seg.js';
 import { MODES, appMode, setAppMode, LOGOS, logoMode, setLogoMode, logo, KNOWN, shownApp, setAppName, spell } from './apps.js';
-import { SCHEMES, PALETTES, scheme, palette, setScheme, setPalette, banner, setBanner, layout } from './theme.js';
+import { SCHEMES, PALETTES, scheme, palette, setScheme, setPalette, banner, setBanner, homeMoves, setHomeMoves, layout } from './theme.js';
+import { ambient, setAmbientPref } from './ambient.js';
 import { dupesCard, wireDupes } from './dupes.js';
 import { usersCard, wireUsers } from './users.js';
 import { tr, LANG, LANGS, setLang, WEEK, CLOCK, NUMS, setPref } from './i18n.js';
 import { ic, navigate, syncAvatar } from './app.js';
 import { spring } from './spring.js';
-import { state, userAvatar, reveal } from './ui.js';
+import { state, userAvatar, reveal, ls } from './ui.js';
 import { html, raw, esc, api, apiDownload, dropPictures, AuthError, fmtNum, plural, fmtDate, ago, toast, confirmModal, updatesOn, setUpdates, checkUpdate, morph } from './lib.js';
 
 const $ = (s) => document.querySelector(s);
@@ -29,9 +30,9 @@ async function act(btn, fn, done) {
 
 const bad = (what, msg) => html`<div class="warn" role="alert"><div><b>${tr('{what} failed to load.', { what: tr(what) })}</b><div>${msg}</div></div><button class="btn ghost" type="button" data-reload>${tr('Try again')}</button></div>`;
 
-const CARD_IC = { 'tokens-card': 'key', 'nd-card': 'navidrome', 'img-card': 'image', 'imp-card': 'inbox', 'dup-card': 'copy', 'bk-card': 'box', 'view-card': 'palette', 'upd-card': 'refresh', 'apps-card': 'music', 'users-card': 'users', 'acc-card': 'user' };
+const CARD_IC = { 'tokens-card': 'key', 'nd-card': 'navidrome', 'img-card': 'image', 'imp-card': 'inbox', 'dup-card': 'copy', 'bk-card': 'box', 'view-card': 'palette', 'upd-card': 'refresh', 'apps-card': 'music', 'beta-card': 'flask', 'users-card': 'users', 'acc-card': 'user' };
 /** The parts of the page: [section, card id, title], per group. */
-const GROUPS = [['app', 'General', [['display', 'view-card', 'Display'], ['apps', 'apps-card', 'Apps'], ['updates', 'upd-card', 'Updates']]], ['connect', 'Connect', [['keys', 'tokens-card', 'API keys'], ['navidrome', 'nd-card', 'Navidrome']]],
+const GROUPS = [['app', 'General', [['display', 'view-card', 'Display'], ['apps', 'apps-card', 'Apps'], ['updates', 'upd-card', 'Updates']]], ['labs', 'Beta', [['beta', 'beta-card', 'Beta features']]], ['connect', 'Connect', [['keys', 'tokens-card', 'API keys'], ['navidrome', 'nd-card', 'Navidrome']]],
   ['data', 'Data', [['pictures', 'img-card', 'Pictures'], ['import', 'imp-card', 'Import'], ['duplicates', 'dup-card', 'Duplicates'], ['backup', 'bk-card', 'Backup']]],
   ['access', 'Access', [['account', 'acc-card', 'Account'], ['users', 'users-card', 'Users']]]];
 const SEC_OF = Object.fromEntries(GROUPS.flatMap(([, , xs]) => xs.map(([s, c]) => [c, s])));
@@ -85,6 +86,10 @@ export async function settingsPage(win = false) {
     ${showUpdates ? card('upd-card', 'Updates', '', html`${srow('Check for updates', html`<button type="button" role="switch" class="tgl" id="upd" aria-checked="${String(updatesOn())}" aria-label="${tr('Check for updates')}"><i></i></button>`, 'Your server asks GitHub every few hours whether a newer Playtrail is out.')}
       <div class="srow"><div class="updstate" id="updstate" aria-live="polite"></div><button type="button" class="btn ghost" id="updnow">${ic('refresh')}${tr('Check now')}</button></div>
       <div class="updnotes" id="updnotes" hidden></div>`) : ''}`)}
+    ${group('labs', 'Beta', html`
+    ${card('beta-card', 'Beta features', 'New in 0.6.0 and still being fine-tuned. Switch off what you do not want to use.', html`      ${srow('Ambient background', html`<button type="button" role="switch" class="tgl" id="ambient" aria-checked="${String(ambient() === 'on')}" aria-label="${tr('Ambient background')}"><i></i></button>`, 'A soft background in the Playtrail colour. Off: the classic glow at the top.')}
+      ${srow('Rank changes on Home', html`<button type="button" role="switch" class="tgl" id="homemoves" aria-checked="${String(homeMoves() === 'on')}" aria-label="${tr('Rank changes on Home')}"><i></i></button>`, 'The arrows next to Artists and Tracks that show how many places something moved.')}
+      ${srow('Rewind on Home', html`<button type="button" role="switch" class="tgl" id="homerewind" aria-checked="${String(ls.get('playtrail-rewind-hidden') !== String(new Date().getFullYear()))}" aria-label="${tr('Rewind on Home')}"><i></i></button>`, 'The Playtrail Rewind button on Home in December.')}`)}`)}
     ${group('connect', 'Connect', html`
     ${card('tokens-card', 'API keys', html`${tr('Use a key to send what you listen to to Playtrail (for example with multi-scrobbler). Address:')} <span class="code">${url}</span>`, Array.isArray(tokens) ? html`
       <div class="list" id="tokens">${tokenRows(tokens)}</div>
@@ -161,7 +166,7 @@ export async function settingsPage(win = false) {
     });
     $('#newtokenout')?.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-copy]'); if (!b) return;
-      try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = tr('Copied'); }
+      try { await morph(b, () => navigator.clipboard.writeText(b.dataset.copy), tr('Copied')); }
       catch { // no clipboard access (plain http): select the key so it can be copied by hand
         const sel = getSelection(), r = document.createRange(); r.selectNodeContents(b.previousElementSibling); sel.removeAllRanges(); sel.addRange(r);
         toast(tr('Copying does not work here; the key is selected, copy it yourself'));
@@ -191,14 +196,14 @@ export async function settingsPage(win = false) {
           : { user: f.user.value, password: f.password.value };
         await api('navidrome', { method: 'POST', body: { url: f.url.value, ...credentials } });
         f.elements.apiKey.value = f.password.value = '';
-      }, tr('Saved')).then((ok) => { if (ok) { toast(tr('Connected to Navidrome')); refresh(); } });
+      }, tr('Connected')).then((ok) => { if (ok) refresh(); });
     });
     $('#imgretry')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
-      const r = await api('images/retry', { method: 'POST', body: {} }); $('#imgstate').textContent = imgText(r); toast(tr('Searching again'));
-    }));
+      const r = await api('images/retry', { method: 'POST', body: {} }); $('#imgstate').textContent = imgText(r);
+    }, tr('Searching again')));
     $('#imgcheck')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
-      const r = await api('images/recheck', { method: 'POST', body: {} }); toast(tr('Checking {n}', { n: plural(r.checking, 'album', 'albums') }));
-    }));
+      return api('images/recheck', { method: 'POST', body: {} });
+    }, (r) => tr('Checking {n}', { n: plural(r.checking, 'album', 'albums') }))); // the button says how many it checks
     $('#ndoff')?.addEventListener('click', (e) => act(e.currentTarget, async () => { await api('navidrome', { method: 'DELETE' }); refresh(); }));
     $('#imp')?.addEventListener('submit', (e) => {
       e.preventDefault(); const f = e.target, out = $('#impout');
@@ -211,7 +216,7 @@ export async function settingsPage(win = false) {
         .catch((err) => { if (!(err instanceof AuthError)) out.textContent = why(err); })
         .finally(() => lock(false));
     });
-    $('#expbtn')?.addEventListener('click', (e) => act(e.currentTarget, async () => { await apiDownload('export', 'playtrail-backup.zip'); }));
+    $('#expbtn')?.addEventListener('click', (e) => act(e.currentTarget, async () => { await apiDownload('export', 'playtrail-backup.zip'); }, tr('Downloaded')));
     $('#restore')?.addEventListener('submit', async (e) => {
       e.preventDefault(); const f = e.target, out = $('#resout');
       if (!f.file.files[0]?.size) { out.textContent = tr('Choose a backup file (.zip) first.'); return; }
@@ -289,10 +294,26 @@ export async function settingsPage(win = false) {
       });
     };
     updState();
-    $('#updnow')?.addEventListener('click', (e) => { const b = e.currentTarget; b.classList.add('spin'); act(b, async () => { const [u] = await Promise.all([updState(true), new Promise((ok) => setTimeout(ok, 700))]); toast(!u ? tr('Could not check for updates.') : u.newer ? tr('New update found: {v}', { v: u.latest }) : tr('No new update')); }).finally(() => b.classList.remove('spin')); }); // at least one turn, so a fast answer still shows it looked
+    $('#updnow')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
+      const [u] = await Promise.all([updState(true), new Promise((ok) => setTimeout(ok, 700))]); // spins a moment, so a fast answer still shows it looked
+      if (!u) throw new Error(tr('Could not check for updates.'));
+      return u;
+    }, (u) => (u.newer ? tr('New update found: {v}', { v: u.latest }) : tr('No new update')))); // the answer shows in the button
     $('#upd')?.addEventListener('click', (e) => {
       const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
       b.setAttribute('aria-checked', String(on)); setUpdates(on); updState(); toast(tr('Saved'));
+    });
+    $('#homerewind')?.addEventListener('click', (e) => {
+      const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
+      b.setAttribute('aria-checked', String(on)); ls.set('playtrail-rewind-hidden', on ? '' : String(new Date().getFullYear())); toast(tr('Saved'));
+    });
+    $('#ambient')?.addEventListener('click', (e) => {
+      const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
+      b.setAttribute('aria-checked', String(on)); setAmbientPref(on ? 'on' : 'off'); toast(tr('Saved'));
+    });
+    $('#homemoves')?.addEventListener('click', (e) => {
+      const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
+      b.setAttribute('aria-checked', String(on)); setHomeMoves(on ? 'on' : 'off'); toast(tr('Saved'));
     });
     $('#banner')?.addEventListener('click', (e) => {
       const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
@@ -327,14 +348,14 @@ export async function settingsPage(win = false) {
     root.querySelector('#avfile')?.addEventListener('change', async (e) => {
       const input = e.target, file = input.files?.[0];
       if (!file || input.disabled) return;
-      input.disabled = true; avPick?.classList.add('busy');
+      input.disabled = true;
       try {
-        const body = new FormData(); body.append('file', file);
-        const r = await api('avatar', { method: 'POST', body });
-        paintAvatar(r.avatar);
-        toast(tr('Profile picture updated'));
+        await morph(avPick, async () => {
+          const body = new FormData(); body.append('file', file);
+          paintAvatar((await api('avatar', { method: 'POST', body })).avatar);
+        }, tr('Updated'));
       } catch (err) { if (!(err instanceof AuthError)) toast(why(err)); }
-      finally { input.value = ''; input.disabled = false; avPick?.classList.remove('busy'); }
+      finally { input.value = ''; input.disabled = false; }
     });
     root.querySelector('#avdel')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
       await api('avatar', { method: 'DELETE' });
@@ -345,8 +366,8 @@ export async function settingsPage(win = false) {
       e.preventDefault(); const f = e.target;
       act(f.querySelector('button'), async () => {
         await api('password', { method: 'POST', body: { current: f.current.value, password: f.password.value } });
-        f.reset(); toast(tr('Password changed'));
-      }, tr('Saved'));
+        f.reset();
+      }, tr('Password changed')); // the button says it, no toast as well
     });
     $('#logout')?.addEventListener('click', (e) => act(e.currentTarget, async () => { await api('logout', { method: 'POST', body: {} }); await dropPictures(); location.assign('/'); }));
   } };
