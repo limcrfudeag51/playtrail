@@ -17,6 +17,7 @@ type Missing struct {
 	Name   string // artist name or album title
 	Artist string // album only: first artist
 	MBID   string
+	Image  string // the picture it has now, when a better one is looked for
 }
 
 // retryAfter is how long we leave an item alone after a failed lookup.
@@ -66,14 +67,31 @@ func scanMissing(rows *sql.Rows, err error) ([]Missing, error) {
 // An album with one is not searched for online again.
 func NavidromeCoverKey(albumID int64) string { return fmt.Sprintf("navidrome_cover:%d", albumID) }
 
-// SetImage stores the picture id; MarkTried remembers a failed lookup.
+// SetFoundImage stores a picture that was looked up for m. A lookup takes a while, so it only counts when the item
+// still has the picture it had then and is still the same item (ids are used again). set=false: nothing was changed.
+func (s *Store) SetFoundImage(kind string, m Missing, image string) (set bool, err error) {
+	q := `UPDATE artists SET image=? WHERE id=? AND coalesce(image,'')=? AND name=? AND ?=''`
+	if kind == "album" {
+		q = `UPDATE albums AS b SET image=? WHERE b.id=? AND coalesce(b.image,'')=? AND b.title=? AND ` + albumArtist + `=?`
+	}
+	r, err := s.DB.Exec(q, image, m.ID, m.Image, m.Name, m.Artist)
+	if err != nil {
+		return false, err
+	}
+	n, err := r.RowsAffected()
+	return n > 0, err
+}
+
+// SetImage stores a picture someone chose.
 func (s *Store) SetImage(kind string, id int64, image string) error {
 	table, err := imageTable(kind)
 	if err != nil {
 		return err
 	}
-	_, err = s.DB.Exec(`UPDATE `+table+` SET image=? WHERE id=?`, image, id)
-	return err
+	if _, err = s.DB.Exec(`UPDATE `+table+` SET image=? WHERE id=?`, image, id); err != nil {
+		return err
+	}
+	return keepUnplayed(s.DB, kind, id)
 }
 
 // Image returns the stored picture id for an artist or album, or "" when unset.

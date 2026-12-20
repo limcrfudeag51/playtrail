@@ -113,6 +113,9 @@ func (s *Store) Rename(kind string, id int64, name string) error {
 	if err := addAlias(tx, kind, id, name, "manual", true); err != nil {
 		return err
 	}
+	if err := keepUnplayed(tx, kind, id); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 

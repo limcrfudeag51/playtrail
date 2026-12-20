@@ -62,7 +62,7 @@ async function home() {
     <div class="cols"><div><h2><a class="hl" href="/artists">${tr('Artists')} ${ic('next')}</a></h2>${first ? ghosts('artist') : topList(d.topArtists, 'artist')}</div><div><h2><a class="hl" href="/tracks">${tr('Tracks')} ${ic('next')}</a></h2>${first ? ghosts('track') : topList(d.topTracks, 'track')}</div></div>
     ${d.topAlbums.length ? html`<h2><a class="hl" href="/albums">${tr('Albums')} ${ic('next')}</a></h2><div class="scroll">${d.topAlbums.map((a) => tile(a, 'album', '', true))}</div>` : ''}
     <h2><a class="hl" href="/history">${tr('Recently played')} ${ic('next')}</a></h2>
-    <div class="list"><div id="nowslot" data-key="${now ? now.albumId + '|' + now.title : ''}">${nowCard(now)}</div>${shownRuns.map(recentRow)}</div>
+    <div class="list"><div id="nowslot" data-key="${nowKey(now)}">${nowCard(now)}</div>${shownRuns.map(recentRow)}</div>
     ${moreRuns ? html`<button class="btn ghost more" type="button" id="moreRecent">${tr('Load more')}</button>` : ''}
     ${!now && !d.recent.length ? empty('clock', 'Nothing played yet', 'Your listens show up here as soon as they come in.') : ''}`,
   after() {
@@ -480,7 +480,7 @@ function countUp(root) {
 }
 
 /** Which listens a row on Home stands for: the oldest one names it, the count says whether it changed. */
-const stamp = (el, g) => { el.dataset.g = g[g.length - 1].trackId + '/' + g[g.length - 1].ts; el.dataset.n = g.length; };
+const stamp = (el, g) => { el.dataset.g = g[g.length - 1].trackId + '/' + g[g.length - 1].ts; el.dataset.n = g.length; el.dataset.img = g[0].image || ''; };
 
 /** A row opens up or folds away, so what is under it slides instead of jumping. */
 function grow(el, open = true) {
@@ -521,7 +521,9 @@ async function addFresh(slot, force = false, mark = true, card = false) {
     const prev = have.get(el.dataset.g); have.delete(el.dataset.g);
     let added = false;
     if (prev && +prev.dataset.n === g.length) { // the same row stays, only its "5 min ago" moves on: no flashing covers
-      prev.querySelector('.r').innerHTML = el.querySelector('.r').innerHTML; el = prev;
+      prev.querySelector('.r').innerHTML = el.querySelector('.r').innerHTML;
+      if (prev.dataset.img !== el.dataset.img) { prev.querySelector('.sl').replaceWith(el.querySelector('.sl')); prev.dataset.img = el.dataset.img; } // its cover came in
+      el = prev;
     } else if (prev) {
       if (prev.classList.contains('open')) { el.classList.add('open'); el.querySelector('.runbtn').setAttribute('aria-expanded', 'true'); el.querySelector('.subs').inert = false; }
       prev.replaceWith(el);
@@ -538,6 +540,8 @@ async function addFresh(slot, force = false, mark = true, card = false) {
   return all.length <= n && (h.items.length < state.recentLimit || state.recentLimit >= 200); // true: nothing older left to show
 }
 
+/** The "Now" card is drawn again when this changes: another track, or its cover came in. */
+const nowKey = (now) => (now ? `${now.albumId}|${now.title}|${now.image || ''}` : '');
 let pollTimer = null, pollBusy = false, pollVer = null;
 async function pollNow() {
   if (document.hidden || $('#app').hidden || !$('#nowslot') || pollBusy) return;
@@ -545,7 +549,7 @@ async function pollNow() {
   try {
     const r = await api('now'), verChanged = r.ver !== pollVer;
     state.now = r.now; pollVer = r.ver;
-    const slot = $('#nowslot'), key = state.now ? `${state.now.albumId}|${state.now.title}` : '', changed = slot && slot.dataset.key !== key;
+    const slot = $('#nowslot'), key = nowKey(state.now), changed = slot && slot.dataset.key !== key;
     if ((changed || verChanged) && $('#welcome')) { document.dispatchEvent(new Event('playtrail:refresh')); return; } // the first listen may be in
     if (changed) slot.dataset.key = key;
     if (slot && (changed || verChanged)) await addFresh(slot, changed, true, changed); // only when something changed: a track that stops playing comes back into the list

@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -185,7 +186,11 @@ func (s *Server) lbSubmit(w http.ResponseWriter, r *http.Request) {
 				l.TS = 0
 			}
 			if l.Track == "" || len(l.Artists) == 0 || l.TS <= 0 {
-				lbErr(w, 400, "Listen "+itoa(i)+" needs artist_name, track_name and listened_at.")
+				lbErr(w, 400, "Listen "+strconv.Itoa(i)+" needs artist_name, track_name and listened_at.")
+				return
+			}
+			if l.TS > time.Now().Unix()+86400 { // same limit as an import: a day of clock drift, never milliseconds
+				lbErr(w, 400, "Listen "+strconv.Itoa(i)+" has a listened_at in the future; send seconds since 1970.")
 				return
 			}
 		}
@@ -224,23 +229,34 @@ func (s *Server) lbSubmit(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		prepared = nil
+		s.kickArt()
 	}
 	for i, l := range prepared {
 		if b.ListenType == "playing_now" {
 			s.Log.Info("now playing", "client", l.Client, "track", l.Track)
 			tid, aid, sub, img, ok := s.St.FindNowPlaying(l)
+			if !ok { // new here: make it now, so it has a page and a cover while it plays
+				if err := s.St.AddUnplayed(l); err != nil {
+					s.Log.Error("add now playing", "err", err)
+				} else {
+					added++ // the pages must refresh as well
+					tid, aid, sub, img, ok = s.St.FindNowPlaying(l)
+				}
+			}
 			if !ok || sub == "" {
 				sub = strings.Join(l.Artists, ", ")
 			}
 			_ = s.St.SetNowPlay(tid, aid, l.Track, sub, img, l.Client, nowTTL(l.Duration))
+			if n, err := s.St.DropUnplayed(filepath.Join(s.Cfg.DataDir, "images")); err != nil {
+				s.Log.Error("drop skipped tracks", "err", err)
+			} else {
+				added += n
+			}
+			s.coverLater(l, viaND[i])
 			continue
 		}
 		// the same track within a minute via two routes (e.g. Sonora and Navidrome) counts once
-		window := dupWindow(l.Duration)
-		if b.ListenType == "import" {
-			window = 0
-		}
-		ok, err := s.St.AddListenNear(l, window)
+		ok, err := s.St.AddListenNear(l, dupWindow(l.Duration)) // imports went in above, all at once
 		s.Log.Info("scrobble", "client", l.Client, "track", l.Track, "type", b.ListenType, "added", ok, "err", err)
 		if err != nil {
 			s.Log.Error("add listen", "err", err)
@@ -250,15 +266,22 @@ func (s *Server) lbSubmit(w http.ResponseWriter, r *http.Request) {
 		if ok {
 			added++
 		}
-		if viaND[i] && b.ListenType == "single" {
-			s.navidromeCoverLater(l, "")
-		}
+		s.coverLater(l, viaND[i])
 		if s.dropTidalSkips(l) {
 			added++ // the page must refresh as well
 		}
 	}
 	s.enqueueRelay(raw, b.ListenType == "playing_now")
 	jsonOK(w, map[string]any{"status": "ok"})
+}
+
+// coverLater fetches the cover of a track that plays or just played: from Navidrome when it came from there, else online.
+func (s *Server) coverLater(l store.Listen, viaNavidrome bool) {
+	if viaNavidrome {
+		s.navidromeCoverLater(l, "")
+	} else {
+		s.kickArt()
+	}
 }
 
 // dropTidalSkips: Tidal also counts a track you skip after a second; the next track gives that away.
@@ -286,8 +309,6 @@ func nowTTL(durationSec int) int {
 	}
 	return 240
 }
-
-func itoa(i int) string { b, _ := json.Marshal(i); return string(b) }
 
 func (s *Server) lbPlayingNow(w http.ResponseWriter, r *http.Request) {
 	if s.Cfg.LoginGate && !s.authed(r) && !s.tokenAuth(r) {

@@ -8,13 +8,13 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"time"
 
 	"github.com/google/uuid"
@@ -25,13 +25,12 @@ import (
 
 // Fetcher fills in missing pictures in the background.
 type Fetcher struct {
-	Store            *store.Store
-	Dir              string // <data>/images
-	Sources          []Source
-	HC               *http.Client
-	Log              *slog.Logger
-	OnSaved          func() // called after new pictures were stored (to drop cached pages)
-	AllowPrivateURLs bool   // tests only; keep false in production to block SSRF
+	Store          *store.Store
+	Dir            string // <data>/images
+	Sources        []Source
+	ImageTransport http.RoundTripper // nil uses the shared public-only transport
+	Log            *slog.Logger
+	OnSaved        func() // called after new pictures were stored (to drop cached pages)
 
 	mu    sync.RWMutex // held while a restore replaces the database and pictures
 	epoch atomic.Int64 // goes up with every restore: item ids from before it mean nothing any more
@@ -75,6 +74,9 @@ func (f *Fetcher) Kick() {
 	}
 }
 
+// kicked reports whether a kick is waiting: something new plays, and its picture goes before a long backlog.
+func (f *Fetcher) kicked() bool { return len(f.kicks()) > 0 }
+
 // rulesVersion goes up whenever the matching rules change, so earlier misses are tried again once.
 const rulesVersion = 4
 
@@ -112,9 +114,14 @@ func (f *Fetcher) Run(stop <-chan struct{}, interval time.Duration) {
 		f.Log.Info("refetching pictures whose file is missing", "count", n)
 	}
 	for {
-		for ctx.Err() == nil && f.once(ctx, 50) { // full round: continue right away, do not wait a minute
+		for more := true; more && ctx.Err() == nil; { // more to do: continue right away, do not wait a minute
+			select { // this round handles the kick; one that comes in later ends the round early
+			case <-f.kicks():
+			default:
+			}
+			more = f.once(ctx, 50)
 		}
-		for ctx.Err() == nil { // then release years, one after the other: together they would query MusicBrainz too often
+		for ctx.Err() == nil && !f.kicked() { // then release years, one after the other: together they would query MusicBrainz too often
 			if full, _ := f.yearRound(ctx, 50); !full {
 				break
 			}
@@ -177,6 +184,14 @@ func sleepCtx(ctx context.Context, d time.Duration) bool {
 
 func (f *Fetcher) round(ctx context.Context, limit int) (full bool, saved int) {
 	ctx = f.pin(ctx)
+	unseen := 0 // saved, but the pages do not know yet
+	show := func() {
+		if unseen > 0 && f.OnSaved != nil {
+			f.OnSaved()
+		}
+		unseen = 0
+	}
+	defer show()
 	for _, kind := range []string{"album", "artist"} {
 		items, err := f.Store.MissingImages(kind, limit)
 		if err != nil {
@@ -184,18 +199,28 @@ func (f *Fetcher) round(ctx context.Context, limit int) (full bool, saved int) {
 			continue
 		}
 		found, errStreak := 0, 0
-		for _, m := range items {
+		for i, m := range items {
 			if ctx.Err() != nil {
 				return false, saved
+			}
+			if i > 0 && f.kicked() { // the newest items come first, so a new round starts with what plays now
+				return true, saved
 			}
 			ok, failed := f.one(ctx, kind, m)
 			if f.stale(ctx) || (!ok && ctx.Err() != nil) { // restore or shutdown: do not record a failed attempt
 				return false, saved
 			}
+			if !ok && !f.same(kind, m) { // removed or renamed meanwhile: this miss says nothing about what has the id now
+				continue
+			}
 			switch {
 			case ok:
 				saved++
 				found++
+				unseen++
+				if i == 0 { // the newest one shows right away, the rest together so pages don't reload for every picture
+					show()
+				}
 				errStreak = 0
 			case failed: // source error (network, too many requests): retry in an hour instead of a week
 				f.Store.MarkTriedSoon(kind, m.ID)
@@ -219,16 +244,14 @@ func (f *Fetcher) round(ctx context.Context, limit int) (full bool, saved int) {
 		if len(items) >= limit {
 			full = true
 		}
-	}
-	if saved > 0 && f.OnSaved != nil {
-		f.OnSaved()
+		show()
 	}
 	return full, saved
 }
 
 // one reports whether a picture was saved, and whether a source failed on an error (as opposed to finding nothing).
 func (f *Fetcher) one(ctx context.Context, kind string, m store.Missing) (ok, failed bool) {
-	ok, failed = f.try(ctx, kind, m)
+	ok, failed = f.try(ctx, kind, m, m)
 	if ok {
 		return true, false
 	}
@@ -236,13 +259,20 @@ func (f *Fetcher) one(ctx context.Context, kind string, m store.Missing) (ok, fa
 	if first := textnorm.FirstJoinedArtist(m.Name); kind == "artist" && first != "" {
 		alt := m
 		alt.Name = first
-		ok2, failed2 := f.try(ctx, kind, alt)
+		ok2, failed2 := f.try(ctx, kind, alt, m)
 		return ok2, failed || failed2
 	}
 	return false, failed
 }
 
-func (f *Fetcher) try(ctx context.Context, kind string, m store.Missing) (saved, failed bool) {
+// same reports whether the id still belongs to the item that was looked up (ids are used again).
+func (f *Fetcher) same(kind string, m store.Missing) bool {
+	now, err := f.Store.MissingFor(kind, m.ID)
+	return err == nil && now.Name == m.Name && now.Artist == m.Artist
+}
+
+// try searches for m and gives the picture to item: the same one, unless only the first of several artists is searched for.
+func (f *Fetcher) try(ctx context.Context, kind string, m, item store.Missing) (saved, failed bool) {
 	for _, src := range f.Sources {
 		u, err := src.Find(ctx, kind, m)
 		if err != nil {
@@ -264,7 +294,7 @@ func (f *Fetcher) try(ctx context.Context, kind string, m store.Missing) (saved,
 			f.Log.Warn("picture download failed", "source", src.ID(), "name", m.Name, "err", err)
 			continue
 		}
-		done, ok, err := f.link(ctx, src, kind, m, raw)
+		done, ok, err := f.link(ctx, src, kind, item, raw)
 		if done {
 			return ok, err != nil
 		}
@@ -284,14 +314,16 @@ func (f *Fetcher) link(ctx context.Context, src Source, kind string, m store.Mis
 		f.Log.Warn("processing picture failed", "source", src.ID(), "name", m.Name, "err", err)
 		return false, false, nil
 	}
-	prev := f.Store.Image(kind, m.ID)
-	if err := f.Store.SetImage(kind, m.ID, id); err != nil {
+	set, err := f.Store.SetFoundImage(kind, m, id)
+	if !set {
 		_ = os.RemoveAll(filepath.Join(f.Dir, id[:2], id))
-		f.Log.Error("linking picture failed", "err", err)
+		if err != nil {
+			f.Log.Error("linking picture failed", "err", err)
+		} // else it got another picture meanwhile, or is gone
 		return true, false, err
 	}
-	if prev != "" && prev != id {
-		f.Store.DeleteUnreferencedImage(f.Dir, prev)
+	if m.Image != "" {
+		f.Store.DeleteUnreferencedImage(f.Dir, m.Image)
 	}
 	f.Log.Info("picture saved", "source", src.ID(), "kind", kind, "name", m.Name)
 	return true, true, nil
@@ -328,15 +360,17 @@ func IsPublicIP(ip net.IP) bool {
 	return true
 }
 
-func validatePublicURL(raw string) error {
-	p, err := url.Parse(raw)
-	if err != nil || (p.Scheme != "http" && p.Scheme != "https") || p.Hostname() == "" {
-		return fmt.Errorf("that is not a valid link (start with http:// or https://)")
+func validatePublicURL(p *url.URL) error {
+	if p == nil || (p.Scheme != "http" && p.Scheme != "https") || p.Hostname() == "" || p.Opaque != "" {
+		return errors.New("that is not a valid link (start with http:// or https://)")
 	}
 	if p.User != nil {
 		return fmt.Errorf("username or password in the URL is not allowed")
 	}
-	host := strings.ToLower(p.Hostname())
+	host := strings.TrimRight(strings.ToLower(p.Hostname()), ".")
+	if host == "" || strings.Contains(host, "%") {
+		return errors.New("invalid image host")
+	}
 	if host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") {
 		return fmt.Errorf("local host names are not allowed")
 	}
@@ -346,56 +380,79 @@ func validatePublicURL(raw string) error {
 	return nil
 }
 
-func newPublicHTTPClient() *http.Client {
-	dialer := &net.Dialer{
-		Timeout: 10 * time.Second,
-		Control: func(network, address string, c syscall.RawConn) error {
-			host, _, err := net.SplitHostPort(address)
-			if err != nil {
-				return err
-			}
-			ip := net.ParseIP(host)
-			if !IsPublicIP(ip) {
-				return errors.New("private or local network address blocked")
-			}
-			return nil
-		},
-	}
-	return &http.Client{
-		Timeout: 15 * time.Second,
-		Transport: &http.Transport{
-			DialContext:           dialer.DialContext,
-			ForceAttemptHTTP2:     true,
-			MaxIdleConns:          10,
-			IdleConnTimeout:       30 * time.Second,
-			TLSHandshakeTimeout:   10 * time.Second,
-			ResponseHeaderTimeout: 10 * time.Second,
-		},
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) >= 5 {
-				return errors.New("too many redirects")
-			}
-			return validatePublicURL(req.URL.String())
-		},
-	}
+// Resolve once per new connection. Only numeric destinations from the checked
+// answer set are dialled. HTTP Host, TLS verification and pooling use the original name.
+type imageDialer struct {
+	lookup func(context.Context, string, string) ([]netip.Addr, error)
+	dial   func(context.Context, string, string) (net.Conn, error)
 }
 
-var publicHC = newPublicHTTPClient()
-
-// Enforce the same public-only policy for provider images and pasted links.
-// Navidrome covers use the separate authenticated client and FromBytes.
-func (f *Fetcher) download(ctx context.Context, u string) ([]byte, error) {
-	hc := publicHC
-	if f.AllowPrivateURLs && f.HC != nil {
-		hc = f.HC
-	} else if err := validatePublicURL(u); err != nil {
-		return nil, err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+func (d imageDialer) dialContext(ctx context.Context, network, address string) (net.Conn, error) {
+	host, port, err := net.SplitHostPort(address)
 	if err != nil {
 		return nil, err
 	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	ips, err := d.lookup(ctx, "ip", host)
+	if err != nil {
+		return nil, err
+	}
+	if len(ips) == 0 {
+		return nil, errors.New("image host has no addresses")
+	}
+	for _, ip := range ips {
+		if ip.Zone() != "" || !IsPublicIP(net.IP(ip.AsSlice())) {
+			return nil, errors.New("image host must resolve only to public addresses")
+		}
+	}
+	for i, ip := range ips {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		// Leave time for the next address on dual-stack networks.
+		deadline, _ := ctx.Deadline()
+		attempt, stop := context.WithTimeout(ctx, time.Until(deadline)/time.Duration(len(ips)-i))
+		var conn net.Conn
+		conn, err = d.dial(attempt, network, net.JoinHostPort(ip.Unmap().String(), port))
+		stop()
+		if err == nil {
+			return conn, nil
+		}
+	}
+	return nil, err
+}
+
+var publicImageTransport = &http.Transport{
+	DialContext:           imageDialer{lookup: net.DefaultResolver.LookupNetIP, dial: (&net.Dialer{}).DialContext}.dialContext,
+	ForceAttemptHTTP2:     true,
+	MaxIdleConns:          10,
+	IdleConnTimeout:       30 * time.Second,
+	TLSHandshakeTimeout:   10 * time.Second,
+	ResponseHeaderTimeout: 10 * time.Second,
+}
+
+// Both provider results and pasted links follow this policy. Navidrome uses
+// its authenticated client and supplies image bytes separately.
+func (f *Fetcher) download(ctx context.Context, raw string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
+	if err != nil {
+		return nil, errors.New("invalid image link")
+	}
+	if err := validatePublicURL(req.URL); err != nil {
+		return nil, err
+	}
 	req.Header.Set("User-Agent", "Playtrail/1.0 (self-hosted scrobbler)")
+	hc := http.Client{Timeout: 15 * time.Second, Transport: publicImageTransport,
+		CheckRedirect: func(next *http.Request, via []*http.Request) error {
+			if len(via) >= 5 {
+				return errors.New("too many redirects")
+			}
+			return validatePublicURL(next.URL)
+		}}
+	if f.ImageTransport != nil {
+		hc.Transport = f.ImageTransport
+	}
 	resp, err := hc.Do(req)
 	if err != nil {
 		return nil, err
@@ -449,6 +506,7 @@ func (f *Fetcher) Refresh(ctx context.Context, kind string, id int64) (bool, err
 	if err != nil {
 		return false, err
 	}
+	m.Image = f.Store.Image(kind, id)
 	ok, _ := f.one(ctx, kind, m)
 	return ok, nil
 }

@@ -125,6 +125,9 @@ func (f *Fetcher) yearRound(ctx context.Context, limit int) (full bool, found in
 	}()
 	errStreak := 0
 	for _, m := range items {
+		if f.kicked() { // a new picture goes first; the years continue after it
+			return false, found
+		}
 		year, failed, paused := f.findYear(ctx, srcs, m)
 		if ctx.Err() != nil {
 			return false, found
@@ -141,6 +144,9 @@ func (f *Fetcher) yearRound(ctx context.Context, limit int) (full bool, found in
 			continue
 		}
 		errStreak = 0
+		if !f.same("album", m) {
+			continue
+		}
 		f.mu.RLock()
 		if f.stale(ctx) {
 			f.mu.RUnlock()

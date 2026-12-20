@@ -183,7 +183,7 @@ var restoreTables = []string{"artists", "albums", "tracks", "track_artists", "al
 var optionalTables = []string{"artist_splits", "album_years"}
 
 // resetTables hold state that points at the old data and must not survive a restore.
-var resetTables = []string{"playing", "image_tries", "relay_queue"}
+var resetTables = []string{"playing", "image_tries", "relay_queue", "unplayed"}
 
 func scrubBackupDB(path string) error {
 	db, err := sql.Open("sqlite", "file:"+path)

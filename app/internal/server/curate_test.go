@@ -34,8 +34,8 @@ func curateEnv(t *testing.T) (*tenv, int64, int64) {
 	t.Cleanup(func() { st.Close() })
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	s := New(st, Config{DataDir: dir, Password: "test-password", LoginGate: true, TZ: time.UTC}, fstest.MapFS{"index.html": {Data: []byte("x")}}, log)
-	s.Art = &artwork.Fetcher{Store: st, Dir: filepath.Join(dir, "images"), HC: http.DefaultClient, Log: log, AllowPrivateURLs: true}
-	e := &tenv{t: t, dir: dir, st: st, h: s.Handler()}
+	s.Art = &artwork.Fetcher{Store: st, Dir: filepath.Join(dir, "images"), Log: log}
+	e := &tenv{t: t, dir: dir, st: st, h: s.Handler(), srv: s}
 	e.login()
 	if _, _, err := st.AddListen(store.Listen{Artists: []string{"Gorillaz, De La Soul"}, Track: "Tune", Album: "Record", TS: 100}); err != nil {
 		t.Fatal(err)
@@ -62,6 +62,12 @@ func upload(e *tenv, path string, data []byte) *httptest.ResponseRecorder {
 	return e.do("POST", path, &buf, map[string]string{"X-Playtrail": "1", "Content-Type": mw.FormDataContentType()})
 }
 
+type coverFixture []byte
+
+func (pic coverFixture) RoundTrip(r *http.Request) (*http.Response, error) {
+	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(pic)), Request: r}, nil
+}
+
 func TestSetImageByUploadAndByLink(t *testing.T) {
 	e, albumID, _ := curateEnv(t)
 	path := "/api/v1/image/album/" + id64(albumID)
@@ -74,10 +80,9 @@ func TestSetImageByUploadAndByLink(t *testing.T) {
 	if al, _ := e.st.GetAlbum(albumID); al.Image == "" {
 		t.Fatal("album has no picture after upload")
 	}
-	pic := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(tinyPNG(t)) }))
-	defer pic.Close()
+	e.srv.Art.ImageTransport = coverFixture(tinyPNG(t))
 	hdr := map[string]string{"X-Playtrail": "1", "Content-Type": "application/json"}
-	if rr := e.do("POST", path, strings.NewReader(`{"url":"`+pic.URL+`"}`), hdr); rr.Code != 200 {
+	if rr := e.do("POST", path, strings.NewReader(`{"url":"https://covers.example/test.png"}`), hdr); rr.Code != 200 {
 		t.Fatalf("link: %d %s", rr.Code, rr.Body)
 	}
 	if rr := e.do("POST", path, strings.NewReader(`{"url":"file:///etc/passwd"}`), hdr); rr.Code != 400 {

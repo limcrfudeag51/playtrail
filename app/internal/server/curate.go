@@ -25,22 +25,61 @@ func (s *Server) curateErr(w http.ResponseWriter, what string, err error) {
 
 const maxUpload = 12 << 20
 
-func isUserImageErr(msg string) bool {
+const tooBig = "The picture is too large (at most 12 MB)"
+
+// readUpload reads the "file" of a form upload. msg says what went wrong, in words for the user.
+func readUpload(w http.ResponseWriter, r *http.Request) (raw []byte, msg string) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxUpload+1<<20) // room for the form around the file
+	f, _, err := r.FormFile("file")
+	if err != nil {
+		if tooLarge := new(http.MaxBytesError); errors.As(err, &tooLarge) {
+			return nil, tooBig
+		}
+		return nil, "Choose a file"
+	}
+	defer f.Close()
+	if raw, err = io.ReadAll(io.LimitReader(f, maxUpload+1)); err != nil {
+		return nil, "That is not a usable picture"
+	}
+	if len(raw) > maxUpload { // read one byte more than allowed, so a cut-off file is never taken for a broken one
+		return nil, tooBig
+	}
+	return raw, ""
+}
+
+// userImageErr says in words why a picture was refused: the reason at the end of the error chain, when it is
+// one of ours (a link is wrapped as `download failed: Get "…": reason`), and otherwise something general.
+func userImageErr(err error) string {
+	msg := err.Error()
+	reason := msg
+	if i := strings.LastIndex(msg, ": "); i >= 0 {
+		reason = msg[i+2:]
+	}
 	for _, p := range []string{
 		"that is not a valid link",
+		"invalid image link",
 		"username or password",
 		"local host names",
 		"private or local IP",
-		"download failed",
+		"invalid image host",
+		"image host has no addresses",
+		"image host must resolve only to public addresses",
+		"too many redirects",
 		"the picture is too small",
 		"the picture is too large",
 		"WebP pictures",
 	} {
 		if strings.HasPrefix(msg, p) {
-			return true
+			return msg
+		}
+		if strings.HasPrefix(reason, p) {
+			return reason
 		}
 	}
-	return false
+	if strings.HasPrefix(msg, "download failed") {
+		return "Download failed"
+	}
+	return "That is not a usable picture"
 }
 
 // setImage changes the picture of an artist or album: a pasted link, an uploaded file, or "search again".
@@ -53,19 +92,14 @@ func (s *Server) setImage(w http.ResponseWriter, r *http.Request) {
 	var picture string
 	var err error
 	if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt == "multipart/form-data" {
-		r.Body = http.MaxBytesReader(w, r.Body, maxUpload+1<<20)
-		f, _, ferr := r.FormFile("file")
-		if ferr != nil {
-			jsonErr(w, 400, "Choose a file")
+		raw, msg := readUpload(w, r)
+		if msg != "" {
+			jsonErr(w, 400, msg)
 			return
 		}
 		s.RestoreMu.RLock()
 		defer s.RestoreMu.RUnlock()
-		defer f.Close()
-		var raw []byte
-		if raw, err = io.ReadAll(io.LimitReader(f, maxUpload)); err == nil {
-			picture, err = s.Art.FromBytes(raw)
-		}
+		picture, err = s.Art.FromBytes(raw)
 	} else {
 		var in struct {
 			URL    string
@@ -93,11 +127,7 @@ func (s *Server) setImage(w http.ResponseWriter, r *http.Request) {
 		picture, err = s.Art.FromURL(r.Context(), strings.TrimSpace(in.URL))
 	}
 	if err != nil {
-		msg := "That is not a usable picture"
-		if isUserImageErr(err.Error()) {
-			msg = err.Error()
-		}
-		jsonErr(w, 400, msg)
+		jsonErr(w, 400, userImageErr(err))
 		return
 	}
 	prev := s.St.Image(kind, id)
@@ -177,27 +207,17 @@ func (s *Server) setAvatar(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 400, "Send the file as a form upload")
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, maxUpload+1<<20)
-	f, _, ferr := r.FormFile("file")
-	if ferr != nil {
-		jsonErr(w, 400, "Choose a file")
+	raw, msg := readUpload(w, r)
+	if msg != "" {
+		jsonErr(w, 400, msg)
 		return
 	}
-	defer f.Close()
 	s.RestoreMu.RLock()
 	defer s.RestoreMu.RUnlock()
 	imgDir := filepath.Join(s.Cfg.DataDir, "images")
-	var picture string
-	raw, err := io.ReadAll(io.LimitReader(f, maxUpload))
-	if err == nil {
-		picture, err = artwork.SaveBytes(imgDir, raw)
-	}
+	picture, err := artwork.SaveBytes(imgDir, raw)
 	if err != nil {
-		msg := "That is not a usable picture"
-		if isUserImageErr(err.Error()) {
-			msg = err.Error()
-		}
-		jsonErr(w, 400, msg)
+		jsonErr(w, 400, userImageErr(err))
 		return
 	}
 	prev := s.St.Setting("avatar", "")

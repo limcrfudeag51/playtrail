@@ -58,7 +58,7 @@ func TestYearRoundFindsReleaseYears(t *testing.T) {
 		album[l.Album] = id
 	}
 	hc := srv.Client()
-	f := &Fetcher{Store: st, HC: hc, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	f := &Fetcher{Store: st, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Sources: Sources(map[string]bool{"caa": true, "musicbrainz": true, "itunes": true}, Endpoints{MusicBrainz: srv.URL, CAA: srv.URL, ITunes: srv.URL}, hc)}
 
 	if _, n := f.yearRound(t.Context(), 10); n != 3 {
@@ -105,7 +105,7 @@ func TestYearRoundWaitsWhileMusicBrainzPauses(t *testing.T) {
 		st.AddListen(store.Listen{Artists: []string{"Band"}, Track: a, Album: a, TS: int64(100 + i)})
 	}
 	hc := srv.Client()
-	f := &Fetcher{Store: st, HC: hc, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	f := &Fetcher{Store: st, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Sources: Sources(map[string]bool{"caa": true, "musicbrainz": true, "itunes": true}, Endpoints{MusicBrainz: srv.URL, CAA: srv.URL, ITunes: srv.URL}, hc)}
 	if full, _ := f.yearRound(t.Context(), 10); full || mb != 1 || it != 1 {
 		t.Fatalf("full %v, MusicBrainz asked %d×, iTunes %d×: want one try each, then wait for the pause", full, mb, it)

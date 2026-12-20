@@ -6,6 +6,7 @@ import (
 	"crypto/md5"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"mime/multipart"
@@ -16,6 +17,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"playtrail/internal/players"
 	"playtrail/internal/store"
@@ -414,13 +416,19 @@ func TestHardeningRoutesAndReadOnlyNowPlaying(t *testing.T) {
 	e.login()
 	tok := e.token()
 
-	// playing_now must not create ghost tracks/albums
+	// a new track gets its album page while it plays, and leaves nothing behind when it was skipped
 	submit(e, tok, "playing_now")
-	var tracks, albums int
-	e.st.DB.QueryRow(`SELECT count(*) FROM tracks`).Scan(&tracks)
-	e.st.DB.QueryRow(`SELECT count(*) FROM albums`).Scan(&albums)
-	if tracks != 0 || albums != 0 {
-		t.Fatalf("playing_now mutated catalog: tracks=%d albums=%d", tracks, albums)
+	if now, _ := e.st.Now(); now == nil || now.AlbumID == 0 {
+		t.Fatalf("a new track that plays must have an album page: %+v", now)
+	}
+	e.st.DB.Exec(`UPDATE unplayed SET at=at-7200`)
+	other := strings.NewReplacer("%s", "playing_now", "Test Band", "Other Band", "Tune", "Next", "Record", "Second").Replace(oneListen)
+	e.do("POST", "/apis/listenbrainz/1/submit-listens", strings.NewReader(other), map[string]string{"Authorization": "Token " + tok})
+	for _, q := range []string{`SELECT count(*) FROM tracks`, `SELECT count(*) FROM albums`, `SELECT count(*) FROM artists`} {
+		var n int
+		if e.st.DB.QueryRow(q).Scan(&n); n != 1 {
+			t.Fatalf("%s = %d, want only what plays now", q, n)
+		}
 	}
 
 	// SPA routing vs unknown assets/routes & /robots.txt
@@ -524,5 +532,56 @@ func TestSkippedTidalListenDropped(t *testing.T) {
 	rows.Close()
 	if strings.Join(got, ",") != "Shake It Off,Blank Space,Style" {
 		t.Fatalf("got %v", got)
+	}
+}
+
+func TestSubmitRejectsFutureListen(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	tok := e.token()
+	for _, at := range []string{"1700000000000", strconv.FormatInt(time.Now().Unix()+3*86400, 10)} { // milliseconds, and in three days
+		body := strings.Replace(strings.Replace(oneListen, "%s", "single", 1), "1700000000", at, 1)
+		rr := e.do("POST", "/apis/listenbrainz/1/submit-listens", strings.NewReader(body),
+			map[string]string{"Authorization": "Token " + tok, "Content-Type": "application/json"})
+		if rr.Code != 400 {
+			t.Fatalf("listened_at %s: want 400, got %d %s", at, rr.Code, rr.Body)
+		}
+	}
+	if n, _ := e.st.Count(0); n != 0 {
+		t.Fatalf("future listens must not be stored, got %d", n)
+	}
+}
+
+func TestStreakIgnoresFutureDays(t *testing.T) {
+	s := &Server{Cfg: Config{TZ: time.UTC}}
+	now := time.Now().UTC()
+	ts := []int64{now.AddDate(0, 0, -1).Unix(), now.Unix(), now.AddDate(0, 0, 40).Unix()} // yesterday, today, and one stamped weeks ahead
+	if cur, best := s.streaks(ts); cur != 2 || best != 2 {
+		t.Fatalf("current=%d best=%d, want 2 and 2", cur, best)
+	}
+}
+
+func TestUploadTooLargeSaysSo(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	for _, size := range []int{maxUpload + 512<<10, maxUpload + 2<<20} { // just over the limit, and past the request limit
+		rr := upload(e, "/api/v1/avatar", make([]byte, size))
+		if rr.Code != 400 || !strings.Contains(rr.Body.String(), tooBig) {
+			t.Fatalf("%d bytes: want 400 %q, got %d %s", size, tooBig, rr.Code, rr.Body)
+		}
+	}
+}
+
+func TestUserImageErrGivesTheReason(t *testing.T) {
+	for in, want := range map[string]string{
+		`download failed: Get "https://x.example/a.png": image host must resolve only to public addresses`: "image host must resolve only to public addresses",
+		"download failed: that is not a valid link (start with http:// or https://)":                       "that is not a valid link (start with http:// or https://)",
+		"download failed: status 404":                      "Download failed",
+		"the picture is too small (at least 64×64 pixels)": "the picture is too small (at least 64×64 pixels)",
+		"image: unknown format":                            "That is not a usable picture",
+	} {
+		if got := userImageErr(errors.New(in)); got != want {
+			t.Errorf("%q: got %q, want %q", in, got, want)
+		}
 	}
 }

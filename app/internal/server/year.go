@@ -27,6 +27,13 @@ func (s *Server) streaks(ts []int64) (current, longest int) {
 		days = append(days, d)
 	}
 	slices.Sort(days)
+	today := daySerial(time.Now(), loc)
+	for len(days) > 0 && days[len(days)-1] > today { // a listen stamped in the future must not end the current run
+		days = days[:len(days)-1]
+	}
+	if len(days) == 0 {
+		return 0, 0
+	}
 	run := 0
 	prev := 0
 	for i, d := range days {
@@ -38,9 +45,8 @@ func (s *Server) streaks(ts []int64) (current, longest int) {
 		longest = max(longest, run)
 		prev = d
 	}
-	today := daySerial(time.Now(), loc)
 	last := days[len(days)-1]
-	if last < today-1 || last > today {
+	if last < today-1 {
 		return 0, longest
 	}
 	current = 1
