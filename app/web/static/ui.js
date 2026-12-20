@@ -167,7 +167,7 @@ export const heatLevel = (n, mx) => (n === 0 ? 0 : Math.min(6, 1 + Math.floor(Ma
 export function heatmap(heat) {
   const first = new Date(heat.from + 'T12:00:00');
   const offset = (first.getDay() + W0) % 7; // the grid starts on the chosen first day
-  const cells = [...Array(offset).fill(null), ...heat.counts];
+  const cells = [...Array(offset).fill(null), ...heat.counts, ...Array(heat.ahead || 0).fill(null)]; // ahead: days still to come keep their place
   while (cells.length % 7) cells.push(null);
   const cols = cells.length / 7, mx = Math.max(...heat.counts, 1);
   const dayAt = (i) => { const d = new Date(first); d.setDate(d.getDate() + i - offset); return d; };
@@ -198,6 +198,7 @@ let viewObs = [];
 export const addViewObs = (o) => { viewObs.push(o); };
 export const clearObs = () => { viewObs.forEach((o) => o.disconnect()); viewObs = []; };
 export const menuClear = () => { menuCtl?.abort(); menuCtl = null; };
+export const menuSignal = () => menuCtl?.signal || menuAbort(); // a second menu on the same page
 export const menuAbort = () => {
   menuClear(); menuCtl = new AbortController();
   addEventListener('keydown', (e) => {
@@ -284,7 +285,7 @@ export function bindFilterMenu(select) {
       if (!e.detail) pop.querySelector('[aria-checked=true]')?.focus();
     }
   });
-  document.addEventListener('click', shut, { signal: menuAbort() });
+  document.addEventListener('click', e => { if (!menu.contains(e.target)) shut(); }, { capture: true, signal: menuAbort() });
   menu.addEventListener('keydown', e => {
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
     e.preventDefault();

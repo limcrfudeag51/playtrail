@@ -8,10 +8,14 @@
 .ystrip button{flex:1 0 60px;padding:8px 4px;display:grid;place-content:center;gap:4px;--yb:var(--fill);background:none;color:var(--text);border:0;border-radius:14px;font:500 12px var(--text-f);min-height:60px;cursor:pointer}
 .ystrip button[disabled]{opacity:.54;cursor:default}
 .ystrip button[aria-pressed=true]{--yb:var(--accent-fill);color:var(--on-accent)}
+.ystrip [data-month="-1"]{flex-basis:80px;margin-right:6px} /* the whole year, a step apart from its months */
 .ystrip b{font:670 17px var(--display);letter-spacing:-.02em}
 .ymain{display:grid;grid-template-columns:1.1fr 1fr;gap:clamp(22px,4vw,60px);margin:26px 0 42px}
 .ymain>*{min-width:0}
 .ymain h2{margin:0 0 14px}
+.ymain h2:has(+.sub){margin-bottom:4px}
+.ymain>:only-child{grid-column:1/-1}
+.ymain .list+h2{margin-top:30px}
 .ymain .rank .row{min-height:68px}
 .ymain .rank .t{white-space:normal;overflow-wrap:anywhere}
 .yposter{position:relative;isolation:isolate;min-height:360px;display:flex;align-items:flex-end;overflow:hidden;padding:32px;background:#1b1218;color:white;border-radius:26px;text-decoration:none}
@@ -35,22 +39,12 @@
 .ydays [data-level="2"]{background:var(--heat2)}.ydays [data-level="3"]{background:var(--heat3)}
 .ydays [data-level="4"]{background:var(--heat4)}.ydays [data-level="5"]{background:var(--heat5)}.ydays [data-level="6"]{background:var(--heat6)}
 .ycal p{font-size:13px;margin:14px 0}
-.yfoot,.ymore{border-top:1px solid var(--line);margin-top:32px;padding-top:24px}
+.yfoot{border-top:1px solid var(--line);margin-top:32px;padding-top:24px}
 .yfoot h2:first-child{margin:0}
-.ymore summary{cursor:pointer;font:650 20px var(--display);min-height:44px;display:flex;align-items:center;gap:8px;list-style:none;width:fit-content}
-.ymore summary::-webkit-details-marker{display:none}
-.ymore summary .i{width:20px;height:20px;color:var(--text-2);transition:transform var(--mid) var(--ease)}
-.ymore[open] summary .i{transform:rotate(180deg)}
-@media(hover:hover){.ymore summary:hover .i{color:var(--text)}}
-@media(max-width:930px){.ymain{grid-template-columns:1fr;margin:18px 0 30px}.yposter{min-height:330px;padding:22px;border-radius:22px}}
+@media(hover:hover){@media(max-width:930px){.ymain{grid-template-columns:1fr;margin:18px 0 30px}.yposter{min-height:330px;padding:22px;border-radius:22px}}
 @media(max-width:560px){.yearhead .ttl{font-size:24px}.yearhead .seg button{padding-inline:10px}.ystats b{font-size:21px}.ystats{font-size:12px}.yannual,.yearhead{margin-bottom:16px}.ymain .rank .row{min-height:58px}.ydays{gap:4px}}
 @media(hover:hover){.ydays>:is(a,i):hover{outline-color:var(--text)}.yplay:hover{background:var(--fill-2)}}
 @media(prefers-reduced-motion:no-preference){#view:not(.still):not(.m) .yposter>div{animation:cpup .4s ease-out backwards}.ystrip button{transition:background .22s,color .22s}}
-.yrecords{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 6%;margin:12px 0}
-.yrecords div{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:15px 0;border-bottom:1px solid var(--line);font-size:14px}
-.yrecords dt{color:var(--text-2)}
-.yrecords dd{margin:0;max-width:62%;font-weight:600;overflow-wrap:anywhere;text-align:right}
-@media(max-width:820px){.yrecords{display:block}.yrecords div{font-size:13px}}
 @media(max-width:390px){.ystats{width:100%;gap:8px;justify-content:space-between;font-size:11px}.ystats b{font-size:clamp(16px,5.25vw,20px)}}
 @media(prefers-reduced-motion:no-preference){#view:not(.still):not(.m) .yposter>.av img{animation:monthPhoto .64s cubic-bezier(.2,.8,.2,1) backwards}}
 @keyframes monthPhoto{from{transform:scale(1.075)}}
@@ -91,9 +85,6 @@ main.slide.hold>:is(.ybanner,.yearhead,.yannual,.ystrip){animation:none} /* anot
 @media (min-width:861px){main:has(.yearhead) .scroll-in{--tw:calc((100cqw - 80px) / 5);gap:20px}} /* the five albums fill the row instead of leaving room for a sixth */
 
 /* Records: each with its own icon */
-.yrecords dt{display:flex;align-items:center;gap:9px}
-.yrecords div{align-items:center} /* the icon would otherwise pull the label off the value's line */
-.yrecords dt .i{width:17px;height:17px;color:var(--rc,var(--text-2))}
 .r-flame{--rc:#ff7a3d}.r-trophy{--rc:#e8b931}.r-annual{--rc:#4f9dff}.r-refresh{--rc:#34c27a}.r-plug{--rc:#a58bff}.r-chart{--rc:#2ec4c4}.r-ear{--rc:#ff6fae}.r-disc{--rc:#ff5b5b}
 /* light theme: the same hues a step darker, so they hold up on white */
 :root[data-theme=light] .r-flame{--rc:#e8590c}:root[data-theme=light] .r-trophy{--rc:#c08a00}:root[data-theme=light] .r-annual{--rc:#2f74d0}:root[data-theme=light] .r-refresh{--rc:#1f9d5c}:root[data-theme=light] .r-plug{--rc:#7b5cff}:root[data-theme=light] .r-chart{--rc:#138f8f}:root[data-theme=light] .r-ear{--rc:#d6337a}:root[data-theme=light] .r-disc{--rc:#e03131}
@@ -236,3 +227,96 @@ main.slide.hold>:is(.ybanner,.yearhead,.yannual,.ystrip){animation:none} /* anot
   .ybanner .yplay{width:var(--col);min-height:48px;justify-content:center}
   .ybanner .yplay .yrw{height:19px} /* the logo grows with the pill */
 }
+
+/* the year: who every month belonged to, and every day of it */
+.ymos,.yheat{margin:0 0 42px} .ymos h2,.yheat h2{margin:0 0 14px}
+.ymogrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.ymo{--mc:#241a21;position:relative;isolation:isolate;height:232px;min-width:0;display:flex;align-items:flex-end;overflow:hidden;padding:14px;border:0;border-radius:18px;clip-path:inset(0 round 18px);background:var(--mc);color:#fff;font:inherit;text-align:left;cursor:pointer;transition:translate .35s var(--out),background-color .4s}
+.ymo::before{content:'';position:absolute;inset:0;z-index:1;border-radius:inherit;box-shadow:inset 0 0 0 1px #ffffff14;pointer-events:none}
+.ymo>.av{position:absolute;inset:0 0 auto;width:100%;height:76%;border-radius:0;z-index:-1;-webkit-mask:linear-gradient(#000 58%,transparent);mask:linear-gradient(#000 58%,transparent)} .ymo>.av::after{content:none} /* the photo runs out into the colour under it */
+.ymo .av img{object-position:center 30%;transition:scale .6s var(--out)}
+.ymot{min-width:0;display:grid;gap:3px}
+.ymo small{font:700 clamp(18px,1.75vw,22px)/1.1 var(--display);letter-spacing:-.02em}
+.ymo b{font-size:14px;font-weight:600;line-height:1.2;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.ymo i{font-style:normal;font-size:12.5px;opacity:.82}
+/* several months: the photo whole on the right, and under it one strip per month */
+.ymo.wide{grid-column:span var(--n);padding:0;align-items:stretch;cursor:default}
+.ymo.wide>.av{inset:0 0 0 auto;width:min(64%,345px);height:100%;-webkit-mask:linear-gradient(90deg,transparent,#0000000f 7%,#0003 15%,#00000080 27%,#000000cc 38%,#000000f2 47%,#000 56%);mask:linear-gradient(90deg,transparent,#0000000f 7%,#0003 15%,#00000080 27%,#000000cc 38%,#000000f2 47%,#000 56%)} /* eased, so no edge shows where the photo begins */
+.ymoglow{position:absolute;inset:-40px;z-index:-2;opacity:.6;-webkit-mask:linear-gradient(90deg,transparent 8%,#000 70%);mask:linear-gradient(90deg,transparent 8%,#000 70%)} /* the photo's own light, blurred, carries the colour over */
+.ymoglow img{width:100%;height:100%;object-fit:cover;filter:blur(36px)}
+.ymo.wide>.ymot{position:absolute;left:18px;top:18px;max-width:55%;pointer-events:none}
+.ymo.wide small{font-size:clamp(20px,2vw,26px);text-shadow:0 1px 14px var(--mc)}
+.ymo.wide button{flex:1;min-width:0;display:flex;align-items:flex-end;gap:5px;padding:14px 10px 14px 18px;border:0;background:linear-gradient(0deg,color-mix(in srgb,var(--mc) 92%,#000),transparent 46%);color:#ffffffd9;font:500 12.5px var(--text-f);text-align:left;cursor:pointer;position:relative}
+.ymo.wide button span{font-weight:650;color:#fff}
+.ymo.wide button::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#ffffff2e,#ffffff0a);opacity:0;transition:opacity .25s}
+.ymo.wide button+button::before{content:'';position:absolute;left:0;bottom:14px;height:15px;width:1px;background:#ffffff3d}
+.ymo:focus-visible,.ymo button:focus-visible{outline:2px solid #fff;outline-offset:-4px;border-radius:18px}
+@media(hover:hover){.ymo:hover{translate:0 -3px}.ymo:hover>.av img{scale:1.05}.ymo.wide button:hover::after{opacity:1}}
+@media(prefers-reduced-motion:reduce){.ymo:hover{translate:none}.ymo:hover>.av img{scale:none}}
+.yheatx{overflow-x:auto;scrollbar-width:none;margin:0 -3px;padding:0 3px} .yheatx .heatw{margin-top:0;min-width:700px} .yheatx .legend{position:sticky;left:0}
+@media(max-width:930px){.ymos,.yheat{margin-bottom:30px}.ymogrid{display:flex;overflow-x:auto;scrollbar-width:none;margin-inline:calc(50% - 50vw);padding-inline:calc(50vw - 50%)}.ymo{flex:0 0 140px;height:200px}.ymo.wide{flex-basis:calc(var(--n)*104px + 36px)}.ymo.wide button{padding-left:14px}.ymo.wide>.ymot{left:14px;top:14px}}
+/* Records: four columns that are always full (year.js). The number big, and the drawing runs off the edge of its tile. */
+.yrecords{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(204px,auto);gap:12px;margin:16px 0 0}
+.yrecords>.w2{grid-column:span 2}.yrecords>.w4{grid-column:span 4}.yrecords>:is(.rlead,.tall){grid-row:span 2}
+.yrecords>div{position:relative;isolation:isolate;overflow:hidden;box-sizing:border-box;container-type:inline-size;min-width:0;display:flex;flex-direction:column;padding:16px 18px 18px;border-radius:18px;background:radial-gradient(120% 130% at 100% 100%,color-mix(in srgb,var(--rc) 20%,transparent),transparent 70%),var(--fill);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 6%,transparent)}
+/* the hover of the month buttons, wider and softer because the tiles are bigger: lighter fill, up 2px, and one light with a lit edge that runs on from tile to tile */
+.yrecords>div{clip-path:inset(0 round 18px);transition:background-color .22s,translate .22s var(--out)}
+.yrecords>div::before,.yrecords>div::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .35s var(--out)}
+.yrecords>div::after{z-index:-1;background:radial-gradient(260px circle at var(--x,-999px) var(--y,-999px),color-mix(in srgb,var(--text) 8%,transparent),transparent 70%)}
+.yrecords>div::before{padding:1px;background:radial-gradient(200px circle at var(--x,-999px) var(--y,-999px),color-mix(in srgb,var(--text) 30%,transparent),transparent 70%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.rgo{display:inline;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.rgo::after{content:'';position:absolute;inset:0;border-radius:18px} /* the whole tile is the link */
+.rgo:focus-visible{outline:none} .rgo:focus-visible::after{outline:2px solid var(--text);outline-offset:-4px}
+.yrecords dt .rarrow{margin-left:auto;display:flex;opacity:.4} .yrecords dt .rarrow .i{width:15px;height:15px;color:var(--text-2)}
+@media(hover:hover) and (pointer:fine){.yrecords.lit>div::before,.yrecords.lit>div::after{opacity:1}.yrecords>div:has(.rgo):hover{background-color:var(--fill-2);translate:0 -2px}}
+@media(prefers-reduced-motion:reduce){.yrecords>div:hover{translate:none!important}}
+.yheat{scroll-margin-top:88px;border-top:1px solid var(--line);margin:32px 0 0;padding-top:24px} /* the last part of the page, set apart like the records */
+/* Favourite app: a click swaps the name and the bar for every app with its part, in the same place, so nothing around it moves */
+.yrecords>.r-plug:has(.rsplit) dd{min-height:116px}
+.rsplit{position:absolute;left:18px;right:18px;bottom:16px;height:116px;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;justify-content:space-evenly;visibility:hidden;opacity:0;pointer-events:none;font-size:13.5px}
+.rsplit li{display:grid;grid-template-columns:minmax(0,7.5em) 1fr 2.8em;align-items:center;gap:10px} .rsplit li>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rsplit li>i{height:6px;border-radius:3px;overflow:hidden;background:color-mix(in srgb,var(--rc) 18%,transparent)} .rsplit u{display:block;height:100%;border-radius:3px;background:var(--rc)}
+.rsplit li>b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.rsplit,.r-plug .rgo>*,.r-plug dd>small,.r-plug .rart{transition:opacity .22s,visibility .22s} .r-plug .rarrow .i{transition:rotate .35s var(--out)}
+.r-plug:has([aria-expanded=true]) :is(.rgo>*,dd>small,.rart){opacity:0;visibility:hidden}
+.r-plug:has([aria-expanded=true]) .rsplit{opacity:1;visibility:visible} .r-plug:has([aria-expanded=true]) .rarrow .i{rotate:180deg}
+@media(prefers-reduced-motion:reduce){.r-plug .rarrow .i{transition:none}}
+.yrecords dt{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--text-2)}
+.yrecords dt .i{width:17px;height:17px;color:var(--rc)}
+.yrecords dd{margin:8px 0 0;flex:1;display:flex;flex-direction:column;min-width:0}
+.yrecords dd>b{font:700 clamp(25px,13cqi,36px)/1.1 var(--display);letter-spacing:-.03em;overflow-wrap:anywhere}
+.yrecords dd>b.big{font-size:clamp(38px,23cqi,58px);line-height:.95;white-space:nowrap;letter-spacing:-.05em}
+.yrecords dd>b em{font-size:.4em;font-style:normal;font-weight:600;letter-spacing:-.01em;margin-left:.34em;color:var(--text-2)} .yrecords dd>b em.pre{margin:0 .42em 0 0} .yrecords dd>b em.sign{font-size:.62em;margin-left:.12em}
+.yrecords>.rlead dd>b.big{font-size:clamp(104px,31cqi,172px);line-height:.84;margin:6px 0 4px -.03em} .yrecords>.rlead dd>b em{font-size:.22em;margin-left:.45em}
+.yrecords dd>small{margin-top:5px;font-size:13.5px;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.yrecords>.r-refresh small{display:block} .r-refresh small span{display:block;margin-top:2px} .r-refresh small .rt{margin:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+/* the drawing: the lower part of the tile, from edge to edge and behind the words */
+.rart{pointer-events:none;position:absolute;inset:auto 0 0;height:41%;z-index:-1;display:flex;align-items:flex-end;color:var(--rc)}
+.rart>svg{width:100%;height:auto;display:block;fill:currentColor}
+/* names and numbers in the drawings: --ink on the full colour, the normal text on the faint parts */
+.yrecords{--ink:#1a1210} .rart em,.rart b{font-style:normal;font-variant-numeric:tabular-nums}
+.rart text{font:600 3.3px var(--text-f);text-anchor:middle;fill:var(--ink)} .rart text.dim{fill:var(--text)}
+@container(max-width:380px){.rart text{display:none}}
+.yrecords>.rlead .rart{height:auto;inset:auto -5px -5px} /* the outer days run just over the edge */
+.rlead dd{padding-bottom:calc(36cqi + 8px)} /* keeps the words clear of the days, however wide the tile */
+.rbars{display:flex;align-items:flex-end;gap:3px;width:100%;height:100%}
+.rbars i{position:relative;flex:1;min-width:0;border-radius:5px 5px 0 0;background:color-mix(in srgb,currentColor 26%,transparent)} .rbars i.hi{background:currentColor}
+.rbars em{position:absolute;inset:auto -4px 7px;text-align:center;font-size:11px;line-height:1.35;color:var(--text-2)} .rbars em b{display:block;font-weight:600;color:var(--text)} .rbars .hi em,.rbars .hi em b{color:var(--ink);font-weight:650}
+.rart .rrings{position:absolute;right:-88px;bottom:-90px;width:226px}
+.yrecords>.r-refresh small{max-width:calc(100% - 100px)} /* a long title stays clear of the rings */
+.rart .ln{fill:none;stroke:currentColor;stroke-width:1.5}
+.rart .rtally{position:absolute;left:18px;bottom:-7px;width:calc(100% - 36px);height:100%;max-height:76px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.r-chart .rart{height:37%}
+.rvs{display:grid;grid-auto-rows:1fr;gap:3px;width:100%;height:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.rvs span{position:relative;display:flex;align-items:center;gap:10px;padding:0 18px;color:var(--text)} .rvs em{position:relative;font-style:normal} .rvs span:last-child{font-weight:650}
+.rvs u{position:absolute;inset:0 auto 0 0;border-radius:0 5px 5px 0;background:var(--rc);opacity:.2} .rvs span:last-child u{opacity:.5}
+.rline{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;width:100%;padding:0 18px 22px;font-size:12.5px;color:var(--text-2)} .rline i{position:relative;height:6px;border-radius:3px;background:color-mix(in srgb,var(--rc) 28%,transparent)} .rline u{position:absolute;top:50%;width:20px;height:20px;border-radius:50%;background:var(--rc);translate:-50% -50%}
+.rshare{display:flex;gap:3px;width:100%;height:72%} .rshare>i{container-type:inline-size;flex:0 1 0;min-width:4px;display:flex;align-items:center;justify-content:center;gap:7px;overflow:hidden;border-radius:5px 5px 0 0;background:color-mix(in srgb,currentColor 22%,transparent)} .rshare>i:first-child{background:currentColor} .rshare>i:nth-child(2){background:color-mix(in srgb,currentColor 42%,transparent)} .rshare>i:nth-child(3){background:color-mix(in srgb,currentColor 32%,transparent)}
+.rshare :is(em,.app){flex:none;font-size:12.5px;font-weight:600;color:var(--text)} .rshare>i:first-child>*{color:var(--ink)} .rshare .app .ap{width:19px;height:19px}
+:root[data-theme=light] :is(.r-plug,.r-annual) .rart{--ink:#fff}
+@container(max-width:58px){.rshare em{display:none}} @container(max-width:22px){.rshare .app{display:none}}
+@media(max-width:760px){.yrecords{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(196px,auto)}.yrecords>.w4{grid-column:span 2}.yrecords>:is(.rlead,.tall){grid-row:auto}.yrecords>div{padding:14px}.rart,.r-chart .rart{height:36%}.rsplit{left:14px;right:14px;bottom:12px}.rvs span{padding:0 14px}.rart .rtally{left:14px;width:calc(100% - 28px)}.rline{padding-inline:14px}}
+/* a narrow tile, on a phone or in four columns on a small window */
+@container(max-width:330px){.rbars em{font-size:10px}}
+@container(max-width:220px){.r-annual .rbars em{display:none}}
+@container(max-width:180px){.rsplit li{grid-template-columns:minmax(0,1fr) auto}.rsplit li>i{display:none}.rart .rrings{width:120px;right:-44px;bottom:-44px}.yrecords>.r-refresh small{max-width:none}.r-refresh small .rt{-webkit-line-clamp:1}.rart .rtally{max-height:64px}}

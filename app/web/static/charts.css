@@ -20,19 +20,25 @@
 .libperiod .seg{margin:0}
 .cptitle,.cpcontrols,.cpstat{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .cptitle{margin-bottom:20px}
-.cptitle .ttl{margin:0}
+.cptitle{flex-wrap:wrap}
+.cptitle .ttl,.cptitle .seg{margin:0}
+.cpwas{color:var(--text-2);font-weight:400;font-size:13px;white-space:nowrap}
+.cpline .up{min-width:48px}
 .cpcontrols{flex-wrap:wrap;margin-bottom:26px}
 .cpcontrols .seg{margin:0}
 .cpright{display:flex;align-items:center;gap:10px}
+.cpvs{display:flex;align-items:center;gap:10px;margin:-10px 0 26px;position:relative;z-index:3} /* under the Top 25 menu, over the podium */
+.cpshort{display:none}
+.cpweek small{margin-left:8px;font-size:12.5px;color:var(--text-2)}
+.cpvs>span{color:var(--text-2);font-size:14px;white-space:nowrap}
 .cphint{font-size:13px;color:var(--text-2);margin:-12px 0 18px}
-.cpwrap{max-width:980px;margin-inline:auto}
-.cppodium{display:flex;align-items:start;justify-content:center;position:relative;margin:0 auto 28px;gap:clamp(0px,4vw,70px);isolation:isolate;padding:30px 12px 26px;border-radius:26px;background:radial-gradient(ellipse at 50% 12%,color-mix(in srgb,var(--accent-fill) 18%,transparent),transparent 70%),var(--fill)}
+.cppodium{display:flex;align-items:start;justify-content:center;position:relative;margin:0 auto 28px;gap:clamp(24px,calc(22% - 124px),116px);isolation:isolate;padding:30px 12px 26px;border-radius:26px;background:radial-gradient(ellipse at 50% 12%,color-mix(in srgb,var(--accent-fill) 18%,transparent),transparent 70%),var(--fill)}
 .cphero,.cpline{text-decoration:none;color:inherit;min-width:0}
 .cphero{width:31%;max-width:200px;text-align:center;padding:0 4px;position:relative;margin-top:38px}
 .cphero.p1{width:38%;margin-top:0;order:2;z-index:1}
 .cphero.p2{order:1}.cphero.p3{order:3}
 .cpimage{position:relative;max-width:142px;margin:auto auto 23px;aspect-ratio:1}
-.cpimage :is(.av,.sl){width:100%;height:100%;display:block;box-shadow:0 8px 20px #0002;transition:transform .22s var(--out);will-change:transform} /* own layer from the start: the round edge no longer snaps on hover */
+.cpimage :is(.av,.sl){width:100%;height:100%;display:block;box-shadow:0 8px 20px #0002}
 .p1 .cpimage{max-width:175px}.cpimage .sl{border-radius:12%}
 .cpimage b{position:absolute;bottom:-12px;left:50%;transform:translateX(-50%);border-radius:50%;width:32px;height:32px;display:grid;place-items:center;background:var(--glass-2);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);color:var(--text);font:700 19px var(--display);box-shadow:0 0 0 .5px var(--line),0 2px 6px #0003}
 .p1 .cpimage b{background:var(--accent-fill);color:var(--on-accent);width:40px;height:40px;font-size:24px} /* one red mark for number one, no ring as well */
@@ -51,16 +57,12 @@
 @media(max-width:860px){.libperiod .cplink{display:none}.seg.libseg,.cpcontrols .seg,.libperiod .seg{width:100%}.cpcontrols .seg button,.seg.libseg a,.libperiod .seg button{flex:1;justify-content:center;padding-inline:2px;min-height:38px}.cpcontrols{gap:10px;margin-bottom:18px}.cpright{width:100%}.cpright .seg{flex:1;width:auto}.cphint{margin-top:-6px}.cptitle{margin-bottom:14px}.seg.libseg{margin-bottom:10px}.cpentry{margin-top:18px}}
 @media(max-width:550px){.cppodium{gap:0;padding:24px 10px 20px;border-radius:19px}.cphero:not(.p1) .cpimage{width:84%}.cphero{margin-top:42px;padding:0 5px}.cphero strong{font-size:16px}.cpimage b{width:25px;height:25px;font-size:15px}.p1 .cpimage b{width:30px;height:30px;font-size:18px}.cpstat,.cpstat .rankchange,.cphero small{font-size:12px}.cpline{gap:9px}.cpname strong{font-size:14px}.cpline b{min-width:29px;font-size:13px}.cpno{min-width:20px;font-size:13px}.seg.libseg a{font-size:12px}.cpline :is(.av,.sl){width:40px;height:40px}}
 @media(max-width:370px){.seg.libseg a{font-size:11px}.cpstat{gap:3px}.cphero{padding:0 3px}.cpline{gap:6px}}
-@media(prefers-reduced-motion:no-preference){.cpimage{animation:cpup .46s cubic-bezier(.2,.8,.2,1) backwards}.p2 .cpimage{animation-delay:60ms}.p3 .cpimage{animation-delay:110ms}.cpresults{animation:cpup .32s ease-out backwards}}
+@media(prefers-reduced-motion:no-preference){.enter .cpimage{animation:cpup .46s cubic-bezier(.2,.8,.2,1) backwards}.enter .p2 .cpimage{animation-delay:60ms}.enter .p3 .cpimage{animation-delay:110ms}.enter .cpresults{animation:cpup .32s ease-out backwards}} /* only when the page opens: another period or category slides in (slideIn in app.js) */
 @keyframes cpup{from{opacity:0;translate:0 12px}}
 @media(max-width:370px){.cpstat,.cpstat .rankchange{font-size:11px}}
 .cpright{position:relative;z-index:4}
 .cpright .pop{min-width:170px;right:0;left:auto}
 .cpright .pop button{min-height:44px}
-@media(min-width:941px){
-  main:has(.cpwrap)>:is(.cptitle,.cpcontrols,.cphint){max-width:980px;margin-inline:auto}
-  main:has(.cpwrap)>.back{margin-left:calc(max(0px,(100% - 980px) / 2) - 4px)} /* only as wide as its text, so the press does not shift it */
-}
 .cpline{position:relative;isolation:isolate}
 .cpline::before{content:"";position:absolute;inset:0 -12px;background:var(--fill);border-radius:var(--r-m);opacity:0;z-index:-1} /* the same hover as .row */
 @media(hover:hover) and (pointer:fine){
@@ -68,11 +70,6 @@
   .cpline:is(:hover,:focus-visible)::before{opacity:.7}
   .cplink .i:last-child{transition:transform 220ms var(--out)}
   .cplink:hover .i:last-child{transform:translateX(3px)} /* the same nudge as the other arrow links */
-  @media(prefers-reduced-motion:no-preference){
-    .cpimage b{transition:transform 220ms var(--out)}
-    .cphero:hover .cpimage :is(.av,.sl){transform:translateY(-5px) scale(1.035)}
-    .cphero:hover .cpimage b{transform:translate(-50%,-3px)}
-  }
 }
 
 /* Podium: the colour of number one fills the stage, and the three stand on steps of their own height */
@@ -85,11 +82,39 @@
 .cpstep{display:block;height:22px;width:78%;margin:16px auto 0;border-radius:12px 12px 0 0;background:linear-gradient(color-mix(in srgb,var(--text) 12%,transparent),color-mix(in srgb,var(--text) 3%,transparent));box-shadow:inset 0 .5px 0 color-mix(in srgb,var(--text) 18%,transparent)}
 .p2 .cpstep{height:40px}.p1 .cpstep{height:62px;background:linear-gradient(color-mix(in srgb,var(--accent-fill) 34%,transparent),color-mix(in srgb,var(--accent-fill) 6%,transparent))}
 @media(max-width:550px){.cppodium{padding-bottom:0}.cpstep{height:14px;margin-top:10px}.p2 .cpstep{height:26px}.p1 .cpstep{height:40px}.cpglow{filter:blur(36px) saturate(1.8) brightness(.8)}}
-@media(prefers-reduced-motion:no-preference){.cpstep{animation:cpstep .5s cubic-bezier(.2,.8,.2,1) backwards;transform-origin:bottom}.p2 .cpstep{animation-delay:60ms}.p3 .cpstep{animation-delay:110ms}}
+.cpstep{transform-origin:bottom}
+@media(prefers-reduced-motion:no-preference){.enter .cpstep{animation:cpstep .5s cubic-bezier(.2,.8,.2,1) backwards}.enter .p2 .cpstep{animation-delay:60ms}.enter .p3 .cpstep{animation-delay:110ms}}
 @keyframes cpstep{from{transform:scaleY(0)}}
 /* Gold, silver and bronze: the number and its step in the colour of the medal */
 .cppodium{--gold:#e8b931;--silver:#b9c0cc;--bronze:#c47a3f}
 .p1{--medal:var(--gold)}.p2{--medal:var(--silver)}.p3{--medal:var(--bronze)}
 .cphero .cpimage b,.p1 .cpimage b{background:linear-gradient(145deg,color-mix(in srgb,var(--medal) 55%,#fff),var(--medal) 45%,color-mix(in srgb,var(--medal) 70%,#000));color:#1b1408;box-shadow:0 0 0 .5px color-mix(in srgb,var(--medal) 60%,#000),0 2px 8px color-mix(in srgb,var(--medal) 40%,transparent)}
 .cphero .cpstep,.p1 .cpstep{background:linear-gradient(color-mix(in srgb,var(--medal) 38%,transparent),color-mix(in srgb,var(--medal) 6%,transparent));box-shadow:inset 0 .5px 0 color-mix(in srgb,var(--medal) 55%,transparent)}
+/* Pointing at one of the three: its step rises and lifts it up, the medal colour lights up around it and the other two step back */
+.cpstep{box-sizing:content-box;padding-bottom:14px;margin-bottom:-14px} /* the part below the stage, which shows when the step rises */
+.cphero::before{content:"";position:absolute;inset:-34px -30px 0;z-index:-1;pointer-events:none;opacity:0;background:radial-gradient(closest-side,color-mix(in srgb,var(--medal) 28%,transparent),transparent)}
+.cpimage::after{content:"";position:absolute;inset:-5px;border:2.5px solid var(--medal);border-radius:50%;opacity:0;scale:.95;pointer-events:none}
+.cpimage:has(.sl)::after{border-radius:calc(12% + 4px)}
+.cpimage b{z-index:1}
+.cphero,.cphero::before,.cpimage::after{transition:opacity .28s var(--out),translate .45s var(--spring),scale .45s var(--spring)}
+.cphero .cpimage img{transition:opacity var(--mid),scale .6s var(--out)}
+@media(hover:hover) and (pointer:fine){
+  .cppodium:has(.cphero:hover) .cphero:not(:hover){opacity:.66}
+  .cphero:hover{translate:0 -6px}
+  .cphero:hover .cpimage img{scale:1.06}
+  .cphero:hover::before,.cphero:hover .cpimage::after{opacity:1;scale:1}
+}
+.cphero:focus-visible .cpimage::after{opacity:1;scale:1}
+@media(prefers-reduced-motion:reduce){.cphero:hover{translate:none}.cphero:hover .cpimage img{scale:none}.cpimage::after{scale:1}}
 :root[data-home-moves=off] :is(.hcols .rankchange,.cpentry .rankhint){display:none} /* Settings: rank changes on Home off, and with them what they are compared with */
+@media(max-width:600px){
+  .cpstat:has(.cpwas){flex-direction:column;gap:0} /* all three the same, also where it would just fit */
+  .cplong{display:none}.cpshort{display:inline}
+  .cpvs{flex-wrap:wrap;gap:8px;margin-top:-4px} /* side by side; what does not fit wraps */
+  .cpvs .menu{position:static;flex:1 1 0;min-width:max-content}
+  .cpvs .menu .btn{width:100%;justify-content:space-between;padding-inline:12px;font-size:14px;white-space:nowrap}
+  .cpvs>span{font-size:13px}
+  .cpweek{text-align:left;line-height:1.25}
+  .cpweek small{display:block;margin:0;font-size:11.5px}
+  .cpvs .pop{left:50%;translate:-50% 0;transform-origin:top center}
+}

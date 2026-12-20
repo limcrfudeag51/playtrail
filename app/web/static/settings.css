@@ -68,15 +68,15 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .sset .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px}
 .sset .btn > .i{width:17px;height:17px;stroke-width:2;margin-left:-2px}
 
-/* layouts: side menu (default), fold-out list, tabs; the window is the side menu in a dialog */
+/* the menu on the left, the chosen part next to it */
 .sset [hidden]{display:none!important}
-.snav,.stabs,.sback{display:none}
-.l-side .sbody{display:flex;gap:36px;align-items:flex-start}
-.l-side .snav{display:flex;flex-direction:column;gap:2px;flex:0 0 220px;position:sticky;top:56px} /* the first label has an 18px margin: this puts it 10px under the top bar */
-.l-side .spane{flex:1;min-width:0}
-.l-side h2.grp,.l-tabs h2.grp{display:none}
-.l-side .sgrid,.l-list .sgrid{grid-template-columns:minmax(0,1fr)}
-.l-side .sgroup:not(:has(.card:not([hidden]))){display:none}
+.sback{display:none}
+.sset .sbody{display:flex;gap:36px;align-items:flex-start}
+.sset .snav{display:flex;flex-direction:column;gap:2px;flex:0 0 220px;position:sticky;top:56px} /* the first label has an 18px margin: this puts it 10px under the top bar */
+.sset .spane{flex:1;min-width:0}
+.sset h2.grp{display:none}
+.sset .sgrid{grid-template-columns:minmax(0,1fr)}
+.sset .sgroup:not(:has(.card:not([hidden]))){display:none}
 .sgl{margin:18px 10px 4px;font:600 12px var(--text-f);letter-spacing:.04em;text-transform:uppercase;color:var(--text-3)} .sgl:first-child{margin-top:0}
 .snav button{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 8px;border:0;border-radius:var(--r-m);background:none;color:var(--text-2);font:500 15px var(--text-f);text-align:left;cursor:pointer;transition:background var(--mid),color var(--mid)}
 .snav button>span:not(.cic){flex:1;display:inline-flex;align-items:center;gap:7px} .snav button>.i:last-child{display:none}
@@ -84,56 +84,22 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .snav button.on{background:var(--fill);color:var(--text)}
 .sback{align-items:center;gap:2px;margin:-6px 0 14px -4px;padding:6px 4px;border:0;background:none;color:var(--text-2);font:500 15px var(--text-f);cursor:pointer}
 @media (max-width:760px){
-  .l-side .sbody{display:block} .l-side .snav{position:static}
-  .l-side.open .snav,.l-side:not(.open) .spane{display:none} .l-side.open .sback{display:inline-flex}
-  .l-side .snav button{min-height:54px;border-radius:0;border-bottom:.5px solid var(--line);color:var(--text)} .l-side .snav button.on{background:none}
-  .l-side .snav button>.i:last-child{display:block;color:var(--text-3)}
+  .sset .sbody{display:block} .sset .snav{position:static}
+  .sset.open .snav,.sset:not(.open) .spane{display:none} .sset.open .sback{display:inline-flex}
+  .sset .snav button{min-height:54px;border-radius:0;border-bottom:.5px solid var(--line);color:var(--text)} .sset .snav button.on{background:none}
+  .sset .snav button>.i:last-child{display:block;color:var(--text-3)}
 }
-.l-tabs .stabs{display:flex;gap:26px;border-bottom:.5px solid var(--line);margin:0 0 24px;overflow-x:auto;scrollbar-width:none}
-.stabs button{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:12px 1px;font:600 15px var(--text-f);color:var(--text-2);cursor:pointer;white-space:nowrap;box-shadow:inset 0 -2px 0 transparent;transition:color var(--mid),box-shadow var(--mid)}
-.stabs button.on{color:var(--text);box-shadow:inset 0 -2px 0 var(--accent)}
-.l-list .sbody{max-width:760px}
-.l-list h2.grp{font:600 12px var(--text-f);letter-spacing:.04em;text-transform:uppercase;color:var(--text-3);margin:28px 0 8px 4px}
-.l-list .sgroup:first-child h2.grp{margin-top:4px}
-.l-list .sgrid{gap:10px}
-.l-list .sec.card{position:relative;padding-top:16px;padding-bottom:16px} .l-list .sec.card.open{padding-bottom:22px}
-.l-list .card:not(.open)>:not(.chead){display:none}
-.l-list .chead h3{flex:1;min-width:0}
-.sx{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
-.sx::after{content:"";position:absolute;left:0;right:0;top:0;height:64px;border-radius:var(--r-l)} /* the whole top of the card opens it */
-.sx>.i:last-child{margin-left:auto;color:var(--text-3);transition:transform var(--mid) var(--ease)} .open .sx>.i:last-child{transform:rotate(180deg)}
-
-/* settings dialog window */
-dialog.swin{margin:auto;width:min(980px,calc(100% - 32px));height:min(740px,calc(100dvh - 48px));max-width:none;max-height:none;padding:0;border:0;border-radius:var(--r-l);color:var(--text);overflow:hidden;background:var(--lg),var(--lg-solid);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 1px 0 var(--lg-edge),inset 0 0 0 1px var(--lg-rim),var(--overlay)}
-dialog.swin::backdrop{background:var(--scrim);-webkit-backdrop-filter:var(--blur-scrim);backdrop-filter:var(--blur-scrim)}
-.swin-in{height:calc(100% - 20px);margin:10px 6px 10px 0;padding:16px 24px 16px 30px;overflow:auto;box-sizing:border-box;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--text) 22%,transparent) transparent}
-.swx{position:absolute;top:14px;right:14px;z-index:3;background:var(--fill)}
-.swin .sset{padding-bottom:8px} .swin .ttl{font-size:28px;margin-bottom:22px} .swin .l-side .snav{top:0;flex-basis:200px}
-.swin .sset .sec.card{-webkit-backdrop-filter:none;backdrop-filter:none;background:color-mix(in srgb,var(--text) 4%,transparent);box-shadow:inset 0 0 0 1px var(--lg-rim)} /* glass never sits on glass */
-.sset>.ttl{margin-bottom:24px} .l-tabs>.ttl{margin-bottom:12px}
+.sset>.ttl{margin-bottom:24px}
 @media (max-width:760px){
-  dialog.swin{width:100%;height:100%;border-radius:0}
-  .swin-in{height:100%;margin:0;padding:20px 18px}
-  .l-side.open>.ttl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)} /* the back button says it */
+  .sset.open>.ttl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)} /* the back button says it */
 }
 
-/* settings motion: the menu highlight and tab underline glide, the window rises in and folds away */
-.snav,.stabs{position:relative} .snav button,.stabs button{position:relative;z-index:1}
+/* settings motion: the menu highlight glides */
+.snav button{position:relative;z-index:1}
 .spill{position:absolute;left:0;right:0;top:0;border-radius:var(--r-m);background:var(--fill);pointer-events:none;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 0 0 .5px var(--line)} /* the glass of the Edit button */
-.l-side .snav button.on{background:none}
-.sbar{position:absolute;left:0;bottom:0;height:2px;border-radius:2px;background:var(--accent);pointer-events:none}
-.stabs button.on{box-shadow:none}
+.sset .snav button.on{background:none}
 .ready .spill{transition:height var(--slow) var(--ease)} /* it moves on a spring (settings.js) */
-.ready .sbar{transition:transform var(--slow) var(--ease),width var(--slow) var(--ease)}
 @media (max-width:760px){.spill{display:none}}
-:not(.l-side)>.sbody .spill{display:none}
-dialog.swin[open]{animation:swin .32s cubic-bezier(.2,.8,.2,1)} dialog.swin[open]::backdrop{animation:swbd .32s ease-out}
-dialog.swin.out{animation:swout .17s ease-in forwards} dialog.swin.out::backdrop{animation:swbd .17s ease-in reverse forwards}
-@keyframes swin{from{opacity:0;transform:translateY(14px) scale(.97)}}
-@keyframes swout{to{opacity:0;transform:translateY(8px) scale(.98)}}
-@keyframes swbd{from{opacity:0}}
-@media (max-width:760px){dialog.swin[open]{animation-name:swup} dialog.swin.out{animation-name:swdown}}
-@keyframes swup{from{transform:translateY(100%)}} @keyframes swdown{to{transform:translateY(100%)}}
 
 /* on/off switch: the knob slides, the track fills with the accent */
 .tgl{position:relative;flex:none;width:48px;height:28px;border:0;padding:0;border-radius:999px;background:var(--fill-2);box-shadow:inset 0 0 0 .5px var(--line);cursor:pointer;transition:background var(--mid) var(--ease)}
@@ -181,11 +147,9 @@ dialog.swin.out{animation:swout .17s ease-in forwards} dialog.swin.out::backdrop
   .srow:has(> .tgl){flex-wrap:nowrap} /* a switch always stays beside its text */
 }
 @media (prefers-reduced-motion:reduce){
-  .sx>.i:last-child,.stabs button,.tgl,.tgl i,.updnotes-more .i,.ready .spill,.ready .sbar{transition:none}
-  dialog.swin[open],dialog.swin.out,dialog.swin[open]::backdrop,dialog.swin.out::backdrop{animation:none}
+  .tgl,.tgl i,.updnotes-more .i,.ready .spill{transition:none}
 }
 @media (prefers-reduced-transparency:reduce){
   .spill{backdrop-filter:none;-webkit-backdrop-filter:none}
-  .sset .sec.card,dialog.swin{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--group)}
-  dialog.swin::backdrop{backdrop-filter:none;-webkit-backdrop-filter:none}
+  .sset .sec.card{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--group)}
 }

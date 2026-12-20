@@ -1,10 +1,10 @@
-import { html, raw, api, fmtNum, plural, fmtDate, sleeve, avatar, hours, hourLabel, persona, AuthError } from './lib.js';
+import { html, raw, api, fmtNum, plural, fmtDate, sleeve, avatar, imgTag, hours, AuthError } from './lib.js';
 import { seg, bounce } from './seg.js';
 import { spring } from './spring.js';
 import { appTag, mergeApps } from './apps.js';
 import { tr, LOC, WEEK } from './i18n.js';
 import { editionOf } from './wrapedition.js';
-import { $, MONTHS, ic, state, empty, bars, by, topList, albumRail, heatLevel, filterMenu, bindFilterMenu } from './ui.js';
+import { $, MONTHS, ic, state, empty, by, topList, albumRail, heatLevel, heatmap, filterMenu, bindFilterMenu } from './ui.js';
 
 /** The Rewind button in the look of its year: the logo, and for an edition from 2026 on the wave on hover. */
 const rewindInner = (ed) => html`${raw(REWIND_LOGO)}${ed === 'classic' ? '' : html`<span class="ywave" aria-hidden="true"></span>`}`;
@@ -31,33 +31,72 @@ function trail(months) {
     <path class="ytl" d="${d}" fill="none" stroke="url(#ytrail-l)" pathLength="1" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
+/* ---- the small drawings on the records: each one shows the very days, months or plays its number counts ---- */
+/** Bars with one that stands out, each with its name in it and, where there is room, its number. */
+const rbars = (counts, hi, name, number = false) => { const max = Math.max(...counts, 1); return html`<span class="rbars">${counts.map((n, i) => html`<i class="${i === hi ? 'hi' : ''}" style="height:${Math.max(4, Math.round(100 * n / max))}%"><em>${number && n ? html`<b>${fmtNum(n)}</b>` : ''}${name(i)}</em></i>`)}</span>`; };
+/** One square per day, brighter when more was played, over the full width and as tall as a third of it. The first row may start late, like a calendar. */
+function rstreak(days, dates) {
+  const n = days.length, max = Math.max(...days, 1), least = Math.max(8, Math.ceil(Math.sqrt(n * 3)));
+  const cols = n < 8 ? 8 : [0, 1, 2, 3, 4].map((i) => least + i).sort((a, b) => Math.ceil(n / a) * a - Math.ceil(n / b) * b || a - b)[0]; // the fullest first row
+  const rows = Math.ceil(n / cols), late = rows > 1 ? rows * cols - n : 0;
+  return raw(`<svg viewBox="0 0 ${cols * 10 - 1} ${rows * 10 - 1}">${days.map((v, i) => { const x = (i + late) % cols * 10, y = Math.floor((i + late) / cols) * 10, o = .35 + .65 * v / max; return `<rect x="${x}" y="${y}" width="9" height="9" rx="2.2" opacity="${o.toFixed(2)}"/>${cols < 17 ? `<text class="${o < .72 ? 'dim' : ''}" x="${x + 4.5}" y="${y + 5.7}">${dates(i)}</text>` : ''}`; }).join('')}</svg>`);
+}
+/** One ring per time it was played. */
+const rrings = (n) => raw(`<svg class="rrings" viewBox="0 0 100 100"><circle cx="50" cy="50" r="5"/>${Array.from({ length: Math.min(n, 9) }, (_, i) => `<circle class="ln" cx="50" cy="50" r="${(12 + i * 36 / Math.max(Math.min(n, 9) - 1, 1)).toFixed(1)}" opacity="${(1 - i * .75 / Math.min(n, 9)).toFixed(2)}"/>`).join('')}</svg>`);
+/** Tally marks, as you would keep count on paper. */
+function rtally(n, wide) {
+  const groups = Math.ceil(n / 5), per = wide ? 8 : groups > 8 ? 5 : Math.max(2, Math.ceil(groups / 2)), w = Math.min(groups, per) * 30 - 6, h = Math.ceil(groups / per) * 28 - 4;
+  return n > 80 ? '' : raw(`<svg class="rtally" viewBox="-2 -2 ${w + 4} ${h + 4}" preserveAspectRatio="xMinYMax meet">${Array.from({ length: n }, (_, i) => { const g = Math.floor(i / 5), x = g % per * 30, y = Math.floor(g / per) * 28, k = i % 5; return `<path d="${k < 4 ? `M${x + 3 + k * 6},${y}v24` : `M${x - 1},${y + 19}L${x + 25},${y + 5}`}"/>`; }).join('')}</svg>`);
+}
+const rversus = (rows) => { const max = Math.max(...rows.map((r) => r[1])); return html`<span class="rvs">${rows.map(([y, n]) => html`<span><u style="width:${Math.round(100 * n / max)}%"></u><em>${y}</em><em>${fmtNum(n)}×</em></span>`)}</span>`; };
+/** The apps with their part of the year: five at most, the small ones together as the last. */
+function appParts(apps) {
+  const sum = apps.reduce((t, a) => t + a.count, 0), shown = apps.slice(0, apps.length > 5 ? 4 : 5), rest = sum - shown.reduce((t, a) => t + a.count, 0);
+  return [...shown.map((a) => [appTag(a.name, 'both'), a.count / sum, appTag(a.name, 'icon')]), ...(rest ? [[tr('Other'), rest / sum]] : [])];
+}
+const rshare = (parts) => html`<span class="rshare">${parts.map(([, p, logo]) => html`<i style="flex-grow:${p.toFixed(3)}">${logo || ''}<em>${Math.round(100 * p)}%</em></i>`)}</span>`;
+/** The same parts with their names, behind a click on the tile. */
+const rsplit = (parts) => html`<ul class="rsplit">${parts.map(([name, p]) => html`<li><span>${name}</span><i aria-hidden="true"><u style="width:${(100 * p).toFixed(1)}%"></u></i><b>${p < .005 ? '<1' : Math.round(100 * p)}%</b></li>`)}</ul>`;
+/** Where a year of release stands between the fifties and now. */
+const rline = (y, now) => { const from = Math.min(1950, y); return raw(`<span class="rline">${from}<i><u style="left:${Math.round(100 * (y - from) / Math.max(now - from, 1))}%"></u></i>${now}</span>`); };
+
+/** The number in a value big, the words and signs around it small: 40 days, 16 June, 27×. */
+const bigNumber = (v) => html`${String(v).split(/([+\-−]?\d[\d.,]*)/).filter((x) => x.trim()).map((x, i) => /\d/.test(x) ? x : html`<em class="${!/\p{L}/u.test(x) ? 'sign' : i ? '' : 'pre'}">${x.trim()}</em>`)}`;
+/** How many of the four columns each tile of a run takes, so that every row is full. */
+const spans = (n) => n > 4 ? [2, 1, 1, ...spans(n - 3)] : [[], [4], [2, 2], [2, 1, 1], [1, 1, 1, 1]][n];
+
 function records(d, w, prev) {
-  const best = peak(d.months), app = mergeApps(w?.apps || [])[0];
-  const row = (label, value, icon) => html`<div class="r-${icon}"><dt>${ic(icon)}${label}</dt><dd>${value}</dd></div>`;
-  const day = date => new Date(date + 'T12:00').toLocaleDateString(LOC,{day:'numeric', month:'long'});
+  const best = peak(d.months), apps = mergeApps(w?.apps || []), app = apps[0], parts = appParts(apps);
+  // go: where a click leads, an address, { month } or { to } for a part of this page; its hit area is the whole tile
+  const link = (go, label, value) => {
+    const name = `${label}: ${value.__raw ? app.name : value}`;
+    if (!value.__raw && /\d/.test(value)) value = bigNumber(value);
+    return !go ? value : typeof go === 'string' ? html`<a class="rgo" href="${go}" aria-label="${name}">${value}</a>` : html`<button class="rgo" type="button" ${raw(go.list ? 'data-split aria-expanded="false"' : go.to ? `data-to="${go.to}"` : `data-month="${go.month}"`)} aria-label="${name}">${value}</button>`;
+  };
+  const tile = (label, value, sub, icon, art, go = null) => (cls) => html`<div class="r-${icon} ${cls}"><dt>${ic(icon)}${label}${go ? html`<span class="rarrow">${ic(go.to || go.list ? 'down' : 'next')}</span>` : ''}</dt><dd><b class="${/\d/.test(value.__raw ? '' : value) ? 'big' : ''}">${link(go, label, value)}</b><small>${sub}</small><span class="rart" aria-hidden="true">${art}</span>${go?.list || ''}</dd></div>`;
+  const at = (date) => new Date(date + 'T12:00'), nth = (date) => Math.round((at(date) - new Date(d.year, 0, 1, 12)) / 864e5); // day of the year, from 0
+  const dayMonth = new Intl.DateTimeFormat(LOC, { day: 'numeric', month: 'long' });
+  const dayAt = (n) => new Date(d.year, 0, 1 + n).getDate();
+  const age = w?.ageYear && w.ageShare >= 50;
   const growth = prev ? Math.round((d.total-prev) * 100 / prev) : 0;
-  return html`<dl class="yrecords">
-    ${w?.longestStreak ? row(tr('Longest streak'), plural(w.longestStreak,'day','days'), 'flame') : ''}
-    ${row(tr('Peak month'), capital(monthName(best)) + ' · ' + fmtNum(d.months[best]) + '×', 'trophy')}
-    ${w?.busiestCount ? row(tr('Busiest day'), day(w.busiestDay) + ' · ' + fmtNum(w.busiestCount) + '×', 'annual') : ''}
-    ${w?.repeat && w.repeatCount > 1 ? row(tr('On repeat'), w.repeat.title + ' · ' + w.repeatCount + '×', 'refresh') : ''}
-    ${app ? row(tr('Favourite app'), html`${appTag(app.name, 'both')} · ${fmtNum(app.count)}×`, 'plug') : ''}
-    ${prev ? row(capital(tr('compared to {y}',{y:d.year-1})), (growth>0?'+':'') + growth + '%', 'chart') : ''}
-    ${row(capital(tr('per active day')), fmtNum(Math.round(d.total / d.activeDays)) + '×', 'ear')}
-    ${w?.ageYear && w.ageShare >= 50 ? row(capital(tr('average release year')),w.ageYear, 'disc') : ''}
-  </dl>`;
-}
-
-/** When in the day you listen, in words. */
-function dayPart(hrs) {
-  const say = { 'Night owl': tr('Mostly in the night'), 'Early bird': tr('Mostly in the morning'), 'Afternoon listener': tr('Mostly in the afternoon'), 'Evening listener': tr('Mostly in the evening') };
-  return say[persona(hrs)]; // the same hours as the Rewind
-}
-
-/** Which apps played the year, with their share. */
-function yearApps(apps) {
-  const sum = apps.reduce((a, x) => a + x.count, 0) || 1;
-  return html`<div class="list">${apps.slice(0, 5).map((a) => { const pct = Math.round(a.count * 100 / sum); return html`<div class="row yapp"><div class="meta">${appTag(a.name, 'both', false)}<div class="yapp-bar"><i style="width:${pct}%"></i></div></div><div class="r num">${pct}%</div></div>`; })}</div>`;
+  const from = w?.busiestCount ? Math.max(0, Math.min(nth(w.busiestDay) - 7, w.calendar.length - 15)) : 0;
+  // the longest streak leads: two rows tall, with the peak month and two small ones beside it; the rest goes under them
+  const lead = w?.longestStreak && tile(tr('Longest streak'), plural(w.longestStreak,'day','days'), dayMonth.formatRange(at(w.streakStart), at(w.streakEnd)), 'flame', rstreak(w.calendar.slice(nth(w.streakStart), nth(w.streakEnd) + 1), (i) => dayAt(nth(w.streakStart) + i)), '/history/' + w.streakStart);
+  const month = tile(tr('Peak month'), capital(monthName(best)), fmtNum(d.months[best]) + '×', 'trophy', rbars(d.months, best, (i) => MONTHS[i], true), { month: best });
+  const beside = [
+    w?.busiestCount && tile(tr('Busiest day'), dayMonth.format(at(w.busiestDay)), fmtNum(w.busiestCount) + '×', 'annual', rbars(w.calendar.slice(from, from + 15), nth(w.busiestDay) - from, (i) => dayAt(from + i)), '/history/' + w.busiestDay),
+    w?.repeat && w.repeatCount > 1 && tile(tr('On repeat'), w.repeatCount + '×', html`<span class="rt">${w.repeat.title}</span>${w.repeatDay ? html`<span>${dayMonth.format(at(w.repeatDay))}</span>` : ''}`, 'refresh', rrings(w.repeatCount), '/album/' + w.repeat.albumId),
+  ].filter(Boolean);
+  const under = [
+    app && tile(tr('Favourite app'), appTag(app.name, 'both'), fmtNum(app.count) + '×', 'plug', rshare(parts), parts.length > 1 ? { list: rsplit(parts) } : null),
+    prev && tile(capital(tr('compared to {y}',{y:d.year-1})), (growth>0?'+':'') + growth + '%', (d.total > prev ? '+' : '') + fmtNum(d.total - prev) + '×', 'chart', rversus([[d.year - 1, prev], [d.year, d.total]]), '/year/' + (d.year - 1)),
+    tile(capital(tr('per active day')), fmtNum(Math.round(d.total / d.activeDays)) + '×', plural(d.activeDays, 'active day', 'active days'), 'ear', rtally(Math.round(d.total / d.activeDays), !prev && !age), d.days?.length ? { to: '.yheat' } : null),
+    age && tile(capital(tr('average release year')), w.ageYear, '', 'disc', rline(w.ageYear, d.year)),
+  ].filter(Boolean);
+  const run = (tiles) => tiles.map((t, i) => t('w' + spans(tiles.length)[i]));
+  return html`<dl class="yrecords">${lead
+    ? [lead('w2 rlead'), month(beside.length ? 'w2' : 'w2 tall'), ...beside.map((t) => t(beside.length > 1 ? 'w1' : 'w2')), ...run(under)]
+    : run([month, ...beside, ...under])}</dl>`;
 }
 
 function yearNav(d, onYear) {
@@ -90,22 +129,77 @@ function calendar(year, month, days) {
     </div><p class="muted">${tr('Busiest day')} · ${local(best)} · <b>${fmtNum(days[best])}×</b></p></section>`;
 }
 
-function monthStory(d, m, z) {
-  const artist = z.artists[0], total = z.days.reduce((a,b) => a+b, 0);
-  if (!artist || !total) return empty('ear','Nothing in this period yet','As soon as you listen to something, it shows up here.');
+/** The poster with the top artists next to it, the albums, and the tracks with `side` next to them: a month and the whole year look the same.
+ *  `months` is only there for the year and comes right under the poster. */
+function story(z, small, title, share, side, months = '') {
+  const artist = z.artists[0];
+  if (!artist) return empty('ear','Nothing in this period yet','As soon as you listen to something, it shows up here.');
   const heading = (kind, list) => tr(kind, { n: list.length });
   return html`<div class="ymain">
     <a class="yposter" href="/artist/${artist.id}">
       ${avatar(artist.id, artist.title, artist.image, 640)}
-      <div><small>${monthName(m)} · ${plural(total, 'listen', 'listens')}</small>
-      <h2>${tr('{month} belonged to', { month: capital(monthName(m)) })}<span>${artist.title}</span></h2>
-      <p>${plural(artist.count, 'listen', 'listens')} · ${tr('{n}% of your month', { n: Math.round(100 * artist.count / total) })}</p></div>
+      <div><small>${small}</small>
+      <h2>${tr('{month} belonged to', { month: title })}<span>${artist.title}</span></h2>
+      <p>${plural(artist.count, 'listen', 'listens')} · ${share(artist.count)}</p></div>
     </a>
     <section><h2>${heading('Top {n} artists', z.artists)}</h2>${topList(z.artists,'artist')}</section>
   </div>
+  ${months}
   ${z.albums.length ? html`<h2>${heading('Top {n} albums',z.albums)}</h2>${albumRail(z.albums, true)}` : ''}
   <div class="ymain"><section><h2>${heading('Top {n} tracks',z.tracks)}</h2>${topList(z.tracks,'track')}</section>
-    ${calendar(d.year,m,z.days)}</div>`;
+    ${side}</div>`;
+}
+
+function monthStory(d, m, z) {
+  const total = z.days.reduce((a,b) => a+b, 0);
+  return story(z, html`${monthName(m)} · ${plural(total, 'listen', 'listens')}`, capital(monthName(m)),
+    (n) => tr('{n}% of your month', { n: Math.round(100 * n / total) }), total ? calendar(d.year,m,z.days) : '');
+}
+
+/** Who every month belonged to; a click opens that month. Months in a row with the same artist share one wide poster,
+ *  cut after six so the rows stay full. One month alone is no story yet. */
+function monthPosters(d) {
+  const runs = [];
+  let n = 0;
+  (d.monthArtists || []).forEach((a, i) => {
+    if (!a) return;
+    const run = runs.at(-1);
+    if (n++ % 6 && run.a.id === a.id && run.months.at(-1).i === i - 1) run.months.push({ i, count: a.count });
+    else runs.push({ a, months: [{ i, count: a.count }] });
+  });
+  const poster = ({ a, months }) => {
+    const wide = months.length > 1, first = months[0].i;
+    const inner = html`${avatar(a.id, a.title, a.image, 640)}<span class="ymot"><small>${capital(monthName(first))}${wide ? ' – ' + monthName(months.at(-1).i) : ''}</small><b>${a.title}</b><i>${fmtNum(months.reduce((t, m) => t + m.count, 0))}×</i></span>`;
+    return wide ? html`<div class="ymo wide" style="--n:${months.length}">${inner}<span class="ymoglow" aria-hidden="true">${raw(imgTag(a.image, 128))}</span>${months.map((m) => html`<button type="button" data-month="${m.i}" aria-label="${capital(monthName(m.i))}: ${a.title}, ${fmtNum(m.count)}×"><span>${capital(MONTHS[m.i])}</span> ${fmtNum(m.count)}×</button>`)}</div>`
+      : html`<button class="ymo" type="button" data-month="${first}">${inner}</button>`;
+  };
+  return n > 1 ? html`<section class="ymos"><h2>${tr('Your year, month by month')}</h2><div class="ymogrid">${runs.map(poster)}</div></section>` : '';
+}
+/** Every poster stands in its artist's own colour, dark enough for white text. */
+function posterTones() {
+  document.querySelectorAll('.ymo').forEach((el) => {
+    const img = el.querySelector('.av img');
+    const go = () => { try { const t = tone(img); if (t) el.style.setProperty('--mc', `oklch(.33 ${Math.min(t.c * 1.8, .1).toFixed(3)} ${Math.round(t.h)})`); } catch { /* no colour: the dark one stays */ } };
+    if (img?.complete && img.naturalWidth) go(); else img?.addEventListener('load', go, { once: true });
+  });
+}
+
+/** Every day of the year; days still to come keep their place, so the squares never change size. */
+const yearHeat = (d) => d.days?.length ? html`<section class="yheat"><h2>${tr('Listening days')}</h2><div class="yheatx">${heatmap({ from: d.year + '-01-01', counts: d.days, ahead: (new Date(d.year, 1, 29).getDate() === 29 ? 366 : 365) - d.days.length })}</div></section>` : '';
+
+/** The whole year: what it was about, its records and discoveries; only the charts are folded away. */
+function yearStory(d, w, p) {
+  const play = (x) => x ? html`<a class="row" href="/album/${x.albumId}">${sleeve(x.albumId, x.title, x.image, 128)}<div class="meta"><div class="t">${x.title}</div><div class="s">${by(x)}</div></div><div class="r">${fmtDate(x.ts)}</div></a>` : '';
+  const summer = d.summer[0] ? html`<h2>${tr('Summer hit')}</h2>${topList(d.summer, 'track')}` : '';
+  const ends = html`<h2>${tr('First and last listen')}</h2><div class="list">${play(d.firstPlay?.[0])}${d.lastPlay?.[0] && d.lastPlay[0].ts !== d.firstPlay?.[0]?.ts ? play(d.lastPlay[0]) : ''}</div>`;
+  const found = d.discoveries.length && d.years.at(-1) !== d.year; // in the first year with listens every artist is new: the top five again
+  return html`${story(d, tr('Artist of the year'), String(d.year), (n) => tr('{p}% of everything you heard', { p: Math.round(100 * n / d.total) }),
+    found ? html`<section><h2>${tr('Discovered in {y}', { y: d.year })}</h2><p class="sub muted small">${plural(d.discoveryCount, 'new artist', 'new artists')}</p>${topList(d.discoveries, 'artist')}</section>` : html`<section>${summer}${ends}</section>`, monthPosters(d))}
+    <div class="yfoot"><h2>${tr('Records of {y}',{y:d.year})}</h2>
+    ${records(d,w,d.prevSoFar ?? p?.total)}
+    ${found ? html`<div class="ymain">${summer ? html`<section>${summer}</section>` : ''}<section>${ends}</section></div>` : ''}
+    </div>
+    ${yearHeat(d)}`;
 }
 
 /** The Playtrail Rewind logo (icons/rewind.svg), inline so its letters take the theme's text colour. */
@@ -138,17 +232,22 @@ function artistTones(banner) {
       const tones = imgs.filter((i) => i.complete && i.naturalWidth).map(tone).filter(Boolean);
       if (!tones.length) return;
       while (tones.length < 3) tones.push(tones[tones.length - 1]); // fewer than three photos: the last colour runs on
-      const light = document.documentElement.dataset.theme === 'light'; // darker on a light page, so the year stays readable
-      tones.slice(0, 3).forEach((t, k) => { const c = Math.min(t.c * 2.2, light ? .17 : .16), L = light ? .34 + Math.min(c / .12, 1) * .16 : .82; banner.style.setProperty('--c' + (k + 1), `oklch(${L.toFixed(3)} ${c.toFixed(3)} ${Math.round(t.h)})`); }); // on a light page a grey photo reads as charcoal, not as mud
+      tones.slice(0, 3).forEach((t, k) => {
+        const of = (L, c) => `oklch(${L.toFixed(3)} ${c.toFixed(3)} ${Math.round(t.h)})`, c = Math.min(t.c * 2.2, .17);
+        // both themes at once, so the year follows a switch; darker on a light page, where a grey photo reads as charcoal, not as mud
+        banner.style.setProperty('--c' + (k + 1), `light-dark(${of(.34 + Math.min(c / .12, 1) * .16, c)}, ${of(.82, Math.min(c, .16))})`);
+      });
     } catch { /* no colour: the accent gradient stays */ }
   };
   let left = imgs.length;
   const one = () => { if (--left === 0) go(); };
   imgs.forEach((i) => (i.complete ? one() : (i.addEventListener('load', one, { once: true }), i.addEventListener('error', one, { once: true }))));
 }
-let pill = null; // where the red month pill was before a month switch, so it can bounce over to the new one
+let pill = null; // where the red month pill and the bar were before a month switch, so the pill can bounce over to the new one
+export const holdStrip = () => { const strip = $('.ystrip'), on = strip?.querySelector('[aria-pressed=true]'); pill = on && { left: on.offsetLeft, width: on.offsetWidth, scroll: strip.scrollLeft }; };
+const YEAR = -1; // the first button of the bar: the whole year instead of a month
 let extras = {}; // the Rewind numbers and last year, kept while you click through the months
-export async function yearPage(y, onYear, refresh) {
+export async function yearPage(y, onYear, onMonth) {
   const d = await api('year' + (y ? '?y=' + y : ''));
   const title = tr('Year overview');
   const header = html`<div class="yearhead"><h1 class="ttl">${title}</h1>
@@ -159,18 +258,16 @@ export async function yearPage(y, onYear, refresh) {
     if ($('#sortmenu')) bindFilterMenu((y) => { if (Number(y) !== d.year) onYear(Number(y), d.year); }); // the same menu as sorting the library
   }
   if (!d.total) return { title, body: html`${header}${empty('ear', tr('Nothing played in {y} yet', { y: d.year }), 'Choose another year, or come back later.')}`, after: bindYear };
-  const best = peak(d.months);
   const requested = history.state?.yearMonth;
-  const now = new Date(), thisMonth = d.year === now.getFullYear() && d.months[now.getMonth()] ? now.getMonth() : best;
-  const m = d.months[requested] ? requested : thisMonth; // this year opens on the month you are in; a past year on its busiest
+  const m = d.months[requested] ? requested : YEAR; // opens on the whole year; a month is something you pick
   const key = d.year + ':' + d.total; // new listens make a new key, so nothing stale stays
   if (extras.key !== key) extras = { key, load: Promise.all([
     api('wrapped?y=' + d.year).catch(soft),
     d.years.includes(d.year-1) ? api('year?y=' + (d.year-1)).catch(soft) : null,
   ]) };
   extras.load.catch(() => { extras = {}; }); // a lost login must not stay cached
-  const [z,[w,p]] = await Promise.all([api('year/month?y=' + d.year + '&m=' + (m+1)), extras.load]);
-  const play = (p) => p ? html`<a class="row" href="/album/${p.albumId}">${sleeve(p.albumId, p.title, p.image, 128)}<div class="meta"><div class="t">${p.title}</div><div class="s">${by(p)}</div></div><div class="r">${fmtDate(p.ts)}</div></a>` : '';
+  const body = m === YEAR ? yearStory(d, ...await extras.load) : monthStory(d, m, await api('year/month?y=' + d.year + '&m=' + (m+1)));
+  const pillBtn = (i, label, n) => html`<button data-month="${i}" aria-pressed="${String(i===m)}" ${n?'':'disabled'}><i class="yg" aria-hidden="true"></i><span>${label}</span><b>${fmtNum(n)}×</b></button>`;
   return {title: title+' '+d.year, tint:d.albums[0]?.image, body:html`
     <section class="ybanner" data-edition="${editionOf(d.year)}">
     ${editionOf(d.year) === 'classic' && d.artists.slice(0, 3).some((a) => a.image) ? html`<div class="ybbg" aria-hidden="true">${d.artists.slice(0, 3).filter((a) => a.image).map((a) => avatar(a.id, '', a.image, 640))}</div>` : ''}
@@ -184,53 +281,53 @@ export async function yearPage(y, onYear, refresh) {
       <div><b>${fmtNum(d.activeDays)}</b>${tr(d.activeDays===1?'active day':'active days')}</div>
     </div><button class="yplay" data-wrap="${d.year}" data-edition="${editionOf(d.year)}" aria-label="Playtrail Rewind">${rewindInner(editionOf(d.year))}</button></div>
     </section>
-    <div class="ystrip" role="group" aria-label="${tr('Month')}"><i class="ythumb" aria-hidden="true"></i>${d.months.map((n,i)=>html`<button data-month="${i}" aria-pressed="${String(i===m)}" ${n?'':'disabled'}><i class="yg" aria-hidden="true"></i><span>${capital(MONTHS[i])}</span><b>${fmtNum(n)}×</b></button>`)}</div>
-    ${monthStory(d,m,z)}
-    <div class="yfoot"><h2>${tr('Records of {y}',{y:d.year})}</h2>
-    ${records(d,w,d.prevSoFar ?? p?.total)}
-    <h2>${tr('Top albums of {y}',{y:d.year})}</h2>${albumRail(d.albums)}
-    </div>
-    <details class="ymore"><summary>${tr('More about {y}',{y:d.year})}${ic('down')}</summary>    <div class="own"><h2>${tr('Per month')}</h2>${bars(d.months, (i) => MONTHS[i], { wide: true, lastLabel: MONTHS[11], hi: best })}
-    ${w?.hours?.some(Boolean) ? html`<h2>${tr('Time of day')}</h2><p class="sub muted small">${dayPart(w.hours)}</p>${bars(w.hours, hourLabel, { hi: w.hours.indexOf(Math.max(...w.hours)) })}` : ''}</div>
-    <div class="cols"><div><h2>${tr('Top artists')}</h2>${topList(d.artists, 'artist')}</div><div><h2>${tr('Top tracks')}</h2>${topList(d.tracks, 'track')}</div></div>
-
-    ${w?.apps?.length ? html`<h2>${tr('Where you listened')}</h2>${yearApps(mergeApps(w.apps))}` : ''}
-    ${d.summer[0] ? html`<h2>${tr('Summer hit')}</h2>${topList(d.summer, 'track')}` : ''}
-    ${d.discoveries.length ? html`<h2>${tr('Discovered in {y}', { y: d.year })}</h2><p class="sub muted small">${plural(d.discoveryCount, 'new artist', 'new artists')}</p>${topList(d.discoveries, 'artist')}` : ''}
-    <h2>${tr('First and last listen')}</h2><div class="list">${play(d.firstPlay?.[0])}${d.lastPlay?.[0] && d.lastPlay[0].ts !== d.firstPlay?.[0]?.ts ? play(d.lastPlay[0]) : ''}</div></details>`,
+    <div class="ystrip" role="group" aria-label="${tr('Month')}"><i class="ythumb" aria-hidden="true"></i>${pillBtn(YEAR, tr('Whole year'), d.total)}${d.months.map((n,i)=>pillBtn(i, capital(MONTHS[i]), n))}</div>
+    ${body}`,
     after(){
       bindYear();
       artistTones($('.ybanner'));
+      posterTones();
       if (state.rewindHint) { state.rewindHint = false; $('.yplay')?.classList.add('hint'); } // came from the Rewind card on Home: here it is
-      const more = $('.ymore');
-      more.open = Boolean(history.state?.yearMore);
-      more.ontoggle = () => {
-        if (more.isConnected) history.replaceState({...history.state,yearMore:more.open}, '');
-      };
       const strip = $('.ystrip'), active = strip.querySelector('[aria-pressed=true]');
-      const centre = active.offsetLeft - (strip.clientWidth-active.offsetWidth)/2, was = history.state?.stripLeft;
+      const centre = active.offsetLeft - (strip.clientWidth-active.offsetWidth)/2, was = pill?.scroll;
       if (was == null) strip.scrollLeft = centre;
-      else { strip.scrollLeft = was; strip.scrollTo({ left: centre, behavior: 'smooth' }); const { stripLeft, ...rest } = history.state; history.replaceState(rest, ''); } // the bar stays put and glides to the new month
+      else { strip.scrollLeft = was; strip.scrollTo({ left: centre, behavior: 'smooth' }); } // the bar stays put and glides to the new month
       const thumb = strip.querySelector('.ythumb'), put = (l) => { thumb.style.transform = `translateX(${l}px)`; };
       thumb.style.width = `${active.offsetWidth}px`;
-      if (pill != null /* 0 is January */ && !matchMedia('(prefers-reduced-motion:reduce)').matches) { const from = pill; put(from); spring({ ...bounce(active.offsetLeft - from), from, to: active.offsetLeft, onUpdate: put }); } // the same bounce as the top bar and Day/Week/Month
+      if (pill && !matchMedia('(prefers-reduced-motion:reduce)').matches) { const from = pill.left; put(from); spring({ ...bounce(active.offsetLeft - from), from, to: active.offsetLeft, onUpdate: put }); thumb.animate([{ width: pill.width + 'px' }, { width: active.offsetWidth + 'px' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); } // the same bounce as the top bar and Day/Week/Month
       else put(active.offsetLeft);
       pill = null;
-      strip.onpointermove = (e) => { // one light that runs on from month to month, each button shows its part of it
-        if (e.pointerType !== 'mouse') return;
-        for (const b of strip.children) { const r = b.getBoundingClientRect(); b.style.setProperty('--x', `${e.clientX - r.left}px`); b.style.setProperty('--y', `${e.clientY - r.top}px`); }
-        strip.classList.add('lit');
+      const light = (box) => { // one light that runs on from month to month or tile to tile, each shows its part of it
+        box.onpointermove = (e) => {
+          if (e.pointerType !== 'mouse') return;
+          for (const b of box.children) { const r = b.getBoundingClientRect(); b.style.setProperty('--x', `${e.clientX - r.left}px`); b.style.setProperty('--y', `${e.clientY - r.top}px`); }
+          box.classList.add('lit');
+        };
+        box.onpointerleave = () => box.classList.remove('lit');
       };
-      strip.onpointerleave = () => strip.classList.remove('lit');
-      strip.onclick = e => {
+      light(strip);
+      const heat = $('.yheatx');
+      if (heat && d.year === new Date().getFullYear()) heat.scrollLeft = heat.scrollWidth * d.days.length / 366 - heat.clientWidth; // narrow screen: start at today
+      const pick = (e, scroll) => {
         const btn = e.target.closest('[data-month]');
-        if (!btn || btn.disabled || +btn.dataset.month === (history.state?.yearMonth ?? m)) return;
-        pill = active.offsetLeft;
-        const dir = +btn.dataset.month > (history.state?.yearMonth ?? m) ? 1 : -1;
-        history.replaceState({...history.state,yearMonth:+btn.dataset.month,railPositions:[],stripLeft:strip.scrollLeft},'');
-        const keyboard = e.detail===0;
-        refresh(dir).then(()=>{if(keyboard) $('.ystrip [aria-pressed=true]')?.focus({preventScroll:true});});
+        if (btn && !btn.disabled && +btn.dataset.month !== (history.state?.yearMonth ?? YEAR)) onMonth(+btn.dataset.month, scroll);
       };
+      strip.onclick = (e) => pick(e);
+      const recs = $('.yrecords');
+      if (recs) {
+        light(recs);
+        recs.onclick = (e) => {
+          pick(e, Math.min(scrollY, strip.getBoundingClientRect().top + scrollY - 88));
+          const split = e.target.closest('[data-split]');
+          if (split) split.setAttribute('aria-expanded', split.getAttribute('aria-expanded') === 'false');
+          const to = e.target.closest('[data-to]') && $(e.target.closest('[data-to]').dataset.to);
+          if (!to) return;
+          to.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+        };
+      }
+      const posters = $('.ymogrid');
+      if (posters && history.state?.posters) posters.scrollLeft = history.state.posters; // back from a month: the row stands where it was
+      if (posters) posters.onclick = (e) => pick(e, Math.min(scrollY, strip.getBoundingClientRect().top + scrollY - 88)); // the month opens at the bar, not halfway down its page
     }
   };
 }

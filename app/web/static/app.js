@@ -5,14 +5,14 @@ import { spring, project, rubberband } from './spring.js';
 import { tintOf } from './color.js';
 import { setAmbient } from './ambient.js';
 import { seg, segs, measure, place } from './seg.js';
-import { syncMeta, layout, homeMoves } from './theme.js';
+import { syncMeta, homeMoves } from './theme.js';
 import { tr, LOC, TIME, translateStatic } from './i18n.js';
-import { albumRail, $, PERIODS, WHEN, anim, ls, state, reduced, getHeatmap, dropHeatCache, ic, userAvatar, empty, trackRow, runs, recentRow, bindRuns, topList, tile, nowCard, notNow, heatmap, clearObs, menuClear, reveal, riseIn } from './ui.js';
-import { chartsPage, setRanking, comparisonLabel } from './rankings.js';
+import { albumRail, $, PERIODS, WHEN, anim, ls, state, reduced, getHeatmap, dropHeatCache, ic, userAvatar, empty, runs, recentRow, bindRuns, topList, tile, nowCard, notNow, heatmap, clearObs, menuClear, reveal, riseIn } from './ui.js';
+import { chartsPage, chartsFromUrl, setRanking, comparisonLabel } from './rankings.js';
 import { libraryPage } from './library.js';
 import { historyPage, bindDelete } from './history.js';
 import { artistPage, albumPage } from './detail.js';
-import { yearPage, wrapCta } from './year.js';
+import { yearPage, wrapCta, holdStrip } from './year.js';
 import { editionOf } from './wrapedition.js';
 import { followPointer, growFrom } from './wrappill.js';
 
@@ -98,12 +98,30 @@ function changeChartLimit(value) {
   switchView(() => setRanking(state.tab, value)).then(() => $('#sortbtn')?.focus({ preventScroll: true }));
 }
 
+/** Another month, week or day to compare: later comes in from the right. */
+function changeSpan(which, change, dir) {
+  switchView(change).then(() => { $(`[data-cal=${which}] .btn`)?.focus({ preventScroll: true }); slideIn(dir); });
+}
+
 /* ---------- router ---------- */
 const editHooks = { refresh: () => render(location.pathname, scrollY, false, 0, { quiet: true }), go: (p) => navigate(p) };
 /** Another month: it slides in like another year, but the header, totals and month bar stay where they are. */
-function switchMonth(dir) {
-  anim.charts = false;
-  return render(location.pathname, scrollY, false, dir, { quiet: true, hold: true }).finally(() => { anim.charts = true; });
+function slideMonth(dir, scroll, pop) {
+  const refocus = document.activeElement?.closest('.ystrip,.ymogrid') && document.activeElement.matches(':focus-visible');
+  holdStrip(); anim.charts = false;
+  return render(location.pathname, scroll, false, dir, { quiet: true, hold: true, pop }).finally(() => { anim.charts = true; if (refocus) view.querySelector('.ystrip [aria-pressed=true]')?.focus({ preventScroll: true }); });
+}
+let stay = false; // "Whole year" in the month bar goes back in the history, but the bar must not move away from under the pointer
+/** A month picked (-1: the whole year). From the whole year it is a step in the history, so back closes the month; from month to month is not. */
+function switchMonth(to, scroll = scrollY) {
+  const st = history.state, from = st?.yearMonth ?? -1;
+  if (to < 0 && st?.overYear) { stay = true; history.back(); return; }
+  if (from < 0) {
+    history.replaceState({ ...st, scroll: scrollY, posters: view.querySelector('.ymogrid')?.scrollLeft }, '');
+    trail.push(location.pathname);
+    history.pushState({ i: ++hIdx, yearMonth: to, overYear: true, scroll }, '');
+  } else history.replaceState({ ...st, yearMonth: to, railPositions: [] }, '');
+  slideMonth(to > from ? 1 : -1, scroll);
 }
 function switchYear(to, from) {
   segPrev = segs(view).map(measure);
@@ -115,7 +133,7 @@ function switchYear(to, from) {
 
 const ROUTES = [
   [/^\/$/, home], [/^\/artists$/, () => libraryPage('artist', tr('Artists'))], [/^\/albums$/, () => libraryPage('album', tr('Albums'))],
-  [/^\/tracks$/, () => libraryPage('track', tr('Tracks'))], [/^\/history(?:\/(\d{4}-\d{2}-\d{2}))?$/, (m) => historyPage(m[1], navigate)], [/^\/charts$/, () => chartsPage(changeChartLimit)],
+  [/^\/tracks$/, () => libraryPage('track', tr('Tracks'))], [/^\/history(?:\/(\d{4}-\d{2}-\d{2}))?$/, (m) => historyPage(m[1], navigate)], [/^\/charts$/, () => chartsPage(changeChartLimit, changeSpan)],
   [/^\/settings$/, async () => (await import('./settings.js')).settingsPage()], [/^\/year(?:\/(\d{4}))?$/, (m) => yearPage(m[1], switchYear, switchMonth)],
   [/^\/artist\/(\d+)$/, (m) => artistPage(m[1], editHooks)], [/^\/album\/(\d+)$/, (m) => albumPage(m[1], editHooks)],
 ];
@@ -247,7 +265,8 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
   menuClear(); clearObs(); // listeners & observers of the previous page
   const hero = () => view.querySelector(opts.name ? '.hero h1' : '.hero .sl, .hero .av'); // opts.name: an artist name grows into the title
   const commit = () => {
-    shown = path; titles.set(path, page.title);
+    const was = shown; shown = path; titles.set(path, page.title);
+    if (path !== was) farewell(view.querySelector(':scope>.banner'));
     const prev = cameFrom.get(path), back = page.back && prev && prev !== path ? [prev, titles.get(prev) || page.back[1]] : page.back;
     document.querySelectorAll('#app > .top, #app > .tabbar').forEach((el) => { el.inert = false; }); // the edit window may have been left open
     view.innerHTML = (back ? html`<a class="back" href="${back[0]}" data-back>${ic('back')}${back[1]}</a>`.__raw : '') + page.body.__raw;
@@ -276,7 +295,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
   };
   // forward: the tile's cover grows into the hero. back (opts.back = the page we leave): the hero shrinks into that tile.
   const from = opts.morph || (opts.back && hero());
-  let medal = null;
+  let medal = null; // the podium number flies back with its cover: [element, first and last place]
   const landing = () => (opts.back ? (opts.name ? nameIn : coverIn)(opts.back, path) : hero());
   if (from && document.startViewTransition && !reduced()) { // the data is in already, so the old page stays until the swap
     const big = !opts.back && page.tint && new Image();
@@ -287,6 +306,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
       portraitFrame(from, image) : null;
     if (start && from.closest('.yposter')) from.nextElementSibling.style.viewTransitionName = 'month-caption';
     if (start && opts.back) titleAbove(); // the shrinking photo passes under the artist name, not over it
+    const a = from.getBoundingClientRect();
     from.style.viewTransitionName = 'hero';
     const vt = document.startViewTransition(() => {
       from.style.viewTransitionName = '';
@@ -295,15 +315,20 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
       const h = landing();
       if (!h) return;
       h.style.viewTransitionName = 'hero';
-      medal = opts.back && h.parentElement.matches('.cpimage') ? h.parentElement.querySelector(':scope>b') : null; // the podium number: the cover lands over it
-      medal?.style.setProperty('opacity', '0');
+      const no = opts.back && h.parentElement.matches('.cpimage') && h.parentElement.querySelector(':scope>b');
+      if (no) {
+        const c = h.getBoundingClientRect(), m = no.getBoundingClientRect(), k = a.width / c.width; // as far below the big cover as below the small one
+        no.style.viewTransitionName = 'medal';
+        medal = [no, `translate(${a.x + a.width / 2 + (m.x + m.width / 2 - c.x - c.width / 2) * k - m.width / 2}px,${a.y + a.height / 2 + (m.y + m.height / 2 - c.y - c.height / 2) * k - m.height / 2}px) scale(${k})`, `translate(${m.x}px,${m.y}px)`];
+      }
       if (start && (!opts.back || h.closest('.yposter')) && h.querySelector('img')?.src === image.src) {
         if (opts.back) h.nextElementSibling.style.viewTransitionName = 'month-caption'; else titleAbove();
         clearPortrait = preparePortrait(image, start, portraitFrame(h, image));
       }
     });
+    vt.ready.then(() => medal && document.documentElement.animate({ transform: medal.slice(1) }, { pseudoElement: '::view-transition-group(medal)', duration: 400, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' })).catch(() => {}); // the same flight as group(hero) in app.css
     await vt.finished.catch(() => {});
-    if (medal) { medal.style.removeProperty('opacity'); medal.animate([{ opacity: 0, transform: 'translateX(-50%) scale(.4)' }, { opacity: 1, transform: 'translateX(-50%)' }], { duration: 420, easing: getComputedStyle(document.documentElement).getPropertyValue('--spring') }); medal = null; } // it pops back once the cover has landed
+    medal?.[0].style.removeProperty('view-transition-name');
     if (token === navToken) {
       const target = landing();
       target?.style.removeProperty('view-transition-name');
@@ -312,6 +337,17 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
       clearPortrait?.(); clearPortrait = null;
     }
   } else commit();
+}
+
+/** The photo behind an artist or album stays behind the next page for a moment and dissolves into its background, instead of being gone in one frame. */
+function farewell(photo) {
+  document.querySelector('body>.banner')?.remove();
+  const r = photo?.getBoundingClientRect();
+  if (!r?.height || r.bottom < 0 || reduced()) return; // switched off, or scrolled out of sight
+  photo.style.cssText = `position:fixed;top:${r.top}px;height:${r.height}px;animation:none`;
+  const mist = document.getElementById('mist');
+  if (mist) mist.after(photo); else document.body.prepend(photo); // over the ambient background, under the page
+  photo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 550, easing: 'cubic-bezier(.25,.6,.3,1)', fill: 'forwards' }).finished.catch(() => {}).then(() => photo.remove());
 }
 
 /** Drag a row with the mouse: it coasts to a stop and stretches at the edges. Touch already scrolls well by itself. */
@@ -403,7 +439,7 @@ function navigate(path, push = true, opts = {}) {
 /** Day/Week/Month and Artists/Tracks/Albums: same page, the scroll position stays, no intro animation. */
 function switchView(change) {
   segPrev = segs(view).map(measure);
-  const f = document.activeElement?.closest?.('.seg [data-per],.seg [data-tab]'), refocus = f && `[${f.hasAttribute('data-per') ? 'data-per' : 'data-tab'}="${f.dataset.per || f.dataset.tab}"]`;
+  const f = document.activeElement?.closest?.('.seg :is([data-per],[data-tab],[data-rise])'), at = f && ['per', 'tab', 'rise'].find((k) => k in f.dataset), refocus = f && `[data-${at}="${f.dataset[at]}"]`;
   change?.();
   anim.charts = false;
   return render(location.pathname, scrollY, false, 0, { quiet: true }).finally(() => { anim.charts = true; if (refocus) view.querySelector(refocus)?.focus({ preventScroll: true }); }); // keyboard focus stays on the chosen tab
@@ -413,7 +449,7 @@ function switchView(change) {
 function slideIn(dir) {
   if (reduced()) return;
   const nth = new Map(); // each list counts for itself, so the albums do not wait for the lists above them
-  view.querySelectorAll('.lead, .stats, .cpentry, .cols .row, .cols .empty, .scroll .tile, .tabs + div .row, .tabs + div > .empty').forEach((el) => {
+  view.querySelectorAll('.lead, .stats, .cpentry, .cols .row, .cols .empty, .scroll .tile, .tabs + div .row, .tabs + div > .empty, .cphero, .cpline, .cpwrap > .void').forEach((el) => {
     const r = el.getBoundingClientRect();
     if (r.top > innerHeight || r.bottom < 0) return; // off screen: nothing to see
     const n = nth.get(el.parentElement) || 0;
@@ -450,6 +486,8 @@ document.addEventListener('click', (e) => {
     switchView(() => { state[key] = per.dataset.per; if (lib) delete state.kept[location.pathname]; ls.set(lib ? 'playtrail-library-period' : 'playtrail-period', state[key]); }).then(() => slideIn(dir)); return; }
   const tab = e.target.closest('[data-tab]');
   if (tab) { const dir = side(['artist', 'album', 'track'], state.tab, tab.dataset.tab); switchView(() => { setRanking(tab.dataset.tab); }).then(() => slideIn(dir)); return; }
+  const rise = e.target.closest('[data-rise]');
+  if (rise) { const on = rise.dataset.rise === 'on'; if (on !== state.rise) switchView(() => { state.rise = on; }).then(() => slideIn(on ? 1 : -1)); return; }
   const wr = e.target.closest('[data-wrap]');
   if (wr) {
     const from = wr.getBoundingClientRect(); // the story opens up out of the pill
@@ -482,7 +520,7 @@ document.addEventListener('click', (e) => {
     if (trail.at(-1) === href) { history.back(); return; } // popstate takes it off the trail
     navigate(href); cameFrom.delete(href); return; // going back is not a new origin: the page keeps its normal back link
   }
-  if (href === '/settings' && (a.dataset.to || layout() === 'window')) { import('./settings.js').then((m) => m.openSettings(a.dataset.to, () => navigate(href))); return; } // one part, or the settings window
+  if (href === '/settings' && a.dataset.to) { import('./settings.js').then((m) => m.openSettings(a.dataset.to, () => navigate(href))); return; } // one part
   const cover = isDetail(href) && a.querySelector('.sl,.av');
   if (cover && a.closest('.scroll')) {
     const railPositions = [...view.querySelectorAll('.scroll')].map(sc => sc.scrollLeft);
@@ -493,8 +531,14 @@ document.addEventListener('click', (e) => {
   navigate(href, true, cover ? { morph: cover } : {}).then(() => { if (a.dataset.to) document.getElementById(a.dataset.to)?.scrollIntoView(); });
 });
 addEventListener('popstate', () => { // back/forward: the same intro animations as a click, at the old scroll position
+  chartsFromUrl();
   const i = history.state?.i ?? 0, fwd = i > hIdx; hIdx = i;
   if (fwd) trail.push(shown); else if (trail.at(-1) === location.pathname) trail.pop(); else trail.length = 0;
+  if (shown === location.pathname && shown.startsWith('/year')) { // the same year: a month opens or closes
+    const scroll = stay ? scrollY : history.state?.scroll ?? scrollY; stay = false;
+    slideMonth(fwd ? 1 : -1, scroll, true); return;
+  }
+  stay = false;
   // forward to an album: the cover grows out of the tile again; back: it shrinks into the tile you clicked
   const name = viaName.has(fwd ? shown + '|' + location.pathname : location.pathname + '|' + shown);
   const morph = fwd && isDetail(location.pathname) && !reduced() ? (name ? nameIn : coverIn)(location.pathname, shown) : null;

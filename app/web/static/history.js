@@ -1,8 +1,14 @@
 import { html, api, AuthError, plural, dayLabel, toast, confirmModal } from './lib.js';
 import { tr, LOC } from './i18n.js';
-import { $, state, MONTHS, W0, WD, ymd, dropHeatCache, ic, empty, runs, histRow, refreshRun, bindRuns, popIsOpen, popShut, popOpen, menuAbort, reveal, riseIn, goneRow, reduced } from './ui.js';
+import { $, state, MONTHS, W0, WD, ymd, dropHeatCache, ic, empty, runs, histRow, refreshRun, bindRuns, popIsOpen, popShut, popOpen, menuSignal, reveal, riseIn, goneRow, reduced } from './ui.js';
 
-const step = (day, n) => ymd(new Date(new Date(day + 'T12:00:00').getTime() + n * 864e5));
+export const step = (day, n) => ymd(new Date(new Date(day + 'T12:00:00').getTime() + n * 864e5));
+/** The first day of the week around a day. */
+export const weekOf = (day) => step(day, -((new Date(day + 'T12:00:00').getDay() + W0) % 7));
+/** The ISO week number: the week belongs to the year its Thursday is in. */
+export const weekNo = (start) => { const t = new Date(step(start, W0 === 6 ? 3 : 4) + 'T12:00:00'); return Math.ceil((Math.round((t - new Date(t.getFullYear(), 0, 1, 12)) / 864e5) + 1) / 7); };
+/** "21 – 27 Sep", with the year only when it is not this one. */
+export const weekDates = (start) => { const a = new Date(start + 'T12:00:00'), z = new Date(step(start, 6) + 'T12:00:00'); return new Intl.DateTimeFormat(LOC, { day: 'numeric', month: 'short', year: z.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }).formatRange(a, z); };
 const dayText = (day) => new Date(day + 'T12:00:00').toLocaleDateString(LOC, { weekday: 'short', day: 'numeric', month: 'long' });
 const jumpBar = (day) => html`<div class="inline jump" style="margin:14px 0 6px">
   ${day ? html`<a class="btn ghost sq" href="/history/${step(day, -1)}" aria-label="${tr('Previous day')}">${ic('back')}</a>` : ''}
@@ -18,11 +24,13 @@ const fresh = () => { if (Date.now() - known.ts > 60000) known = { ts: Date.now(
 // shortcut: years before 1970 take the cheap path of the year endpoint, which only returns the list of years; a small endpoint of its own if that ever changes
 const firstYear = () => { const k = fresh(); return k.first || (k.first = api('year?y=0').then((d) => Math.min(...d.years, new Date().getFullYear())).catch(() => { k.first = null; return 0; })); };
 const monthsOf = (y) => { const k = fresh(); return k.months[y] || (k.months[y] = api('year?y=' + y).then((d) => d.months || null).catch(() => { delete k.months[y]; return null; })); };
-function calHook(day, navigate) {
-  const menu = $('#calmenu'), pop = menu.querySelector('.pop'), btn = $('#calbtn');
+/** unit: what one click picks, a 'day', the 'week' around it or a 'month'; pick gets a day in it. */
+export function calHook(menu, day, pick, unit = 'day') {
+  const pop = menu.querySelector('.pop'), btn = menu.querySelector('.btn');
   const today = ymd(new Date());
   let [y, m] = (day || today).split('-').map(Number); m -= 1;
-  let level = 'day'; // 'day', 'month' or 'year': what the grid shows
+  const top = unit === 'month' ? 'month' : 'day', same = (d) => day && (unit === 'week' ? weekOf(d) === weekOf(day) : d === day);
+  let level = top; // 'day', 'month' or 'year': what the grid shows
   let first = 0; // years before this one have no listens and cannot be picked
   firstYear().then((v) => { first = v; redraw(); });
   const counts = {}; // year → listens per month, once known; unknown counts as having data
@@ -55,11 +63,17 @@ function calHook(day, navigate) {
       const start = new Date(y, m, 1), lead = (start.getDay() + W0) % 7, n = new Date(y, m + 1, 0).getDate(); // not 'first': that is the oldest year with listens
       need(y);
       const title = start.toLocaleDateString(LOC, { month: 'long', year: 'numeric' });
+      if (unit === 'week') { // one row per week that touches this month
+        const rows = [], end = ymd(new Date(y, m + 1, 0)), gone = (d) => none(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1);
+        for (let w = weekOf(ymd(start)); w <= end; w = step(w, 7)) rows.push(`<button type="button" data-d="${w}"${w > today || (gone(w) && gone(step(w, 6))) ? ' disabled' : ''}${same(w) ? ' class="sel"' : w === weekOf(today) ? ' class="td"' : ''}>${tr('Week {n}', { n: weekNo(w) })} <small>${weekDates(w)}</small></button>`);
+        pop.innerHTML = hd(title, y < first || (y === first && m === 0), ymd(new Date(y, m + 1, 1)) > today, true) + `<div class="calw calbody">${rows.join('')}</div>`;
+      } else {
       const cells = Array.from({ length: lead }, () => '<i></i>').concat(Array.from({ length: n }, (_, i) => {
         const d = ymd(new Date(y, m, i + 1));
-        return `<button type="button" data-d="${d}"${d > today || none(y, m) ? ' disabled' : ''}${d === day ? ' class="sel"' : d === today ? ' class="td"' : ''}>${i + 1}</button>`;
+        return `<button type="button" data-d="${d}"${d > today || none(y, m) ? ' disabled' : ''}${same(d) ? ' class="sel"' : d === today ? ' class="td"' : ''}>${i + 1}</button>`;
       }));
       pop.innerHTML = hd(title, y < first || (y === first && m === 0), ymd(new Date(y, m + 1, 1)) > today, true) + `<div class="calg">${WD.map((x) => `<span>${x}</span>`).join('')}</div><div class="calg calbody">${cells.join('')}</div>`;
+      }
     }
     if (reduced() || (!dir && !zoom)) return;
     const body = pop.querySelector('.calbody'), title = pop.querySelector('.calt'), ease = 'cubic-bezier(.2,.8,.2,1)';
@@ -73,14 +87,14 @@ function calHook(day, navigate) {
     }
   };
   const shut = () => { const inside = pop.contains(document.activeElement); popShut(pop); btn.setAttribute('aria-expanded', 'false'); if (inside) btn.focus({ preventScroll: true }); };
-  btn.addEventListener('click', (e) => { e.stopPropagation(); if (popIsOpen(pop)) { shut(); return; } level = 'day'; draw(); popOpen(pop); btn.setAttribute('aria-expanded', 'true'); (pop.querySelector('.sel,.td') || pop.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true }); }); // focus goes into the calendar
-  document.addEventListener('click', (e) => { if (!pop.contains(e.target)) shut(); }, { signal: menuAbort() });
+  btn.addEventListener('click', (e) => { e.stopPropagation(); if (popIsOpen(pop)) { shut(); return; } level = top; draw(); popOpen(pop); btn.setAttribute('aria-expanded', 'true'); (pop.querySelector('.sel,.td') || pop.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true }); }); // focus goes into the calendar
+  document.addEventListener('click', (e) => { if (!menu.contains(e.target)) shut(); }, { capture: true, signal: menuSignal() }); // capture: another menu's button keeps its click to itself
   pop.addEventListener('click', (e) => {
     e.stopPropagation();
     const mv = e.target.closest('[data-m]'), d = e.target.closest('[data-d]'), yr = e.target.closest('[data-yr]'), mo = e.target.closest('[data-mo]');
     if (e.target.closest('[data-pick]')) { level = level === 'day' ? 'month' : 'year'; draw(0, -1); pop.querySelector('.sel,.td,.calbody button:not(:disabled)')?.focus({ preventScroll: true }); return; }
     if (yr && !yr.disabled) { y = Number(yr.dataset.yr); level = 'month'; draw(0, 1); pop.querySelector('.calbody .sel,.calbody .td,.calbody button:not(:disabled)')?.focus({ preventScroll: true }); return; }
-    if (mo && !mo.disabled) { m = Number(mo.dataset.mo); level = 'day'; draw(0, 1); pop.querySelector('.calbody .sel,.calbody .td,.calbody button:not(:disabled)')?.focus({ preventScroll: true }); return; }
+    if (mo && !mo.disabled) { m = Number(mo.dataset.mo); if (unit === 'month') { shut(); pick(ymd(new Date(y, m, 1))); return; } level = 'day'; draw(0, 1); pop.querySelector('.calbody .sel,.calbody .td,.calbody button:not(:disabled)')?.focus({ preventScroll: true }); return; }
     if (mv && !mv.disabled) {
       const k = Number(mv.dataset.m);
       if (level === 'year') y = Number(pop.dataset.top) + k * 12; // the next or previous page of twelve
@@ -88,7 +102,7 @@ function calHook(day, navigate) {
       else { const t = new Date(y, m + k, 1); y = t.getFullYear(); m = t.getMonth(); }
       draw(k);
     }
-    if (d && !d.disabled) { shut(); navigate('/history/' + d.dataset.d); }
+    if (d && !d.disabled) { shut(); pick(d.dataset.d); }
   });
 }
 
@@ -120,7 +134,7 @@ async function historyDay(day, navigate) {
     <p class="muted" id="cnt" style="margin:6px 0 0">${items.length ? plural(items.length, 'listen', 'listens') : tr('Nothing played')}</p>${jumpBar(day)}
     <div id="hist" class="${items.length ? 'st' : ''}">${items.length ? html`<div class="list card">${runs(items).map(histRow)}</div>` : empty('clock', 'Nothing played on this day', 'Choose another day.')}</div>`,
   after() {
-    calHook(day, navigate); reveal($('#hist')); bindRuns($('#hist'));
+    calHook($('#calmenu'), day, (d) => navigate('/history/' + d)); reveal($('#hist')); bindRuns($('#hist'));
     bindDelete($('#hist'), () => { // the counter follows, and the last line leaves the empty-day message, not an empty card
       const left = $('#hist').querySelectorAll('[data-del]').length;
       $('#cnt').textContent = left ? plural(left, 'listen', 'listens') : tr('Nothing played');
@@ -142,7 +156,7 @@ export async function historyPage(day, navigate) {
   return { title: tr('History'), body: html`<h1 class="ttl">${tr('History')}</h1><p class="muted" id="cnt" style="margin:6px 0 0">${plural(first.total, 'listen', 'listens')}</p>${jumpBar('')}<div id="hist" class="${first.items.length ? 'st' : ''}">${first.items.length ? '' : empty('clock', 'Nothing played yet', 'Your listens show up here as soon as they come in.')}</div>
     ${full ? html`<button class="btn ghost more" type="button" id="more">${tr('Load more')}</button>` : ''}`,
   after() {
-    calHook('', navigate);
+    calHook($('#calmenu'), '', (d) => navigate('/history/' + d));
     const box = $('#hist'); let last = '', cursor = null, list = null;
     let tail = null; // last group on screen: a repeat can run over the page edge
     const add = (items) => {

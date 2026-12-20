@@ -136,7 +136,7 @@ func TestRestoreKeepsSplitRules(t *testing.T) {
 	}
 	backup := append([]byte(nil), e.do("POST", "/api/v1/export", nil, hdr).Body.Bytes()...)
 	e.st.DB.Exec(`DELETE FROM artist_splits`)
-	e.st.SetNow(1, 60) // points at a track that may not exist after a restore
+	e.st.SetNowPlay(1, 0, "", "", "", "", 60) // points at a track that may not exist after a restore
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
 	fw, _ := mw.CreateFormFile("file", "b.zip")

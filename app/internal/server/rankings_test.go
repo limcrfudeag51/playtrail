@@ -101,3 +101,99 @@ func TestYearComparesSamePeriodLastYear(t *testing.T) {
 		t.Fatalf("a finished year compares with all of the year before, got %v", *past.PrevSoFar)
 	}
 }
+
+func TestYearGivesArtistPerMonthAndListensPerDay(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	loc := e.srv.loc()
+	add := func(artist string, ts time.Time) {
+		e.st.AddListen(store.Listen{Artists: []string{artist}, Track: artist, Album: "Record", TS: ts.Unix()})
+	}
+	feb := time.Date(2020, 2, 1, 0, 0, 0, 0, loc)
+	add("January", feb.Add(-time.Second)) // the last second of January is not February's
+	add("February", feb)
+	add("February", feb.Add(time.Hour))
+	add("Other", feb.Add(2*time.Hour))
+	add("December", time.Date(2020, 12, 31, 23, 59, 59, 0, loc))
+	type year struct {
+		Days         []int
+		MonthArtists []*store.Item
+	}
+	var d year
+	json.Unmarshal(e.do("GET", "/api/v1/year?y=2020", nil, nil).Body.Bytes(), &d)
+	if len(d.Days) != 366 || d.Days[30] != 1 || d.Days[31] != 3 || d.Days[365] != 1 { // a leap year
+		t.Fatal(len(d.Days), d.Days)
+	}
+	if len(d.MonthArtists) != 12 || d.MonthArtists[2] != nil {
+		t.Fatal(d.MonthArtists)
+	}
+	for m, want := range map[int]string{0: "January", 1: "February", 11: "December"} {
+		if a := d.MonthArtists[m]; a == nil || a.Title != want {
+			t.Fatalf("month %d: want %s, got %v", m+1, want, a)
+		}
+	}
+	now := time.Now().In(loc)
+	add("Now", now.Add(-time.Second))
+	var cur year
+	json.Unmarshal(e.do("GET", "/api/v1/year", nil, nil).Body.Bytes(), &cur)
+	if n := len(cur.Days); n < now.YearDay() || n > now.YearDay()+1 {
+		t.Fatalf("this year stops at today: want %d days, got %d", now.YearDay(), n)
+	}
+}
+
+func TestClimbersBetweenTwoPeriods(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	loc := e.srv.loc()
+	add := func(name string, ts ...time.Time) {
+		t.Helper()
+		for _, x := range ts {
+			if ok, _, err := e.st.AddListen(store.Listen{Artists: []string{name}, Album: name, Track: name, TS: x.Unix(), Client: "Player"}); !ok || err != nil {
+				t.Fatalf("listen: %v", err)
+			}
+		}
+	}
+	at := func(y, m, d, h int) time.Time { return time.Date(y, time.Month(m), d, h, 0, 0, 0, loc) }
+	// January against February 2021, and one listen just outside each of them
+	add("Riser", at(2021, 1, 31, 23), at(2021, 2, 1, 0), at(2021, 2, 10, 12), at(2021, 2, 28, 23))
+	add("Faller", at(2021, 1, 4, 1), at(2021, 1, 5, 1), at(2021, 2, 5, 1))
+	add("New", at(2021, 2, 6, 1), at(2021, 3, 1, 0))
+	get := func(q string) []store.Item {
+		t.Helper()
+		var list []store.Item
+		r := e.do("GET", "/api/v1/climbers?"+q, nil, nil)
+		if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &list) != nil {
+			t.Fatalf("%s: %d %s", q, r.Code, r.Body.String())
+		}
+		return list
+	}
+	for _, kind := range []string{"artist", "album", "track"} {
+		l := get("unit=month&from=2021-02-01&than=2021-01-01&kind=" + kind)
+		if len(l) != 2 || l[0].Title != "Riser" || l[0].Up != 2 || l[0].Count != 3 || l[1].Title != "New" || l[1].Up != 1 || l[1].Rank != 0 {
+			t.Fatalf("%s: %+v", kind, l)
+		}
+	}
+	if l := get("unit=month&from=2021-01-01&than=2021-02-01&kind=artist"); len(l) != 1 || l[0].Title != "Faller" {
+		t.Fatalf("the other way around: %+v", l)
+	}
+	if l := get("unit=week&from=2021-02-01&than=2021-01-04&kind=artist"); len(l) != 2 { // Riser 0 -> 1, New 0 -> 1, Faller 2 -> 1
+		t.Fatalf("week: %+v", l)
+	}
+	if l := get("unit=day&from=2021-02-10&than=2021-02-05&kind=artist"); len(l) != 1 || l[0].Title != "Riser" {
+		t.Fatalf("day: %+v", l)
+	}
+	// today is still running, so yesterday only counts up to now
+	now := time.Now().In(loc)
+	if now.Hour() < 23 && now.Hour() > 0 {
+		add("Evening", now.Add(-time.Minute), now.AddDate(0, 0, -1).Add(30*time.Minute))
+		day := func(n int) string { return now.AddDate(0, 0, n).Format("2006-01-02") }
+		if l := get("unit=day&kind=artist&from=" + day(0) + "&than=" + day(-1)); len(l) != 1 || l[0].Up != 1 {
+			t.Fatalf("running day: %+v", l)
+		}
+	}
+	for _, q := range []string{"unit=year&from=2021-01-01&than=2020-01-01&kind=artist", "unit=day&from=x&than=2021-01-01&kind=artist", "unit=day&from=2999-01-01&than=2021-01-01&kind=artist", "unit=day&from=2021-01-01&than=2021-01-02&kind=x"} {
+		if r := e.do("GET", "/api/v1/climbers?"+q, nil, nil); r.Code != 400 {
+			t.Fatalf("%s: %d", q, r.Code)
+		}
+	}
+}

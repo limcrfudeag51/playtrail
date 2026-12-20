@@ -99,6 +99,7 @@ func (s *Server) routesAPI(mux *http.ServeMux) {
 	})
 	r("year", s.apiYear)
 	r("year/month", s.apiYearMonth)
+	r("climbers", s.apiClimbers)
 	r("wrapped", s.apiWrapped)
 	r("top", s.apiTop)
 	r("history", s.apiHistory)
@@ -225,6 +226,48 @@ func (s *Server) apiTop(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.cachedJSON(w, "top:"+kind+":"+p+":"+strconv.Itoa(lim), func() (any, error) { return s.St.Top(kind, s.since(p), lim, 0) })
+}
+
+// apiClimbers compares two days, weeks or months that the visitor picked: ?unit=month&from=2026-12-01&than=2026-11-01.
+func (s *Server) apiClimbers(w http.ResponseWriter, r *http.Request) {
+	q, loc := r.URL.Query(), s.loc()
+	kind, unit := q.Get("kind"), q.Get("unit")
+	months, days := map[string]int{"month": 1}[unit], map[string]int{"day": 1, "week": 7}[unit]
+	from, err1 := time.ParseInLocation("2006-01-02", q.Get("from"), loc)
+	than, err2 := time.ParseInLocation("2006-01-02", q.Get("than"), loc)
+	now := time.Now().In(loc)
+	if (kind != "artist" && kind != "album" && kind != "track") || months+days == 0 || err1 != nil || err2 != nil || from.After(now) || than.After(now) {
+		jsonErr(w, 400, "invalid comparison")
+		return
+	}
+	end, thanEnd := from.AddDate(0, months, days), than.AddDate(0, months, days)
+	if start := max(from.Unix(), than.Unix()); now.Before(time.Unix(start, 0).In(loc).AddDate(0, months, days)) { // one is still running: count both up to the same moment
+		y, m, d := time.Unix(start, 0).In(loc).Date()
+		passed := now.YearDay() - time.Date(y, m, d, 0, 0, 0, 0, loc).YearDay()
+		if passed < 0 { // a week over New Year
+			passed += time.Date(y, 12, 31, 0, 0, 0, 0, loc).YearDay()
+		}
+		cut := func(t, end time.Time) time.Time {
+			y, m, d := t.Date()
+			c := time.Date(y, m, d+passed, now.Hour(), now.Minute(), now.Second()+1, 0, loc)
+			if c.After(end) {
+				return end
+			}
+			return c
+		}
+		end, thanEnd = cut(from, end), cut(than, thanEnd)
+	}
+	lim := qInt(r, "limit", 25)
+	if lim < 1 || lim > 200 {
+		lim = 25
+	}
+	items, err := s.St.Climbers(kind, from.Unix(), end.Unix(), than.Unix(), thanEnd.Unix(), lim)
+	if err != nil {
+		s.Log.Error("climbers", "err", err)
+		jsonErr(w, 500, "Something went wrong")
+		return
+	}
+	jsonOK(w, items)
 }
 
 func (s *Server) apiHistory(w http.ResponseWriter, r *http.Request) {

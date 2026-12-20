@@ -1,14 +1,14 @@
 import { seg, activate, segs, place, bounce } from './seg.js';
 import { MODES, appMode, setAppMode, LOGOS, logoMode, setLogoMode, logo, KNOWN, shownApp, setAppName, spell } from './apps.js';
-import { SCHEMES, PALETTES, scheme, palette, setScheme, setPalette, banner, setBanner, homeMoves, setHomeMoves, layout } from './theme.js';
+import { SCHEMES, PALETTES, scheme, palette, setScheme, setPalette, banner, setBanner, homeMoves, setHomeMoves } from './theme.js';
 import { ambient, setAmbientPref } from './ambient.js';
 import { dupesCard, wireDupes } from './dupes.js';
 import { usersCard, wireUsers } from './users.js';
 import { tr, LANG, LANGS, setLang, WEEK, CLOCK, NUMS, setPref } from './i18n.js';
-import { ic, navigate, syncAvatar } from './app.js';
+import { ic, syncAvatar } from './app.js';
 import { spring } from './spring.js';
 import { state, userAvatar, reveal, ls } from './ui.js';
-import { html, raw, esc, api, apiDownload, dropPictures, AuthError, fmtNum, plural, fmtDate, ago, toast, confirmModal, updatesOn, setUpdates, checkUpdate, morph } from './lib.js';
+import { html, raw, api, apiDownload, dropPictures, AuthError, fmtNum, plural, fmtDate, ago, toast, confirmModal, updatesOn, setUpdates, checkUpdate, morph } from './lib.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -36,14 +36,13 @@ const GROUPS = [['app', 'General', [['display', 'view-card', 'Display'], ['apps'
   ['data', 'Data', [['pictures', 'img-card', 'Pictures'], ['import', 'imp-card', 'Import'], ['duplicates', 'dup-card', 'Duplicates'], ['backup', 'bk-card', 'Backup']]],
   ['access', 'Access', [['account', 'acc-card', 'Account'], ['users', 'users-card', 'Users']]]];
 const SEC_OF = Object.fromEntries(GROUPS.flatMap(([, , xs]) => xs.map(([s, c]) => [c, s])));
-let cur = 'display', lay = 'side'; // the open part survives a refresh of the page
-/** Opens settings on one part: as a page, or in the window when that layout is chosen. */
+let cur = 'display'; // the open part survives a refresh of the page
+/** Opens settings on one part. */
 export function openSettings(sec, go) {
-  if (sec) { cur = sec; jumped = true; }
-  if (layout() === 'window' && location.pathname !== '/settings') openWindow(); else go();
+  cur = sec; jumped = true; go();
 }
 const cic = (id) => (id === 'nd-card' ? html`<span class="cic">${raw(logo('navidrome', 'i'))}</span>` : CARD_IC[id] ? html`<span class="cic">${ic(CARD_IC[id])}</span>` : '');
-const card = (id, title, intro, body, badge = '') => html`<section class="sec card" id="${id}" data-s="${SEC_OF[id]}" aria-labelledby="${id}-h"><div class="chead"><h3 id="${id}-h">${lay === 'list' ? html`<button type="button" class="sx" data-go="${SEC_OF[id]}" aria-expanded="false">${cic(id)}${tr(title)}${id === 'upd-card' ? raw('<i class="udot" aria-hidden="true"></i>') : ''}${ic('down')}</button>` : html`${cic(id)}${tr(title)}`}</h3>${badge ? html`<span class="badge">${tr(badge)}</span>` : ''}</div>${intro ? html`<p>${typeof intro === 'string' ? tr(intro) : intro}</p>` : ''}${body}</section>`;
+const card = (id, title, intro, body, badge = '') => html`<section class="sec card" id="${id}" data-s="${SEC_OF[id]}" aria-labelledby="${id}-h"><div class="chead"><h3 id="${id}-h">${cic(id)}${tr(title)}</h3>${badge ? html`<span class="badge">${tr(badge)}</span>` : ''}</div>${intro ? html`<p>${typeof intro === 'string' ? tr(intro) : intro}</p>` : ''}${body}</section>`;
 /** A setting with its name on the left and the control on the right (wraps under it on a phone). */
 const srow = (title, control, note = '') => html`<div class="srow"><div><h4>${tr(title)}</h4>${note ? html`<p>${tr(note)}</p>` : ''}</div>${control}</div>`;
 /** A file picker that looks like a button; the chosen file name replaces the label. */
@@ -54,20 +53,18 @@ function appRow(a) {
   const opts = [...new Map([...KNOWN, ...(same ? [] : [now])].filter((n) => n.toLowerCase() !== a.name.toLowerCase()).map((n) => [n.toLowerCase(), n])).values()];
   return srow(own, html`<select class="field" data-app="${a.name}" aria-label="${tr('Show {app} as', { app: own })}"><option value="">${tr('Its own name')}</option>${opts.map((n) => html`<option value="${n}" ${n === now ? 'selected' : ''}>${n}</option>`)}</select>`, plural(a.count, 'listen', 'listens'));
 }
-const group = (id, title, cards) => html`<section class="sgroup" id="${id}" data-g="${id}" aria-labelledby="${id}-h"><h2 class="grp" id="${id}-h">${tr(title)}</h2><div class="sgrid">${cards}</div></section>`;
+const group = (id, title, cards) => html`<section class="sgroup" id="${id}" aria-labelledby="${id}-h"><h2 class="grp" id="${id}-h">${tr(title)}</h2><div class="sgrid">${cards}</div></section>`;
 
-export async function settingsPage(win = false) {
+export async function settingsPage() {
   const [tokens, importers, nd, img, me, apps] = await Promise.all([load('tokens'), load('importers'), load('navidrome'), load('images'), load('me'), load('apps')]);
   if (!me.failed) { state.me = me; syncAvatar(); }
   const people = me.admin ? await load('users') : null;
   const url = location.origin + '/apis/listenbrainz/1';
   const imp = Array.isArray(importers) ? importers : [];
-  lay = win ? 'side' : layout();
   const showUpdates = Boolean(me.admin && me.updates !== false);
   const groups = GROUPS.map(([g, label, xs]) => [g, label, xs.filter(([sec]) => (sec !== 'users' || people) && (sec !== 'updates' || showUpdates))]);
   if (!groups.some(([, , xs]) => xs.some(([sec]) => sec === cur))) cur = 'display';
-  return { title: tr('Settings'), body: html`<div class="sset l-${lay}${win ? ' win' : ''}"><h1 class="ttl">${tr('Settings')}</h1>
-    <div class="stabs" role="tablist" aria-label="${tr('Settings')}"><i class="sbar" aria-hidden="true"></i>${groups.map(([g, label, xs]) => html`<button type="button" role="tab" data-sg="${g}" data-first="${xs[0][0]}">${tr(label)}${g === 'app' ? raw('<i class="udot" aria-hidden="true"></i>') : ''}</button>`)}</div>
+  return { title: tr('Settings'), body: html`<div class="sset"><h1 class="ttl">${tr('Settings')}</h1>
     <div class="sbody">
     <nav class="snav" aria-label="${tr('Settings')}"><i class="spill" aria-hidden="true"></i>${groups.map(([g, label, xs]) => html`<p class="sgl" data-gl="${g}">${tr(label)}</p>${xs.map(([sec, id, t]) => html`<button type="button" data-go="${sec}">${cic(id)}<span>${tr(t)}${sec === 'updates' ? raw('<i class="udot" aria-hidden="true"></i>') : ''}</span>${ic('next')}</button>`)}`)}</nav>
     <div class="spane"><button type="button" class="sback">${ic('back')}${tr('Settings')}</button>
@@ -376,11 +373,10 @@ export async function settingsPage(win = false) {
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
 let jumped = false; // came for one part (a link on Home): on a phone open it straight away
-/** One page, four layouts: the menu, tabs and fold-outs only choose which part is shown. */
+/** The menu on the left chooses which part is shown; on a phone the menu comes first. */
 function wireLayout(root) {
   const phone = () => matchMedia('(max-width:760px)').matches;
-  const cards = [...root.querySelectorAll('.sec.card')];
-  const before = () => new Map(cards.map((c) => [c, [c.offsetHeight, c.classList.contains('open')]]));
+  const cards = () => [...root.querySelectorAll('.sec.card')]; // looked up each time: a card can be drawn again
   let pillY = null, pillSpring = null;
   const movePill = (pill, y) => {
     const set = (v) => { pillY = v; pill.style.transform = `translateY(${v}px)`; };
@@ -388,75 +384,36 @@ function wireLayout(root) {
     if (pillY === null || !root.classList.contains('ready')) set(y);
     else pillSpring = spring({ ...bounce(y - pillY), from: pillY, to: y, velocity, onUpdate: set });
   };
-  const glide = () => { // the menu highlight and the tab underline move to the chosen one
-    segs(root).forEach((s) => place(s, s)); // cards that just became visible, sit in the window or changed width were measured at width 0 or at another size
+  const glide = () => { // the menu highlight moves to the chosen one
+    segs(root).forEach((s) => place(s, s)); // cards that just became visible or changed width were measured at width 0 or at another size
     const on = root.querySelector('.snav .on'), pill = root.querySelector('.spill');
     if (on && pill) { movePill(pill, on.offsetTop); pill.style.height = on.offsetHeight + 'px'; }
-    const t = root.querySelector('.stabs .on'), bar = root.querySelector('.sbar');
-    if (t && bar) { bar.style.transform = `translateX(${t.offsetLeft}px)`; bar.style.width = t.offsetWidth + 'px'; }
   };
-  const animate = (was) => {
+  const animate = () => {
     if (calm()) return;
-    if (lay === 'list') { // the card grows open (or folds shut) instead of jumping
-      cards.forEach((c) => {
-        const [h, open] = was.get(c); if (open === c.classList.contains('open')) return;
-        c.style.overflow = 'hidden';
-        c.animate([{ height: h + 'px' }, { height: c.offsetHeight + 'px' }], { duration: 300, easing: EASE }).onfinish = () => c.style.removeProperty('overflow');
-        if (!open) [...c.children].slice(1).forEach((x) => x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 60, easing: 'ease-out', fill: 'backwards' }));
-      });
-    } else {
-      const shown = lay === 'tabs' ? cards.filter((c) => !c.closest('.sgroup').hidden) : cards.filter((c) => !c.hidden);
-      shown.forEach((c, k) => c.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: k * 45, easing: EASE, fill: 'backwards' }));
-    }
+    cards().filter((c) => !c.hidden).forEach((c, k) => c.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: k * 45, easing: EASE, fill: 'backwards' }));
   };
   const paint = () => {
     root.querySelectorAll('[data-go]').forEach((b) => {
       const on = b.dataset.go === cur; b.classList.toggle('on', on);
-      b.setAttribute(b.classList.contains('sx') ? 'aria-expanded' : 'aria-current', String(on));
+      b.setAttribute('aria-current', String(on));
     });
-    root.querySelectorAll('.sec.card').forEach((c) => { c.classList.toggle('open', c.dataset.s === cur); if (lay === 'side') c.hidden = c.dataset.s !== cur; });
-    const g = root.querySelector(`.sec.card[data-s="${cur}"]`)?.closest('.sgroup')?.dataset.g || 'app';
-    root.querySelectorAll('[data-sg]').forEach((t) => { const on = t.dataset.sg === g; t.classList.toggle('on', on); t.setAttribute('aria-selected', String(on)); });
-    if (lay === 'tabs') root.querySelectorAll('.sgroup').forEach((x) => { x.hidden = x.dataset.g !== g; });
+    cards().forEach((c) => { c.hidden = c.dataset.s !== cur; });
     glide();
   };
   const slide = (el, dx) => { if (!calm()) el.animate([{ opacity: 0, transform: `translateX(${dx}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: EASE }); };
   root.addEventListener('click', (e) => {
-    const go = e.target.closest('[data-go]'), tab = e.target.closest('[data-sg]');
+    const go = e.target.closest('[data-go]');
     if (go) {
-      const was = before();
-      cur = lay === 'list' && cur === go.dataset.go ? '' : go.dataset.go; paint();
-      if (lay === 'side' && phone()) { root.classList.add('open'); glide(); slide(root.querySelector('.spane'), 40); (root.closest('.swin-in') || window).scrollTo(0, 0); root.querySelector('.sback').focus({ preventScroll: true }); } else animate(was);
-    } else if (tab) { const was = before(); cur = tab.dataset.first; paint(); animate(was); }
-    else if (e.target.closest('.sback')) { root.classList.remove('open'); slide(root.querySelector('.snav'), -40); glide(); root.querySelector(`[data-go="${cur}"]`)?.focus(); }
+      cur = go.dataset.go; paint();
+      if (phone()) { root.classList.add('open'); glide(); slide(root.querySelector('.spane'), 40); window.scrollTo(0, 0); root.querySelector('.sback').focus({ preventScroll: true }); } else animate();
+    } else if (e.target.closest('.sback')) { root.classList.remove('open'); slide(root.querySelector('.snav'), -40); glide(); root.querySelector(`[data-go="${cur}"]`)?.focus(); }
   });
   if (jumped) { root.classList.add('open'); jumped = false; }
   paint();
   requestAnimationFrame(() => root.classList.add('ready')); // from now on the highlight glides; not on the first paint
   new ResizeObserver(glide).observe(root);
   return glide;
-}
-
-/** Settings as a window over the page you were on; Esc, the cross or a click beside it closes it. */
-async function openWindow() {
-  if (document.querySelector('dialog.swin')) return;
-  const dlg = document.createElement('dialog');
-  dlg.className = 'swin'; dlg.setAttribute('aria-label', tr('Settings'));
-  const shut = () => { if (calm() || dlg.classList.contains('out')) { dlg.close(); return; } dlg.classList.add('out'); setTimeout(() => dlg.close(), 170); };
-  dlg.addEventListener('cancel', (e) => { e.preventDefault(); shut(); }); // Esc folds it away too
-  const fill = async () => {
-    const p = await settingsPage(true);
-    dlg.innerHTML = html`<button type="button" class="ibtn swx" aria-label="${tr('Close')}">${ic('close')}</button><div class="swin-in">${p.body}</div>`.__raw;
-    dlg.querySelector('.swx').addEventListener('click', shut);
-    return p;
-  };
-  let p;
-  try { p = await fill(); } catch (e) { if (!(e instanceof AuthError)) toast(why(e)); return; }
-  const re = () => fill().then((q) => q.after(), () => {}); // e.g. after connecting Navidrome
-  document.addEventListener('playtrail:refresh', re);
-  dlg.addEventListener('close', () => { document.removeEventListener('playtrail:refresh', re); dlg.remove(); });
-  dlg.addEventListener('click', (e) => { if (e.target === dlg) shut(); });
-  document.body.append(dlg); dlg.showModal(); p.after();
 }
 
 /** A theme button with a light and a dark half; themes.css colours each half through data-palette + data-theme. */

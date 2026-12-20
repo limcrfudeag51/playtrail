@@ -90,6 +90,24 @@ func (s *Store) Rankings(kind string, from, prevFrom, prevTo int64, limit int) (
 	return items, rows.Err()
 }
 
+// Climbers lists what was played more in one period than in another, the biggest gain first. Something new climbs from zero.
+func (s *Store) Climbers(kind string, from, to, thanFrom, thanTo int64, limit int) ([]Item, error) {
+	source, fields, lookup := grouped(kind, false)
+	if fields == "" {
+		return nil, sql.ErrNoRows
+	}
+	rows, err := s.DB.Query(`WITH counts(id,title,c,lt) AS (`+source+`), was(id,title,c,lt) AS (`+source+`),
+ grown AS (SELECT counts.*,counts.c-coalesce(was.c,0) AS up FROM counts LEFT JOIN was ON was.id=counts.id),
+ selected AS (SELECT * FROM grown WHERE up>0 ORDER BY up DESC,c DESC,title,id LIMIT ?)
+ SELECT s.id,s.title,`+fields+`,s.c,s.lt,s.up FROM selected s`+lookup+` ORDER BY s.up DESC,s.c DESC,s.title,s.id`,
+		from, to, thanFrom, thanTo, limit)
+	items, err := scanItemRows(rows, err, kind, true)
+	for i := range items { // the last column is read as the rank
+		items[i].Up, items[i].Rank = items[i].Rank, 0
+	}
+	return items, err
+}
+
 func (s *Store) PeriodCounts(from int64) (map[string]int, error) {
 	var l, a, al, t int
 	err := s.DB.QueryRow(`WITH active AS (SELECT track_id,count(*) n FROM listens WHERE ts>=? GROUP BY track_id)

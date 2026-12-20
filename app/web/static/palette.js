@@ -1,4 +1,4 @@
-import { html, raw, api, sleeve, avatar } from './lib.js';
+import { html, api, sleeve, avatar } from './lib.js';
 import { tr } from './i18n.js';
 
 const $ = (s) => document.querySelector(s);

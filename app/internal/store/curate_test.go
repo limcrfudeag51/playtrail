@@ -268,7 +268,7 @@ func TestMergeAlbumsDropsDiscCacheAndMovesNowPlaying(t *testing.T) {
 	st.SetSetting(fmt.Sprintf("discs:%d", deluxe), "old")
 	var deluxeTrack int64
 	st.DB.QueryRow(`SELECT id FROM tracks WHERE album_id=?`, deluxe).Scan(&deluxeTrack)
-	if err := st.SetNow(deluxeTrack, 300); err != nil {
+	if err := st.SetNowPlay(deluxeTrack, 0, "", "", "", "", 300); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.MergeAlbums(deluxe, plain); err != nil {

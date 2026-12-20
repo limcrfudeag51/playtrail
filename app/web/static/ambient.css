@@ -1,27 +1,35 @@
 /* Ambient background (ambient.js) in the Playtrail colour: blobs, an aurora band and record grooves, with grain.
    Off (data-ambient=off): body::before, the glow of 0.4.5. */
+@property --mist-a{syntax:'<color>';inherits:true;initial-value:#e61942} /* registered, so the colour can fade */
+@property --mist-deep{syntax:'<color>';inherits:true;initial-value:#7a0a26}
 #mist{display:none}
 :root:not([data-ambient=off]) body::before{display:none}
 :root:not([data-ambient=off]) #mist{display:block;position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;
-  --a:#ff4d68;--deep:#7a0a26;
+  --mist-a:#ff4d68;--mist-deep:#7a0a26;
   --strength:.7;--blobs:.45;--blobSize:1;--blur:200px;--aurora:.32;--angle:-8deg;--grooves:.22;--gap:14px;--later:.3}
-:root:not([data-theme=dark]) #mist{--a:#e61942;--deep:#ff9db2}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) #mist{--a:#ff4d68;--deep:#7a0a26}}
+:root:not([data-theme=dark]) #mist{--mist-a:#e61942;--mist-deep:#ff9db2}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) #mist{--mist-a:#ff4d68;--mist-deep:#7a0a26}}
+/* an artist or album: the colour of the photo or cover (the one the chart has), so no red shines through it.
+   It starts with the page, in step with the photo that dissolves (farewell in app.js). Only a detail page that does not know its
+   colour yet waits a moment, so from one artist to the next it fades straight to the new colour, not by way of red. */
+#mist{transition:--mist-a .55s cubic-bezier(.25,.6,.3,1),--mist-deep .55s cubic-bezier(.25,.6,.3,1)}
+body:not(.tinted):has(main>.banner) #mist{transition-delay:.25s}
+:root:not([data-ambient=off]) body.tinted:has(main>.banner) #mist{--mist-a:var(--tint-target);--mist-deep:color-mix(in oklab,var(--tint-target) 48%,light-dark(#fff,#000))}
 #mist .mv{position:absolute;inset:0;opacity:var(--strength);will-change:transform}
 #mist i{position:absolute}
 /* blobs: three large blurred shapes */
 #mist .b1,#mist .b2,#mist .b3{border-radius:50%;filter:blur(var(--blur));opacity:var(--blobs)}
-#mist .b1{width:max(calc(46vw * var(--blobSize)),calc(480px * var(--blobSize)));aspect-ratio:1;left:-12vw;top:-18vw;background:var(--a)}
-#mist .b2{width:max(calc(34vw * var(--blobSize)),calc(380px * var(--blobSize)));aspect-ratio:1;right:-8vw;top:8vh;background:var(--deep)}
-#mist .b3{width:max(calc(28vw * var(--blobSize)),calc(320px * var(--blobSize)));aspect-ratio:1;left:38vw;top:62vh;background:color-mix(in srgb,var(--a) 45%,transparent)}
+#mist .b1{width:max(calc(46vw * var(--blobSize)),calc(480px * var(--blobSize)));aspect-ratio:1;left:-12vw;top:-18vw;background:var(--mist-a)}
+#mist .b2{width:max(calc(34vw * var(--blobSize)),calc(380px * var(--blobSize)));aspect-ratio:1;right:-8vw;top:8vh;background:var(--mist-deep)}
+#mist .b3{width:max(calc(28vw * var(--blobSize)),calc(320px * var(--blobSize)));aspect-ratio:1;left:38vw;top:62vh;background:color-mix(in srgb,var(--mist-a) 45%,transparent)}
 /* further down: soft blobs every screen and a half (ambient.js places them) */
-#mist .bd{width:clamp(400px,34vw,560px);translate:-50% 0; /* never small: a heavy blur would wipe a small blob out on a phone */aspect-ratio:1;border-radius:50%;background:var(--a);filter:blur(var(--blur));opacity:var(--later)}
+#mist .bd{width:clamp(400px,34vw,560px);translate:-50% 0; /* never small: a heavy blur would wipe a small blob out on a phone */aspect-ratio:1;border-radius:50%;background:var(--mist-a);filter:blur(var(--blur));opacity:var(--later)}
 /* aurora: one soft diagonal band of light */
 #mist .au{left:-20vw;right:-20vw;top:-10vh;height:46vh;rotate:var(--angle);filter:blur(var(--blur));opacity:var(--aurora);
-  background:linear-gradient(90deg,transparent,var(--a) 30%,var(--deep) 60%,transparent)}
+  background:linear-gradient(90deg,transparent,var(--mist-a) 30%,var(--mist-deep) 60%,transparent)}
 /* grooves: thin rings like a record from the top right corner */
 #mist .gv{inset:0;opacity:var(--grooves);
-  background:repeating-radial-gradient(circle at 100% 0%,transparent 0 calc(var(--gap) - 1px),var(--a) calc(var(--gap) - 1px) var(--gap));
+  background:repeating-radial-gradient(circle at 100% 0%,transparent 0 calc(var(--gap) - 1px),var(--mist-a) calc(var(--gap) - 1px) var(--gap));
   -webkit-mask:radial-gradient(70% 80% at 100% 0%,#000 20%,transparent 75%);mask:radial-gradient(70% 80% at 100% 0%,#000 20%,transparent 75%)}
 #mist .gn{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:overlay;opacity:.04}
 :root:not([data-theme=dark]) #mist .gn{mix-blend-mode:multiply;filter:opacity(.5)}

@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strconv"
 	"time"
+
+	"playtrail/internal/store"
 )
 
 func daySerial(t time.Time, loc *time.Location) int {
@@ -89,10 +91,31 @@ func (s *Server) apiYear(w http.ResponseWriter, r *http.Request) {
 		}
 		months := make([]int, 12)
 		days := map[int]struct{}{}
+		perDay := make([]int, to.AddDate(0, 0, -1).YearDay()) // a year in progress stops at today
+		if y == now.Year() {
+			perDay = perDay[:now.YearDay()]
+		}
 		for _, x := range ts {
 			d := time.Unix(x, 0).In(loc)
 			months[d.Month()-1]++
 			days[daySerial(d, loc)] = struct{}{}
+			if i := d.YearDay() - 1; i < len(perDay) { // a listen dated ahead of today has no square yet
+				perDay[i]++
+			}
+		}
+		monthArtists := make([]*store.Item, 12) // the most played artist of each month
+		for i, n := range months {
+			if n == 0 {
+				continue
+			}
+			start := time.Date(y, time.Month(i+1), 1, 0, 0, 0, 0, loc)
+			top, err := s.St.TopBetween("artist", start.Unix(), start.AddDate(0, 1, 0).Unix(), 1, 0)
+			if err != nil {
+				return nil, err
+			}
+			if len(top) > 0 {
+				monthArtists[i] = &top[0]
+			}
 		}
 		secs, err := s.St.Seconds(f, t, 0, 0)
 		if err != nil {
@@ -126,7 +149,7 @@ func (s *Server) apiYear(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		out := map[string]any{"year": y, "years": years, "total": len(ts), "seconds": secs, "activeDays": len(days), "months": months,
+		out := map[string]any{"year": y, "years": years, "total": len(ts), "seconds": secs, "activeDays": len(days), "months": months, "days": perDay, "monthArtists": monthArtists,
 			"artists": artists, "albums": albums, "tracks": tracks, "summer": summer, "discoveries": news, "discoveryCount": newCount,
 			"firstPlay": fp, "lastPlay": lp}
 		if y == now.Year() { // a year in progress is compared with last year up to the same moment, not with all of it

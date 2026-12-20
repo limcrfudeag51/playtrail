@@ -1,7 +1,8 @@
-import {tr} from './i18n.js'
+import {tr,LOC} from './i18n.js'
 import { plural, html, raw, api, avatar, sleeve, fmtNum, imgTag } from './lib.js'
 import {seg} from './seg.js'
-import {filterMenu,bindFilterMenu,rankChange,state,ls,PERIODS,empty,by} from './ui.js'
+import {calHook,step,weekOf,weekNo,weekDates} from './history.js'
+import {filterMenu,bindFilterMenu,rankChange,state,ls,PERIODS,empty,by,ic,ymd} from './ui.js'
 
 const categories=[['artist',tr('Artists')],['album',tr('Albums')],['track',tr('Tracks')]]
 export const libraryTabs=kind=>seg([...categories.map(([k,t])=>[k,t,'/'+k+'s']),['charts',tr('Charts'),'/charts']],kind,{cls:'libseg',label:tr('Library')})
@@ -14,30 +15,71 @@ const podiumSize = 3; // 2-1-3 reads as a podium; a fourth and fifth step broke 
 const limits = [10, 25, 50, 100];
 const saved = ls.get(key), savedLimit = Number(ls.get(key + '-limit'));
 state.tab = categories.some(([id]) => id === saved) ? saved : 'artist';
+state.rise = false; // what went up instead of what was played most
+state.vs = {}; // per unit the two periods next to each other, each as its first day
 state.limit = limits.includes(savedLimit) ? savedLimit : 25;
 export function setRanking(kind,limit=state.limit){
  state.tab=kind;state.limit=Number(limit)
  ls.set(key,kind);ls.set(key+'-limit',String(limit))
 }
-export async function chartsPage(changeLimit){
- const {tab,limit,period}=state, artist=tab==='artist'
- const items=await api('top?compare=1&kind='+tab+'&period='+period+'&limit='+limit)
+const noon=day=>new Date(day+'T12:00:00')
+const startOf=(unit,day)=>unit==='month'?day.slice(0,8)+'01':unit==='week'?weekOf(day):day
+const before=(unit,start)=>startOf(unit,step(start,-1))
+const last=(unit,start)=>{const d=noon(start);return unit==='month'?ymd(new Date(d.getFullYear(),d.getMonth()+1,0)):unit==='week'?step(start,6):start}
+const spanText=(unit,start,short)=>{
+ const a=noon(start),day='numeric',month=short?'short':'long'
+ const year=short&&unit==='day'&&a.getFullYear()===new Date().getFullYear()?undefined:'numeric' // on a phone this year goes without saying
+ if(unit==='month')return a.toLocaleDateString(LOC,{month,year})
+ return a.toLocaleDateString(LOC,{weekday:'short',day,month,year})
+}
+const bothSizes=(long,short)=>html`<span class="cplong">${long}</span><span class="cpshort">${short}</span>`
+const pickers=['a','b']
+const picker=(k,unit,start)=>html`<div class="menu" data-cal="${k}"><button class="btn ghost" type="button" aria-haspopup="dialog" aria-expanded="false">${unit==='week'?html`<span class="cpweek">${tr('Week {n}',{n:weekNo(start)})} <small>${weekDates(start)}</small></span>`:bothSizes(spanText(unit,start),spanText(unit,start,true))}${ic('down')}</button>
+ <div class="pop cal" role="dialog" aria-label="${tr(k==='a'?'Choose a period':'Choose what to compare with')}" hidden></div></div>`
+/** Another period to look at brings the one before it along; another one to compare with leaves the first alone. */
+function choose(k,unit,day){
+ const start=startOf(unit,day),vs=state.vs[unit]
+ if(k==='b')vs.b=start;else{vs.a=start;vs.b=before(unit,start)}
+}
+/** The comparison lives in the address, so a reload, a bookmark or a shared link shows the same one. */
+export function chartsFromUrl(){
+ if(location.pathname!=='/charts')return
+ const q=new URLSearchParams(location.search),unit=q.get('climbers'),today=ymd(new Date())
+ const real=d=>/^\d{4}-\d\d-\d\d$/.test(d)&&!isNaN(noon(d))&&ymd(noon(d))===d&&d<=today
+ state.rise=['day','week','month'].includes(unit)&&real(q.get('from'))&&real(q.get('than'))
+ if(!state.rise)return
+ state.period=unit;state.vs[unit]={a:startOf(unit,q.get('from')),b:startOf(unit,q.get('than'))}
+ if(categories.some(([k])=>k===q.get('kind')))state.tab=q.get('kind')
+}
+chartsFromUrl()
+export async function chartsPage(changeLimit,change){
+ const {tab,limit,rise}=state, artist=tab==='artist'
+ const units=rise?PERIODS.filter(([k])=>['day','week','month'].includes(k)):PERIODS
+ const period=units.some(([k])=>k===state.period)?state.period:'month',today=ymd(new Date())
+ if(rise&&!state.vs[period]){const a=startOf(period,today);state.vs[period]={a,b:before(period,a)}}
+ const vs=rise?{...state.vs[period]}:null,running=rise&&[vs.a,vs.b].some(x=>last(period,x)>=today)
+ const items=await api(rise?`climbers?kind=${tab}&unit=${period}&from=${vs.a}&than=${vs.b}&limit=${limit}`:`top?compare=1&kind=${tab}&period=${period}&limit=${limit}`)
+ const was=x=>html`<span class="cpwas">${fmtNum(x.count-x.up)}× → ${fmtNum(x.count)}×</span>`
  function row(x,i,hero){
   const href=artist?'/artist/'+x.id:'/album/'+x.albumId
   const art=artist?avatar(x.id,x.title,x.image,hero?500:128):sleeve(x.albumId,x.title,x.image,hero?500:128)
   const info=html`<div class="cpname"><strong>${x.title}</strong>${x.sub?html`<small>${by(x)}</small>`:''}</div>`
-  return hero?html`<a href="${href}" class="cphero p${i+1}"><div class="cpimage">${art}<b>${i+1}</b></div>${info}<div class="cpstat">${fmtNum(x.count)}× ${rankChange(x)}</div><i class="cpstep" aria-hidden="true"></i></a>`:
-  html`<a href="${href}" class="cpline"><span class="cpno">${i+1}</span>${art}${info}${rankChange(x)}<b>${fmtNum(x.count)}×</b></a>`
+  return hero?html`<a href="${href}" class="cphero p${i+1}"><div class="cpimage">${art}<b>${i+1}</b></div>${info}<div class="cpstat">${rise?html`<span class="rankchange up">+${fmtNum(x.up)}×</span> ${was(x)}`:html`${fmtNum(x.count)}× ${rankChange(x)}`}</div><i class="cpstep" aria-hidden="true"></i></a>`:
+  html`<a href="${href}" class="cpline"><span class="cpno">${i+1}</span>${art}${info}${rise?html`${was(x)}<b class="rankchange up">+${fmtNum(x.up)}×</b>`:html`${rankChange(x)}<b>${fmtNum(x.count)}×</b>`}</a>`
  }
  return {title:tr('Charts'),tint:items[0]?.image,back:['/'+tab+'s',categories.find(([k])=>k===tab)[1]],body:html`
- <div class="cptitle"><h1 class="ttl">${tr("Charts")}</h1></div>
- <div class="cpcontrols">${seg(PERIODS,period,{attr:'data-per',label:tr('Period')})}<div class="cpright">${seg(categories,tab,{attr:'data-tab',label:tr('Category')})}${filterMenu(limits.map(n => [String(n), 'Top ' + n]), String(limit))}</div></div>
- ${items.length?html`<p class="cphint">${comparisonLabel(period)} · ${plural(items.length,tab,tab+'s')}</p>`:''}
+ <div class="cptitle"><h1 class="ttl">${tr("Charts")}</h1>${seg([['off',tr('Most played')],['on',tr('Climbers')]],rise?'on':'off',{attr:'data-rise',label:tr('Charts')})}</div>
+ <div class="cpcontrols">${seg(units,period,{attr:'data-per',label:tr('Period')})}<div class="cpright">${seg(categories,tab,{attr:'data-tab',label:tr('Category')})}${filterMenu(limits.map(n => [String(n), 'Top ' + n]), String(limit))}</div></div>
+ ${rise?html`<div class="cpvs">${picker('a',period,vs.a)}${bothSizes(tr('compared with'),tr('vs'))}${picker('b',period,vs.b)}</div>`:''}
+ ${items.length?html`<p class="cphint">${rise?running?tr('Both counted up to the same moment')+' · ':'':comparisonLabel(period)+' · '} ${plural(items.length,tab,tab+'s')}</p>`:''}
  <div class="cpwrap">
- ${!items.length?empty('ear','Nothing in this period yet','As soon as you listen to something, it shows up here.'):html`
+ ${!items.length?(rise?empty('chart','No climbers yet','Nothing was played more than in the other period.'):empty('ear','Nothing in this period yet','As soon as you listen to something, it shows up here.')):html`
  <div class="cppodium${items[0]?.image?' lit':''}">${items[0]?.image?html`<div class="cpglow" aria-hidden="true">${[items[1],items[0],items[2]].map(x=>raw(x?.image?imgTag(x.image,128):'<i></i>'))}</div>`:''}${items.slice(0, podiumSize).map((x,i)=>row(x,i,true))}</div>
  <div class="cpresults">
  ${items.slice(podiumSize).map((x,i)=>row(x,i+podiumSize,false))}
- ${items.length<limit?html`<p class="cpnote">${tr('This is everything you played in this period.')}</p>`:''}
- </div>`}</div>`,after(){bindFilterMenu(value => { if (Number(value) !== limit) changeLimit(value); });}}
+ ${items.length<limit&&!rise?html`<p class="cpnote">${tr('This is everything you played in this period.')}</p>`:''}
+ </div>`}</div>`,after(){
+  if(location.pathname==='/charts')history.replaceState(history.state,'','/charts'+(rise?`?climbers=${period}&from=${vs.a}&than=${vs.b}&kind=${tab}`:''))
+  bindFilterMenu(value => { if (Number(value) !== limit) changeLimit(value); });
+  if(rise)for(const k of pickers)calHook(document.querySelector(`[data-cal=${k}]`),vs[k],day=>{if(startOf(period,day)!==vs[k])change(k,()=>choose(k,period,day),startOf(period,day)>vs[k]?1:-1)},period)}}
 }

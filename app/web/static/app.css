@@ -362,10 +362,6 @@ body.tinted .chart .b.hi{background:var(--tint-target)}
 body.tinted .chart .b.z{background:var(--line)}
 @media (hover:hover){body.tinted .chart .b:not(.z):hover{background:var(--tint-target)}}
 /* the year overview's charts keep Playtrail's own red, whatever the cover colour */
-body .own .chart .b{background:color-mix(in srgb,var(--accent) 62%,var(--bar))}
-body .own .chart .b.hi{background:var(--accent)}
-body .own .chart .b.z{background:var(--line)}
-@media (hover:hover){body .own .chart .b:not(.z):hover{background:var(--accent)}}
 
 /* the year in numbers: three across, each with its own icon and a soft accent glow in the corner */
 .ycards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:30px 0 10px} @media (max-width:600px){.ycards{grid-template-columns:repeat(2,1fr);gap:10px}}
@@ -377,9 +373,6 @@ body .own .chart .b.z{background:var(--line)}
 .ycard .yl{margin-top:6px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ycard small{color:var(--text-2);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:600px){.ycard{padding:14px 15px;border-radius:var(--r-l)} .yic{margin-bottom:9px} .ycard .yl{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}}
-.yapp{cursor:default} .yapp .meta{display:flex;flex-direction:column;gap:7px}
-.yapp-bar i{transition:filter var(--mid) var(--ease)} @media (hover:hover){.yapp:hover .yapp-bar i{filter:brightness(1.15)}}
-.yapp-bar{height:4px;border-radius:2px;background:var(--fill-2);overflow:hidden} .yapp-bar i{display:block;height:100%;border-radius:2px;background:var(--accent)}
 
 /* forms, buttons & login */
 .login{min-height:100dvh;display:grid;place-items:center;padding:calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom))}
@@ -514,6 +507,7 @@ main.slide{overflow-x:clip}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
 ::view-transition-group(hero){animation-duration:.4s;animation-timing-function:cubic-bezier(.16,1,.3,1)}
 ::view-transition-old(hero),::view-transition-new(hero){height:100%}
+::view-transition-new(medal){animation-duration:.12s}
 @keyframes fade{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){
   /* less motion is not no feedback: fades and colour changes stay, everything that moves or scales goes */
@@ -576,3 +570,14 @@ main.slide{overflow-x:clip}
 @media (prefers-reduced-transparency:reduce){.top,body::after,.tabbar{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--bg)}}
 @media (prefers-contrast:more){.top,.tabbar,.btn.ghost,.field{border-color:var(--text-3)}}
 html.wgrow :is(.wr,.wc){visibility:hidden} /* the Rewind waits for its grow-out-of-the-pill to start */
+
+/* Only the incoming theme fades. Keep the underlying page opaque throughout. */
+:root.theme-swap::view-transition-old(root),:root.theme-swap::view-transition-new(root){
+  animation:theme-in .34s cubic-bezier(.25,.65,.3,1) both;mix-blend-mode:normal
+}
+:root.theme-swap::view-transition-old(root){animation-name:theme-base}
+@keyframes theme-in{from{opacity:0}to{opacity:1}}
+@keyframes theme-base{from,to{opacity:1}}
+:root.theme-fallback,:root.theme-fallback :is(body,.top,.tabbar,.card,.menu,.btn,main,.seg,.tgl,.muted,.sub){
+  transition:background-color .3s ease,color .3s ease,border-color .3s ease
+}

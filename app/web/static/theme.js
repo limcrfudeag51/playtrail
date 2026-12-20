@@ -24,12 +24,6 @@ export const homeMoves = () => (read(MKEY) === 'off' ? 'off' : 'on');
 export function setHomeMoves(v) { save(MKEY, v === 'off' ? 'off' : ''); if (v === 'off') root.dataset.homeMoves = 'off'; else delete root.dataset.homeMoves; }
 if (homeMoves() === 'off') root.dataset.homeMoves = 'off';
 
-
-/** How the settings are laid out: a side menu, one fold-out list, tabs, or a window over the page. */
-// shortcut: list, tabs and window do not work well yet, so everyone gets the sidebar; to bring the choice back,
-// read 'playtrail-settings-layout' (side, list, tabs or window) here and put the 'Settings layout' row back in settings.js.
-export const layout = () => 'side';
-
 /** The browser bar takes the page colour. Read from the token: the html background itself may still be fading. */
 export function syncMeta() {
   const c = getComputedStyle(root).getPropertyValue('--bg').trim();
@@ -37,9 +31,25 @@ export function syncMeta() {
 }
 const resolve = () => { const s = scheme(); root.dataset.theme = s === 'system' ? (mq.matches ? 'dark' : 'light') : s; };
 /** Applies a change with a cross-fade, then tells the page (the sun/moon icon) it happened. */
+let switching;
 function swap(f) {
   const g = () => { f(); resolve(); syncMeta(); document.dispatchEvent(new Event('playtrail:scheme')); };
-  if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(g); else g();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return g();
+  if (!document.startViewTransition) {
+    root.classList.add('theme-fallback');
+    g();
+    clearTimeout(switching);
+    switching = setTimeout(() => root.classList.remove('theme-fallback'), 340);
+    return;
+  }
+  switching?.skipTransition();
+  root.classList.add('theme-swap');
+  const current = switching = document.startViewTransition(g);
+  current.finished.finally(() => {
+    if (switching !== current) return;
+    switching = null;
+    root.classList.remove('theme-swap');
+  });
 }
 
 export function setScheme(s) {

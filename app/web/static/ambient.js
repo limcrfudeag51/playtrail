@@ -66,7 +66,7 @@ export function setAmbient() {
   for (let k = 1; k <= 12; k++) {
     const b = document.createElement('i'); b.className = 'bd';
     b.style.top = (k * 150 + (Math.random() - 0.5) * 60) + 'vh'; b.style.left = Math.round(Math.random() * 100) + '%';
-    if (k % 3 === 2) b.style.background = 'var(--deep)';
+    if (k % 3 === 2) b.style.background = 'var(--mist-deep)';
     move.append(b);
   }
   paintGrain(); s = scrollY; step(0);

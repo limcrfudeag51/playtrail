@@ -186,10 +186,9 @@ function say(text) {
 
 /** A short message at the bottom. `action` ([label, fn]) adds a button; `onDrop` runs once when the toast goes away. */
 export function toast(msg, { action, onDrop } = {}) {
-  const host = document.querySelector('dialog.swin[open]') || document.body; // above the settings window, which sits in the top layer
-  let box = host.querySelector(':scope > .toasts');
+  let box = document.querySelector('body > .toasts');
   if (!box) {
-    box = document.createElement('div'); box.className = 'toasts'; host.append(box);
+    box = document.createElement('div'); box.className = 'toasts'; document.body.append(box);
     // reading the opened stack pauses every timer, like the toasts in Next.js apps
     box.addEventListener('mouseenter', () => live(box).forEach((t) => { clearTimeout(t.timer); t.left -= Date.now() - t.since; }));
     box.addEventListener('mouseleave', () => live(box).forEach((t) => arm(t, box, t.left)));

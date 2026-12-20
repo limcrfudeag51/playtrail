@@ -13,6 +13,7 @@ type Item struct {
 	Rank     int    `json:"rank,omitempty"`
 	Shift    *int   `json:"shift,omitempty"`
 	NewEntry bool   `json:"newEntry,omitempty"`
+	Up       int    `json:"up,omitempty"` // climbers: how many more plays than in the other period
 	ID       int64  `json:"id"`
 	Title    string `json:"title"`
 	Sub      string `json:"sub,omitempty"` // artist name(s) for albums/tracks
@@ -430,15 +431,6 @@ func (s *Store) Now() (*Play, error) {
 	p.Sub, p.Ar = splitRefs(sub.String)
 	p.Image = img.String
 	return &p, nil
-}
-
-// SetNow records a now-playing report for a catalog track for ttl seconds.
-func (s *Store) SetNow(trackID int64, ttl int) error {
-	now := time.Now().Unix()
-	_, err := s.DB.Exec(`INSERT INTO playing(id,track_id,title,sub,album_id,image,client,started,expires) VALUES(1,?,'','',0,'','',?,?)
-		ON CONFLICT(id) DO UPDATE SET track_id=excluded.track_id,title='',sub='',album_id=0,image='',client='',started=excluded.started,expires=excluded.expires`,
-		trackID, now, now+int64(ttl))
-	return err
 }
 
 // SetNowPlay records a now-playing report without requiring a catalog row when trackID <= 0.
