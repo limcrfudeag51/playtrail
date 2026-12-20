@@ -16,10 +16,19 @@ import (
 	"playtrail/internal/textnorm"
 )
 
+// kickArt looks for missing pictures right away instead of at the next minute.
+func (s *Server) kickArt() {
+	if s.Art != nil {
+		s.Art.Kick()
+	}
+}
+
 // navidromeCoverLater runs navidromeCover in the background, so a play or scrobble is never held up by it.
+// What Navidrome does not have is then looked up online.
 func (s *Server) navidromeCoverLater(l store.Listen, coverID string) {
 	if base, _ := s.subsonic(); s.Art == nil || base == "" {
-		return // no Navidrome linked: nothing to fetch
+		s.kickArt()
+		return
 	}
 	s.jobs.Add(1)
 	go func() {
@@ -29,6 +38,7 @@ func (s *Server) navidromeCoverLater(l store.Listen, coverID string) {
 		s.RestoreMu.RLock()
 		defer s.RestoreMu.RUnlock()
 		s.navidromeCover(ctx, l, coverID)
+		s.kickArt() // only now, so an online cover never replaces the one from Navidrome
 	}()
 }
 
@@ -42,6 +52,10 @@ func (s *Server) navidromeCover(ctx context.Context, l store.Listen, coverID str
 	}
 	_, album, _, _, ok := s.St.FindNowPlaying(l)
 	if !ok {
+		return
+	}
+	m, err := s.St.MissingFor("album", album)
+	if err != nil {
 		return
 	}
 	base = strings.TrimRight(base, "/")
@@ -60,12 +74,13 @@ func (s *Server) navidromeCover(ctx context.Context, l store.Listen, coverID str
 	if err == nil {
 		var id string
 		if id, err = s.Art.FromBytes(raw); err == nil {
-			prev := s.St.Image("album", album)
-			if err = s.St.SetImage("album", album, id); err != nil {
+			m.Image = s.St.Image("album", album) // Navidrome's cover replaces whatever is there now
+			var set bool
+			if set, err = s.St.SetFoundImage("album", m, id); !set {
 				s.St.DeleteUnreferencedImage(s.Art.Dir, id) // not linked: don't leave the files behind
 			} else {
-				if prev != "" && prev != id {
-					s.St.DeleteUnreferencedImage(s.Art.Dir, prev)
+				if m.Image != "" {
+					s.St.DeleteUnreferencedImage(s.Art.Dir, m.Image)
 				}
 				err = s.St.SetSetting(key, coverID)
 				s.Changed()

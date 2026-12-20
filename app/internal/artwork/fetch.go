@@ -74,6 +74,9 @@ func (f *Fetcher) Kick() {
 	}
 }
 
+// kicked reports whether a kick is waiting: something new plays, and its picture goes before a long backlog.
+func (f *Fetcher) kicked() bool { return len(f.kicks()) > 0 }
+
 // rulesVersion goes up whenever the matching rules change, so earlier misses are tried again once.
 const rulesVersion = 4
 
@@ -111,9 +114,14 @@ func (f *Fetcher) Run(stop <-chan struct{}, interval time.Duration) {
 		f.Log.Info("refetching pictures whose file is missing", "count", n)
 	}
 	for {
-		for ctx.Err() == nil && f.once(ctx, 50) { // full round: continue right away, do not wait a minute
+		for more := true; more && ctx.Err() == nil; { // more to do: continue right away, do not wait a minute
+			select { // this round handles the kick; one that comes in later ends the round early
+			case <-f.kicks():
+			default:
+			}
+			more = f.once(ctx, 50)
 		}
-		for ctx.Err() == nil { // then release years, one after the other: together they would query MusicBrainz too often
+		for ctx.Err() == nil && !f.kicked() { // then release years, one after the other: together they would query MusicBrainz too often
 			if full, _ := f.yearRound(ctx, 50); !full {
 				break
 			}
@@ -176,6 +184,14 @@ func sleepCtx(ctx context.Context, d time.Duration) bool {
 
 func (f *Fetcher) round(ctx context.Context, limit int) (full bool, saved int) {
 	ctx = f.pin(ctx)
+	unseen := 0 // saved, but the pages do not know yet
+	show := func() {
+		if unseen > 0 && f.OnSaved != nil {
+			f.OnSaved()
+		}
+		unseen = 0
+	}
+	defer show()
 	for _, kind := range []string{"album", "artist"} {
 		items, err := f.Store.MissingImages(kind, limit)
 		if err != nil {
@@ -183,18 +199,28 @@ func (f *Fetcher) round(ctx context.Context, limit int) (full bool, saved int) {
 			continue
 		}
 		found, errStreak := 0, 0
-		for _, m := range items {
+		for i, m := range items {
 			if ctx.Err() != nil {
 				return false, saved
+			}
+			if i > 0 && f.kicked() { // the newest items come first, so a new round starts with what plays now
+				return true, saved
 			}
 			ok, failed := f.one(ctx, kind, m)
 			if f.stale(ctx) || (!ok && ctx.Err() != nil) { // restore or shutdown: do not record a failed attempt
 				return false, saved
 			}
+			if !ok && !f.same(kind, m) { // removed or renamed meanwhile: this miss says nothing about what has the id now
+				continue
+			}
 			switch {
 			case ok:
 				saved++
 				found++
+				unseen++
+				if i == 0 { // the newest one shows right away, the rest together so pages don't reload for every picture
+					show()
+				}
 				errStreak = 0
 			case failed: // source error (network, too many requests): retry in an hour instead of a week
 				f.Store.MarkTriedSoon(kind, m.ID)
@@ -218,16 +244,14 @@ func (f *Fetcher) round(ctx context.Context, limit int) (full bool, saved int) {
 		if len(items) >= limit {
 			full = true
 		}
-	}
-	if saved > 0 && f.OnSaved != nil {
-		f.OnSaved()
+		show()
 	}
 	return full, saved
 }
 
 // one reports whether a picture was saved, and whether a source failed on an error (as opposed to finding nothing).
 func (f *Fetcher) one(ctx context.Context, kind string, m store.Missing) (ok, failed bool) {
-	ok, failed = f.try(ctx, kind, m)
+	ok, failed = f.try(ctx, kind, m, m)
 	if ok {
 		return true, false
 	}
@@ -235,13 +259,20 @@ func (f *Fetcher) one(ctx context.Context, kind string, m store.Missing) (ok, fa
 	if first := textnorm.FirstJoinedArtist(m.Name); kind == "artist" && first != "" {
 		alt := m
 		alt.Name = first
-		ok2, failed2 := f.try(ctx, kind, alt)
+		ok2, failed2 := f.try(ctx, kind, alt, m)
 		return ok2, failed || failed2
 	}
 	return false, failed
 }
 
-func (f *Fetcher) try(ctx context.Context, kind string, m store.Missing) (saved, failed bool) {
+// same reports whether the id still belongs to the item that was looked up (ids are used again).
+func (f *Fetcher) same(kind string, m store.Missing) bool {
+	now, err := f.Store.MissingFor(kind, m.ID)
+	return err == nil && now.Name == m.Name && now.Artist == m.Artist
+}
+
+// try searches for m and gives the picture to item: the same one, unless only the first of several artists is searched for.
+func (f *Fetcher) try(ctx context.Context, kind string, m, item store.Missing) (saved, failed bool) {
 	for _, src := range f.Sources {
 		u, err := src.Find(ctx, kind, m)
 		if err != nil {
@@ -263,7 +294,7 @@ func (f *Fetcher) try(ctx context.Context, kind string, m store.Missing) (saved,
 			f.Log.Warn("picture download failed", "source", src.ID(), "name", m.Name, "err", err)
 			continue
 		}
-		done, ok, err := f.link(ctx, src, kind, m, raw)
+		done, ok, err := f.link(ctx, src, kind, item, raw)
 		if done {
 			return ok, err != nil
 		}
@@ -283,14 +314,16 @@ func (f *Fetcher) link(ctx context.Context, src Source, kind string, m store.Mis
 		f.Log.Warn("processing picture failed", "source", src.ID(), "name", m.Name, "err", err)
 		return false, false, nil
 	}
-	prev := f.Store.Image(kind, m.ID)
-	if err := f.Store.SetImage(kind, m.ID, id); err != nil {
+	set, err := f.Store.SetFoundImage(kind, m, id)
+	if !set {
 		_ = os.RemoveAll(filepath.Join(f.Dir, id[:2], id))
-		f.Log.Error("linking picture failed", "err", err)
+		if err != nil {
+			f.Log.Error("linking picture failed", "err", err)
+		} // else it got another picture meanwhile, or is gone
 		return true, false, err
 	}
-	if prev != "" && prev != id {
-		f.Store.DeleteUnreferencedImage(f.Dir, prev)
+	if m.Image != "" {
+		f.Store.DeleteUnreferencedImage(f.Dir, m.Image)
 	}
 	f.Log.Info("picture saved", "source", src.ID(), "kind", kind, "name", m.Name)
 	return true, true, nil
@@ -473,6 +506,7 @@ func (f *Fetcher) Refresh(ctx context.Context, kind string, id int64) (bool, err
 	if err != nil {
 		return false, err
 	}
+	m.Image = f.Store.Image(kind, id)
 	ok, _ := f.one(ctx, kind, m)
 	return ok, nil
 }

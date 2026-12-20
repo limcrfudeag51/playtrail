@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -228,15 +229,30 @@ func (s *Server) lbSubmit(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		prepared = nil
+		s.kickArt()
 	}
 	for i, l := range prepared {
 		if b.ListenType == "playing_now" {
 			s.Log.Info("now playing", "client", l.Client, "track", l.Track)
 			tid, aid, sub, img, ok := s.St.FindNowPlaying(l)
+			if !ok { // new here: make it now, so it has a page and a cover while it plays
+				if err := s.St.AddUnplayed(l); err != nil {
+					s.Log.Error("add now playing", "err", err)
+				} else {
+					added++ // the pages must refresh as well
+					tid, aid, sub, img, ok = s.St.FindNowPlaying(l)
+				}
+			}
 			if !ok || sub == "" {
 				sub = strings.Join(l.Artists, ", ")
 			}
 			_ = s.St.SetNowPlay(tid, aid, l.Track, sub, img, l.Client, nowTTL(l.Duration))
+			if n, err := s.St.DropUnplayed(filepath.Join(s.Cfg.DataDir, "images")); err != nil {
+				s.Log.Error("drop skipped tracks", "err", err)
+			} else {
+				added += n
+			}
+			s.coverLater(l, viaND[i])
 			continue
 		}
 		// the same track within a minute via two routes (e.g. Sonora and Navidrome) counts once
@@ -250,15 +266,22 @@ func (s *Server) lbSubmit(w http.ResponseWriter, r *http.Request) {
 		if ok {
 			added++
 		}
-		if viaND[i] && b.ListenType == "single" {
-			s.navidromeCoverLater(l, "")
-		}
+		s.coverLater(l, viaND[i])
 		if s.dropTidalSkips(l) {
 			added++ // the page must refresh as well
 		}
 	}
 	s.enqueueRelay(raw, b.ListenType == "playing_now")
 	jsonOK(w, map[string]any{"status": "ok"})
+}
+
+// coverLater fetches the cover of a track that plays or just played: from Navidrome when it came from there, else online.
+func (s *Server) coverLater(l store.Listen, viaNavidrome bool) {
+	if viaNavidrome {
+		s.navidromeCoverLater(l, "")
+	} else {
+		s.kickArt()
+	}
 }
 
 // dropTidalSkips: Tidal also counts a track you skip after a second; the next track gives that away.

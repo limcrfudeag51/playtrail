@@ -540,6 +540,8 @@ main.slide{overflow-x:clip}
   .cols{grid-template-columns:1fr}
   .hero{grid-template-columns:1fr;gap:20px;align-items:start} .hero .sl,.hero .av{width:min(240px,62vw)}
   .facts{gap:14px 28px}
+  .hero{justify-items:center;text-align:center} .hero h1.ttl{margin-inline:auto} .hero :is(.facts,.actions){justify-content:center}
+  .banner::after{background:color-mix(in srgb,var(--bg) 62%,transparent)} /* the text is in the middle, so no darker left side */
   .scroll .tile{width:140px} .scroll-in{gap:20px}
   .scroll{margin:0 -18px;padding-left:18px;padding-right:18px;scroll-padding:0 18px} /* covers run to the screen edge */
   .tiles{grid-template-columns:repeat(2,1fr);gap:22px 16px}

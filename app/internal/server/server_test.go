@@ -416,13 +416,19 @@ func TestHardeningRoutesAndReadOnlyNowPlaying(t *testing.T) {
 	e.login()
 	tok := e.token()
 
-	// playing_now must not create ghost tracks/albums
+	// a new track gets its album page while it plays, and leaves nothing behind when it was skipped
 	submit(e, tok, "playing_now")
-	var tracks, albums int
-	e.st.DB.QueryRow(`SELECT count(*) FROM tracks`).Scan(&tracks)
-	e.st.DB.QueryRow(`SELECT count(*) FROM albums`).Scan(&albums)
-	if tracks != 0 || albums != 0 {
-		t.Fatalf("playing_now mutated catalog: tracks=%d albums=%d", tracks, albums)
+	if now, _ := e.st.Now(); now == nil || now.AlbumID == 0 {
+		t.Fatalf("a new track that plays must have an album page: %+v", now)
+	}
+	e.st.DB.Exec(`UPDATE unplayed SET at=at-7200`)
+	other := strings.NewReplacer("%s", "playing_now", "Test Band", "Other Band", "Tune", "Next", "Record", "Second").Replace(oneListen)
+	e.do("POST", "/apis/listenbrainz/1/submit-listens", strings.NewReader(other), map[string]string{"Authorization": "Token " + tok})
+	for _, q := range []string{`SELECT count(*) FROM tracks`, `SELECT count(*) FROM albums`, `SELECT count(*) FROM artists`} {
+		var n int
+		if e.st.DB.QueryRow(q).Scan(&n); n != 1 {
+			t.Fatalf("%s = %d, want only what plays now", q, n)
+		}
 	}
 
 	// SPA routing vs unknown assets/routes & /robots.txt
