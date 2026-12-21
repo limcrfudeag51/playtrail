@@ -22,7 +22,7 @@ export function wireDupes(why) {
     out.innerHTML = (parts.length ? html`${parts.map(([kind, k, label]) => html`<div class="sub"><h4>${tr(label)} <span class="muted">${fmtNum(found[k].length)}</span></h4>
       <p class="muted">${tr('The one in bold stays; the rest is merged into it with all listens.')}</p>
       <div class="duplist">${found[k].map(group)}</div><button class="btn" type="button" data-merge="${kind}">${tr('Merge selected')}</button></div>`)}`
-      : html`<p style="margin-top:12px">${tr('No duplicates found.')}</p>`).__raw;
+      : html`<p style="margin-top:12px">${tr('No duplicate artists, albums or tracks found.')}</p>`).__raw;
   }
   find.addEventListener('click', () => { find.disabled = true; show().catch(fail).finally(() => { find.disabled = false; }); });
   out.addEventListener('click', async (e) => {

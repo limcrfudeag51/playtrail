@@ -100,6 +100,14 @@ func FromKoito(dst *store.Store, koitoDataDir, dataDir string) (Result, error) {
 		return res, err
 	}
 	defer done()
+	// Playtrail migrates one person: listens and keys of several Koito users would end up in one account
+	var users int
+	if err = src.QueryRow(`SELECT COUNT(*) FROM (SELECT user_id FROM listens UNION SELECT user_id FROM api_keys)`).Scan(&users); err != nil {
+		return res, err
+	}
+	if users > 1 {
+		return res, fmt.Errorf("this Koito database has listens or API keys of %d users; Playtrail can only migrate one person. Delete the other users in Koito first, then migrate again", users)
+	}
 	tx, err := dst.DB.Begin()
 	if err != nil {
 		return res, err
@@ -109,7 +117,7 @@ func FromKoito(dst *store.Store, koitoDataDir, dataDir string) (Result, error) {
 	// artists, albums (Koito: "releases")
 	if err = copyEntities(src, tx, "artists", `SELECT id,musicbrainz_id,image,0 FROM artists`, `
 		INSERT INTO artists(name,mbid,image,koito_id) VALUES('',?,?,?)
-		ON CONFLICT(koito_id) DO UPDATE SET mbid=excluded.mbid, image=excluded.image`, &res.Artists); err != nil {
+		ON CONFLICT(koito_id) DO UPDATE SET mbid=excluded.mbid, image=coalesce(excluded.image,image)`, &res.Artists); err != nil {
 		return res, fmt.Errorf("artists: %w", err)
 	}
 	if err = copyEntities(src, tx, "albums", `SELECT id,musicbrainz_id,image,various_artists FROM releases`, `
@@ -121,7 +129,7 @@ func FromKoito(dst *store.Store, koitoDataDir, dataDir string) (Result, error) {
 	lm, _ := loadMap(tx, "albums")
 
 	// tracks
-	rows, err := src.Query(`SELECT id,musicbrainz_id,release_id,duration FROM tracks`)
+	rows, err := src.Query(`SELECT id,musicbrainz_id,release_id,coalesce(duration,0) FROM tracks`)
 	if err != nil {
 		return res, err
 	}
@@ -153,7 +161,7 @@ func FromKoito(dst *store.Store, koitoDataDir, dataDir string) (Result, error) {
 		{"album", "release_aliases", "release_id", lm, `UPDATE albums SET title=? WHERE id=?`},
 		{"track", "track_aliases", "track_id", tm, `UPDATE tracks SET title=? WHERE id=?`},
 	} {
-		r, err := src.Query(fmt.Sprintf(`SELECT %s,alias,source,is_primary FROM %s`, a.idcol, a.table))
+		r, err := src.Query(fmt.Sprintf(`SELECT %s,coalesce(alias,''),coalesce(source,''),is_primary FROM %s`, a.idcol, a.table))
 		if err != nil {
 			return res, err
 		}
@@ -213,7 +221,16 @@ func FromKoito(dst *store.Store, koitoDataDir, dataDir string) (Result, error) {
 	}
 
 	// listens: exact timestamps; (track, ts) is unique on both sides, so re-runs never duplicate
-	r, err := src.Query(`SELECT track_id,listened_at,client,duration_played FROM listens`)
+	// Koito's own SQLite schema has no duration_played (only some builds add it): then listens come over without a duration
+	durCol := "NULL"
+	var hasDur int
+	if err := src.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('listens') WHERE name='duration_played'`).Scan(&hasDur); err != nil {
+		return res, err
+	}
+	if hasDur > 0 {
+		durCol = "duration_played"
+	}
+	r, err := src.Query(`SELECT track_id,listened_at,coalesce(client,''),` + durCol + ` FROM listens`)
 	if err != nil {
 		return res, err
 	}
@@ -245,7 +262,7 @@ func FromKoito(dst *store.Store, koitoDataDir, dataDir string) (Result, error) {
 	r.Close()
 
 	// API keys: keep the same secret working, but store only its hash
-	r, err = src.Query(`SELECT key,label,created_at FROM api_keys`)
+	r, err = src.Query(`SELECT key,coalesce(label,''),created_at FROM api_keys`)
 	if err != nil {
 		return res, err
 	}
@@ -293,6 +310,11 @@ func copyEntities(src *sql.DB, tx *sql.Tx, kind, q, ins string, n *int) error {
 			return err
 		}
 		args := []any{nz(mb), nz(img), id}
+		if kind == "artists" && nz(mb) != nil { // an artist Playtrail already knows by its MusicBrainz ID becomes this Koito artist
+			if _, err := tx.Exec(`UPDATE artists SET koito_id=? WHERE mbid=? AND koito_id IS NULL`, id, mb.String); err != nil {
+				return fmt.Errorf("id %d: %w", id, err)
+			}
+		}
 		if kind == "albums" { // albums carry the extra "various artists" flag
 			args = []any{nz(mb), nz(img), various, id}
 		}
