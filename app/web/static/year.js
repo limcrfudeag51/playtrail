@@ -61,7 +61,7 @@ const rsplit = (parts) => html`<ul class="rsplit">${parts.map(([name, p]) => htm
 const rline = (y, now) => { const from = Math.min(1950, y); return raw(`<span class="rline">${from}<i><u style="left:${Math.round(100 * (y - from) / Math.max(now - from, 1))}%"></u></i>${now}</span>`); };
 
 /** The number in a value big, the words and signs around it small: 40 days, 16 June, 27×. */
-const bigNumber = (v) => html`${String(v).split(/([+\-−]?\d[\d.,]*)/).filter((x) => x.trim()).map((x, i) => /\d/.test(x) ? x : html`<em class="${!/\p{L}/u.test(x) ? 'sign' : i ? '' : 'pre'}">${x.trim()}</em>`)}`;
+const bigNumber = (v) => html`${String(v).split(/([+\-−]?\d(?:[\u00a0\u202f]?[\d.,])*)/).filter((x) => x.trim()).map((x, i) => /\d/.test(x) ? x : html`<em class="${!/\p{L}/u.test(x) ? 'sign' : i ? '' : 'pre'}">${x.trim()}</em>`)}`;
 /** How many of the four columns each tile of a run takes, so that every row is full. */
 const spans = (n) => n > 4 ? [2, 1, 1, ...spans(n - 3)] : [[], [4], [2, 2], [2, 1, 1], [1, 1, 1, 1]][n];
 
