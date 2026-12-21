@@ -463,8 +463,8 @@ function countUp(root) {
   if (reduced()) return;
   root.querySelectorAll('.facts b, .stats b, .lead [data-count]').forEach((b) => {
     const t = b.textContent.trim();
-    if (!/^\d{1,3}([.,]\d{3})+$|^\d+$/.test(t)) return;
-    const to = Number(t.replace(/[.,]/g, ''));
+    if (!/^\d{1,3}([.,\s]\d{3})+$|^\d+$/.test(t)) return;
+    const to = Number(t.replace(/[.,\s]/g, ''));
     if (to < 2) return;
     const t0 = performance.now(), D = Math.min(600, 300 + String(to).length * 60);
     b.style.minWidth = b.offsetWidth + 'px'; // the words next to it must not shift while counting
