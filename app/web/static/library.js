@@ -12,30 +12,31 @@ const libCell = (it, kind, sort) => {
 };
 
 export async function libraryPage(kind, title) {
+  const searches = state.librarySearch ??= {}, query = searches[kind] || ''; // back from an artist: the same filter
   let sort = ls.get('playtrail-sort-' + kind) || 'plays';
   if (!SORTS.some(([k]) => k === sort)) sort = 'plays';
   const path = `/${kind}s`, want = state.kept[path] || 60; // back from an album or artist: as far as you had loaded
-  const chunks = async () => { const out = []; for (let n = 1; out.length < want && n;) { const rows = await api(`${kind}s?limit=${Math.min(200, want - out.length)}&offset=${out.length}&sort=${sort}`); out.push(...rows); n = rows.length; } return out; };
+  const chunks = async () => { const out = []; for (let n = 1; out.length < want && n;) { const rows = await api(`${kind}s?q=${encodeURIComponent(query)}&limit=${Math.min(200, want - out.length)}&offset=${out.length}&sort=${sort}`); out.push(...rows); n = rows.length; } return out; };
   const [d, c] = await Promise.all([chunks(), api('counts')]);
   const box = kind === 'track' ? 'list' : 'tiles';
   return { title, body: html`<h1 class="ttl">${title}</h1><p class="muted" style="margin:6px 0 20px">${tr('{n} in your library', { n: plural(c[kind + 's'], ...KIND_WORD[kind]) })}</p>
     ${seg([['artist', tr('Artists'), '/artists'], ['album', tr('Albums'), '/albums'], ['track', tr('Tracks'), '/tracks']], kind, { cls: 'libseg', label: tr('Library') })}
-    <div class="inline lbar" style="margin-bottom:24px"><input class="field" id="filter" placeholder="${tr('Filter by name')}" aria-label="${tr('Filter by name')}">
+    <div class="inline lbar" style="margin-bottom:24px"><input class="field" id="filter" value="${query}" placeholder="${tr('Filter by name')}" aria-label="${tr('Filter by name')}">
     <div class="menu" id="sortmenu"><button class="btn ghost" id="sortbtn" type="button" aria-haspopup="menu" aria-expanded="false"><span>${SORTS.find(([k]) => k === sort)[1]}</span>${ic('down')}</button>
       <div class="pop" role="menu" hidden>${SORTS.map(([k, l]) => html`<button type="button" role="menuitemradio" data-sort="${k}" aria-checked="${String(k === sort)}">${l}</button>`)}</div></div></div>
-    <div class="${box}" id="tiles" data-kind="${kind}">${d.length ? d.map((it) => libCell(it, kind, sort)) : empty('ear', 'Nothing in your library yet', 'Connect a player or import your history in Settings.')}</div>
+    <div class="${box}" id="tiles" data-kind="${kind}">${d.length ? d.map((it) => libCell(it, kind, sort)) : query ? empty('search', 'Nothing found', 'Try another name or filter.') : empty('ear', 'Nothing in your library yet', 'Connect a player or import your history in Settings.')}</div>
     ${d.length === want ? html`<button class="btn ghost more" type="button" id="more">${tr('Load more')}</button>` : ''}`,
   after() {
-    let offset = want, q = '', t, seq = 0, busy = false;
+    let offset = want, q = query, t, seq = 0, busy = false;
     const grid = $('#tiles'), more = $('#more');
     const load = async (reset) => {
       const mine = ++seq; // a slow earlier answer must not overwrite a newer one
       const rows = await api(`${kind}s?limit=60&offset=${reset ? 0 : offset}&sort=${sort}&q=${encodeURIComponent(q)}`);
-      if (mine !== seq) return;
+      if (mine !== seq || !grid.isConnected) return;
       const h = rows.map((it) => libCell(it, kind, sort).__raw).join('') || (reset ? empty('search', 'Nothing found', 'Try another name or filter.').__raw : '');
       if (reset) { swapAnimated(grid, h); offset = 60; } else { grid.insertAdjacentHTML('beforeend', h); offset += 60; }
       if (more) more.hidden = rows.length < 60;
-      if (q) delete state.kept[path]; else state.kept[path] = offset;
+      state.kept[path] = offset;
       reveal(grid);
     };
     const loadMore = async () => {
@@ -49,7 +50,7 @@ export async function libraryPage(kind, title) {
       obs.observe(more);
       addViewObs(obs); // keeps loading by itself and cleans up on a page change
     }
-    $('#filter').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { q = e.target.value; load(true).catch(() => {}); }, 200); });
+    $('#filter').addEventListener('input', (e) => { clearTimeout(t); searches[kind] = e.target.value; t = setTimeout(() => { q = e.target.value; load(true).catch(() => {}); }, 200); });
     const menu = $('#sortmenu'), pop = menu.querySelector('.pop'), btn = $('#sortbtn');
     const shut = () => { popShut(pop); btn.setAttribute('aria-expanded', 'false'); };
     btn.addEventListener('click', (e) => { e.stopPropagation(); if (popIsOpen(pop)) shut(); else { popOpen(pop); btn.setAttribute('aria-expanded', 'true'); } });

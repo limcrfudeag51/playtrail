@@ -41,6 +41,7 @@ function yearApps(apps) {
 }
 
 function yearNav(d, onYear) {
+  const ys = $('#view').querySelector('.yseg'), on = ys?.querySelector('.on'); if (on) ys.scrollLeft = on.offsetLeft - (ys.clientWidth - on.offsetWidth) / 2; // the chosen year in view
   $('#view').querySelector('[data-year]')?.parentElement.addEventListener('click', (e) => {
     const b = e.target.closest('[data-year]'); if (!b || Number(b.dataset.year) === d.year) return;
     e.stopPropagation();
@@ -51,12 +52,12 @@ function yearNav(d, onYear) {
 export async function yearPage(y, onYear) {
   const d = await api('year' + (y ? '?y=' + y : ''));
   const [w, p] = d.total ? await Promise.all([api('wrapped?y=' + d.year).catch(() => null), d.years.includes(d.year - 1) ? api('year?y=' + (d.year - 1)).catch(() => null) : null]) : [];
-  if (!d.total) return { title: tr('Year overview'), body: html`<h1 class="ttl">${tr('Year overview')}</h1>${d.years?.length ? seg(d.years.map((x) => [String(x), String(x)]), String(d.year), { attr: 'data-year', label: tr('Year') }) : ''}${empty('ear', tr('Nothing played in {y} yet', { y: d.year }), 'Choose another year, or come back later.')}`, after: () => yearNav(d, onYear) };
+  if (!d.total) return { title: tr('Year overview'), body: html`<h1 class="ttl">${tr('Year overview')}</h1>${d.years?.length ? seg(d.years.map((x) => [String(x), String(x)]), String(d.year), { attr: 'data-year', label: tr('Year'), cls: 'yseg' }) : ''}${empty('ear', tr('Nothing played in {y} yet', { y: d.year }), 'Choose another year, or come back later.')}`, after: () => yearNav(d, onYear) };
   const best = d.months.indexOf(Math.max(...d.months));
   const play = (p) => p ? html`<a class="row" href="/album/${p.albumId}">${sleeve(p.albumId, p.title, p.image, 128)}<div class="meta"><div class="t">${p.title}</div><div class="s">${by(p)}</div></div><div class="r">${fmtDate(p.ts)}</div></a>` : '';
   return { title: `${tr('Year overview')} ${d.year}`, tint: d.albums[0]?.image, body: html`
     <div class="date">${tr('Year overview')}</div><h1 class="lead">${d.year}: <span class="num cnt" data-count="${d.total}">${fmtNum(d.total)}</span> ${tr(d.total === 1 ? 'listen' : 'listens')}.</h1>
-    ${seg(d.years.map((x) => [String(x), String(x)]), String(d.year), { attr: 'data-year', label: tr('Year') })}
+    ${seg(d.years.map((x) => [String(x), String(x)]), String(d.year), { attr: 'data-year', label: tr('Year'), cls: 'yseg' })}
     ${wrapCta(d.year, d.artists, { big: true })}
     <div class="stats"><span class="num"><b>${hours(d.seconds)}</b> ${tr('listened')}</span><span class="num"><b>${fmtNum(d.activeDays)}</b> ${tr(d.activeDays === 1 ? 'active day' : 'active days')}</span><span class="num">${tr('busiest month')} <b>${MONTHS[best]}</b> (${fmtNum(d.months[best])}×)</span></div>
     ${w ? yearCards(d, w, p?.total) : ''}

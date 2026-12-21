@@ -84,7 +84,7 @@ Open **Settings → Import**, select ListenBrainz, Last.fm, Spotify, Maloja or T
 
 ## Moving from Koito
 
-Migrate before editing or merging entries in Playtrail. The migration reads your Koito data and writes to the Playtrail data directory. Replace the example path with the folder containing your Koito data. Choose one method.
+Migrate before editing or merging entries in Playtrail. The migration reads your Koito data and writes to the Playtrail data directory. It moves one person's history: if several Koito users have listens or API keys, delete the others in Koito first. Replace the example path with the folder containing your Koito data. Choose one method.
 
 **Docker Compose** — run from the folder containing your Compose file.
 
