@@ -1,12 +1,15 @@
-// Language: English or Dutch. The English text is the key; nl.js holds the Dutch for it.
+// Language: English, Dutch or French. The English text is the key; nl.js and fr.js hold the translations.
 // Chosen in Settings → Display; a switch reloads the page, so lists built at load time follow too.
 import NL from './nl.js';
+import FR from './fr.js';
 
 const KEY = 'playtrail-lang';
 const saved = (() => { try { return localStorage.getItem(KEY); } catch { return null; } })(); // storage blocked: English
-export const LANGS = [['en', 'English'], ['nl', 'Nederlands']];
-export const LANG = saved === 'nl' ? 'nl' : 'en'; // English unless Dutch was picked in Settings
-export const LOC = LANG === 'nl' ? 'nl-NL' : 'en-GB';
+export const LANGS = [['en', 'English'], ['nl', 'Nederlands'], ['fr', 'Français']];
+const DICTS = { nl: NL, fr: FR };
+export const LANG = saved && Object.hasOwn(DICTS, saved) ? saved : 'en'; // English unless another language was picked in Settings
+const DICT = DICTS[LANG] || {};
+export const LOC = { nl: 'nl-NL', fr: 'fr-FR' }[LANG] || 'en-GB';
 document.documentElement.lang = LANG;
 
 // Display choices read once at start; switching one reloads the page, like the language.
@@ -14,10 +17,10 @@ const pref = (k) => { try { return localStorage.getItem(k); } catch { return nul
 export const WEEK = pref('playtrail-week') === 'sun' ? 'sun' : 'mon'; // which day a week grid starts with
 export const CLOCK = pref('playtrail-clock') === '12' ? '12' : '24';
 export const TIME = CLOCK === '12' ? { hour: 'numeric', minute: '2-digit', hour12: true } : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
-const NUM_MAP = { dot: 'dot', comma: 'comma', none: 'none' };
+const NUM_MAP = { dot: 'dot', comma: 'comma', space: 'space', none: 'none' };
 const savedNum = pref('playtrail-nums');
-export const NUMS = (savedNum && Object.hasOwn(NUM_MAP, savedNum) ? NUM_MAP[savedNum] : '') || (LANG === 'nl' ? 'dot' : 'comma'); // 1.044, 1,044 or 1044
-export const NUMLOC = NUMS === 'dot' ? 'nl-NL' : 'en-GB';
+export const NUMS = (savedNum && Object.hasOwn(NUM_MAP, savedNum) ? NUM_MAP[savedNum] : '') || ({ nl: 'dot', fr: 'space' }[LANG] || 'comma'); // 1.044, 1,044, 1 044 or 1044
+export const NUMLOC = { dot: 'nl-NL', space: 'fr-FR' }[NUMS] || 'en-GB';
 export const NUMOPT = { useGrouping: NUMS !== 'none' };
 export function setPref(k, v) {
   try { localStorage.setItem(k, v); } catch { /* storage blocked: only this page */ }
@@ -26,9 +29,13 @@ export function setPref(k, v) {
 
 /** tr("Hi {who}", { who }) → the text in the chosen language, with the {placeholders} filled in. */
 export const tr = (s, vars) => {
-  const out = (LANG === 'nl' && Object.hasOwn(NL, s) ? NL[s] : '') || s;
+  const out = (Object.hasOwn(DICT, s) ? DICT[s] : '') || s;
   return vars ? out.replace(/\{(\w+)\}/g, (m, k) => (Object.hasOwn(vars, k) ? vars[k] : m)) : out;
 };
+
+const rules = new Intl.PluralRules(LOC);
+/** Whether a count takes the singular: only 1 in English and Dutch, 0 as well in French. */
+export const single = (n) => rules.select(Number(n || 0)) === 'one';
 
 export function setLang(l) {
   try { localStorage.setItem(KEY, l); } catch { /* storage blocked: only this page */ }
@@ -38,7 +45,7 @@ export function setLang(l) {
 /** The fixed text in index.html (labels, buttons): translated once at start. */
 export function translateStatic(root) {
   if (LANG === 'en') return;
-  root.querySelectorAll('[aria-label],[placeholder],[title]').forEach((el) => ['aria-label', 'placeholder', 'title'].forEach((a) => { const v = el.getAttribute(a); if (v && Object.hasOwn(NL, v)) el.setAttribute(a, NL[v]); }));
+  root.querySelectorAll('[aria-label],[placeholder],[title]').forEach((el) => ['aria-label', 'placeholder', 'title'].forEach((a) => { const v = el.getAttribute(a); if (v && Object.hasOwn(DICT, v)) el.setAttribute(a, DICT[v]); }));
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  for (let n = w.nextNode(); n; n = w.nextNode()) { const v = n.nodeValue.trim(); if (v && Object.hasOwn(NL, v)) n.nodeValue = n.nodeValue.replace(v, NL[v]); }
+  for (let n = w.nextNode(); n; n = w.nextNode()) { const v = n.nodeValue.trim(); if (v && Object.hasOwn(DICT, v)) n.nodeValue = n.nodeValue.replace(v, DICT[v]); }
 }

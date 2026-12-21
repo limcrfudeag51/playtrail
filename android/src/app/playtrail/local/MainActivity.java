@@ -122,8 +122,8 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView v, String url) {
                 material(v);
                 if (!StartMenu.DEMO.equals(mode)) v.evaluateJavascript(asset("phone.js"), null); // Settings → This phone
-                // the web app starts in English; on a Dutch phone pick Dutch once, until changed in Settings
-                if (T.nl()) v.evaluateJavascript("if(!localStorage.getItem('playtrail-lang')){localStorage.setItem('playtrail-lang','nl');location.reload()}", null);
+                // the web app starts in English; on a Dutch or French phone pick that language once, until changed in Settings
+                if (T.nl() || T.fr()) v.evaluateJavascript("if(!localStorage.getItem('playtrail-lang')){localStorage.setItem('playtrail-lang','" + (T.nl() ? "nl" : "fr") + "');location.reload()}", null);
             }
 
             @Override

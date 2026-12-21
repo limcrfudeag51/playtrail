@@ -4,7 +4,7 @@
   const A = window.PlaytrailAndroid;
   if (window.__ptPhone || !A) return;
   window.__ptPhone = true;
-  const nl = (localStorage.getItem('playtrail-lang') || document.documentElement.lang || '').startsWith('nl');
+  const lang = (localStorage.getItem('playtrail-lang') || document.documentElement.lang || '').slice(0, 2);
   const NL = {
     'This phone': 'Deze telefoon', 'On': 'Aan', 'Off': 'Uit', 'Follow your music': 'Meeluisteren', 'Turn on': 'Aanzetten', 'Turn off': 'Uitzetten',
     'Playtrail sees which song plays through the media notification of Spotify and other apps.': 'Playtrail ziet welk nummer speelt via de mediamelding van Spotify en andere apps.',
@@ -16,7 +16,19 @@
     'Server': 'Server', 'Playtrail runs on this phone.': 'Playtrail draait op deze telefoon.', 'This phone sends to your own server.': 'Deze telefoon stuurt naar je eigen server.',
     'Change server': 'Server wijzigen', 'Saved': 'Opgeslagen', 'Playtrail restarts…': 'Playtrail start opnieuw…',
   };
-  const t = (s) => (nl && NL[s]) || s;
+  const FR = {
+    'This phone': 'Ce téléphone', 'On': 'Activé', 'Off': 'Désactivé', 'Follow your music': 'Suivre ta musique', 'Turn on': 'Activer', 'Turn off': 'Désactiver',
+    'Playtrail sees which song plays through the media notification of Spotify and other apps.': 'Playtrail voit le titre en cours grâce à la notification multimédia de Spotify et des autres apps.',
+    'Battery optimisation': 'Optimisation de la batterie',
+    'Otherwise Android may stop following your music when you do not open the app for a few days.': 'Sinon, Android peut arrêter de suivre ta musique si tu n’ouvres pas l’app pendant quelques jours.',
+    'Home network': 'Réseau domestique', 'Other devices on your Wi-Fi open': 'Sur les autres appareils de ton Wi-Fi, ouvre',
+    'Let other devices on your Wi-Fi open Playtrail on this phone. Only turn this on at home.': 'Permet aux autres appareils de ton Wi-Fi d’ouvrir Playtrail sur ce téléphone. À activer uniquement chez toi.',
+    'Apps that count': 'Apps prises en compte', 'What you play in these apps is added to your history.': 'Ce que tu écoutes dans ces apps est ajouté à ton historique.',
+    'Server': 'Serveur', 'Playtrail runs on this phone.': 'Playtrail fonctionne sur ce téléphone.', 'This phone sends to your own server.': 'Ce téléphone envoie tes écoutes à ton propre serveur.',
+    'Change server': 'Changer de serveur', 'Saved': 'Enregistré', 'Playtrail restarts…': 'Playtrail redémarre…',
+  };
+  const DICT = { nl: NL, fr: FR }[lang] || {};
+  const t = (s) => DICT[s] || s;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const ic = (d) => `<svg class="i" aria-hidden="true" viewBox="0 0 24 24">${d}</svg>`;
   const IC = {
