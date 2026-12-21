@@ -20,7 +20,7 @@ Keep your listening history on your own server. See which albums you return to, 
 2. Follow the [connection guide](https://github.com/limcrfudeag51/playtrail/blob/main/docs/connecting.md) for your player or open **Settings → Import**.
 3. Open **History** to check your plays. Choose **Charts** for your top artists, albums and tracks, or **Year overview** to compare years.
 
-Each person can have their own account, history and settings. The interface supports English and Dutch, with eight colour themes in light and dark.
+Each person can have their own account, history and settings. The interface supports English, Dutch and French, with eight colour themes in light and dark.
 
 ![Playtrail Home in eight colour themes](https://raw.githubusercontent.com/limcrfudeag51/playtrail/main/docs/screenshots/themes.png)
 

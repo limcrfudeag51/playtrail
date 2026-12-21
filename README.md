@@ -66,7 +66,7 @@ Amperfy, Apple Music, Arpeggi, Bandcamp, Deezer, Feishin, Finamp, foobar2000, Je
 
 ## On your phone
 
-Browse your history, compare charts and open an artist to see how your listening changed month by month. Playtrail is available in English and Dutch.
+Browse your history, compare charts and open an artist to see how your listening changed month by month. Playtrail is available in English, Dutch and French.
 
 ![History, Charts in light mode and an artist profile on a phone](docs/screenshots/screens.webp)
 
@@ -143,7 +143,7 @@ Available in [dennysubke's community store](https://appstore.subke.cloud/) (pack
 <details>
 <summary><b>Android app</b></summary>
 
-The Android app sends what you play on your phone (Spotify, YouTube Music, Tidal and more) to your Playtrail, or runs Playtrail on the phone itself. It follows your phone's language, English or Dutch. Download `playtrail.apk` from the [latest release](https://github.com/limcrfudeag51/playtrail/releases/latest) or see [android/README.md](android/README.md) for how it works.
+The Android app sends what you play on your phone (Spotify, YouTube Music, Tidal and more) to your Playtrail, or runs Playtrail on the phone itself. It follows your phone's language, English, Dutch or French. Download `playtrail.apk` from the [latest release](https://github.com/limcrfudeag51/playtrail/releases/latest) or see [android/README.md](android/README.md) for how it works.
 
 ![The Android app: the start menu, Home and the charts](docs/screenshots/android.png)
 
@@ -288,7 +288,7 @@ I wanted a listening history that looks as good as Apple Music and works just as
 
 ## Translations
 
-Playtrail is available in English and Dutch. Adding another language takes a single JavaScript file (use [nl.js](app/web/static/nl.js) as a starting point and run `node app/web/nl-check.mjs` to check for missing texts). Pull requests with new languages are very welcome.
+Playtrail is available in English, Dutch and French. Adding another language takes a single JavaScript file (use [nl.js](app/web/static/nl.js) as a starting point and run `node app/web/nl-check.mjs` to check for missing texts). Pull requests with new languages are very welcome.
 
 ## AI use
 

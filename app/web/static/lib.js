@@ -1,5 +1,5 @@
 // Small helpers: escaped templates, API calls, formatting and generated artwork.
-import { tr, LOC, TIME, CLOCK, NUMLOC, NUMOPT } from './i18n.js';
+import { tr, single, LOC, TIME, CLOCK, NUMLOC, NUMOPT } from './i18n.js';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ESC[c]);
@@ -111,7 +111,7 @@ export const avatar = (id, name, image, size = 128) => html`<span class="av${ima
 export const hours = (sec) => { const m = Math.round((sec || 0) / 60); return m >= 60 ? `${fmtNum(Math.floor(m / 60))} ${tr('h')}${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`; };
 
 /** Singular/plural count, e.g. plural(1, 'track', 'tracks') -> "1 track". */
-export const plural = (n, one, many) => `${fmtNum(n)} ${tr(Number(n || 0) === 1 ? one : many)}`;
+export const plural = (n, one, many) => `${fmtNum(n)} ${tr(single(n) ? one : many)}`;
 
 /** Announces status or route changes to screen readers via #sr-status. */
 export function announce(msg) {
