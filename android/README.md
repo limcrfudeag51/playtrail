@@ -26,7 +26,7 @@ Track music from your Android players without signing in to each service again. 
 
 ## Install
 
-You need **Android 10 or newer** on a **64-bit ARM phone**. The app follows your phone’s language and supports English and Dutch.
+You need **Android 10 or newer** on a **64-bit ARM phone**. The app follows your phone’s language and supports English, Dutch and French.
 
 1. Open the [latest release](https://github.com/limcrfudeag51/playtrail/releases/latest) on your phone and download `playtrail.apk` under **Assets**.
 2. Open the APK. If prompted, allow your browser to install it.
@@ -95,7 +95,7 @@ The [build script](build.sh) packages the arm64 Go server as `libplaytrail.so` a
 | [ListenBrainz receiver](../app/internal/server/lb.go) | Preserves the original player name for plays sent by the Android key. |
 | [Phone settings](assets/phone.js) | Adds the Android controls to Settings. Home uses `window.PlaytrailAndroid` to show **Connect Spotify**. |
 
-Native strings use `T.t("Dutch", "English")` and the XML resources in `res/values*`.
+Native strings use `T.t("Dutch", "English")`, with the French for each English text in [T.java](src/app/playtrail/local/T.java), and the XML resources in `res/values*`.
 
 </details>
 
