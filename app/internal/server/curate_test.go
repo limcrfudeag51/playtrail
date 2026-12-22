@@ -34,7 +34,7 @@ func curateEnv(t *testing.T) (*tenv, int64, int64) {
 	t.Cleanup(func() { st.Close() })
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	s := New(st, Config{DataDir: dir, Password: "test-password", LoginGate: true, TZ: time.UTC}, fstest.MapFS{"index.html": {Data: []byte("x")}}, log)
-	s.Art = &artwork.Fetcher{Store: st, Dir: filepath.Join(dir, "images"), Log: log}
+	s.Art = &artwork.Fetcher{Store: st, Dir: filepath.Join(dir, "images"), Gate: s, Log: log}
 	e := &tenv{t: t, dir: dir, st: st, h: s.Handler(), srv: s}
 	e.login()
 	if _, _, err := st.AddListen(store.Listen{Artists: []string{"Gorillaz, De La Soul"}, Track: "Tune", Album: "Record", TS: 100}); err != nil {

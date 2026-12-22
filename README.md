@@ -29,7 +29,7 @@ Find the song you played on repeat last summer, see which artists you keep comin
 
 > You are on the `beta` branch. The stable release is on [`main`](https://github.com/limcrfudeag51/playtrail).
 >
-> **Beta: Playtrail 0.6.0** brings a new Year overview, tappable charts and a fresh look. Try it with the image tag `v0.6.0-beta.2` or the APK from the [beta release](https://github.com/limcrfudeag51/playtrail/releases/tag/v0.6.0-beta.2). `:latest` stays on the stable release. Found a bug or something that feels off? [Open an issue](https://github.com/limcrfudeag51/playtrail/issues/new/choose).
+> **Beta: Playtrail 0.6.0** brings a new Year overview, tappable charts and a fresh look. Try it with the image tag `v0.6.0-beta.3` or the APK from the [beta release](https://github.com/limcrfudeag51/playtrail/releases/tag/v0.6.0-beta.3). `:latest` stays on the stable release. Found a bug or something that feels off? [Open an issue](https://github.com/limcrfudeag51/playtrail/issues/new/choose).
 
 ## What you can do
 
@@ -54,8 +54,8 @@ Choose how new plays reach Playtrail. You can also import older listens separate
 | <img src="app/web/static/logos/spotify.svg" width="18" alt=""> Spotify, Tidal, Jellyfin and Plex | [Use multi-scrobbler](docs/connecting.md#multi-scrobbler) to forward plays. |
 | <img src="app/web/static/logos/apple-music.svg" width="18" alt=""> Apple Music | [Connect through multi-scrobbler](docs/connecting.md#apple-music). |
 | <img src="app/web/static/logos/youtube-music.svg" width="18" alt=""> Android music apps | [Use the Android app](android/README.md) to track plays on your phone. |
-| ListenBrainz, Last.fm, Spotify, Maloja and Tidal | Import history files in **Settings → Import**. |
-| Koito | [Migrate an existing database](docs/connecting.md#moving-from-koito). |
+| ListenBrainz, Last.fm, Spotify, Maloja and Tidal | Import history files in **Settings → Import and backup**. |
+| Koito | Import `koito_export.json` in **Settings → Import and backup**, or [migrate the whole database](docs/connecting.md#moving-from-koito). |
 
 <details>
 <summary>Which app logos does Playtrail recognise?</summary>
@@ -83,9 +83,15 @@ Browse your history, compare charts and open an artist to see how your listening
 
 Your listening history lives on your server. Playtrail needs no cloud account or subscription.
 
-- Artwork and release year lookups can send artist and album names to external services. [Disable individual sources](docs/configuration.md) if you prefer. Spotify credentials are optional and only add artwork.
-- Playtrail checks GitHub for updates unless you set `PLAYTRAIL_DISABLE_UPDATES=true`.
-- Forwarding plays to another ListenBrainz server is optional. The [configuration guide](docs/configuration.md) lists the relay settings.
+**Settings → Privacy** lists every outside service Playtrail contacts, what it sends and when that last happened. Each one has its own switch, and **Send nothing out** turns them all off at once.
+
+- Artwork and release year lookups can send artist and album names to external services. Spotify credentials are optional and only add artwork.
+- Playtrail checks GitHub for updates. That request contains nothing about you or your music.
+- Following a ListenBrainz or Last.fm account and forwarding plays are optional.
+- Song titles and artist names stay out of the server log.
+- Take your listens with you as CSV or ListenBrainz JSON whenever you like.
+
+To lock everything down from the server itself, set [`PLAYTRAIL_OFFLINE=true`](docs/configuration.md#privacy).
 
 ## Install
 
@@ -186,15 +192,15 @@ PLAYTRAIL_DATA_DIR=./data PLAYTRAIL_PASSWORD='CHANGE-THIS-PASSWORD' ./playtrail 
 
 For Navidrome and other ListenBrainz clients, start here. The [Android app](android/README.md#install) sets up its own connection.
 
-1. Open **Settings → API keys**. Name your key, select **Create key** and copy it while it is visible.
+1. Open **Settings → Connections**. Name your key, select **Create key** and copy it while it is visible.
 2. Follow the [instructions for your music app](docs/connecting.md) to connect it to your Playtrail server.
 3. Play a track through to the end. Open **History** in Playtrail and look for the track under today’s date.
 
-Already have a listening history? Open **Settings → Import**, choose your source and select **Choose files**. Select **Import** to start.
+Already have a listening history? Open **Settings → Import and backup**, choose your source and select **Choose files**. Select **Import** to start.
 
 ### Updates and backups
 
-Each user can download their own backup from **Settings → Backup → Download backup**. The archive includes listening history, settings and pictures. After restoring to a new server, reconnect Navidrome and create fresh API keys. [Backup and restore guide](docs/managing.md#backup-and-restore)
+Each user can download their own backup from **Settings → Import and backup → Download backup**. The archive includes listening history, settings and pictures, and you can lock it with a password. After restoring to a new server, reconnect Navidrome and create fresh API keys. [Backup and restore guide](docs/managing.md#backup-and-restore)
 
 To update, back up your data first. On a NAS, pull the latest image and restart the stack. With Docker Compose, run these commands from the project folder.
 
@@ -286,6 +292,7 @@ I wanted a listening history that looks as good as Apple Music and works just as
 - [Configuration](docs/configuration.md): every setting
 - [Users and backups](docs/managing.md): adding people, making and restoring a backup
 - [Contributing](docs/CONTRIBUTING.md)
+- [Code of conduct](docs/CODE_OF_CONDUCT.md)
 - [Security](docs/SECURITY.md): running it safely and reporting a problem
 
 ## Translations

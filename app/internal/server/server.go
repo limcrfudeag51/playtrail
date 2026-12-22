@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
@@ -18,6 +19,7 @@ import (
 	"time"
 
 	"playtrail/internal/artwork"
+	"playtrail/internal/egress"
 	"playtrail/internal/players"
 	"playtrail/internal/store"
 )
@@ -54,6 +56,9 @@ type Server struct {
 	ctx        context.Context
 	nd         *http.Client   // Navidrome client (blocked addresses checked on every dial)
 	jobs       sync.WaitGroup // short background jobs (Navidrome covers); Wait before closing the store
+	following  sync.Map       // services being fetched right now, one run each (follow.go)
+	outMu      sync.Mutex
+	outAt      map[string]int64 // when each service was last contacted (privacy.go)
 }
 
 // SetContext sets the context that background jobs (picture checks) stop with; serve cancels it on shutdown.
@@ -73,12 +78,13 @@ func (s *Server) Ctx() context.Context {
 func New(st *store.Store, cfg Config, web fs.FS, log *slog.Logger) *Server {
 	s := &Server{
 		St: st, Cfg: cfg, Web: web, Log: log,
-		HTTP:       &http.Client{Timeout: 20 * time.Second},
 		loginLimit: &limiter{hits: map[string][]time.Time{}, max: 8},
 		cache:      map[string][]byte{},
 		flights:    map[string]*flightCall{},
 		discFlight: map[int64]bool{},
+		outAt:      map[string]int64{},
 	}
+	s.HTTP = &http.Client{Timeout: 20 * time.Second, Transport: egress.Transport{Gate: s}}
 	s.Players = players.New(s.subsonic)
 	s.nd = s.subsonicClient()
 	s.Players.SetHTTPClient(s.nd)
@@ -329,6 +335,23 @@ func isKnownSPARoute(p string) bool {
 	return false
 }
 
+// versionedWorker puts a fingerprint of all website files in the cache name of sw.js. The browser keeps those files
+// until sw.js changes, so without it a forgotten version number would leave people on the old website.
+func versionedWorker(web fs.FS) []byte {
+	sum := sha256.New()
+	_ = fs.WalkDir(web, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := fs.ReadFile(web, p)
+		sum.Write([]byte(p))
+		sum.Write(b)
+		return err
+	})
+	b, _ := fs.ReadFile(web, "sw.js")
+	return bytes.Replace(b, []byte("'playtrail-shell-"), []byte("'playtrail-shell-"+hex.EncodeToString(sum.Sum(nil)[:6])+"-"), 1)
+}
+
 // static serves the embedded frontend; known SPA routes fall back to index.html.
 func (s *Server) static() http.Handler {
 	files := http.FileServerFS(s.Web)
@@ -346,8 +369,14 @@ func (s *Server) static() http.Handler {
 		tags.Store(p, t)
 		return t
 	}
+	worker := sync.OnceValue(func() []byte { return versionedWorker(s.Web) })
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := strings.TrimPrefix(r.URL.Path, "/")
+		if p == "sw.js" {
+			w.Header().Set("Cache-Control", "no-cache")
+			http.ServeContent(w, r, p, time.Time{}, bytes.NewReader(worker()))
+			return
+		}
 		for _, pre := range []string{"apis/", "api/", "1/"} {
 			if strings.HasPrefix(p, pre) {
 				http.Error(w, `{"error":"not found"}`, http.StatusNotFound)

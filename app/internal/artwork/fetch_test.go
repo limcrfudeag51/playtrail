@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"playtrail/internal/egress"
 	"playtrail/internal/store"
 )
 
@@ -63,7 +64,7 @@ func TestFetcherSavesAlbumCover(t *testing.T) {
 		t.Fatal(err)
 	}
 	hc := srv.Client()
-	f := &Fetcher{Store: st, Dir: filepath.Join(dir, "images"), ImageTransport: imageFixture(pic), Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	f := &Fetcher{Store: st, Dir: filepath.Join(dir, "images"), Gate: egress.Open{}, ImageTransport: imageFixture(pic), Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Sources: Sources(map[string]bool{"deezer": true}, Endpoints{Deezer: srv.URL}, hc)}
 
 	if _, n := f.round(t.Context(), 10); n != 1 {

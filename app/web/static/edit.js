@@ -1,5 +1,5 @@
 // "Edit" on artist and album pages: change the picture, rename, merge or split artists.
-import { html, api, esc, AuthError, plural, toast, confirmModal, sleeve, avatar, morph } from './lib.js';
+import { html, api, forget, esc, AuthError, plural, toast, confirmModal, sleeve, avatar, morph } from './lib.js';
 import { ic } from './app.js';
 import { seg, place, activate } from './seg.js';
 import { tr } from './i18n.js';
@@ -25,7 +25,7 @@ export function editPanel(kind, item) {
       ${seg(tabs, 'img', { attr: 'data-etab', label: tr('Edit options') })}
       <div class="sheet-b" data-pane="img" role="tabpanel">
         ${opt('refresh', 'Find automatically', html`<p>${tr('Playtrail looks for a picture online again.')}</p><button class="btn ghost" id="e-search" type="button">${ic('search')}${tr('Search again')}</button>`)}
-        ${opt('link', 'From a link', html`<form class="inline" id="e-url"><input class="field" name="url" type="url" placeholder="https://…" aria-label="${tr('Link to a picture')}" required><button class="btn" type="submit">${tr('Use')}</button></form>`)}
+        ${opt('link', 'From a link', html`<p id="e-urloff" hidden>${tr('This is switched off in Settings → Privacy')}</p><form class="inline" id="e-url"><input class="field" name="url" type="url" placeholder="https://…" aria-label="${tr('Link to a picture')}" required><button class="btn" type="submit">${tr('Use')}</button></form>`)}
         ${opt('upload', 'From your computer', html`<form class="inline" id="e-file"><label class="btn ghost filebtn">${ic('clip')}<input class="vh" name="file" type="file" accept="image/png,image/jpeg,image/gif" required><span data-fname>${tr('Choose a picture')}</span></label><button class="btn" type="submit">${tr('Upload')}</button></form>`)}
       </div>
       <div class="sheet-b" data-pane="name" role="tabpanel" hidden>
@@ -53,7 +53,7 @@ function laterMerge(path, into, msg, after) {
     if (sent) return;
     sent = true;
     removeEventListener('pagehide', onHide);
-    if (keepalive) { fetch('/api/v1/' + path, { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Playtrail': '1' }, body: JSON.stringify({ into }) }); return; }
+    if (keepalive) { forget(); fetch('/api/v1/' + path, { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Playtrail': '1' }, body: JSON.stringify({ into }) }); return; }
     api(path, { method: 'POST', body: { into } }).then(after, (err) => { if (!(err instanceof AuthError)) toast(err.message); });
   };
   const onHide = () => send(true);
@@ -124,11 +124,19 @@ export function bindEdit(kind, item, { refresh, go }) {
     next.focus();
     selectTab(next);
   });
+  // Settings → Privacy may have pictures from a link switched off, also by the main user or on the server; the server checks it again
+  api('privacy').then((p) => {
+    const s = p.services.find((x) => x.id === 'link'), form = box.querySelector('#e-url');
+    if (!p.offline && !p.by && !s.by && s.on) return;
+    form.closest('.e-opt').classList.add('off');
+    box.querySelector('#e-urloff').hidden = false;
+    [...form.elements].forEach((c) => { c.disabled = true; });
+  }).catch(() => {}); // not known: the option stays, and the server says so when it is off
   let busy = false;
   const call = async (fn, ok, after, btn) => { // with `btn` that button spins, then says "Saved"
     if (busy) return; // a double click must not send the request twice
     busy = true;
-    const ctrls = [...box.querySelectorAll('.sheet-b button, .sheet-b input, .sheet-b textarea')];
+    const ctrls = [...box.querySelectorAll('.sheet-b button, .sheet-b input, .sheet-b textarea')].filter((c) => !c.disabled); // what is switched off stays off
     ctrls.forEach((c) => { c.disabled = true; });
     try { await (btn ? morph(btn, fn, tr('Saved')) : fn()); setInert(false); toast(ok); await after(); }
     catch (err) { if (!(err instanceof AuthError)) toast(err.message); } // an expired login opens the login screen by itself

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"playtrail/internal/egress"
 	"playtrail/internal/store"
 )
 
@@ -46,7 +47,7 @@ func foundEnv(t *testing.T, url string, during func(st *store.Store, album int64
 	if err := png.Encode(&pic, image.NewRGBA(image.Rect(0, 0, 100, 100))); err != nil {
 		t.Fatal(err)
 	}
-	f := &Fetcher{Store: st, Dir: t.TempDir(), ImageTransport: imageFixture(pic.Bytes()), Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	f := &Fetcher{Store: st, Dir: t.TempDir(), Gate: egress.Open{}, ImageTransport: imageFixture(pic.Bytes()), Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Sources: []Source{duringLookup{func() { during(st, album) }, url}}}
 	return st, f, album
 }

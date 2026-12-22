@@ -67,7 +67,7 @@ func (s *Server) routesAPI(mux *http.ServeMux) {
 			avatar = s.St.Setting("avatar", "")
 		}
 		jsonOK(w, map[string]any{"authed": authed, "gate": s.Cfg.LoginGate, "username": name, "avatar": avatar,
-			"admin": authed && s.isAdmin(), "multi": s.hub != nil && s.hub.multi(), "updates": !s.Cfg.DisableUpdates, "version": Version})
+			"admin": authed && s.isAdmin(), "multi": s.hub != nil && s.hub.multi(), "updates": !s.Cfg.DisableUpdates && !s.Cfg.Offline, "checks": authed && s.isAdmin() && s.May("github"), "version": Version})
 	})
 	mux.HandleFunc("POST /api/v1/login", s.handleLogin)
 	mux.HandleFunc("POST /api/v1/logout", s.handleLogout)

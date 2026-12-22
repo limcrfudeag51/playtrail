@@ -81,6 +81,10 @@ func (s *Server) imageRetry(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 400, "Fetching pictures is turned off")
 		return
 	}
+	if len(s.Art.Sources) > 0 && !s.Art.Searching() {
+		jsonErr(w, 409, offMsg)
+		return
+	}
 	s.RestoreMu.RLock()
 	defer s.RestoreMu.RUnlock()
 	fixed := s.Art.RepairBroken()
@@ -94,6 +98,10 @@ func (s *Server) imageRetry(w http.ResponseWriter, r *http.Request) {
 func (s *Server) imageRecheck(w http.ResponseWriter, r *http.Request) {
 	if s.Art == nil {
 		jsonErr(w, 400, "Fetching pictures is turned off")
+		return
+	}
+	if len(s.Art.Sources) > 0 && !s.Art.Searching() {
+		jsonErr(w, 409, offMsg)
 		return
 	}
 	if s.Art.Rechecking() {

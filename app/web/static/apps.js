@@ -27,10 +27,10 @@ export function logo(name, cls = 'i ap', real = false) {
   return `<i class="${cls} mono" aria-hidden="true" style="--u:url(${f.mono})"></i>`;
 }
 
-/** How each app is spelled when we know it: the names offered in Settings → Apps. */
+/** How each app is spelled when we know it: the names offered in Settings → Library. */
 export const KNOWN = Object.keys(LOGO);
 const NKEY = 'playtrail-app-names';
-/** Settings → Apps: show an app under another name (lower-case name -> shown name). Only the look changes. */
+/** Settings → Library: show an app under another name (lower-case name -> shown name). Only the look changes. */
 let names = (() => {
   const out = Object.create(null);
   try {

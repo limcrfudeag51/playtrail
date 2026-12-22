@@ -1,5 +1,5 @@
 // Language: English, Dutch or French. The English text is the key; nl.js and fr.js hold the translations.
-// Chosen in Settings → Display; a switch reloads the page, so lists built at load time follow too.
+// Chosen in Settings → Language and format; a switch reloads the page, so lists built at load time follow too.
 import NL from './nl.js';
 import FR from './fr.js';
 
@@ -22,9 +22,32 @@ const savedNum = pref('playtrail-nums');
 export const NUMS = (savedNum && Object.hasOwn(NUM_MAP, savedNum) ? NUM_MAP[savedNum] : '') || ({ nl: 'dot', fr: 'space' }[LANG] || 'comma'); // 1.044, 1,044, 1 044 or 1044
 export const NUMLOC = { dot: 'nl-NL', space: 'fr-FR' }[NUMS] || 'en-GB';
 export const NUMOPT = { useGrouping: NUMS !== 'none' };
+
+/** A reload without a hard cut: the page fades out, boot.js keeps the new one hidden while it is built, and softIn() (app.js) fades it in at
+ * the same scroll position. Only Settings reloads like this. Card by card, because a faded parent would switch off the blur inside it. */
+const SOFT = '.top>*,.tabbar>*,#foot,.sset .ttl,.sset .snav,.sset .sback,.sset .grp,.sset .card';
+const fadeAll = (opts, ...frames) => {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  document.querySelectorAll(SOFT).forEach((el) => el.animate(frames.map((opacity) => ({ opacity })), opts));
+};
+let leaving = false;
+function softReload() {
+  if (leaving) return; // a second choice while fading: it is saved, the reload that is coming shows both
+  leaving = true;
+  const keep = { y: Math.round(scrollY), mist: document.getElementById('mist')?.outerHTML || '', away: Boolean(document.querySelector('.top.away')) };
+  try { sessionStorage.setItem('playtrail-soft', JSON.stringify(keep)); } catch { /* storage blocked: a plain reload */ }
+  fadeAll({ duration: 170, delay: 150, easing: 'ease-out', fill: 'forwards' }, 1, 0); // first the pill slides to the choice
+  setTimeout(() => location.reload(), 330);
+}
+export function softIn() {
+  const root = document.documentElement;
+  if (!root.classList.contains('soft')) return;
+  root.classList.remove('soft');
+  fadeAll({ duration: 280, easing: 'ease-out', fill: 'backwards' }, 0, 1);
+}
 export function setPref(k, v) {
   try { localStorage.setItem(k, v); } catch { /* storage blocked: only this page */ }
-  location.reload();
+  softReload();
 }
 
 /** tr("Hi {who}", { who }) → the text in the chosen language, with the {placeholders} filled in. */
@@ -39,7 +62,7 @@ export const single = (n) => rules.select(Number(n || 0)) === 'one';
 
 export function setLang(l) {
   try { localStorage.setItem(KEY, l); } catch { /* storage blocked: only this page */ }
-  location.reload();
+  softReload();
 }
 
 /** The fixed text in index.html (labels, buttons): translated once at start. */

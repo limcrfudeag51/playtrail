@@ -13,5 +13,5 @@
 - [ ] Added or updated tests for new behaviour or a bug fix.
 - [ ] Ran `gofmt -l .`, `go build ./...`, `go vet ./...` and `go test ./...` in `app/`.
 - [ ] Added Dutch translations for new web interface text and checked `node app/web/nl-check.mjs` from the repository root.
-- [ ] Bumped `SHELL` in `app/web/static/sw.js` for frontend changes.
+- [ ] Added new frontend files to `FILES` in `app/web/static/sw.js`.
 - [ ] Checked the diff, logs and screenshots for real listening data, passwords, keys and private addresses.

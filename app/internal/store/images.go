@@ -130,6 +130,15 @@ func (s *Store) MarkTried(kind string, id int64) error {
 // ClearTries forgets failed lookups so every missing picture is tried again.
 func (s *Store) ClearTries() { s.DB.Exec(`DELETE FROM image_tries`) }
 
+// ForgetMisses lets everything that was not found before be looked up again: a source was switched on that was not asked then.
+func (s *Store) ForgetMisses() error {
+	if _, err := s.DB.Exec(`DELETE FROM image_tries`); err != nil {
+		return err
+	}
+	_, err := s.DB.Exec(`DELETE FROM album_years WHERE year=0`)
+	return err
+}
+
 func imageTable(kind string) (string, error) {
 	t := map[string]string{"artist": "artists", "album": "albums"}[kind]
 	if t == "" {

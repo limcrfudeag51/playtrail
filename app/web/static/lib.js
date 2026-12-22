@@ -20,6 +20,11 @@ export const onAuth = (fn) => { authHook = fn; };
 const reach = (url, opts) => fetch(url, opts).catch((e) => { throw e instanceof TypeError ? new TypeError(tr('No connection to Playtrail. Check your network and try again.')) : e; });
 
 export async function api(path, opts = {}) {
+  if (!opts.method || opts.method === 'GET') return ask(path, opts);
+  forget(); // something changes on the server: what a page showed may be old now
+  try { return await ask(path, opts); } finally { forget(); }
+}
+async function ask(path, opts) {
   const headers = { ...(opts.headers || {}) };
   if (opts.method && opts.method !== 'GET') headers['X-Playtrail'] = '1';
   let body = opts.body;
@@ -30,15 +35,51 @@ export async function api(path, opts = {}) {
   const res = await reach('/api/v1/' + path, { ...opts, headers, body, credentials: 'same-origin' });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && path !== 'login') { authHook?.(); throw new AuthError('login'); } // a wrong password is a normal error with its own message
-  if (!res.ok) throw new Error(tr(data.error || 'Something went wrong'));
+  if (!res.ok) {
+    let msg = tr(data.error || 'Something went wrong');
+    const off = data.now && (res.status === 401 || res.status === 403) ? Math.abs(Date.now() / 1000 - data.now) : 0; // login codes depend on the time
+    if (off > 25) msg += '. ' + tr('The clock of your server is about {n} min off from this device. Set it right, or use a recovery code', { n: Math.max(1, Math.round(off / 60)) });
+    throw Object.assign(new Error(msg), { need: data.need }); // need: what the server still wants, such as a login code
+  }
   return data;
 }
 
+/* What the server said about the pages you saw, only in the memory of this tab. A page you saw before is there at once;
+   app.js asks again behind it (recheck). Pages use get(); everything that must be up to date uses api(). */
+const seen = new Map(), SEEN_MAX = 80; // path -> { at, data: promise }
+let era = 0, asked = new Set();
+export const forget = () => { era++; seen.clear(); };
+export const inMemory = (path) => seen.has(path);
+/** From here on get() notes what the next page asks for; returns that list. */
+export const track = () => (asked = new Set());
+export async function get(path, fresh = false) {
+  asked.add(path);
+  const had = seen.get(path);
+  if (had && !fresh) return structuredClone(await had.data); // a copy: a page may change what it gets
+  const now = { at: Date.now(), data: ask(path, {}) }, mine = era;
+  if (!had) seen.set(path, now); // the same question meanwhile waits for this answer
+  try {
+    const data = await now.data;
+    if (mine === era) { seen.delete(path); seen.set(path, now); if (seen.size > SEEN_MAX) seen.delete(seen.keys().next().value); }
+    return structuredClone(data);
+  } catch (e) { if (seen.get(path) === now) seen.delete(path); throw e; }
+}
+/** Asks again for everything older than ten seconds; true when an answer changed. Offline: what you see stays. */
+export async function recheck(paths) {
+  const old = [...paths].filter((p) => Date.now() - (seen.get(p)?.at ?? Infinity) > 10000), mine = era;
+  const changed = await Promise.all(old.map(async (p) => {
+    const was = await seen.get(p).data;
+    return get(p, true).then((now) => JSON.stringify(now) !== JSON.stringify(was), () => false);
+  }));
+  return mine === era && changed.includes(true);
+}
+
 /** Downloads a file returned by a POST API endpoint (carries CSRF header + session auth). */
-export async function apiDownload(path, fallbackName = 'download') {
+export async function apiDownload(path, fallbackName = 'download', body = {}) {
   const res = await reach('/api/v1/' + path, {
     method: 'POST',
-    headers: { 'X-Playtrail': '1' },
+    headers: { 'X-Playtrail': '1', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
     credentials: 'same-origin',
   });
   if (res.status === 401) { authHook?.(); throw new AuthError('login'); }
@@ -57,7 +98,8 @@ export async function apiDownload(path, fallbackName = 'download') {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
-export const fmtNum = (n) => Number(n || 0).toLocaleString(NUMLOC, NUMOPT);
+const numbers = new Intl.NumberFormat(NUMLOC, NUMOPT);
+export const fmtNum = (n) => numbers.format(Number(n || 0));
 export const hm = (ts) => new Date(ts * 1000).toLocaleTimeString(LOC, TIME);
 /** An hour of the day (0-23) in the chosen clock: 13:00 or 1 PM. */
 export const hourLabel = (h) => (CLOCK === '12' ? new Date(2000, 0, 1, h).toLocaleTimeString(LOC, { hour: 'numeric', hour12: true }) : `${h}:00`);
@@ -217,21 +259,21 @@ function drop(t, box) {
   setTimeout(() => { t.remove(); if (!box.children.length) box.remove(); }, 250);
 }
 
-/** Accessible confirmation dialog replacing window.confirm(). */
+/** Accessible confirmation dialog replacing window.confirm(). With `check` (a text) it also has a box to tick; the answer is then false or { checked }. */
 export function confirmModal(msg, opts = {}) {
-  const { okLabel = tr('Confirm'), cancelLabel = tr('Cancel'), danger = false } = typeof opts === 'string' ? { okLabel: opts } : opts;
+  const { okLabel = tr('Confirm'), cancelLabel = tr('Cancel'), danger = false, check = '' } = typeof opts === 'string' ? { okLabel: opts } : opts;
   const opener = document.activeElement;
   return new Promise((resolve) => {
     const dlg = document.createElement('dialog');
     dlg.className = 'confirm-dlg';
     dlg.setAttribute('aria-labelledby', 'confirmMsg');
-    dlg.innerHTML = html`<p id="confirmMsg" class="confirm-msg">${msg}</p><div class="confirm-actions"><button type="button" class="btn ghost" value="cancel">${cancelLabel}</button><button type="button" class="${danger ? 'btn danger' : 'btn pri'}" value="ok">${okLabel}</button></div>`.__raw;
+    dlg.innerHTML = html`<p id="confirmMsg" class="confirm-msg">${msg}</p>${check ? html`<label class="confirm-check"><input type="checkbox"><span>${check}</span></label>` : ''}<div class="confirm-actions"><button type="button" class="btn ghost" value="cancel">${cancelLabel}</button><button type="button" class="${danger ? 'btn danger' : 'btn pri'}" value="ok">${okLabel}</button></div>`.__raw;
     let settled = false;
     const done = (ok) => {
       if (settled) return;
       settled = true;
       dlg.classList.add('out');
-      setTimeout(() => { dlg.close(); dlg.remove(); opener?.focus?.(); resolve(ok); }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 140);
+      setTimeout(() => { dlg.close(); dlg.remove(); opener?.focus?.(); resolve(ok && check ? { checked: dlg.querySelector('input').checked } : ok); }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 140);
     };
     dlg.querySelector('[value="cancel"]').addEventListener('click', () => done(false));
     dlg.querySelector('[value="ok"]').addEventListener('click', () => done(true));
@@ -243,9 +285,13 @@ export function confirmModal(msg, opts = {}) {
   });
 }
 
-/** "Check for updates" in Settings; on unless switched off. The page asks its own server, which asks GitHub. */
-const UPD = 'playtrail-updates';
-export const updatesOn = () => { try { return localStorage.getItem(UPD) !== 'off'; } catch { return true; } };
-export const setUpdates = (on) => { try { localStorage.setItem(UPD, on ? 'on' : 'off'); } catch { /* storage blocked: only this page */ } };
+/** Before 0.6 every browser remembered for itself whether to look for updates. Whoever had that off keeps it off, now on the server. */
+export async function keepUpdatesOff() {
+  let off = false;
+  try { off = localStorage.getItem('playtrail-updates') === 'off'; } catch { /* storage blocked: nothing was remembered */ }
+  if (off) await api('privacy', { method: 'POST', body: { service: 'github', on: false } });
+  try { localStorage.removeItem('playtrail-updates'); } catch { /* as above */ }
+  return off;
+}
 let upd = null;
 export const checkUpdate = (now = false) => (now || !upd ? (upd = api(now ? 'update?now' : 'update').catch(() => { upd = null; return null; })) : upd); // now: the Check now button

@@ -1,11 +1,6 @@
 package server
 
-import (
-	"net/http"
-	"os"
-	"path/filepath"
-	"time"
-)
+import "net/http"
 
 // listDuplicates shows what looks double, so the owner can pick what to merge.
 func (s *Server) listDuplicates(w http.ResponseWriter, r *http.Request) {
@@ -35,9 +30,7 @@ func (s *Server) mergeDuplicates(w http.ResponseWriter, r *http.Request) {
 	}
 	s.RestoreMu.RLock()
 	defer s.RestoreMu.RUnlock()
-	bdir := filepath.Join(s.Cfg.DataDir, "backups")
-	os.MkdirAll(bdir, 0o755)
-	if _, err := s.St.DB.Exec(`VACUUM INTO ?`, filepath.Join(bdir, "before-merge-"+time.Now().Format("20060102-150405.000")+".db")); err != nil {
+	if err := s.safetyCopy("merge"); err != nil {
 		s.Log.Error("safety copy before merge", "err", err)
 		jsonErr(w, 500, "Creating the safety copy failed, nothing was merged")
 		return

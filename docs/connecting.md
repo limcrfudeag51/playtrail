@@ -16,7 +16,7 @@ Playtrail collects plays from your music apps. Choose one route for each player 
 Skip this step for file imports, Koito migration and the Playtrail Android app.
 
 1. Sign in to the Playtrail account that should receive the plays.
-2. Open **Settings → API keys**.
+2. Open **Settings → Connections**.
 3. Enter a name you will recognise, such as `Living room`, and select **Create key**.
 4. Copy the key now. Playtrail only displays it once.
 
@@ -36,7 +36,7 @@ Use a separate key for each connection. In the examples below, replace `http://1
 To show player names and album covers from your library, you can also connect Playtrail to Navidrome. Existing connections keep working.
 
 1. In Navidrome, open your user menu and create a dedicated key under **Players & API keys**.
-2. In Playtrail, open **Settings → Navidrome** and enter the server address.
+2. In Playtrail, open **Settings → Connections** and enter the server address.
 3. Choose **API key**, paste the key from Navidrome and select **Connect** or **Reconnect**.
 
 If your server doesn't support API keys, choose **Username and password**. Playtrail stores the Navidrome key or a login token in its local database. The password isn't saved. Playtrail's exported backups exclude both connection methods.
@@ -80,11 +80,13 @@ Play a track through to the end. Open **History** in Playtrail and look under to
 
 ## Import files
 
-Open **Settings → Import**, select ListenBrainz, Last.fm, Spotify, Maloja or Tidal and read the file instructions for that source. Select **Choose files**, then **Import**. Playtrail skips listens it already has. Check an older date in **History** to confirm the import.
+Open **Settings → Import and backup**, select ListenBrainz, Last.fm, Spotify, Maloja or Tidal and read the file instructions for that source. Select **Choose files**, then **Import**. Playtrail skips listens it already has. Check an older date in **History** to confirm the import.
 
 ## Moving from Koito
 
-Migrate before editing or merging entries in Playtrail. The migration reads your Koito data and writes to the Playtrail data directory. It moves one person's history: if several Koito users have listens or API keys, delete the others in Koito first. Replace the example path with the folder containing your Koito data. Choose one method.
+The quickest way: in Koito, open **Settings → Export** and select **Export Data**. Upload the `koito_export.json` file in Playtrail under **Settings → Import and backup** and choose **Koito**. This brings in your listens with the app they were played in.
+
+To also bring over Koito's API keys and pictures, migrate the database instead. Migrate before editing or merging entries in Playtrail. The migration reads your Koito data and writes to the Playtrail data directory. It moves one person's history: if several Koito users have listens or API keys, delete the others in Koito first. Replace the example path with the folder containing your Koito data. Choose one method.
 
 **Docker Compose** — run from the folder containing your Compose file.
 

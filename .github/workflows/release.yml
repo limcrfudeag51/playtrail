@@ -7,6 +7,8 @@ on:
 permissions:
   contents: write
   packages: write
+  id-token: write # signing: proves to Sigstore that this workflow asks
+  attestations: write
 
 jobs:
   release:
@@ -19,6 +21,16 @@ jobs:
           cache-dependency-path: app/go.sum
       - run: go vet ./... && go test ./...
         working-directory: app
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Android APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: bash android/build.sh
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:
           image: mirror.gcr.io/tonistiigi/binfmt:latest
@@ -30,6 +42,7 @@ jobs:
             [registry."docker.io"]
               mirrors = ["mirror.gcr.io"]
       - name: Docker image
+        id: image
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -40,17 +53,21 @@ jobs:
           docker buildx build --push --platform linux/amd64,linux/arm64 \
             --build-arg VERSION="$GITHUB_REF_NAME" \
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
-            "${tags[@]}" app
-      - uses: actions/setup-java@v6
+            --metadata-file "$RUNNER_TEMP/image.json" "${tags[@]}" app
+          echo "name=$image" >> "$GITHUB_OUTPUT"
+          digest="$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/image.json")"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      # A public, signed statement that these files were built here, from this commit. Check it with:
+      # gh attestation verify oci://ghcr.io/limcrfudeag51/playtrail:<tag> -R limcrfudeag51/playtrail
+      - name: Sign the Docker image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          distribution: temurin
-          java-version: "17"
-      - name: Android APK
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-        run: bash android/build.sh
+          subject-name: ${{ steps.image.outputs.name }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+      - name: Sign the APK
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: android/build/playtrail.apk
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}

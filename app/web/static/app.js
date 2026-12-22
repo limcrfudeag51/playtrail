@@ -1,4 +1,4 @@
-import { html, raw, api, dropPictures, AuthError, onAuth, fmtNum, hours, announce, toast, confirmModal, updatesOn, checkUpdate } from './lib.js';
+import { html, raw, api, get, inMemory, track, recheck, forget, dropPictures, AuthError, onAuth, fmtNum, hours, announce, toast, confirmModal, keepUpdatesOff, checkUpdate } from './lib.js';
 import { initPalette, openPalette } from './palette.js';
 import { initContextMenu, openMenu } from './ctxmenu.js';
 import { spring, project, rubberband } from './spring.js';
@@ -6,13 +6,13 @@ import { tintOf } from './color.js';
 import { setAmbient } from './ambient.js';
 import { seg, segs, measure, place } from './seg.js';
 import { syncMeta, homeMoves } from './theme.js';
-import { tr, LOC, TIME, translateStatic } from './i18n.js';
-import { albumRail, $, PERIODS, WHEN, anim, ls, state, reduced, getHeatmap, dropHeatCache, ic, userAvatar, empty, runs, recentRow, bindRuns, topList, tile, nowCard, notNow, heatmap, clearObs, menuClear, reveal, riseIn } from './ui.js';
+import { tr, LOC, TIME, translateStatic, softIn } from './i18n.js';
+import { albumRail, $, PERIODS, WHEN, anim, ls, state, reduced, ic, userAvatar, empty, runs, recentRow, bindRuns, topList, tile, nowCard, notNow, heatmap, clearObs, menuClear, reveal, riseIn } from './ui.js';
 import { chartsPage, chartsFromUrl, setRanking, comparisonLabel } from './rankings.js';
 import { libraryPage } from './library.js';
 import { historyPage, bindDelete } from './history.js';
 import { artistPage, albumPage } from './detail.js';
-import { yearPage, wrapCta, holdStrip } from './year.js';
+import { yearPage, wrapCta, holdStrip, holdBanner } from './year.js';
 import { editionOf } from './wrapedition.js';
 import { followPointer, growFrom } from './wrappill.js';
 
@@ -37,10 +37,13 @@ const ghosts = (kind) => html`<div class="ghosts ${kind}" aria-hidden="true">${[
 const clock = () => { const d = new Date(); return `${d.toLocaleTimeString(LOC, TIME)} · ${d.toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long' })}`; };
 setInterval(() => document.querySelectorAll('[data-clock]').forEach((el) => { el.textContent = clock(); }), 10000);
 
+let nowAsked = null; // the question what plays now, while it is under way
+const askNow = () => (nowAsked ||= api('now').then((r) => { state.now = r.now; return r; }).finally(() => { nowAsked = null; }));
 async function home() {
   const dec = new Date().getMonth() === 11, wy = new Date().getFullYear();
-  const [d, heat, nowRes, wAr] = await Promise.all([api('home?period=' + state.period), getHeatmap(), api('now'),
-    dec ? api('top?kind=artist&period=year&limit=5') : []]);
+  const url = 'home?period=' + state.period;
+  const [nowRes, d, heat, wAr] = await Promise.all([inMemory(url) && !nowAsked ? { now: state.now } : askNow(), get(url), get('heatmap'),
+    dec ? get('top?kind=artist&period=year&limit=5') : []]);
   const moves = homeMoves() === 'on', rewind = dec && wAr.length && ls.get('playtrail-rewind-hidden') !== String(wy);
   const comparison = moves && d.period!=='all' && d.total ? html`<p class="rankhint">${comparisonLabel(d.period)}</p>` : '';
   const chartsLink = html`<a class="cplink" href="/charts">${ic('chart')}${tr("All charts")} ${ic('next')}</a>`;
@@ -49,7 +52,7 @@ async function home() {
   const now = nowRes.now;
   state.now = now;
   const n = state.recentN = state.kept['/'] || 8, limit = state.recentLimit = Math.min(200, 40 + (n - 8) * 6); // "Load more" raises both; the server gives 200 at most
-  const recent = n > 8 ? (await api('history?limit=' + limit)).items : d.recent;
+  const recent = n > 8 ? (await get('history?limit=' + limit)).items : d.recent;
   const shownRuns = runs(notNow(recent, now)).slice(0, n), moreRuns = runs(notNow(recent, now)).length > n || (n > 8 && limit < 200 && recent.length === limit);
   state.recentTs = recent[0]?.ts || 0;
   const first = !now && !d.recent.length && state.me?.authed;
@@ -104,7 +107,7 @@ function changeSpan(which, change, dir) {
 }
 
 /* ---------- router ---------- */
-const editHooks = { refresh: () => render(location.pathname, scrollY, false, 0, { quiet: true }), go: (p) => navigate(p) };
+const editHooks = { refresh: () => { forget(); return render(location.pathname, scrollY, false, 0, { quiet: true }); }, go: (p) => navigate(p) };
 /** Another month: it slides in like another year, but the header, totals and month bar stay where they are. */
 function slideMonth(dir, scroll, pop) {
   const refocus = document.activeElement?.closest('.ystrip,.ymogrid') && document.activeElement.matches(':focus-visible');
@@ -124,6 +127,7 @@ function switchMonth(to, scroll = scrollY) {
   slideMonth(to > from ? 1 : -1, scroll);
 }
 function switchYear(to, from) {
+  holdBanner(to);
   segPrev = segs(view).map(measure);
   const path = '/year/' + to;
   scrollAt.set(location.pathname, scrollY); history.pushState({ i: ++hIdx }, '', path);
@@ -141,8 +145,15 @@ const ROUTES = [
 document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG') e.target.classList.add('on'); }, true);
 document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') { e.target.closest('.sl,.av')?.classList.remove('has-img'); e.target.remove(); } }, true); // keep the generated artwork
 
+const menuItem = (path) => (path.startsWith('/artist/') ? '/artists' : path.startsWith('/album/') ? '/albums' : path.startsWith('/history') ? '/history' : path.startsWith('/year') ? '/year' : path === '/charts' ? `/${state.tab}s` : path); // Charts sits in the library: light up the category it shows
+const tabItem = (path) => { const cur = menuItem(path); return ['/charts', '/albums', '/tracks'].includes(cur) ? '/artists' : cur; }; // Library = artists, albums and tracks
+/** The tab lights up on the tap itself, also when the page still has to come from the server. */
+function lightTab(path) {
+  $('#tabbar').querySelectorAll('a').forEach((a) => { const on = a.getAttribute('href') === tabItem(path); a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+}
+
 function chrome(path, title) {
-  const cur = path.startsWith('/artist/') ? '/artists' : path.startsWith('/album/') ? '/albums' : path.startsWith('/history') ? '/history' : path.startsWith('/year') ? '/year' : path === '/charts' ? `/${state.tab}s` : path; // Charts sits in the library: light up the category it shows
+  const cur = menuItem(path);
   const nav = $('#nav'), from = measure(nav), cog = $('#cog'), wasCog = cog.classList.contains('on'); // the thumb glides from the old page to the new one, like Day/Week/Month
   const fromBox = nav.querySelector('.thumb')?.getBoundingClientRect();
   nav.innerHTML = '<i class="thumb" aria-hidden="true"></i>' + NAV.map(([, l, h]) => `<a href="${h}" class="${h === cur ? 'on' : ''}"${h === cur ? ' aria-current="page"' : ''}>${l}</a>`).join('');
@@ -157,7 +168,7 @@ function chrome(path, title) {
     cog.style.transition = 'none'; // the red leaves the cog at once
     fly(cog.getBoundingClientRect(), t.getBoundingClientRect(), () => { t.style.opacity = ''; cog.style.transition = ''; });
   } else place(nav, 'nav', from?.width ? from : null);
-  const tab = cur === '/charts' || cur === '/albums' || cur === '/tracks' ? '/artists' : cur; // Library = artists, albums and tracks
+  const tab = tabItem(path);
   $('#tabbar').innerHTML = TABS.map(([i, l, h]) => h === '#search'
     ? `<button type="button" data-pal>${ic(i).__raw}${l}</button>`
     : `<a href="${h}" class="${h === tab ? 'on' : ''}"${h === tab ? ' aria-current="page"' : ''}>${ic(i).__raw}${l}</a>`).join('');
@@ -247,7 +258,8 @@ let segPrev = null;
 /** opts.quiet: stay on the current page while loading (no skeleton); opts.morph: the cover element that grows into the detail page. */
 let tinted; // the picture the page colour comes from
 async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
-  const token = ++navToken;
+  const token = ++navToken, asks = track();
+  lightTab(path);
   clearPortrait?.(); clearPortrait = null;
   const prevThumbs = segPrev; segPrev = null; // belongs to this render only; a render that gets overtaken must not leave it behind
   const hit = ROUTES.map(([re, fn]) => [path.match(re), fn]).find(([m]) => m);
@@ -262,11 +274,12 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
   }
   clearTimeout(wait);
   if (token !== navToken) return;
+  const used = [...asks];
   menuClear(); clearObs(); // listeners & observers of the previous page
   const hero = () => view.querySelector(opts.name ? '.hero h1' : '.hero .sl, .hero .av'); // opts.name: an artist name grows into the title
   const commit = () => {
     const was = shown; shown = path; titles.set(path, page.title);
-    if (path !== was) farewell(view.querySelector(':scope>.banner'));
+    if (path !== was && !opts.swiped) farewell(view.querySelector(':scope>.banner'));
     const prev = cameFrom.get(path), back = page.back && prev && prev !== path ? [prev, titles.get(prev) || page.back[1]] : page.back;
     document.querySelectorAll('#app > .top, #app > .tabbar').forEach((el) => { el.inert = false; }); // the edit window may have been left open
     view.innerHTML = (back ? html`<a class="back" href="${back[0]}" data-back>${ic('back')}${back[1]}</a>`.__raw : '') + page.body.__raw;
@@ -290,6 +303,10 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
       announce(path === '/' ? tr('Home page') : page.title);
     }
     if (page.tint !== tinted) { tinted = page.tint; document.body.classList.remove('tinted'); document.body.style.removeProperty('--tint-target'); } // never the colour of the page before
+    if (opts.swiped) { // the phone already showed this page: its colours are simply there too
+      document.documentElement.classList.add('swiped');
+      requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('swiped')));
+    }
     setAmbient(); // the ambient background (ambient.js), the same on every page
     tintOf(page.tint).then((c) => { if (c && token === navToken) { document.body.style.setProperty('--tint-target', c); document.body.classList.add('tinted'); } });
   };
@@ -337,6 +354,24 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
       clearPortrait?.(); clearPortrait = null;
     }
   } else commit();
+  freshen(path, used, token);
+}
+
+let touchedAt = 0;
+['pointerdown', 'keydown', 'scroll'].forEach((k) => addEventListener(k, () => { touchedAt = performance.now(); }, { capture: true, passive: true }));
+/** Nobody is busy on the page: drawing it again now does not take anything away. */
+const calm = () => !document.hidden && performance.now() - touchedAt > 800 && scrollY < 100
+  && !document.querySelector('[aria-expanded=true],dialog[open],.sheet:not([hidden]),#scrim.open,html.wr-on')
+  && !view.querySelector('input:focus,:focus-visible:not(h1)');
+/** A page from memory is there at once. The server is asked again behind it, and only a changed answer draws the page once more. */
+async function freshen(path, used, token) {
+  if (path === '/') pollNow();
+  if (!(await recheck(used))) return;
+  while (token === navToken && !calm()) await new Promise((r) => setTimeout(r, 400));
+  if (token !== navToken) return;
+  const read = document.activeElement === view.querySelector('h1'); // a screen reader stays at the title
+  anim.charts = false;
+  render(path, scrollY, false, 0, { quiet: true, still: true }).finally(() => { anim.charts = true; if (read) { const h = view.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } } });
 }
 
 /** The photo behind an artist or album stays behind the next page for a moment and dissolves into its background, instead of being gone in one frame. */
@@ -436,6 +471,25 @@ function navigate(path, push = true, opts = {}) {
   return render(path, 0, true, 0, opts);
 }
 
+/** What builds this page; it also puts its answers in memory. Never for the settings: those must be up to date. */
+const pageFor = (path) => { const [m, fn] = ROUTES.map(([re, f]) => [path.match(re), f]).find(([x]) => x) || []; return m && path !== '/settings' ? async () => fn(m) : null; };
+/** A finger on a link: its page is fetched while the tap still goes on. On a cover it waits a moment, because a scroll starts there too. */
+let aheadTimer;
+function ahead(e) {
+  clearTimeout(aheadTimer);
+  const a = e.button ? null : e.target.closest?.('a[href^="/"],[data-artist]'); if (!a) return;
+  const path = a.dataset.artist ? '/artist/' + a.dataset.artist : a.getAttribute('href');
+  aheadTimer = setTimeout(() => {
+    if (path === location.pathname) return;
+    if (path === '/settings') { import('./settings.js').catch(() => {}); return; } // never from memory
+    pageFor(path)?.().catch(() => {}); // the tap itself shows what went wrong
+    const src = isDetail(path) && a.querySelector('.sl img,.av img')?.getAttribute('src');
+    if (src) new Image().src = src.replace(/^(\/img\/[^/]+)\/\d+$/, '$1/640'); // the sharp cover it opens with
+  }, a.closest('.tabbar,.nav,.libseg,.back') ? 0 : 60);
+}
+addEventListener('pointerdown', ahead, { passive: true });
+addEventListener('pointercancel', () => clearTimeout(aheadTimer), { passive: true });
+
 /** Day/Week/Month and Artists/Tracks/Albums: same page, the scroll position stays, no intro animation. */
 function switchView(change) {
   segPrev = segs(view).map(measure);
@@ -530,22 +584,24 @@ document.addEventListener('click', (e) => {
   if (cover) picked.set(location.pathname + '|' + href, [...view.querySelectorAll(`a[href="${href}"]`)].filter((x) => x.querySelector('.sl,.av')).indexOf(a));
   navigate(href, true, cover ? { morph: cover } : {}).then(() => { if (a.dataset.to) document.getElementById(a.dataset.to)?.scrollIntoView(); });
 });
-addEventListener('popstate', () => { // back/forward: the same intro animations as a click, at the old scroll position
+addEventListener('popstate', (e) => { // back/forward: the same intro animations as a click, at the old scroll position
   chartsFromUrl();
+  const swiped = Boolean(e.hasUAVisualTransition); // swiped from the edge: the phone slid the page in itself, so no animation of ours on top
   const i = history.state?.i ?? 0, fwd = i > hIdx; hIdx = i;
   if (fwd) trail.push(shown); else if (trail.at(-1) === location.pathname) trail.pop(); else trail.length = 0;
   if (shown === location.pathname && shown.startsWith('/year')) { // the same year: a month opens or closes
     const scroll = stay ? scrollY : history.state?.scroll ?? scrollY; stay = false;
+    if (swiped) { render(location.pathname, scroll, false, 0, { quiet: true, still: true, pop: true, swiped }); return; }
     slideMonth(fwd ? 1 : -1, scroll, true); return;
   }
   stay = false;
   // forward to an album: the cover grows out of the tile again; back: it shrinks into the tile you clicked
   const name = viaName.has(fwd ? shown + '|' + location.pathname : location.pathname + '|' + shown);
-  const morph = fwd && isDetail(location.pathname) && !reduced() ? (name ? nameIn : coverIn)(location.pathname, shown) : null;
-  const back = !fwd && isDetail(shown) ? shown : '', still = Boolean(back); // only leaving an album or artist page keeps the page still (its cover flies home); every other way back comes in like after a click
+  const morph = fwd && isDetail(location.pathname) && !swiped && !reduced() ? (name ? nameIn : coverIn)(location.pathname, shown) : null;
+  const back = !fwd && !swiped && isDetail(shown) ? shown : '', still = Boolean(back) || swiped; // only leaving an album or artist page keeps the page still (its cover flies home); every other way back comes in like after a click
   scrollAt.set(shown, scrollY);
   anim.charts = fwd; // bars do not grow again either
-  render(location.pathname, scrollAt.get(location.pathname) ?? 0, true, 0, morph ? { quiet: true, morph, name, pop: true } : { quiet: true, back, name, still, pop: true }).finally(() => { anim.charts = true; });
+  render(location.pathname, scrollAt.get(location.pathname) ?? 0, true, 0, morph ? { quiet: true, morph, name, pop: true } : { quiet: true, back, name, still, swiped, pop: true }).finally(() => { anim.charts = true; });
 });
 
 let lastPtr = '', armed = null;
@@ -645,17 +701,30 @@ function grow(el, open = true) {
  *  would snap in at the end. Such a block keeps its movement but drops the fade, and its parts fade one by one instead: each
  *  glass surface fades as a whole, which keeps its blur. */
 const isGlass = (el) => getComputedStyle(el).backdropFilter !== 'none';
+/** Every selector in the stylesheets that makes something glass, so glassSafe() only looks at those elements instead of at all of them. */
+let glassSel;
+function glassIn(root) {
+  if (!glassSel) {
+    const found = new Set(), read = (rules) => { for (const r of rules) { if (r.selectorText && /blur|var/.test(r.style.backdropFilter || r.style.webkitBackdropFilter || '') && !r.selectorText.includes('::')) found.add(r.selectorText); if (r.cssRules) read(r.cssRules); } };
+    for (const s of document.styleSheets) read(s.cssRules);
+    glassSel = [...found].join(',');
+  }
+  return [...root.querySelectorAll(glassSel)].filter(isGlass);
+}
 function glassSafe(root) {
+  const glass = new Set(glassIn(root)), around = new Set(); // around: every element with glass somewhere inside it
+  for (const g of glass) for (let p = g.parentElement; p && p !== root && !around.has(p); p = p.parentElement) around.add(p);
+  if (!glass.size) return;
   for (const a of root.getAnimations({ subtree: true })) {
     const el = a.effect?.target;
-    if (!(el instanceof Element) || a.effect.pseudoElement || isGlass(el)) continue;
+    if (!around.has(el) || a.effect.pseudoElement || glass.has(el)) continue;
     const kf = a.effect.getKeyframes();
-    if (!kf.some((k) => 'opacity' in k) || ![...el.querySelectorAll('*')].some(isGlass)) continue;
+    if (!kf.some((k) => 'opacity' in k)) continue;
     a.effect.setKeyframes(kf.map(({ opacity, computedOffset, ...k }) => k));
     const t = a.effect.getComputedTiming(), ease = kf[0].easing || 'linear';
     const fade = (n) => n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: t.duration, delay: t.delay, easing: ease, fill: 'backwards' });
     const keep = view.classList.contains('hold'); // another month: the glass stays put, only what is around it fades
-    (function walk(n) { for (const c of n.children) isGlass(c) ? (keep || fade(c)) : ![...c.querySelectorAll('*')].some(isGlass) ? fade(c) : walk(c); })(el);
+    (function walk(n) { for (const c of n.children) glass.has(c) ? (keep || fade(c)) : !around.has(c) ? fade(c) : walk(c); })(el);
   }
 }
 const fadeIn = (el) => el?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });
@@ -664,7 +733,7 @@ const fadeIn = (el) => el?.animate([{ opacity: 0 }, { opacity: 1 }], { duration:
  *  card: the track that plays changed. mark: false for "Load more", which animates itself. */
 async function addFresh(slot, force = false, mark = true, card = false) {
   let h = null;
-  try { h = await api('history?limit=' + (state.recentLimit || 40)); } catch { /* the card still changes */ }
+  try { h = await get('history?limit=' + (state.recentLimit || 40), true); } catch { /* the card still changes */ }
   if (slot !== $('#nowslot')) return false;
   const old = card ? slot.firstElementChild : null;
   if (card) {
@@ -677,7 +746,7 @@ async function addFresh(slot, force = false, mark = true, card = false) {
   const all = runs(notNow(h.items, state.now)), n = state.recentN || 8, gs = all.slice(0, n);
   const was = mark ? state.recentTs : Infinity;
   state.recentTs = h.items[0].ts;
-  dropHeatCache();
+ 
   const list = slot.parentElement, tmp = document.createElement('div');
   const have = new Map([...list.querySelectorAll(':scope > [data-g]:not([data-gone])')].map((r) => [r.dataset.g, r]));
   let ref = slot, swapped = false;
@@ -743,6 +812,7 @@ function syncAvatar() {
 
 /* login */
 function showLogin(msg = '') {
+  softIn(); forget(); ls.set('playtrail-in', '');
   $('#app').hidden = true;
   dropPictures(); // the session ended (logged out, expired or revoked): no covers may stay behind
   syncPoll();
@@ -755,6 +825,7 @@ function showLogin(msg = '') {
   box.innerHTML = html`<form><img class="lg-mark" src="/icons/mark.svg" alt="" width="88" height="56"><h1>Playtrail</h1><p class="lg-sub">${msg || tr('Log in to see your music.')}</p>
     ${multi ? html`<input class="field" name="username" placeholder="${tr('Username')}" autocomplete="username" autocapitalize="off" spellcheck="false" autofocus required aria-label="${tr('Username')}">` : ''}
     <div class="lg-pw"><input class="field" type="password" name="password" placeholder="${tr('Password')}" autocomplete="current-password"${multi ? '' : raw(' autofocus')} required aria-label="${tr('Password')}"><button class="lg-eye" type="button" aria-label="${tr('Show password')}" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="lg-shut" d="M4 4l16 16"/></svg></button></div>
+    <div class="lg-code" hidden><input class="field" name="code" inputmode="numeric" maxlength="16" placeholder="${tr('6 digits')}" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" aria-label="${tr('Code from your authenticator app')}"><button class="tbtn" type="button" id="lgrec">${tr('Use a recovery code')}</button><p class="lg-help" hidden>${tr('No codes left? The main user can switch two-step login off for you. Are you the main user? Restart the server with {setting}, log in and remove it again.', { setting: 'PLAYTRAIL_RESET_2FA=true' })}</p></div>
     <div class="err" role="alert"></div><button class="btn" type="submit">${tr('Log in')}</button>${canCancel ? html`<button class="btn ghost" type="button" id="loginCancel">${tr('Back')}</button>` : ''}</form>`.__raw;
   $('#loginCancel')?.addEventListener('click', () => { box.hidden = true; $('#app').hidden = false; syncPoll(); render(location.pathname, 0, false); });
   coverWall(box);
@@ -764,13 +835,32 @@ function showLogin(msg = '') {
     const show = eye.getAttribute('aria-pressed') !== 'true';
     eye.setAttribute('aria-pressed', show); form.password.type = show ? 'text' : 'password'; form.password.focus();
   });
+  // two-step login: the password was right, now the code
+  const codeBox = box.querySelector('.lg-code'), rec = box.querySelector('#lgrec');
+  const askCode = () => {
+    form.querySelectorAll('.lg-pw,[name=username]').forEach((x) => { x.hidden = true; });
+    codeBox.hidden = false; form.code.required = true; box.querySelector('.lg-sub').textContent = tr('Enter the code from your authenticator app.');
+    form.code.focus();
+  };
+  rec.addEventListener('click', () => {
+    form.code.inputMode = 'text'; form.code.placeholder = 'XXXXX-XXXXX'; form.code.value = ''; rec.hidden = true; box.querySelector('.lg-help').hidden = false; box.querySelector('.err').textContent = '';
+    box.querySelector('.lg-sub').textContent = tr('Enter one of your recovery codes. It works one time.'); form.code.focus();
+  });
+  form.code.addEventListener('input', () => {
+    box.querySelector('.err').textContent = '';
+    if (!rec.hidden && /^\d{6}$/.test(form.code.value.replace(/\s/g, ''))) form.requestSubmit(); // all there: no need to press the button
+  });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const btn = form.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = tr('One moment…');
-    try { await api('login', { method: 'POST', body: { username: form.username?.value || '', password: form.password.value } }); if (multi) { await dropPictures(); return location.reload(); } /* maybe someone else: nothing of the last person may linger */ box.hidden = true; dropHeatCache(); start(); }
+    const btn = form.querySelector('button[type=submit]'); if (btn.disabled) return;
+    btn.disabled = true; btn.textContent = tr('One moment…');
+    try { await api('login', { method: 'POST', body: { username: form.username?.value || '', password: form.password.value, code: form.code.value } }); if (multi) { await dropPictures(); return location.reload(); } /* maybe someone else: nothing of the last person may linger */ box.hidden = true; start(); }
     catch (err) {
-      box.querySelector('.err').textContent = err.message; btn.disabled = false; btn.textContent = tr('Log in');
-      form.classList.remove('bad'); void form.offsetWidth; form.classList.add('bad'); form.password.select(); // shake again on every wrong try
+      btn.disabled = false; btn.textContent = tr('Log in');
+      if (err.need === 'code' && codeBox.hidden) { askCode(); return; } // not a mistake: the next step
+      box.querySelector('.err').textContent = err.message;
+      form.classList.remove('bad'); void form.offsetWidth; form.classList.add('bad'); // shake again on every wrong try
+      if (codeBox.hidden) form.password.select(); else form.code.select();
     }
   });
 }
@@ -790,28 +880,33 @@ function footer(v) {
   const repo = 'https://github.com/limcrfudeag51/playtrail';
   const ver = /^v\d/.test(v || '') ? html`<a href="${repo}/releases/tag/${v}" target="_blank" rel="noopener">Playtrail ${v}</a>` : html`<span>Playtrail</span>`;
   $('#foot').innerHTML = html`${ver}<span aria-hidden="true">·</span><a href="${repo}" target="_blank" rel="noopener">${tr('Source code')}</a>`.__raw;
-  if (state.me.admin && state.me.updates !== false && updatesOn()) checkUpdate().then((u) => $('#cog')?.classList.toggle('has-upd', Boolean(u?.newer)));
+  if (state.me.admin && state.me.updates !== false) keepUpdatesOff().then((off) => { if (off) state.me.checks = false; if (state.me.checks) return checkUpdate().then((u) => $('#cog')?.classList.toggle('has-upd', Boolean(u?.newer))); }).catch(() => {}); // unreachable: ask again next time
 }
 
 async function start() {
   try {
-    state.me = await api('me');
+    const me = api('me');
+    if (ls.get('playtrail-in')) pageFor(location.pathname)?.().catch(() => {}); // logged in last time: at the same time, not after it. render() finds the answers in memory
+    state.me = await me;
     if (state.me.gate && !state.me.authed) return showLogin();
+    ls.set('playtrail-in', '1');
     $('#login').hidden = true; $('#app').hidden = false;
     syncAvatar();
     footer(state.me.version);
     syncPoll();
-    render(location.pathname);
+    const soft = document.documentElement.classList.contains('soft'); // after a new language: the same place on the page
+    if (soft) render(location.pathname, Number(document.documentElement.dataset.scroll), false, 0, { quiet: true }).finally(softIn);
+    else render(location.pathname);
     pollNow();
   } catch (err) {
-    $('#login').hidden = true; $('#app').hidden = false;
+    $('#login').hidden = true; $('#app').hidden = false; softIn();
     view.innerHTML = html`<h1 class="ttl">${tr('Not reachable')}</h1><p class="muted">${err.message || tr('Cannot connect to the server.')}</p><button class="btn" type="button" id="retryBtn" style="margin-top:14px">${tr('Try again')}</button>`.__raw;
     $('#retryBtn')?.addEventListener('click', start);
   }
 }
 
-onAuth(() => { if ($('#login').hidden) showLogin(tr('Log in to continue.')); });
-document.addEventListener('playtrail:refresh', () => render(location.pathname, scrollY, false, 0, { quiet: true }));
+onAuth(() => { if (state.me && $('#login').hidden) showLogin(tr('Log in to continue.')); });
+document.addEventListener('playtrail:refresh', () => { forget(); render(location.pathname, scrollY, false, 0, { quiet: true }); });
 let rz; // a resized window moves the segment items, so the thumbs must follow
 addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { segs(view).forEach((g, k) => place(g, k)); place($('#nav'), 'nav'); }, 120); });
 document.fonts?.ready.then(() => place($('#nav'), 'nav')); // the display font changes the widths once it has loaded
@@ -831,7 +926,7 @@ $('#openPal').onclick = () => openPalette();
 initPalette({ ic, navigate, NAV });
 initContextMenu({ remove: async (key, title) => { // right-click on Home: the newest listen of that row goes
   if (!(await confirmModal(tr('Remove "{title}" from your history? This can\'t be undone.', { title }), { okLabel: tr('Delete'), danger: true }))) return;
-  try { await api('listens/' + key, { method: 'DELETE' }); dropHeatCache(); toast(tr('Listen deleted')); await render(location.pathname, scrollY, false, 0, { quiet: true }); }
+  try { await api('listens/' + key, { method: 'DELETE' }); toast(tr('Listen deleted')); await render(location.pathname, scrollY, false, 0, { quiet: true }); }
   catch (err) { if (!(err instanceof AuthError)) toast(err.message); }
 } });
 
@@ -844,5 +939,14 @@ addEventListener('keydown', (e) => {
 });
 translateStatic(document.body);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+// A new version of Playtrail waits in the worker. Nobody touched the page yet: take it now and load again. Else the next time you open it,
+// because the page you are using still needs its own files (Settings, Rewind and editing load later).
+if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!touchedAt) location.reload(); }, { once: true });
+navigator.serviceWorker?.ready.then((reg) => {
+  const take = () => { if (!touchedAt) reg.waiting?.postMessage('take over'); };
+  const watch = () => reg.installing?.addEventListener('statechange', take);
+  take(); watch(); reg.addEventListener('updatefound', watch);
+}).catch(() => {});
 start();
+if (navigator.standalone === false && matchMedia('(pointer:coarse)').matches) import('./startup.js').then((m) => m.startupImage()).catch(() => {}); // Safari on iPhone and iPad: ready for "Add to Home Screen"
 export { ic, state, navigate, start, showLogin, syncAvatar };

@@ -1,14 +1,18 @@
 import { seg, activate, segs, place, bounce } from './seg.js';
 import { MODES, appMode, setAppMode, LOGOS, logoMode, setLogoMode, logo, KNOWN, shownApp, setAppName, spell } from './apps.js';
-import { SCHEMES, PALETTES, scheme, palette, setScheme, setPalette, banner, setBanner, homeMoves, setHomeMoves } from './theme.js';
+import { SCHEMES, PALETTES, scheme, palette, setScheme, setPalette, banner, setBanner, homeMoves, setHomeMoves, clearGlass, setClearGlass } from './theme.js';
 import { ambient, setAmbientPref } from './ambient.js';
 import { dupesCard, wireDupes } from './dupes.js';
 import { usersCard, wireUsers } from './users.js';
-import { tr, LANG, LANGS, setLang, WEEK, CLOCK, NUMS, setPref } from './i18n.js';
+import { privacyCard, wirePrivacy } from './privacy.js';
+import { twoStepCard, devicesCard, wireAccount } from './account.js';
+import { tr, LANG, LANGS, setLang, WEEK, CLOCK, NUMS, setPref, LOC } from './i18n.js';
 import { ic, syncAvatar } from './app.js';
 import { spring } from './spring.js';
+import { picker, wirePickers } from './ctxmenu.js';
 import { state, userAvatar, reveal, ls } from './ui.js';
-import { html, raw, api, apiDownload, dropPictures, AuthError, fmtNum, plural, fmtDate, ago, toast, confirmModal, updatesOn, setUpdates, checkUpdate, morph } from './lib.js';
+import { calHook } from './history.js';
+import { html, raw, api, apiDownload, dropPictures, AuthError, fmtNum, plural, fmtDate, ago, toast, confirmModal, checkUpdate, morph } from './lib.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -30,92 +34,65 @@ async function act(btn, fn, done) {
 
 const bad = (what, msg) => html`<div class="warn" role="alert"><div><b>${tr('{what} failed to load.', { what: tr(what) })}</b><div>${msg}</div></div><button class="btn ghost" type="button" data-reload>${tr('Try again')}</button></div>`;
 
-const CARD_IC = { 'tokens-card': 'key', 'nd-card': 'navidrome', 'img-card': 'image', 'imp-card': 'inbox', 'dup-card': 'copy', 'bk-card': 'box', 'view-card': 'palette', 'upd-card': 'refresh', 'apps-card': 'music', 'beta-card': 'flask', 'users-card': 'users', 'acc-card': 'user' };
-/** The parts of the page: [section, card id, title], per group. */
-const GROUPS = [['app', 'General', [['display', 'view-card', 'Display'], ['apps', 'apps-card', 'Apps'], ['updates', 'upd-card', 'Updates']]], ['labs', 'Beta', [['beta', 'beta-card', 'Beta features']]], ['connect', 'Connect', [['keys', 'tokens-card', 'API keys'], ['navidrome', 'nd-card', 'Navidrome']]],
-  ['data', 'Data', [['pictures', 'img-card', 'Pictures'], ['import', 'imp-card', 'Import'], ['duplicates', 'dup-card', 'Duplicates'], ['backup', 'bk-card', 'Backup']]],
-  ['access', 'Access', [['account', 'acc-card', 'Account'], ['users', 'users-card', 'Users']]]];
-const SEC_OF = Object.fromEntries(GROUPS.flatMap(([, , xs]) => xs.map(([s, c]) => [c, s])));
-let cur = 'display'; // the open part survives a refresh of the page
+const CARD_IC = { 'tokens-card': 'key', 'nd-card': 'navidrome', 'img-card': 'image', 'imp-card': 'inbox', 'dup-card': 'copy', 'bk-card': 'box', 'view-card': 'palette', 'lang-card': 'globe', 'upd-card': 'refresh', 'apps-card': 'music', 'users-card': 'users', 'acc-card': 'user', 'priv-card': 'shield', 'look-card': 'search', 'conn-card': 'plug', 'tfa-card': 'lock', 'dev-card': 'devices', 'exp-card': 'table' };
+/** The menu: per group its parts as [section, title, icon, the cards it shows]. The Android app adds "This phone" to the group 'connect'. */
+const GROUPS = [
+  ['you', 'You', [['account', 'Account', 'user', ['acc-card', 'tfa-card', 'dev-card']], ['privacy', 'Privacy', 'shield', ['priv-card', 'look-card', 'conn-card']], ['display', 'Display', 'palette', ['view-card']], ['language', 'Language and format', 'globe', ['lang-card']]]],
+  ['connect', 'Music', [['connections', 'Connections', 'plug', ['tokens-card', 'nd-card', 'lb-card', 'fm-card']], ['library', 'Library', 'disc', ['dup-card', 'img-card', 'apps-card']], ['import', 'Import and backup', 'inbox', ['imp-card', 'exp-card', 'bk-card']]]],
+  ['server', 'Server', [['users', 'Users', 'users', ['users-card']], ['updates', 'Updates', 'refresh', ['upd-card']]]]];
+const SEC_OF = Object.fromEntries(GROUPS.flatMap(([, , xs]) => xs.flatMap(([sec, , , cards]) => cards.map((c) => [c, sec]))));
+const BETA = ['lb-card', 'fm-card']; // these cards say Beta behind their name
+const betaTag = (on) => (on ? html`<span class="badge">Beta</span>` : '');
+let cur = ls.get('playtrail-settings') || 'display'; // the open part is remembered on this device
 /** Opens settings on one part. */
 export function openSettings(sec, go) {
-  cur = sec; jumped = true; go();
+  if (sec === 'keys') { sec = 'connections'; openPart = 'tokens-card'; } // the first step on Home
+  cur = sec; ls.set('playtrail-settings', cur); jumped = true; go();
 }
-const cic = (id) => (id === 'nd-card' ? html`<span class="cic">${raw(logo('navidrome', 'i'))}</span>` : CARD_IC[id] ? html`<span class="cic">${ic(CARD_IC[id])}</span>` : '');
-const card = (id, title, intro, body, badge = '') => html`<section class="sec card" id="${id}" data-s="${SEC_OF[id]}" aria-labelledby="${id}-h"><div class="chead"><h3 id="${id}-h">${cic(id)}${tr(title)}</h3>${badge ? html`<span class="badge">${tr(badge)}</span>` : ''}</div>${intro ? html`<p>${typeof intro === 'string' ? tr(intro) : intro}</p>` : ''}${body}</section>`;
-/** A setting with its name on the left and the control on the right (wraps under it on a phone). */
-const srow = (title, control, note = '') => html`<div class="srow"><div><h4>${tr(title)}</h4>${note ? html`<p>${tr(note)}</p>` : ''}</div>${control}</div>`;
+const LOGO_CARD = { 'nd-card': 'navidrome', 'lb-card': 'listenbrainz', 'fm-card': 'Last.fm' };
+const cic = (id) => (LOGO_CARD[id] ? html`<span class="cic">${raw(logo(LOGO_CARD[id], 'i'))}</span>` : CARD_IC[id] ? html`<span class="cic">${ic(CARD_IC[id])}</span>` : '');
+const MANY = GROUPS.flatMap(([, , xs]) => xs.map(([, , , cards]) => cards)).filter((c) => c.length > 1).flat(); // these share one surface: stack()
+let openPart = ''; // the part that is unfolded, so it stays open when the page is drawn again
+/** One block of settings. In a stack it is a part of the shared surface; with `fold` ({ note, alarm }) that part is one line that unfolds. */
+function card(id, title, intro, body, badge = '', fold = null) {
+  const name = html`${cic(id)}${tr(title)}${betaTag(BETA.includes(id))}`;
+  const inner = html`${intro ? html`<p>${typeof intro === 'string' ? tr(intro) : intro}</p>` : ''}${body}`;
+  if (fold) {
+    const on = id === openPart;
+    return html`<section class="part fold${on ? ' open' : ''}" id="${id}" aria-labelledby="${id}-h"><h3 class="fh"><button type="button" aria-expanded="${String(on)}" aria-controls="${id}-b">${cic(id)}<span class="ft"><span id="${id}-h">${tr(title)}${betaTag(BETA.includes(id))}</span><small class="${fold.alarm ? 'danger-t' : ''}">${fold.note}</small></span><span class="fs">${tr(badge)}</span>${ic('down')}</button></h3>
+      <div class="fw"><div class="fb" id="${id}-b">${inner}</div></div></section>`;
+  }
+  const many = MANY.includes(id);
+  return html`<section class="${many ? 'part' : 'sec card'}" id="${id}"${many ? '' : raw(` data-s="${SEC_OF[id]}"`)} aria-labelledby="${id}-h"><div class="chead"><h3 id="${id}-h">${name}</h3>${badge ? html`<span class="badge">${tr(badge)}</span>` : ''}</div>${inner}</section>`;
+}
+const stack = (sec, ...parts) => html`<div class="sec card stack" data-s="${sec}">${parts}</div>`;
+/** A setting with its name on the left and the control on the right (wraps under it on a phone). beta: still being fine-tuned, says so behind the name. */
+const srow = (title, control, note = '', beta = false) => html`<div class="srow"><div><h4>${tr(title)}${betaTag(beta)}</h4>${note ? html`<p>${tr(note)}</p>` : ''}</div>${control}</div>`;
 /** A file picker that looks like a button; the chosen file name replaces the label. */
 const filePick = (attrs, label) => html`<label class="btn ghost filebtn"><input class="vh" type="file" name="file" ${raw(attrs)}>${ic('clip')}<span data-fname>${tr(label)}</span></label>`;
 /** One app from the history with the name it is shown as. */
 function appRow(a) {
   const own = spell(a.name), now = shownApp(a.name), same = now === own;
   const opts = [...new Map([...KNOWN, ...(same ? [] : [now])].filter((n) => n.toLowerCase() !== a.name.toLowerCase()).map((n) => [n.toLowerCase(), n])).values()];
-  return srow(own, html`<select class="field" data-app="${a.name}" aria-label="${tr('Show {app} as', { app: own })}"><option value="">${tr('Its own name')}</option>${opts.map((n) => html`<option value="${n}" ${n === now ? 'selected' : ''}>${n}</option>`)}</select>`, plural(a.count, 'listen', 'listens'));
+  return srow(own, picker(html`data-app="${a.name}"`.__raw, tr('Show {app} as', { app: own }), [['', tr('Its own name')], ...opts.map((n) => [n, n])], opts.includes(now) ? now : ''), plural(a.count, 'listen', 'listens'));
 }
 const group = (id, title, cards) => html`<section class="sgroup" id="${id}" aria-labelledby="${id}-h"><h2 class="grp" id="${id}-h">${tr(title)}</h2><div class="sgrid">${cards}</div></section>`;
 
 export async function settingsPage() {
-  const [tokens, importers, nd, img, me, apps] = await Promise.all([load('tokens'), load('importers'), load('navidrome'), load('images'), load('me'), load('apps')]);
+  const [privacy, twoStep, sessions, tokens, importers, nd, img, me, apps, lb, fm] = await Promise.all([load('privacy'), load('2fa'), load('sessions'), load('tokens'), load('importers'), load('navidrome'), load('images'), load('me'), load('apps'), load('follow/listenbrainz'), load('follow/lastfm')]);
   if (!me.failed) { state.me = me; syncAvatar(); }
   const people = me.admin ? await load('users') : null;
   const url = location.origin + '/apis/listenbrainz/1';
   const imp = Array.isArray(importers) ? importers : [];
   const showUpdates = Boolean(me.admin && me.updates !== false);
-  const groups = GROUPS.map(([g, label, xs]) => [g, label, xs.filter(([sec]) => (sec !== 'users' || people) && (sec !== 'updates' || showUpdates))]);
+  const groups = GROUPS.map(([g, label, xs]) => [g, label, xs.filter(([sec]) => (sec !== 'users' || people) && (sec !== 'updates' || showUpdates))]).filter(([, , xs]) => xs.length);
   if (!groups.some(([, , xs]) => xs.some(([sec]) => sec === cur))) cur = 'display';
   return { title: tr('Settings'), body: html`<div class="sset"><h1 class="ttl">${tr('Settings')}</h1>
     <div class="sbody">
-    <nav class="snav" aria-label="${tr('Settings')}"><i class="spill" aria-hidden="true"></i>${groups.map(([g, label, xs]) => html`<p class="sgl" data-gl="${g}">${tr(label)}</p>${xs.map(([sec, id, t]) => html`<button type="button" data-go="${sec}">${cic(id)}<span>${tr(t)}${sec === 'updates' ? raw('<i class="udot" aria-hidden="true"></i>') : ''}</span>${ic('next')}</button>`)}`)}</nav>
+    <nav class="snav" aria-label="${tr('Settings')}"><i class="spill" aria-hidden="true"></i>${groups.map(([g, label, xs]) => html`<p class="sgl" data-gl="${g}">${tr(label)}</p>${xs.map(([sec, t, icon]) => html`<button type="button" data-go="${sec}"><span class="cic">${ic(icon)}</span><span>${tr(t)}${sec === 'updates' ? raw('<i class="udot" aria-hidden="true"></i>') : ''}</span>${ic('next')}</button>`)}`)}</nav>
     <div class="spane"><button type="button" class="sback">${ic('back')}${tr('Settings')}</button>
-    ${group('app', 'General', html`
-    ${card('view-card', 'Display', '', html`${srow('Light or dark', html`<div id="scheme">${seg(SCHEMES, scheme(), { attr: 'data-scheme', label: tr('Light or dark') })}</div>`)}
-      ${srow('Language', html`<div id="lang">${seg(LANGS, LANG, { attr: 'data-lang', label: tr('Language') })}</div>`)}
-      ${srow('Week starts on', html`<div data-pref="playtrail-week">${seg([['mon', tr('Monday')], ['sun', tr('Sunday')]], WEEK, { attr: 'data-v', label: tr('Week starts on') })}</div>`, 'For the calendar and the grid of days on Home.')}
-      ${srow('Time', html`<div data-pref="playtrail-clock">${seg([['24', '13:46'], ['12', '1:46 PM']], CLOCK, { attr: 'data-v', label: tr('Time') })}</div>`)}
-      ${srow('Numbers', html`<div data-pref="playtrail-nums">${seg([['dot', '1.044'], ['comma', '1,044'], ['space', '1 044'], ['none', '1044']], NUMS, { attr: 'data-v', label: tr('Numbers') })}</div>`)}
-      ${srow('Picture banner', html`<button type="button" role="switch" class="tgl" id="banner" aria-checked="${String(banner() === 'on')}" aria-label="${tr('Picture banner')}"><i></i></button>`, 'A large cover or artist photo on artist and album pages.')}
-      <div class="sub"><h4>${tr('Theme')}</h4><p>${tr('Every theme has a light and a dark side.')}</p><div class="sws" id="pals">${PALETTES.map(swatch)}</div></div>`)}
-    ${card('apps-card', 'Apps', '', html`${srow('App logos', html`<div id="logos">${seg(LOGOS, logoMode(), { attr: 'data-logo', label: tr('App logos') })}</div>`, 'How the app logos in your history look.')}
-      ${srow('Apps in your history', html`<div id="appmode">${seg(MODES, appMode(), { attr: 'data-appmode', label: tr('Show apps as') })}</div>`, 'Shown as an icon, a name or both.')}
-      <div class="sub"><h4>${tr('Names')}</h4><p>${tr('Show an app under another name, for example history from Last.fm as Tidal. Only how it looks changes; your listens stay the same.')}</p></div>
-      ${apps.failed ? bad('Apps', apps.failed) : apps.length ? html`<div id="appnames">${apps.map(appRow)}</div>` : html`<p class="empty">${tr('No apps in your history yet.')}</p>`}`)}
-    ${showUpdates ? card('upd-card', 'Updates', '', html`${srow('Check for updates', html`<button type="button" role="switch" class="tgl" id="upd" aria-checked="${String(updatesOn())}" aria-label="${tr('Check for updates')}"><i></i></button>`, 'Your server asks GitHub every few hours whether a newer Playtrail is out.')}
-      <div class="srow"><div class="updstate" id="updstate" aria-live="polite"></div><button type="button" class="btn ghost" id="updnow">${ic('refresh')}${tr('Check now')}</button></div>
-      <div class="updnotes" id="updnotes" hidden></div>`) : ''}`)}
-    ${group('labs', 'Beta', html`
-    ${card('beta-card', 'Beta features', 'New in 0.6.0 and still being fine-tuned. Switch off what you do not want to use.', html`      ${srow('Ambient background', html`<button type="button" role="switch" class="tgl" id="ambient" aria-checked="${String(ambient() === 'on')}" aria-label="${tr('Ambient background')}"><i></i></button>`, 'A soft background in the Playtrail colour. Off: the classic glow at the top.')}
-      ${srow('Rank changes on Home', html`<button type="button" role="switch" class="tgl" id="homemoves" aria-checked="${String(homeMoves() === 'on')}" aria-label="${tr('Rank changes on Home')}"><i></i></button>`, 'The arrows next to Artists and Tracks that show how many places something moved.')}
-      ${srow('Rewind on Home', html`<button type="button" role="switch" class="tgl" id="homerewind" aria-checked="${String(ls.get('playtrail-rewind-hidden') !== String(new Date().getFullYear()))}" aria-label="${tr('Rewind on Home')}"><i></i></button>`, 'The Playtrail Rewind button on Home in December.')}`)}`)}
-    ${group('connect', 'Connect', html`
-    ${card('tokens-card', 'API keys', html`${tr('Use a key to send what you listen to to Playtrail (for example with multi-scrobbler). Address:')} <span class="code">${url}</span>`, Array.isArray(tokens) ? html`
-      <div class="list" id="tokens">${tokenRows(tokens)}</div>
-      <form class="inline" id="newtoken"><input class="field" name="label" placeholder="${tr('Name, e.g. multi-scrobbler')}" required maxlength="60" aria-label="${tr('Name of the key')}" autocomplete="off"><button class="btn" type="submit">${ic('plus')}${tr('Create key')}</button></form>
-      <div id="newtokenout" aria-live="polite"></div>` : bad('API keys', tokens.failed))}
-    ${card('nd-card', 'Navidrome', 'Shows which app plays through Navidrome. Playtrail stores the API key or a login token on your server.', nd.failed ? bad('Navidrome', nd.failed) : html`
-      <div id="ndstate">${ndState(nd)}</div>
-      ${nd.env ? '' : html`<form id="nd"><div class="sfields"><input class="field" name="url" value="${nd.url || 'http://' + location.hostname + ':4533'}" placeholder="${tr('Navidrome address')}" required aria-label="${tr('Navidrome address')}" autocomplete="off" inputmode="url" autocapitalize="off" spellcheck="false">
-        <select class="field" name="authMode" aria-label="${tr('Navidrome sign-in method')}">
-          <option value="key">${tr('API key')}</option>
-          <option value="password">${tr('Username and password')}</option>
-        </select>
-        <input class="field" name="apiKey" type="password" placeholder="${tr('Navidrome API key')}" required aria-label="${tr('Navidrome API key')}" autocomplete="off" spellcheck="false">
-        <input class="field" name="user" value="${nd.user}" placeholder="${tr('Username')}" required aria-label="${tr('Navidrome username')}" autocomplete="off" autocapitalize="off">
-        <input class="field" name="password" type="password" placeholder="${tr('Password')}" required aria-label="${tr('Navidrome password')}" autocomplete="new-password"></div>
-        <p id="ndhint" class="note">${tr('Create a key in Navidrome under Players & API keys. For older servers, choose Username and password.')}</p>
-        <div class="inline"><button class="btn" type="submit">${ic('plug')}${tr(nd.on ? 'Reconnect' : 'Connect')}</button>${nd.on ? html`<button class="btn ghost" type="button" id="ndoff">${tr('Disconnect')}</button>` : ''}</div></form>`}`, nd.failed ? '' : nd.on ? 'Connected' : nd.env ? 'Set on the server' : 'Not connected')}`)}
-    ${group('data', 'Data', html`
-    ${card('img-card', 'Pictures', '', img.failed ? bad('Pictures', img.failed) : html`<p id="imgstate" aria-live="polite">${imgText(img)}</p>
-      <div class="inline"><button class="btn ghost" id="imgretry" type="button">${ic('refresh')}${tr('Search again')}</button><button class="btn ghost" id="imgcheck" type="button">${ic('search')}${tr('Check covers')}</button></div>
-      <p class="note">${tr('Runs in the background. "Check covers" looks for better covers for singles.')}</p>`)}
-    ${card('imp-card', 'Import', 'Bring in your history from another service. Listens already in Playtrail are skipped.', imp.length ? html`<form id="imp"><div class="inline"><select class="field" name="source" aria-label="${tr('Source')}">${imp.map((i) => html`<option value="${i.id}">${i.name}</option>`)}</select>
-        ${filePick('multiple', 'Choose files')}<button class="btn" type="submit">${ic('inbox')}${tr('Import')}</button></div>
-        <p id="hint" class="note">${tr(imp[0].hint)}</p><div id="impout" class="muted" aria-live="polite"></div></form>` : bad('Import sources', importers.failed || tr('No sources found.')))}
-    ${card('dup-card', 'Duplicates', '', dupesCard)}
-    ${card('bk-card', 'Backup', 'One file with your listens, settings and pictures. Navidrome and API keys are left out.', html`
-      <div class="inline"><button class="btn ghost" id="expbtn" type="button">${ic('download')}${tr('Download backup')}</button></div>
-      <form id="restore" class="sub risky">${srow('Restore', html`<div class="inline">${filePick('accept=".zip,application/zip"', 'Choose backup')}<button class="btn ghost danger-t" type="submit">${ic('upload')}${tr('Restore')}</button></div>`, 'Replaces your current data. A copy is saved first.')}<div id="resout" class="muted" aria-live="polite"></div></form>`)}`)}
-    ${group('access', 'Access', html`
+    ${group('you', 'You', html`
+    ${stack('account', html`
     ${card('acc-card', 'Account', me.username ? html`${tr('Logged in as')} <b>${me.username}</b>.` : '', html`${me.authed ? html`<div class="avrow">
       <div class="avprev" id="avprev">${userAvatar(me, 300)}</div>
       <div class="avact">
@@ -129,8 +106,64 @@ export async function settingsPage() {
     </div>` : ''}${me.authed && !me.admin ? html`
       <form class="sub" id="ownpw"><h4>${tr('Change password')}</h4><p>${tr('This logs you out on your other devices.')}</p><input type="text" name="username" value="${me.username}" autocomplete="username" hidden>
         <div class="sfields"><input class="field" name="current" type="password" placeholder="${tr('Current password')}" required aria-label="${tr('Current password')}" autocomplete="current-password">
-        <input class="field" name="password" type="password" placeholder="${tr('New password')}" required minlength="8" aria-label="${tr('New password')}" autocomplete="new-password"></div><div class="inline"><button class="btn" type="submit">${tr('Save password')}</button></div></form>` : ''}<div class="sub risky"><button class="btn ghost danger-t" id="logout" type="button">${ic('logout')}${tr('Log out')}</button></div>`)}
-    ${people ? usersCard(people, card, bad) : ''}`)}
+        <input class="field" name="password" type="password" placeholder="${tr('New password')}" required minlength="8" aria-label="${tr('New password')}" autocomplete="new-password"></div><div class="inline"><button class="btn" type="submit">${tr('Save password')}</button></div></form>` : ''}`)}
+    ${me.authed && twoStep.possible !== false ? twoStepCard(twoStep, me, card, bad) : ''}
+    ${me.authed ? devicesCard(sessions, card, bad) : ''}
+    <section class="part"><button class="btn ghost danger-t" id="logout" type="button">${ic('logout')}${tr('Log out')}</button></section>`)}
+    ${stack('privacy', privacyCard(privacy, card, bad))}
+    ${card('view-card', 'Display', '', html`${srow('Light or dark', html`<div id="scheme">${seg(SCHEMES, scheme(), { attr: 'data-scheme', label: tr('Light or dark') })}</div>`)}
+      <div class="sub"><h4>${tr('Theme')}</h4><p>${tr('Every theme has a light and a dark side.')}</p><div class="sws" id="pals">${PALETTES.map(swatch)}</div></div>
+      ${srow('Picture banner', html`<button type="button" role="switch" class="tgl" id="banner" aria-checked="${String(banner() === 'on')}" aria-label="${tr('Picture banner')}"><i></i></button>`, 'A large cover or artist photo on artist and album pages.')}
+      ${srow('Ambient background', html`<button type="button" role="switch" class="tgl" id="ambient" aria-checked="${String(ambient() === 'on')}" aria-label="${tr('Ambient background')}"><i></i></button>`, 'A soft background in the Playtrail colour. Off: the classic glow at the top.', true)}
+      ${srow('Clear glass', html`<button type="button" role="switch" class="tgl" id="clearglass" aria-checked="${String(clearGlass() === 'on')}" aria-label="${tr('Clear glass')}"><i></i></button>`, 'Menus, windows and bars let more of the page show through. Off: the frosted glass of before.', true)}
+      ${srow('App logos', html`<div id="logos">${seg(LOGOS, logoMode(), { attr: 'data-logo', label: tr('App logos') })}</div>`, 'How the app logos in your history look.')}
+      ${srow('Apps in your history', html`<div id="appmode">${seg(MODES, appMode(), { attr: 'data-appmode', label: tr('Show apps as') })}</div>`, 'Shown as an icon, a name or both.')}
+      ${srow('Rank changes on Home', html`<button type="button" role="switch" class="tgl" id="homemoves" aria-checked="${String(homeMoves() === 'on')}" aria-label="${tr('Rank changes on Home')}"><i></i></button>`, 'The arrows next to Artists and Tracks that show how many places something moved.', true)}
+      ${srow('Rewind on Home', html`<button type="button" role="switch" class="tgl" id="homerewind" aria-checked="${String(ls.get('playtrail-rewind-hidden') !== String(new Date().getFullYear()))}" aria-label="${tr('Rewind on Home')}"><i></i></button>`, 'The Playtrail Rewind button on Home in December.', true)}`)}
+    ${card('lang-card', 'Language and format', '', html`${srow('Language', html`<div id="lang">${seg(LANGS, LANG, { attr: 'data-lang', label: tr('Language') })}</div>`)}
+      ${srow('Week starts on', html`<div data-pref="playtrail-week">${seg([['mon', tr('Monday')], ['sun', tr('Sunday')]], WEEK, { attr: 'data-v', label: tr('Week starts on') })}</div>`, 'For the calendar and the grid of days on Home.')}
+      ${srow('Time', html`<div data-pref="playtrail-clock">${seg([['24', '13:46'], ['12', '1:46 PM']], CLOCK, { attr: 'data-v', label: tr('Time') })}</div>`)}
+      ${srow('Numbers', html`<div data-pref="playtrail-nums">${seg([['dot', '1.044'], ['comma', '1,044'], ['space', '1 044'], ['none', '1044']], NUMS, { attr: 'data-v', label: tr('Numbers') })}</div>`)}`)}`)}
+    ${group('connect', 'Music', html`
+    ${stack('connections', html`
+      ${card('tokens-card', 'API keys', html`${tr('Use a key to send what you listen to to Playtrail (for example with multi-scrobbler). Address:')} <span class="code">${url}</span>`, Array.isArray(tokens) ? html`
+      <div class="list" id="tokens">${tokenRows(tokens)}</div>
+      <form class="inline" id="newtoken"><input class="field" name="label" placeholder="${tr('Name, e.g. multi-scrobbler')}" required maxlength="60" aria-label="${tr('Name of the key')}" autocomplete="off"><button class="btn" type="submit">${ic('plus')}${tr('Create key')}</button></form>
+      <div id="newtokenout" aria-live="polite"></div>` : bad('API keys', tokens.failed), Array.isArray(tokens) ? plural(tokens.length, 'key', 'keys') : 'Not working', { note: tr('Let an app send what you listen to'), alarm: !Array.isArray(tokens) })}
+      ${card('nd-card', 'Navidrome', 'Playtrail stores the API key or a login token on your server.', nd.failed ? bad('Navidrome', nd.failed) : html`
+      <div id="ndstate">${ndState(nd)}</div>
+      ${nd.env ? '' : html`<form id="nd"><div class="sfields"><input class="field" name="url" value="${nd.url || 'http://' + location.hostname + ':4533'}" placeholder="${tr('Navidrome address')}" required aria-label="${tr('Navidrome address')}" autocomplete="off" inputmode="url" autocapitalize="off" spellcheck="false">
+        ${picker('name="authMode"', tr('Navidrome sign-in method'), [['key', tr('API key')], ['password', tr('Username and password')]], nd.on && !nd.usesKey ? 'password' : 'key')}
+        <input class="field" name="apiKey" type="password" placeholder="${tr('Navidrome API key')}" required aria-label="${tr('Navidrome API key')}" autocomplete="off" spellcheck="false">
+        <input class="field" name="user" value="${nd.user}" placeholder="${tr('Username')}" required aria-label="${tr('Navidrome username')}" autocomplete="off" autocapitalize="off">
+        <input class="field" name="password" type="password" placeholder="${tr('Password')}" required aria-label="${tr('Navidrome password')}" autocomplete="new-password"></div>
+        <p id="ndhint" class="note">${tr('Create a key in Navidrome under Players & API keys. For older servers, choose Username and password.')}</p>
+        <p id="ndpw" class="note">${tr(PW_GOES)}</p>
+        <div class="inline"><button class="btn" type="submit">${ic('plug')}${tr(nd.on ? 'Reconnect' : 'Connect')}</button>${nd.on ? html`<button class="btn ghost" type="button" id="ndoff">${tr('Disconnect')}</button>` : ''}</div></form>`}`, nd.failed ? 'Not working' : nd.on ? 'Connected' : nd.env ? 'Set on the server' : 'Not connected', nd.on && !nd.env && !nd.usesKey ? { note: tr('Needs an API key before Playtrail 0.6.1'), alarm: true } : { note: tr('Shows which app is playing'), alarm: Boolean(nd.failed) })}
+      ${followCard(FOLLOW[0], lb)}
+      ${followCard(FOLLOW[1], fm)}`)}
+    ${stack('library', html`
+      ${card('dup-card', 'Duplicates', '', dupesCard)}
+      ${card('img-card', 'Pictures', '', img.failed ? bad('Pictures', img.failed) : html`<p id="imgstate" aria-live="polite">${imgText(img)}</p>
+      <div class="inline"><button class="btn ghost" id="imgretry" type="button">${ic('refresh')}${tr('Search again')}</button><button class="btn ghost" id="imgcheck" type="button">${ic('search')}${tr('Check covers')}</button></div>
+      <p class="note">${tr('Runs in the background. "Check covers" looks for better covers for singles.')}</p>`)}
+      ${card('apps-card', 'App names', 'Show an app under another name, for example history from Last.fm as Tidal. Only how it looks changes; your listens stay the same.', html`${apps.failed ? bad('Apps', apps.failed) : apps.length ? html`<div id="appnames">${apps.map(appRow)}</div>` : html`<p class="empty">${tr('No apps in your history yet.')}</p>`}`, apps.failed ? 'Not working' : plural(apps.length, 'app', 'apps'), { note: tr('Show an app under another name'), alarm: Boolean(apps.failed) })}`)}
+    ${stack('import', html`
+      ${card('imp-card', 'Import', 'Bring in your history from another service. Listens already in Playtrail are skipped.', imp.length ? html`<form id="imp"><div class="inline">${picker('name="source"', tr('Source'), imp.map((i) => [i.id, i.name]))}
+        ${filePick('multiple', 'Choose files')}<button class="btn" type="submit">${ic('inbox')}${tr('Import')}</button></div>
+        <p id="hint" class="note">${tr(imp[0].hint)}</p><div id="impout" class="muted" aria-live="polite"></div></form>` : bad('Import sources', importers.failed || tr('No sources found.')))}
+      ${card('exp-card', 'Export', 'All your listens in an open format, for a spreadsheet, another app or simply to keep.', html`<form id="exp"><div class="inline">${picker('name="format"', tr('Format'), [['csv', tr('Table (CSV)')], ['json', 'ListenBrainz (JSON)']])}<button class="btn ghost" type="submit">${ic('download')}${tr('Download')}</button></div></form>`)}
+      ${card('bk-card', 'Backup', 'One file with your listens, settings and pictures. Navidrome and API keys are left out.', html`
+      <form id="backup">${srow('Protect with a password', html`<button type="button" role="switch" class="tgl" id="bklock" aria-checked="false" aria-controls="bkpw" aria-label="${tr('Protect with a password')}"><i></i></button>`, 'Nobody can open the file without it, on your computer or in the cloud.')}
+        <div id="bkpw" hidden><div class="sfields"><input class="field" type="password" name="password" placeholder="${tr('Password for this backup')}" aria-label="${tr('Password for this backup')}" autocomplete="new-password"><input class="field" type="password" name="again" placeholder="${tr('The same password again')}" aria-label="${tr('The same password again')}" autocomplete="new-password"></div>
+          <p class="note">${tr('Keep it somewhere safe: without this password nobody can restore the backup, not even you.')}</p></div>
+        <div class="inline"><button class="btn ghost" id="expbtn" type="submit">${ic('download')}${tr('Download backup')}</button></div></form>
+      <form id="restore" class="sub risky">${srow('Restore', html`<div class="inline">${filePick('', 'Choose backup')}<button class="btn ghost danger-t" type="submit">${ic('upload')}${tr('Restore')}</button></div>`, 'Replaces your current data. A copy is kept for up to 30 days.')}<div id="respw" hidden><div class="sfields"><input class="field" type="password" name="password" placeholder="${tr('Password of this backup')}" aria-label="${tr('Password of this backup')}" autocomplete="off"></div></div><div id="resout" class="muted" aria-live="polite"></div></form>`)}`)}`)}
+    ${group('server', 'Server', html`
+    ${people ? usersCard(people, card, bad) : ''}
+    ${showUpdates ? card('upd-card', 'Updates', '', html`${srow('Check for updates', html`<button type="button" role="switch" class="tgl" id="upd" aria-checked="${String(me.checks)}" aria-label="${tr('Check for updates')}"><i></i></button>`, 'Your server asks GitHub every few hours whether a newer Playtrail is out.')}
+      <div class="srow"><div class="updstate" id="updstate" aria-live="polite"></div><button type="button" class="btn ghost" id="updnow">${ic('refresh')}${tr('Check now')}</button></div>
+      <div class="updnotes" id="updnotes" hidden></div>`) : ''}`)}
     </div></div></div>`,
   after() {
     const refresh = () => document.dispatchEvent(new Event('playtrail:refresh'));
@@ -141,12 +174,19 @@ export async function settingsPage() {
     reveal(root);
     const glide = wireLayout(root);
     wireDupes(why);
+    wirePickers(root);
     wireUsers(act, refresh);
+    wireAccount(act, refresh, me.username);
+    const paintPrivacy = wirePrivacy(why, (p) => { // the parts that depend on it follow
+      const on = p.services.some((s) => s.id === 'github' && s.on && !s.by) && !p.offline && !p.by;
+      if (me.checks !== on && !me.failed) { me.checks = on; $('#upd')?.setAttribute('aria-checked', String(on)); updState(); }
+      stale = true;
+    });
     document.querySelectorAll('[data-jump]').forEach((a) => a.addEventListener('click', (e) => {
       e.preventDefault(); document.getElementById(a.dataset.jump)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     }));
     $('#imp select')?.addEventListener('change', (e) => { $('#hint').textContent = tr(hints[e.target.value] || ''); });
-    const reloadTokens = async () => { $('#tokens').innerHTML = tokenRows(await api('tokens')).__raw; };
+    const reloadTokens = async () => { const xs = await api('tokens'); $('#tokens').innerHTML = tokenRows(xs).__raw; $('#tokens-card .fs').textContent = plural(xs.length, 'key', 'keys'); };
     $('#tokens')?.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-del]'); if (!b) return;
       if (!(await confirmModal(tr('Delete this key? Apps that use it can no longer scrobble.'), { okLabel: tr('Delete'), danger: true }))) return;
@@ -172,7 +212,6 @@ export async function settingsPage() {
     const ndForm = $('#nd');
     if (ndForm) {
       const mode = ndForm.elements.authMode;
-      mode.value = nd.on && !nd.usesKey ? 'password' : 'key';
       const syncMode = () => {
         const key = mode.value === 'key';
         for (const name of ['apiKey', 'user', 'password']) {
@@ -180,7 +219,7 @@ export async function settingsPage() {
           field.disabled = field.hidden = (name === 'apiKey') !== key;
           if (field.disabled && name !== 'user') field.value = '';
         }
-        $('#ndhint').hidden = !key;
+        $('#ndhint').hidden = !key; $('#ndpw').hidden = key;
       };
       mode.addEventListener('change', syncMode);
       syncMode();
@@ -202,6 +241,28 @@ export async function settingsPage() {
       return api('images/recheck', { method: 'POST', body: {} });
     }, (r) => tr('Checking {n}', { n: plural(r.checking, 'album', 'albums') }))); // the button says how many it checks
     $('#ndoff')?.addEventListener('click', (e) => act(e.currentTarget, async () => { await api('navidrome', { method: 'DELETE' }); refresh(); }));
+    for (const v of FOLLOW) {
+      const cal = $(`#${v.id}cal`), clr = $(`#${v.id}clr`);
+      const setFrom = (day) => {
+        if (day) cal.dataset.day = day; else delete cal.dataset.day;
+        cal.querySelector('.btn span').textContent = day ? new Date(day + 'T12:00:00').toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' }) : tr('Everything');
+        clr.hidden = !day;
+      };
+      if (cal) {
+        calHook(cal, '', setFrom, 'day', { any: true, float: true }); // hooked once: hooking again would double its listeners
+        clr.addEventListener('click', () => { setFrom(''); cal.querySelector('.btn').focus(); });
+      }
+      $(`#${v.id}hist`)?.addEventListener('click', (e) => { const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', String(on)); $(`#${v.id}from`).hidden = !on; });
+      $(`#${v.id}f`)?.addEventListener('submit', (e) => {
+        e.preventDefault(); const f = e.target, body = { user: f.user.value, history: $(`#${v.id}hist`).getAttribute('aria-checked') === 'true' };
+        if (f.apiKey) body.apiKey = f.apiKey.value.trim();
+        const from = $(`#${v.id}cal`).dataset.day;
+        if (body.history && from) body.from = Math.floor(new Date(from + 'T00:00').getTime() / 1000); // local midnight
+        act(f.querySelector('button[type=submit]'), () => api('follow/' + v.path, { method: 'POST', body }), tr('Connected'))
+          .then((ok) => { if (ok) setTimeout(refresh, 1500); }); // the first fetch runs meanwhile, so the status line has news
+      });
+      $(`#${v.id}off`)?.addEventListener('click', (e) => act(e.currentTarget, async () => { await api('follow/' + v.path, { method: 'DELETE' }); refresh(); }));
+    }
     $('#imp')?.addEventListener('submit', (e) => {
       e.preventDefault(); const f = e.target, out = $('#impout');
       if (![...f.file.files].some((x) => x.size)) { out.textContent = tr('Choose a file that is not empty first.'); return; }
@@ -213,19 +274,41 @@ export async function settingsPage() {
         .catch((err) => { if (!(err instanceof AuthError)) out.textContent = why(err); })
         .finally(() => lock(false));
     });
-    $('#expbtn')?.addEventListener('click', (e) => act(e.currentTarget, async () => { await apiDownload('export', 'playtrail-backup.zip'); }, tr('Downloaded')));
+    $('#exp')?.addEventListener('submit', (e) => {
+      e.preventDefault(); const format = e.target.format.value;
+      act(e.target.querySelector('[type=submit]'), () => apiDownload('export/listens', 'playtrail-listens.' + format, { format }), tr('Downloaded'));
+    });
+    const pwOf = (s) => s.normalize('NFC'); // é typed on another keyboard must stay the same password
+    $('#bklock')?.addEventListener('click', (e) => {
+      const on = e.currentTarget.getAttribute('aria-checked') !== 'true', f = $('#backup');
+      e.currentTarget.setAttribute('aria-checked', String(on)); $('#bkpw').hidden = !on;
+      f.password.required = f.again.required = on; if (on) f.password.focus();
+    });
+    $('#backup')?.addEventListener('input', (e) => e.currentTarget.again.setCustomValidity(''));
+    $('#backup')?.addEventListener('submit', (e) => {
+      e.preventDefault(); const f = e.target, on = !$('#bkpw').hidden;
+      if (on && f.password.value !== f.again.value) { f.again.setCustomValidity(tr('The two passwords are not the same.')); f.again.reportValidity(); return; }
+      act($('#expbtn'), async () => { await apiDownload('export', 'playtrail-backup.zip' + (on ? '.age' : ''), on ? { password: pwOf(f.password.value) } : {}); }, tr('Downloaded'));
+    });
+    const askPw = (on) => { const box = $('#respw'); box.hidden = !on; box.querySelector('input').required = on; if (!on) box.querySelector('input').value = ''; };
+    $('#restore')?.file.addEventListener('change', (e) => { if (e.target.files[0]) $('#resout').textContent = ''; askPw(/\.age$/i.test(e.target.files[0]?.name || '')); });
     $('#restore')?.addEventListener('submit', async (e) => {
       e.preventDefault(); const f = e.target, out = $('#resout');
-      if (!f.file.files[0]?.size) { out.textContent = tr('Choose a backup file (.zip) first.'); return; }
+      if (!f.file.files[0]?.size) { out.textContent = tr('Choose a backup file first.'); return; }
       if (!(await confirmModal(tr('All current data will be replaced by the backup. Continue?'), { okLabel: tr('Restore'), danger: true }))) return;
       const lock = (on) => f.querySelectorAll('input,button').forEach((x) => (x.disabled = on));
-      const body = new FormData(f); // read before lock(): disabled fields are left out of a form
+      const body = new FormData(); // the password first: the server needs it before the file
+      if (!$('#respw').hidden) body.append('password', pwOf(f.password.value));
+      body.append('file', f.file.files[0]);
       lock(true); out.textContent = tr('Restoring… keep this page open.');
       try {
         const r = await api('restore', { method: 'POST', body });
         out.textContent = tr('Restored: {n}.', { n: plural(r.listens, 'listen', 'listens') }); f.file.value = ''; f.file.dispatchEvent(new Event('change'));
         setTimeout(refresh, 1200);
-      } catch (err) { if (!(err instanceof AuthError)) out.textContent = why(err); }
+      } catch (err) {
+        if (!(err instanceof AuthError)) out.textContent = why(err);
+        if (err.need === 'password') { lock(false); askPw(true); f.password.select(); return; }
+      }
       lock(false);
     });
     $('#appmode')?.addEventListener('click', (e) => {
@@ -274,7 +357,7 @@ export async function settingsPage() {
           more.querySelector('span').textContent = tr(open ? 'Show less' : 'Read more');
         });
       };
-      if (!now && !updatesOn()) {
+      if (!me.checks) {
         box.innerHTML = html`<span class="upd-title">${tr('Automatic checks are off.')}</span>${me.version ? html`<span class="upd-ver num">Playtrail ${me.version}</span>` : ''}`.__raw;
         setDot(false); showNotes(null); return;
       }
@@ -298,7 +381,11 @@ export async function settingsPage() {
     }, (u) => (u.newer ? tr('New update found: {v}', { v: u.latest }) : tr('No new update')))); // the answer shows in the button
     $('#upd')?.addEventListener('click', (e) => {
       const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
-      b.setAttribute('aria-checked', String(on)); setUpdates(on); updState(); toast(tr('Saved'));
+      b.setAttribute('aria-checked', String(on)); // answers the click at once
+      api('privacy', { method: 'POST', body: { service: 'github', on } }).then((p) => {
+        paintPrivacy(p); me.checks = on && !p.offline && !p.by; b.setAttribute('aria-checked', String(me.checks));
+        updState(); toast(tr(me.checks === on ? 'Saved' : 'This is switched off in Settings → Privacy'));
+      }).catch((err) => { b.setAttribute('aria-checked', String(!on)); if (!(err instanceof AuthError)) toast(why(err)); });
     });
     $('#homerewind')?.addEventListener('click', (e) => {
       const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
@@ -307,6 +394,10 @@ export async function settingsPage() {
     $('#ambient')?.addEventListener('click', (e) => {
       const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
       b.setAttribute('aria-checked', String(on)); setAmbientPref(on ? 'on' : 'off'); toast(tr('Saved'));
+    });
+    $('#clearglass')?.addEventListener('click', (e) => {
+      const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
+      b.setAttribute('aria-checked', String(on)); setClearGlass(on ? 'on' : 'off'); toast(tr('Saved'));
     });
     $('#homemoves')?.addEventListener('click', (e) => {
       const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
@@ -317,10 +408,10 @@ export async function settingsPage() {
       b.setAttribute('aria-checked', String(on)); setBanner(on ? 'on' : 'off'); toast(tr('Saved'));
     });
     document.querySelectorAll('[data-pref]').forEach((p) => p.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-v]'); if (b && !b.classList.contains('on')) setPref(p.dataset.pref, b.dataset.v); // reloads, so every list follows
+      const b = e.target.closest('[data-v]'); if (b && !b.classList.contains('on')) { activate(b.closest('.seg'), b); setPref(p.dataset.pref, b.dataset.v); } // reloads, so every list follows
     }));
     $('#lang')?.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-lang]'); if (b && !b.classList.contains('on')) setLang(b.dataset.lang);
+      const b = e.target.closest('[data-lang]'); if (b && !b.classList.contains('on')) { activate(b.closest('.seg'), b); setLang(b.dataset.lang); }
     });
     $('#scheme')?.addEventListener('click', (e) => {
       const b = e.target.closest('[data-scheme]'); if (b && !b.classList.contains('on')) setScheme(b.dataset.scheme);
@@ -372,6 +463,7 @@ export async function settingsPage() {
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
+let stale = false; // something was switched in Privacy that another part shows as well
 let jumped = false; // came for one part (a link on Home): on a phone open it straight away
 /** The menu on the left chooses which part is shown; on a phone the menu comes first. */
 function wireLayout(root) {
@@ -402,14 +494,26 @@ function wireLayout(root) {
     glide();
   };
   const slide = (el, dx) => { if (!calm()) el.animate([{ opacity: 0, transform: `translateX(${dx}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: EASE }); };
+  const unfold = (part) => { // one open at a time
+    const box = part.parentElement, old = box.querySelector('.fold.open'), top = part.getBoundingClientRect().top;
+    const gone = old && old !== part && old.compareDocumentPosition(part) & Node.DOCUMENT_POSITION_FOLLOWING ? old.querySelector('.fw').offsetHeight : 0;
+    openPart = part === old ? '' : part.id;
+    box.querySelectorAll('.fold').forEach((x) => { const on = x.id === openPart; x.classList.toggle('open', on); x.querySelector('.fh button').setAttribute('aria-expanded', String(on)); });
+    if (top - gone < 72) window.scrollBy({ top: top - gone - 84, behavior: calm() ? 'auto' : 'smooth' }); // the one above closes: keep this line in sight
+  };
   root.addEventListener('click', (e) => {
+    const line = e.target.closest('.fh button'); if (line) { unfold(line.closest('.fold')); return; }
     const go = e.target.closest('[data-go]');
     if (go) {
-      cur = go.dataset.go; paint();
-      if (phone()) { root.classList.add('open'); glide(); slide(root.querySelector('.spane'), 40); window.scrollTo(0, 0); root.querySelector('.sback').focus({ preventScroll: true }); } else animate();
-    } else if (e.target.closest('.sback')) { root.classList.remove('open'); slide(root.querySelector('.snav'), -40); glide(); root.querySelector(`[data-go="${cur}"]`)?.focus(); }
+      cur = go.dataset.go; ls.set('playtrail-settings', cur); paint();
+      if (phone()) { ls.set('playtrail-settings-open', '1'); root.classList.add('open'); glide(); slide(root.querySelector('.spane'), 40); window.scrollTo(0, 0); root.querySelector('.sback').focus({ preventScroll: true }); } else animate();
+      if (stale) { stale = false; document.dispatchEvent(new Event('playtrail:refresh')); }
+    } else if (e.target.closest('.sback')) { ls.set('playtrail-settings-open', ''); root.classList.remove('open'); slide(root.querySelector('.snav'), -40); glide(); root.querySelector(`[data-go="${cur}"]`)?.focus(); }
   });
-  if (jumped) { root.classList.add('open'); jumped = false; }
+  if (jumped || ls.get('playtrail-settings-open')) { // on a phone: back in the part you left open
+    root.classList.add('open'); jumped = false;
+    if (phone()) ls.set('playtrail-settings-open', '1');
+  }
   paint();
   requestAnimationFrame(() => root.classList.add('ready')); // from now on the highlight glides; not on the first paint
   new ResizeObserver(glide).observe(root);
@@ -423,8 +527,31 @@ const tokenRows = (tokens) => tokens.length
   ? html`${tokens.map((t) => html`<div class="row static"><div class="meta"><div class="t">${t.label}</div><div class="s">${tr('Created')} ${fmtDate(t.created)} · ${t.lastUsed ? tr('last used') + ' ' + ago(t.lastUsed) : tr('not used yet')}</div></div><button class="btn danger" type="button" data-del="${t.id}">${tr('Delete')}</button></div>`)}`
   : html`<div class="empty">${tr('No keys yet.')}</div>`;
 
+/** ListenBrainz and Last.fm: a user name (and for Last.fm a key) whose listens Playtrail fetches every few minutes. */
+const FOLLOW = [
+  { id: 'lb', path: 'listenbrainz', card: 'lb-card', name: 'ListenBrainz', short: 'Fetches plays from Spotify and more', intro: 'Playtrail also keeps the app each track was played in.',
+    user: () => tr('ListenBrainz user name'), hist: 'Off: only what you play from now on. Leave it off if you already imported a ListenBrainz export.',
+    note: () => tr('Using Spotify? Connect it once on listenbrainz.org under Settings → Connect services. Spotify asks you to reconnect there every six months.') },
+  { id: 'fm', path: 'lastfm', card: 'fm-card', name: 'Last.fm', short: 'Fetches your scrobbles', intro: 'Last.fm does not say which app played them.',
+    user: () => tr('Last.fm user name'), hist: 'Off: only what you play from now on. Leave it off if you already imported a Last.fm export.',
+    note: () => html`${tr('Reading scrobbles needs an API key from a Last.fm Pro account.')} <a href="https://www.last.fm/api/account/create" target="_blank" rel="noopener">${tr('Create a key')}</a>. ${tr('No Pro? Connect Last.fm to ListenBrainz on listenbrainz.org under Settings → Connect services, and connect ListenBrainz here. Your scrobbles then come in that way.')}`, key: true },
+];
+const followState = (v, d) => !d.user ? ''
+  : html`<p>${tr('Following {user} on {service}.', { user: d.user, service: v.name })}</p><p class="muted">${d.off ? tr('Paused: switched off in Privacy. Listens from this time come in later.') : !d.status ? tr('Fetching listens…')
+    : d.status.error ? tr(d.status.error) : tr('Checked {when} · {n} new', { when: ago(d.status.at), n: fmtNum(d.status.added) })}${d.off ? '' : ` · ${tr('checks every 2 minutes')}`}</p>`;
+const keyField = (d) => html`<input class="field" name="apiKey" type="password" ${d.hasKey || d.serverKey ? '' : 'required'} maxlength="32" autocomplete="off" spellcheck="false" aria-label="${tr('Last.fm API key')}"
+  placeholder="${d.hasKey ? tr('Key saved; leave empty to keep it') : d.serverKey ? tr('Optional: the server has a key') : tr('Last.fm API key')}">`;
+const followCard = (v, d) => card(v.card, v.name, v.intro, d.failed ? bad(v.name, d.failed) : html`
+      <div id="${v.id}state" aria-live="polite">${followState(v, d)}</div>
+      <form id="${v.id}f"><div class="sfields"><input class="field" name="user" value="${d.user || ''}" placeholder="${v.user()}" required maxlength="64" aria-label="${v.user()}" autocomplete="off" autocapitalize="off" spellcheck="false">${v.key ? keyField(d) : ''}</div>
+        ${srow('Also fetch earlier listens', html`<button type="button" role="switch" class="tgl" id="${v.id}hist" aria-checked="false" aria-label="${tr('Also fetch earlier listens')}"><i></i></button>`, v.hist)}
+        <div class="sfrom" id="${v.id}from" hidden>${srow('From', html`<div class="inline"><button class="btn ghost sq" type="button" id="${v.id}clr" aria-label="${tr('Everything')}" hidden>${ic('close')}</button><div class="menu" id="${v.id}cal"><button class="btn ghost" type="button" aria-haspopup="dialog" aria-expanded="false"><span>${tr('Everything')}</span>${ic('down')}</button><div class="pop cal" role="dialog" aria-label="${tr('Fetch listens from')}" hidden></div></div></div>`, 'Everything, or from the day you choose.')}</div>
+        <p class="note">${v.note()}</p>
+        <div class="inline"><button class="btn" type="submit">${ic('plug')}${tr(d.user ? 'Reconnect' : 'Connect')}</button>${d.user ? html`<button class="btn ghost" type="button" id="${v.id}off">${tr('Disconnect')}</button>` : ''}</div></form>`, d.failed || (d.status?.error && !d.off) ? 'Not working' : d.user ? (d.off ? 'Paused' : 'Connected') : 'Not connected', { note: tr(d.off ? 'Switched off in Privacy' : d.status?.error || v.short), alarm: Boolean(d.failed || (d.status?.error && !d.off)) });
+// shortcut: username and password still work in 0.6.0; remove them, this notice and the password code in navidrome.go in 0.6.1
+const PW_GOES = 'Username and password stop working in Playtrail 0.6.1, because Playtrail moves to API keys, which are safer. Create a key in Navidrome under Players & API keys.';
 const ndState = (nd) => nd.env ? html`<p class="muted">${tr('Set through the server\'s environment variables.')}</p>`
-  : nd.on ? html`<p>${tr('Connected to {url} as {user}.', { url: nd.url, user: nd.user })}</p>` : html`<p class="muted">${tr('Not connected yet.')}</p>`;
+  : nd.on ? html`<p>${tr('Connected to {url} as {user}.', { url: nd.url, user: nd.user })}</p>${nd.usesKey ? '' : html`<p class="muted">${tr(PW_GOES)}</p>`}` : '';
 
 /** Turns simple GitHub release notes (headings, bullets, **bold**, `code`) into escaped HTML. */
 function releaseNotes(md) {

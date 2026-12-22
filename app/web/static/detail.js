@@ -1,4 +1,4 @@
-import { html, raw, api, fmtNum, fmtDate, dur, ago, sleeve, avatar, imgTag, hours } from './lib.js';
+import { html, raw, get, fmtNum, fmtDate, dur, ago, sleeve, avatar, imgTag, hours } from './lib.js';
 import { tr } from './i18n.js';
 import { state, bars, monthLabelAt, topList, tile, facts } from './ui.js';
 
@@ -6,7 +6,7 @@ let editMod = null;
 const loadEdit = () => (editMod ||= import('./edit.js'));
 
 export async function artistPage(id, editHooks) {
-  const [a, m, ed] = await Promise.all([api('artist/' + id), api('monthly?artist=' + id), state.me?.authed ? loadEdit() : null]);
+  const [a, m, ed] = await Promise.all([get('artist/' + id), get('monthly?artist=' + id), state.me?.authed ? loadEdit() : null]);
   return { title: a.name, tint: a.image, back: ['/artists', tr('Artists')], body: html`
     ${a.image ? html`<div class="banner ar" aria-hidden="true">${raw(imgTag(a.image, 1000))}</div>` : ''}
     <div class="hero">${avatar(a.id, a.name, a.image, 640)}<div><h1 class="ttl" style="font-size:clamp(34px,6vw,56px)">${a.name}</h1>
@@ -27,7 +27,7 @@ function discList(a) {
 }
 
 export async function albumPage(id, editHooks) {
-  const [a, ed] = await Promise.all([api('album/' + id), state.me?.authed ? loadEdit() : null]);
+  const [a, ed] = await Promise.all([get('album/' + id), state.me?.authed ? loadEdit() : null]);
   return { title: a.title, tint: a.image, back: ['/albums', tr('Albums')], body: html`
     ${a.image ? html`<div class="banner" aria-hidden="true">${raw(imgTag(a.image, 1000))}</div>` : ''}
     <div class="hero">${sleeve(a.id, a.title, a.image, 640)}<div><h1 class="ttl" style="font-size:clamp(32px,5.5vw,52px)">${a.title}</h1>

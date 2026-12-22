@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"crypto/pbkdf2"
 	"crypto/rand"
 	"crypto/sha256"
@@ -12,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -25,6 +27,8 @@ type Hub struct {
 	editMu sync.Mutex                            // one add or remove at a time
 	mu     sync.RWMutex
 	users  map[string]*member
+
+	codeLimit *limiter // wrong codes of two-step login, per account
 }
 
 type member struct {
@@ -52,7 +56,7 @@ func cleanName(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
 
 // NewHub starts the main user and everyone added earlier.
 func NewHub(cfg Config, start func(Config) (*Server, func(), error)) (*Hub, error) {
-	h := &Hub{start: start, users: map[string]*member{}}
+	h := &Hub{start: start, users: map[string]*member{}, codeLimit: &limiter{hits: map[string][]time.Time{}, max: 10, window: time.Hour}}
 	srv, stop, err := start(cfg)
 	if err != nil {
 		return nil, err
@@ -60,6 +64,12 @@ func NewHub(cfg Config, start func(Config) (*Server, func(), error)) (*Hub, erro
 	srv.hub = h
 	h.main = &member{srv: srv, h: srv.Handler(), stop: stop}
 	err = h.keepMainPassword()
+	if err == nil && cfg.ResetTwoFactor { // for whoever cannot run a command on the server
+		var was bool
+		if was, err = ResetTwoFactor(srv.St, ""); was {
+			srv.Log.Warn("two-step login of the main user was switched off by PLAYTRAIL_RESET_2FA; remove that setting now")
+		}
+	}
 	var names []string
 	if err == nil {
 		names, err = h.names()
@@ -123,6 +133,7 @@ func (h *Hub) open(name string) error {
 	cfg := h.main.srv.Cfg
 	cfg.DataDir, cfg.Username, cfg.Password, cfg.LoginGate = h.userDir(name), name, "", true
 	cfg.RelayURL, cfg.RelayToken, cfg.SubsonicURL, cfg.SubsonicParams = "", "", "", ""
+	cfg.Barred = h.main.srv.offForAll // in the config, so it counts before the background jobs make their first request
 	srv, stop, err := h.start(cfg)
 	if err != nil {
 		return err
@@ -256,7 +267,64 @@ func (s *Server) listUsers(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 500, "Something went wrong")
 		return
 	}
-	jsonOK(w, map[string]any{"users": names})
+	secured := []string{} // who has two-step login on
+	for _, n := range names {
+		if on, err := s.hub.twoFactorOn(n); err == nil && on {
+			secured = append(secured, n)
+		}
+	}
+	jsonOK(w, map[string]any{"users": names, "removed": s.hub.removed(), "twofactor": secured})
+}
+
+// removedUser is the data of someone whose account is gone but whose folder was kept.
+type removedUser struct {
+	ID   string `json:"id"` // the folder
+	Name string `json:"name"`
+	At   int64  `json:"at"`
+	Size int64  `json:"size"` // bytes
+}
+
+var removedDir = regexp.MustCompile(`^removed\.([a-z0-9][a-z0-9_-]{0,31})\.(\d{8}-\d{6}\.\d{3})$`)
+
+func (h *Hub) removed() []removedUser {
+	out := []removedUser{}
+	dirs, _ := os.ReadDir(h.userDir("")) // none yet: nobody was ever added
+	for _, d := range dirs {
+		m := removedDir.FindStringSubmatch(d.Name())
+		if m == nil || !d.IsDir() {
+			continue
+		}
+		at, _ := time.ParseInLocation(copyStamp, m[2], time.Local)
+		u := removedUser{ID: d.Name(), Name: m[1], At: at.Unix()}
+		_ = filepath.WalkDir(h.userDir(d.Name()), func(_ string, f os.DirEntry, err error) error {
+			if err == nil && f.Type().IsRegular() {
+				if i, err := f.Info(); err == nil {
+					u.Size += i.Size()
+				}
+			}
+			return nil
+		})
+		out = append(out, u)
+	}
+	slices.SortFunc(out, func(a, b removedUser) int { return cmp.Compare(b.At, a.At) })
+	return out
+}
+
+// eraseRemoved deletes the kept data of a removed user for good.
+func (s *Server) eraseRemoved(w http.ResponseWriter, r *http.Request) {
+	s.hub.editMu.Lock()
+	defer s.hub.editMu.Unlock()
+	id := r.PathValue("id")
+	if !slices.ContainsFunc(s.hub.removed(), func(u removedUser) bool { return u.ID == id }) { // only ever a folder from the list
+		jsonErr(w, 404, "Not found")
+		return
+	}
+	if err := os.RemoveAll(s.hub.userDir(id)); err != nil {
+		s.Log.Error("erase removed user", "err", err)
+		jsonErr(w, 500, "Deleting failed")
+		return
+	}
+	jsonOK(w, map[string]any{"ok": true})
 }
 
 const passwordRule = "Choose a password of at least 8 characters that is not too common"
@@ -285,7 +353,7 @@ func (s *Server) addUser(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 409, "That name is already taken")
 		return
 	}
-	err := h.setAside(in.Name) // left behind when a removal went wrong
+	_, err := h.setAside(in.Name) // left behind when a removal went wrong
 	if errors.Is(err, os.ErrNotExist) {
 		err = nil
 	}
@@ -403,12 +471,14 @@ func (s *Server) changeOwnPassword(w http.ResponseWriter, r *http.Request) {
 	jsonOK(w, map[string]any{"ok": true})
 }
 
-// setAside renames a user's folder, so nobody who gets that name later sees what is in it.
-func (h *Hub) setAside(name string) error {
-	return os.Rename(h.userDir(name), h.userDir("removed."+name+"."+time.Now().Format("20060102-150405.000")))
+// setAside renames a user's folder, so nobody who gets that name later sees what is in it. It returns the new folder.
+func (h *Hub) setAside(name string) (string, error) {
+	dir := h.userDir("removed." + name + "." + time.Now().Format(copyStamp))
+	return dir, os.Rename(h.userDir(name), dir)
 }
 
-// removeUser ends the account; the data is set aside, so a new user with the same name starts empty.
+// removeUser ends the account; the data is set aside, so a new user with the same name starts empty. With ?data=erase
+// it is deleted for good.
 func (s *Server) removeUser(w http.ResponseWriter, r *http.Request) {
 	h := s.hub
 	h.editMu.Lock()
@@ -421,7 +491,11 @@ func (s *Server) removeUser(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 404, "Not found")
 		return
 	}
-	if _, err := s.St.DB.Exec(`DELETE FROM users WHERE name=?`, name); err != nil {
+	_, err := s.St.DB.Exec(`DELETE FROM users WHERE name=?`, name)
+	if err == nil {
+		_, err = ResetTwoFactor(s.St, name) // or the next user with this name would need the codes of this one
+	}
+	if err != nil {
 		jsonErr(w, 500, "Deleting failed")
 		return
 	}
@@ -429,10 +503,18 @@ func (s *Server) removeUser(w http.ResponseWriter, r *http.Request) {
 	delete(h.users, name)
 	h.mu.Unlock()
 	m.close()
-	if err := h.setAside(name); err != nil {
+	dir, err := h.setAside(name)
+	if err != nil {
 		s.Log.Error("set user data aside", "err", err)
 		jsonErr(w, 500, "The user is gone, but their data folder could not be renamed")
 		return
+	}
+	if r.URL.Query().Get("data") == "erase" {
+		if err := os.RemoveAll(dir); err != nil {
+			s.Log.Error("erase user data", "err", err)
+			jsonErr(w, 500, "The user is gone, but not all of their data could be deleted")
+			return
+		}
 	}
 	jsonOK(w, map[string]any{"ok": true})
 }

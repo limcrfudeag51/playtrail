@@ -43,6 +43,8 @@ type lbRow struct {
 			DurationMS float64  `json:"duration_ms"`
 			Duration   float64  `json:"duration"`
 			Artists    []string `json:"artist_mbids"`
+			Names      []string `json:"artist_names"` // tells "Tyler, The Creator" from two artists
+			Player     string   `json:"media_player"`
 			Recording  string   `json:"recording_mbid"`
 			Release    string   `json:"release_mbid"`
 		} `json:"additional_info"`
@@ -57,8 +59,15 @@ func (listenbrainz) Parse(r io.Reader, emit func(store.Listen) error) error {
 		if row.Meta.Info.DurationMS > 0 {
 			d = int(row.Meta.Info.DurationMS / 1000)
 		}
-		return emit(store.Listen{Artists: split(row.Meta.Artist), ArtistMBIDs: row.Meta.Info.Artists, Track: row.Meta.Track, Album: row.Meta.Release,
-			TrackMBID: row.Meta.Info.Recording, AlbumMBID: row.Meta.Info.Release, TS: int64(row.ListenedAt), Client: "listenbrainz", Duration: d})
+		artists, app := row.Meta.Info.Names, strings.TrimSpace(row.Meta.Info.Player)
+		if len(artists) == 0 {
+			artists = split(row.Meta.Artist)
+		}
+		if app == "" {
+			app = "listenbrainz"
+		}
+		return emit(store.Listen{Artists: artists, ArtistMBIDs: row.Meta.Info.Artists, Track: row.Meta.Track, Album: row.Meta.Release,
+			TrackMBID: row.Meta.Info.Recording, AlbumMBID: row.Meta.Info.Release, TS: int64(row.ListenedAt), Client: app, Duration: d})
 	}
 	first, err := peekJSON(br)
 	if err != nil {

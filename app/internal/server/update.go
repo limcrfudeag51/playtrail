@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"playtrail/internal/egress"
 )
 
 // releasesURL is the newest Playtrail release on GitHub. The browser cannot ask it itself (the page may only talk to its own server).
@@ -24,7 +26,7 @@ var latestRel struct {
 // handleUpdate says whether a newer release than this build is out. GitHub is asked at most every 6 hours,
 // or right away with ?now (the "Check now" button), but still not more than once a minute.
 func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
-	if s.Cfg.DisableUpdates {
+	if !s.May("github") {
 		jsonErr(w, 404, "Update checks are disabled")
 		return
 	}
@@ -71,7 +73,7 @@ func (s *Server) latestRelease(r *http.Request, now bool) (string, string, strin
 		close(ch)
 		latestRel.Unlock()
 	}()
-	req, err := http.NewRequestWithContext(r.Context(), "GET", releasesURL, nil)
+	req, err := http.NewRequestWithContext(egress.To(r.Context(), "github"), "GET", releasesURL, nil)
 	if err != nil {
 		return "", "", "", err
 	}

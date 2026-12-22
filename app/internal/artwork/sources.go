@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"playtrail/internal/egress"
 	"playtrail/internal/store"
 	"playtrail/internal/textnorm"
 )
@@ -176,7 +177,7 @@ func (c *caa) Find(ctx context.Context, kind string, m store.Missing) (string, e
 	if m.MBID != "" {
 		return c.ep.CAA + "/release/" + url.PathEscape(m.MBID) + "/front-500", nil
 	}
-	if !c.mbs || m.Artist == "" {
+	if !c.mbs || m.Artist == "" || egress.Off(ctx, "musicbrainz") {
 		return "", nil
 	}
 	id, _, err := c.releaseGroup(ctx, m.Name, m.Artist)
@@ -209,7 +210,7 @@ func (c *caa) mb(ctx context.Context, path string, v any) error {
 	if !c.mbGate.wait(ctx, mbGap) {
 		return ctx.Err()
 	}
-	err := getJSON(ctx, c.hc, c.ep.MusicBrainz+path, v)
+	err := getJSON(egress.To(ctx, "musicbrainz"), c.hc, c.ep.MusicBrainz+path, v)
 	if err != nil && strings.Contains(err.Error(), "status 503") {
 		c.mbMu.Lock()
 		c.mbPause = time.Now().Add(mbPause)

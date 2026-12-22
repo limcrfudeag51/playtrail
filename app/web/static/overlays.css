@@ -38,6 +38,21 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 @media (prefers-reduced-motion:reduce){.pal .bar.busy::after{animation:none;width:100%}}
 .pal .ic{width:36px;height:36px;border-radius:var(--r-cover);background:var(--fill);display:grid;place-items:center;color:var(--text-2)}
 
+/* The search bar loose from its results. To go back to one window: take "split" out of class="pal split" in index.html.
+   The parts fade themselves: a fading parent would switch off their glass. The gap between them lets a click through to the page, which closes. */
+.pal.split{position:relative;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;border-radius:0;overflow:visible;opacity:1;pointer-events:none}
+.pal.split>:is(.in,.pal-list){background:var(--lg),var(--lg-solid);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 1px 0 var(--lg-edge),inset 0 0 0 1px var(--lg-rim),var(--overlay);opacity:0;transition:opacity var(--fast);pointer-events:auto}
+.scrim.open .pal.split>.in{opacity:1;transition:opacity var(--mid)}
+.pal.split>.in{height:60px;border-radius:999px;padding:0 17px 0 22px}
+.pal.split>.bar{position:absolute;top:57px;left:30px;right:30px;border-radius:999px;background:none}
+.pal.split>.pal-list{margin-top:10px;border-radius:var(--r-sheet);overflow:hidden;visibility:hidden;transform:translateY(-12px) scale(.98);transform-origin:50% 0;transition:opacity var(--fast),transform var(--fast) var(--ease),visibility 0s var(--fast)}
+.scrim.open .pal.split.has>.pal-list{opacity:1;visibility:visible;transform:none;transition:opacity var(--mid),transform var(--slow) var(--out)}
+.pal.split .res{--above:13dvh;--keys:38px;max-height:max(120px,min(46dvh,calc(var(--vvh,100dvh) - var(--above) - var(--keys) - 86px)))} /* 86: the bar, the gap and some air above the keyboard */
+@media (max-width:860px){.pal.split .res{--above:max(8dvh,calc(env(safe-area-inset-top) + 8px))}}
+@media (hover:none){.pal.split .res{--keys:0px}} /* no line with key hints there */
+@media (prefers-reduced-motion:reduce){.pal.split>.pal-list{transform:none}}
+@media (prefers-reduced-transparency:reduce){.pal.split>:is(.in,.pal-list){-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--group)}}
+
 /* menus (sort, calendar & right-click) */
 .inline:has(.menu){position:relative;z-index:5}
 .inline:has(.menu) .field,.inline:has(.menu) .btn,.menu .btn{height:46px;min-height:46px;box-sizing:border-box;padding-top:0;padding-bottom:0}
@@ -53,8 +68,8 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 @media (max-width:600px){#calmenu .pop{left:50%;translate:-50% 0;transform-origin:top center}} /* the day bar sits mid-screen on a phone */
 .pop button{display:flex;width:100%;align-items:center;justify-content:space-between;border:0;background:none;color:var(--text);font:500 14.5px var(--text-f);padding:9px 12px;border-radius:var(--r-s);cursor:pointer;text-align:left;transition:background var(--mid),transform var(--mid) var(--ease)}
 @media (hover:hover){.pop button:hover{background:var(--fill)}}
-.pop.ctx{position:fixed;min-width:220px;z-index:90} .pop.ctx hr{border:0;border-top:.5px solid var(--line);margin:5px 8px} .pop.ctx button.danger{color:var(--accent-text)} /* right-click menu (ctxmenu.js) */
-.pop.ctx button{justify-content:flex-start;gap:10px}
+.pop.ctx{position:fixed;min-width:220px;z-index:90;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent} .pop.ctx hr{border:0;border-top:.5px solid var(--line);margin:5px 8px} .pop.ctx button.danger{color:var(--accent-text)} /* right-click menu (ctxmenu.js) */
+.pop.ctx button{justify-content:flex-start;gap:10px} .pop.ctx button[aria-checked]{justify-content:space-between} .pop.ctx:has([aria-checked]){min-width:0}
 .pop.ctx button .i{width:17px;height:17px;color:var(--text-2)} .pop.ctx button.danger .i{color:inherit}
 .pop button[aria-checked=true]{font-weight:650}
 .pop button[aria-checked=true]::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}
@@ -118,6 +133,8 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 .e-opt + .e-opt{border-top:.5px solid var(--line)}
 .e-opt > div{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
 .e-opt h4{font:600 15px var(--text-f);margin:3px 0 0}
+.e-opt.off :is(.cic,h4,.field){opacity:.5} /* switched off in Privacy; the button fades by itself */
+.sheet-b > p + :is(.inline,.e-find,.field){margin-top:4px} .e-opt :is(p,h4) + :is(.btn,.inline){margin-top:6px} /* with the gap: 14px between text and its control, as in Settings */
 .sheet .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px}
 .sheet .btn > .i,.filebtn > .i{width:17px;height:17px;stroke-width:2}
 .sheet-b .inline .filebtn{flex:1;min-width:0;max-width:none;justify-content:flex-start}
@@ -140,6 +157,7 @@ dialog.confirm-dlg{margin:auto;width:min(400px,calc(100vw - 32px));padding:22px;
 dialog.confirm-dlg.out{animation:sheetout .14s ease-out forwards} dialog.confirm-dlg.out::backdrop{animation:scrimout .14s ease-out forwards}
 dialog.confirm-dlg::backdrop{background:var(--scrim);-webkit-backdrop-filter:var(--blur-scrim);backdrop-filter:var(--blur-scrim)}
 .confirm-msg{margin:0 0 18px;font-size:15px;line-height:1.45;color:var(--text)}
+.confirm-check{display:flex;align-items:center;gap:10px;margin:0 0 18px;min-height:44px;font-size:14.5px;cursor:pointer} .confirm-check input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--accent)}
 .confirm-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
 
 /* toasts */

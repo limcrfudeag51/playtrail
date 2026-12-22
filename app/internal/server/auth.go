@@ -26,23 +26,27 @@ func randToken(n int) string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-// limiter allows `max` attempts per minute per key (login brute-force protection).
+// limiter allows `max` attempts per window (a minute unless set) per key (login brute-force protection).
 type limiter struct {
 	mu        sync.Mutex
 	hits      map[string][]time.Time
 	max       int
+	window    time.Duration
 	lastSweep time.Time
 }
 
 func (l *limiter) allow(key string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	now := time.Now()
+	now, window := time.Now(), l.window
+	if window == 0 {
+		window = time.Minute
+	}
 	if l.lastSweep.IsZero() || now.Sub(l.lastSweep) > 2*time.Minute || len(l.hits) > 1000 {
 		for k, times := range l.hits {
 			kept := times[:0]
 			for _, t := range times {
-				if now.Sub(t) < time.Minute {
+				if now.Sub(t) < window {
 					kept = append(kept, t)
 				}
 			}
@@ -56,7 +60,7 @@ func (l *limiter) allow(key string) bool {
 	}
 	kept := l.hits[key][:0]
 	for _, t := range l.hits[key] {
-		if now.Sub(t) < time.Minute {
+		if now.Sub(t) < window {
 			kept = append(kept, t)
 		}
 	}
@@ -66,6 +70,23 @@ func (l *limiter) allow(key string) bool {
 	}
 	l.hits[key] = append(kept, now)
 	return true
+}
+
+// undo takes back the last attempt of a key: it was a good one, and only wrong ones count. The others stay, so somebody
+// who can log in cannot clear the way for guessing someone else's password.
+func (l *limiter) undo(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if n := len(l.hits[key]); n > 0 {
+		l.hits[key] = l.hits[key][:n-1]
+	}
+}
+
+// forget clears the attempts of a key that turned out to be right.
+func (l *limiter) forget(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.hits, key)
 }
 
 func remoteIP(r *http.Request) net.IP {
@@ -125,15 +146,16 @@ func (s *Server) sessionCookie(r *http.Request) *http.Cookie {
 }
 
 func (s *Server) authed(r *http.Request) bool {
-	c, err := r.Cookie(cookieName)
-	if err != nil || c.Value == "" {
+	id := sessionID(r)
+	if id == "" {
 		return false
 	}
-	var exp int64
-	if s.St.DB.QueryRow(`SELECT expires FROM sessions WHERE id=?`, hashToken(c.Value)).Scan(&exp) != nil {
+	var exp, seen int64
+	if s.St.DB.QueryRow(`SELECT expires,seen FROM sessions WHERE id=?`, id).Scan(&exp, &seen) != nil || exp <= time.Now().Unix() {
 		return false
 	}
-	return exp > time.Now().Unix()
+	s.touchSession(id, r.UserAgent(), seen)
+	return true
 }
 
 var runtimePWKey = func() []byte {
@@ -165,7 +187,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 429, "Too many attempts, try again in a minute")
 		return
 	}
-	var in struct{ Username, Password string }
+	var in struct{ Username, Password, Code string }
 	if !decode(w, r, &in) {
 		return
 	}
@@ -174,7 +196,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		ok = s.mainPasswordOK(in.Password)
 	} else {
 		who = s.hub.byName(in.Username)
-		ok = s.hub.passwordOK(who, in.Password)
+		ok, in.Code = s.hub.passwordStep(who, in.Password, in.Code)
 		if s.hub.multi() {
 			wrong = "Wrong username or password"
 		}
@@ -184,9 +206,17 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 401, wrong)
 		return
 	}
+	if s.hub != nil && !s.hub.codeStep(w, r, who, in.Code) {
+		if strings.TrimSpace(in.Code) == "" { // the first half of a good login
+			s.loginLimit.undo(s.clientIP(r))
+		}
+		return
+	}
+	s.loginLimit.undo(s.clientIP(r))
 	tok := randToken(32)
-	exp := time.Now().Add(30 * 24 * time.Hour)
-	if _, err := who.St.DB.Exec(`INSERT INTO sessions(id,expires) VALUES(?,?)`, hashToken(tok), exp.Unix()); err != nil {
+	now := time.Now()
+	exp := now.Add(30 * 24 * time.Hour)
+	if _, err := who.St.DB.Exec(`INSERT INTO sessions(id,expires,created,seen,device) VALUES(?,?,?,?,?)`, hashToken(tok), exp.Unix(), now.Unix(), now.Unix(), deviceName(r.UserAgent())); err != nil {
 		jsonErr(w, 500, "Login failed")
 		return
 	}

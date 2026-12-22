@@ -6,7 +6,7 @@
 :root:not([data-ambient=off]) body::before{display:none}
 :root:not([data-ambient=off]) #mist{display:block;position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;
   --mist-a:#ff4d68;--mist-deep:#7a0a26;
-  --strength:.7;--blobs:.45;--blobSize:1;--blur:200px;--aurora:.32;--angle:-8deg;--grooves:.22;--gap:14px;--later:.3}
+  --strength:.7;--blobs:.45;--edge:520px;--aurora:.32;--angle:-8deg;--grooves:.22;--gap:14px;--later:.3}
 :root:not([data-theme=dark]) #mist{--mist-a:#e61942;--mist-deep:#ff9db2}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) #mist{--mist-a:#ff4d68;--mist-deep:#7a0a26}}
 /* an artist or album: the colour of the photo or cover (the one the chart has), so no red shines through it.
@@ -14,19 +14,22 @@
    colour yet waits a moment, so from one artist to the next it fades straight to the new colour, not by way of red. */
 #mist{transition:--mist-a .55s cubic-bezier(.25,.6,.3,1),--mist-deep .55s cubic-bezier(.25,.6,.3,1)}
 body:not(.tinted):has(main>.banner) #mist{transition-delay:.25s}
+:root.swiped #mist{transition:none}
 :root:not([data-ambient=off]) body.tinted:has(main>.banner) #mist{--mist-a:var(--tint-target);--mist-deep:color-mix(in oklab,var(--tint-target) 48%,light-dark(#fff,#000))}
 #mist .mv{position:absolute;inset:0;opacity:var(--strength);will-change:transform}
 #mist i{position:absolute}
-/* blobs: three large blurred shapes */
-#mist .b1,#mist .b2,#mist .b3{border-radius:50%;filter:blur(var(--blur));opacity:var(--blobs)}
-#mist .b1{width:max(calc(46vw * var(--blobSize)),calc(480px * var(--blobSize)));aspect-ratio:1;left:-12vw;top:-18vw;background:var(--mist-a)}
-#mist .b2{width:max(calc(34vw * var(--blobSize)),calc(380px * var(--blobSize)));aspect-ratio:1;right:-8vw;top:8vh;background:var(--mist-deep)}
-#mist .b3{width:max(calc(28vw * var(--blobSize)),calc(320px * var(--blobSize)));aspect-ratio:1;left:38vw;top:62vh;background:color-mix(in srgb,var(--mist-a) 45%,transparent)}
+/* blobs: three large blurred shapes. No filter:blur(): ambient.js draws the same softness as a gradient, which a phone hardly notices.
+   --edge: how far that softness reaches outside the shape itself, on every side (EDGE in ambient.js). */
+#mist :is(.b1,.b2,.b3,.bd){aspect-ratio:1;margin:calc(var(--edge)*-1);--c:var(--mist-a)}
+#mist :is(.b1,.b2,.b3){opacity:var(--blobs)}
+#mist .b1{width:calc(max(46vw,480px) + 2*var(--edge));left:-12vw;top:-18vw}
+:root[data-theme=dark] #mist .b1{opacity:calc(var(--blobs)*.72);translate:-36px -64px} /* the big one top left: on black the full strength is too bright, and it sits further into the corner */
+#mist .b2{width:calc(max(34vw,380px) + 2*var(--edge));right:-8vw;top:8vh;--c:var(--mist-deep)}
+#mist .b3{width:calc(max(28vw,320px) + 2*var(--edge));left:38vw;top:62vh;--c:color-mix(in srgb,var(--mist-a) 45%,transparent)}
 /* further down: soft blobs every screen and a half (ambient.js places them) */
-#mist .bd{width:clamp(400px,34vw,560px);translate:-50% 0; /* never small: a heavy blur would wipe a small blob out on a phone */aspect-ratio:1;border-radius:50%;background:var(--mist-a);filter:blur(var(--blur));opacity:var(--later)}
+#mist .bd{width:calc(clamp(400px,34vw,560px) + 2*var(--edge));margin-inline:0;translate:-50% 0; /* never small: this much blur would wipe a small blob out on a phone */opacity:var(--later)}
 /* aurora: one soft diagonal band of light */
-#mist .au{left:-20vw;right:-20vw;top:-10vh;height:46vh;rotate:var(--angle);filter:blur(var(--blur));opacity:var(--aurora);
-  background:linear-gradient(90deg,transparent,var(--mist-a) 30%,var(--mist-deep) 60%,transparent)}
+#mist .au{left:calc(-20vw - var(--edge));right:calc(-20vw - var(--edge));top:calc(-10vh - var(--edge));height:calc(46vh + 2*var(--edge));rotate:var(--angle);opacity:var(--aurora)}
 /* grooves: thin rings like a record from the top right corner */
 #mist .gv{inset:0;opacity:var(--grooves);
   background:repeating-radial-gradient(circle at 100% 0%,transparent 0 calc(var(--gap) - 1px),var(--mist-a) calc(var(--gap) - 1px) var(--gap));

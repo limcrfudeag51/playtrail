@@ -16,6 +16,7 @@ To read a value from a mounted file, append `_FILE` to the variable name. For ex
 | --- | --- | --- |
 | `PLAYTRAIL_PASSWORD` | Required | Main user's password. Use at least eight characters and replace the example password. |
 | `PLAYTRAIL_USERNAME` | `admin` | Main username when [multiple accounts](managing.md#more-users) are enabled. |
+| `PLAYTRAIL_RESET_2FA` | `false` | Set to `true` and restart to switch off the main user's [two-step login](managing.md#if-you-cannot-get-in) when you cannot get in. Remove it afterwards. |
 | `PLAYTRAIL_TZ` | `UTC` | Local time zone, for example `Europe/Amsterdam`. |
 | `PLAYTRAIL_DATA_DIR` | `/data` | Database, images and recovery copies. Keep this path in Docker and change the mount if needed. |
 | `PLAYTRAIL_PORT` | `4110` | Port inside the server. In Docker, change the host side of the port mapping instead. |
@@ -32,7 +33,7 @@ Read [Running it safely](SECURITY.md#running-it-safely) before setting up remote
 
 ## Navidrome
 
-To send plays, first follow [Connect Navidrome](connecting.md#navidrome). For artwork and player names, use **Settings → Navidrome** or configure the main account below.
+To send plays, first follow [Connect Navidrome](connecting.md#navidrome). For artwork and player names, use **Settings → Connections** or configure the main account below.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -43,7 +44,7 @@ To send plays, first follow [Connect Navidrome](connecting.md#navidrome). For ar
 
 ## Artwork and release years
 
-Online lookups can send artist and album names to a provider. Set a provider's switch to `true` to disable it.
+Online lookups can send artist and album names to a provider. You can switch each one off under **Settings → Privacy**, or set its variable to `true` here so that it cannot be switched on in the app.
 
 | Variable | Default | Source |
 | --- | --- | --- |
@@ -54,6 +55,13 @@ Online lookups can send artist and album names to a provider. Set a provider's s
 
 Spotify artwork is optional. Set both `PLAYTRAIL_SPOTIFY_CLIENT_ID` and `PLAYTRAIL_SPOTIFY_CLIENT_SECRET` to enable it. Both are unset by default. To track Spotify plays, see [Music sources](../README.md#music-sources).
 
+## Privacy
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PLAYTRAIL_OFFLINE` | `false` | Set to `true` to contact no outside service at all: no artwork, release years or update checks, and no ListenBrainz, Last.fm or forwarding. Your own Navidrome keeps working. Listens played in the meantime are not forwarded later. |
+| `PLAYTRAIL_LOG_TITLES` | `false` | The server log leaves out track, album and artist names. Set to `true` for a while if you need them to find out why a listen is missing. |
+
 ## Updates and forwarding
 
 | Variable | Default | Purpose |
@@ -61,3 +69,4 @@ Spotify artwork is optional. Set both `PLAYTRAIL_SPOTIFY_CLIENT_ID` and `PLAYTRA
 | `PLAYTRAIL_DISABLE_UPDATES` | `false` | Set to `true` to stop update checks against GitHub. |
 | `PLAYTRAIL_LBZ_RELAY_URL` | Unset | Forward the main user's listens to another ListenBrainz server, for example `https://api.listenbrainz.org/1`. |
 | `PLAYTRAIL_LBZ_RELAY_TOKEN` | Unset | Token for that destination. Set both relay variables together or leave both unset. |
+| `PLAYTRAIL_LASTFM_API_KEY` | Unset | A Last.fm API key for everyone on this server, so they only enter a user name under Settings → Connections. Reading scrobbles needs Last.fm Pro on the account that made the key. |

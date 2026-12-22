@@ -1,4 +1,4 @@
-import { html, raw, esc, api, plural, hm, ago, dayLabel, sleeve, avatar, imgTag } from './lib.js';
+import { html, raw, esc, plural, hm, ago, dayLabel, sleeve, avatar, imgTag } from './lib.js';
 import { appTag, shownApp } from './apps.js';
 import { tr, LOC, WEEK } from './i18n.js';
 
@@ -18,21 +18,17 @@ export const WD = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, (WEEK ==
 export const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const reduced = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-let heatCache = null;
-export async function getHeatmap() {
-  if (heatCache && Date.now() - heatCache.ts < 60000) return heatCache.data;
-  const data = await api('heatmap');
-  heatCache = { data, ts: Date.now() };
-  return data;
-}
-export const dropHeatCache = () => { heatCache = null; };
 
 // simple drawings of our own, no official logos
 const IC = {
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>',
+  shield: '<path d="M12 2.8l7.5 2.9v5.6c0 4.7-3.2 8.2-7.5 9.9-4.3-1.7-7.5-5.2-7.5-9.9V5.7z"/><path d="m8.8 11.8 2.3 2.3 4.2-4.4"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2"/>',
+  devices: '<rect x="2.5" y="4.5" width="14" height="10" rx="2"/><path d="M6 18.5h5M8.5 14.5v4"/><rect x="15" y="9" width="6.5" height="11" rx="1.8"/>',
+  table: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M3 14.8h18M9.5 9.5V20"/>',
   home: '<path d="m3 10.5 9-7 9 7V20a1 1 0 0 1-1 1h-5v-6.5h-6V21H4a1 1 0 0 1-1-1z"/>',
   mic: '<rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
   disc: '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="2.5"/>',
-  flask: '<path d="M9.5 2.5h5M10 2.5v6L4.6 18.2A2 2 0 0 0 6.4 21h11.2a2 2 0 0 0 1.8-2.8L14 8.5v-6"/><path d="M7 15h10"/>',
   music: '<path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
   clock: '<circle cx="12" cy="12" r="9.5"/><path d="M12 6.5V12l3.5 2"/>',
   annual: '<rect x="3" y="5" width="18" height="16" rx="4"/><path d="M7 3v4m10-4v4M3 10h18m-13 7v-2m4 2v-4m4 4v-3"/>',
@@ -162,6 +158,8 @@ export const notNow = (items, now) => (now ? items.filter((p) => !(p.ts >= now.t
 export const facts = (rows) => html`<div class="facts num">${rows.map(([v, l]) => html`<div><b>${v}</b><span>${tr(l)}</span></div>`)}</div>`;
 
 const HEAT = ['--heat0', '--heat1', '--heat2', '--heat3', '--heat4', '--heat5', '--heat6'];
+// made once: a year has 365 days, and making one for every day took most of the time of the Year overview
+const dayShort = new Intl.DateTimeFormat(LOC, { weekday: 'short', day: 'numeric', month: 'long' }), dayLong = new Intl.DateTimeFormat(LOC, { weekday: 'long', day: 'numeric', month: 'long' });
 /** Heat step 0-6 for n listens on a day, against the busiest day mx. */
 export const heatLevel = (n, mx) => (n === 0 ? 0 : Math.min(6, 1 + Math.floor(Math.sqrt(n / mx) * 5.999)));
 export function heatmap(heat) {
@@ -172,8 +170,8 @@ export function heatmap(heat) {
   const cols = cells.length / 7, mx = Math.max(...heat.counts, 1);
   const dayAt = (i) => { const d = new Date(first); d.setDate(d.getDate() + i - offset); return d; };
   const cell = (n, i) => { if (n === null) return '<i style="visibility:hidden"></i>';
-    const d = dayAt(i), tipText = `${d.toLocaleDateString(LOC, { weekday: 'short', day: 'numeric', month: 'long' })}: ${plural(n, 'listen', 'listens')}`;
-    const aria = `${d.toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long' })}: ${plural(n, 'listen', 'listens')}`;
+    const d = dayAt(i), tipText = `${dayShort.format(d)}: ${plural(n, 'listen', 'listens')}`;
+    const aria = `${dayLong.format(d)}: ${plural(n, 'listen', 'listens')}`;
     return `<button type="button" tabindex="${i === offset + heat.counts.length - 1 ? 0 : -1}" data-day="${ymd(d)}" style="background:var(${HEAT[heatLevel(n, mx)]})" aria-label="${esc(aria)}" data-tip="${esc(tipText)}"></button>`; };
   let prev = -1, lastCol = -9; // month name above the first week of each month, never two names touching
   const months = Array.from({ length: cols }, (_, c) => { const d = dayAt(Math.max(c * 7, offset)); const m = d.getMonth(); const t = m !== prev && c < cols - 1 && c - lastCol >= 2 ? (lastCol = c, `<span style="grid-column:${c + 1}">${esc(d.toLocaleDateString(LOC, { month: 'short' }))}</span>`) : ''; prev = m; return t; }).join('');
@@ -233,14 +231,10 @@ export function swapAnimated(grid, markup) {
 }
 
 /** The items on screen rise in one after another (filtering the library, opening History). */
-export function riseIn(els, delay = 0) {
+export function riseIn(els, delay = 0, step = 28) {
   if (reduced() || anim.still) return;
-  let n = 0;
-  els.forEach((el) => {
-    const r = el.getBoundingClientRect();
-    if (r.top > innerHeight + 200 || r.bottom < -200) return; // off screen: nothing to see
-    el.animate([{ opacity: 0, transform: 'translateY(12px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: delay + Math.min(n++, 14) * 28, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
-  });
+  const near = [...els].filter((el) => { const r = el.getBoundingClientRect(); return r.top <= innerHeight + 200 && r.bottom >= -200; }); // measure everything first: moving one and measuring the next makes the browser start over each time
+  near.forEach((el, n) => el.animate([{ opacity: 0, transform: 'translateY(12px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: delay + Math.min(n, 14) * step, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }));
 }
 
 /** The row slides away and the rest closes up smoothly. */

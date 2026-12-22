@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"playtrail/internal/egress"
 	"playtrail/internal/store"
 	"playtrail/internal/textnorm"
 )
@@ -361,7 +362,7 @@ func (s *Server) lbListens(w http.ResponseWriter, r *http.Request) {
 // ---- relay: forward accepted submissions to another ListenBrainz-compatible server, with retry ----
 
 func (s *Server) enqueueRelay(raw []byte, once bool) {
-	if s.Cfg.RelayURL == "" {
+	if s.Cfg.RelayURL == "" || !s.May("relay") { // off: what plays now is not sent later either
 		return
 	}
 	// "now playing" is worthless after a few minutes: try once (tries=7 = last chance)
@@ -392,6 +393,9 @@ func (s *Server) RunRelay(stop <-chan struct{}) {
 }
 
 func (s *Server) relayOnce() {
+	if !s.May("relay") { // what was waiting stays, without using up its tries
+		return
+	}
 	rows, err := s.St.DB.Query(`SELECT id,body,tries FROM relay_queue WHERE next_try<=? ORDER BY id LIMIT 20`, time.Now().Unix())
 	if err != nil {
 		return
@@ -410,7 +414,7 @@ func (s *Server) relayOnce() {
 	}
 	rows.Close()
 	for _, j := range jobs {
-		req, err := http.NewRequestWithContext(s.Ctx(), "POST", s.Cfg.RelayURL+"/submit-listens", bytes.NewReader([]byte(j.body)))
+		req, err := http.NewRequestWithContext(egress.To(s.Ctx(), "relay"), "POST", s.Cfg.RelayURL+"/submit-listens", bytes.NewReader([]byte(j.body)))
 		if err != nil {
 			s.Log.Warn("relay request", "id", j.id, "err", err)
 			s.St.DB.Exec(`DELETE FROM relay_queue WHERE id=?`, j.id)
@@ -463,6 +467,11 @@ func lbService(a lbInfo) string {
 	if !isRelayName(a.SubmissionClient) {
 		return ""
 	}
+	return serviceIn(a)
+}
+
+// serviceIn reads the streaming service from the payload (music_service, origin_url or music_service_name).
+func serviceIn(a lbInfo) string {
 	var originHost string
 	if u, err := url.Parse(a.OriginURL); err == nil {
 		originHost = u.Hostname()

@@ -35,8 +35,11 @@ CREATE TABLE IF NOT EXISTS listens (
 CREATE TABLE IF NOT EXISTS tokens (
   id INTEGER PRIMARY KEY, hash TEXT NOT NULL UNIQUE, label TEXT NOT NULL DEFAULT '',
   created INTEGER NOT NULL, last_used INTEGER);
-CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, expires INTEGER NOT NULL, created INTEGER NOT NULL DEFAULT 0,
+  seen INTEGER NOT NULL DEFAULT 0, device TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS users (name TEXT PRIMARY KEY, hash TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS twofactor (name TEXT PRIMARY KEY, secret TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 0, step INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS recovery_codes (name TEXT NOT NULL, hash TEXT NOT NULL, PRIMARY KEY (name, hash)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS links (
   kind TEXT NOT NULL, item_id INTEGER NOT NULL, spotify TEXT NOT NULL DEFAULT '',
@@ -94,14 +97,23 @@ func Open(path string) (*Store, error) {
 	if _, err := db.Exec(schema); err != nil {
 		return nil, fmt.Errorf("schema: %w", err)
 	}
-	if err := ensurePlayingColumns(db); err != nil {
-		return nil, fmt.Errorf("migrate playing: %w", err)
+	for table, cols := range newColumns {
+		if err := ensureColumns(db, table, cols); err != nil {
+			return nil, fmt.Errorf("migrate %s: %w", table, err)
+		}
 	}
 	return &Store{DB: db}, nil
 }
 
-func ensurePlayingColumns(db *sql.DB) error {
-	rows, err := db.Query(`PRAGMA table_info(playing)`)
+// newColumns came later than the table they are in: an older database gets them when it opens.
+var newColumns = map[string][][2]string{
+	"playing": {{"title", "TEXT NOT NULL DEFAULT ''"}, {"sub", "TEXT NOT NULL DEFAULT ''"}, {"album_id", "INTEGER NOT NULL DEFAULT 0"},
+		{"image", "TEXT NOT NULL DEFAULT ''"}, {"client", "TEXT NOT NULL DEFAULT ''"}},
+	"sessions": {{"created", "INTEGER NOT NULL DEFAULT 0"}, {"seen", "INTEGER NOT NULL DEFAULT 0"}, {"device", "TEXT NOT NULL DEFAULT ''"}},
+}
+
+func ensureColumns(db *sql.DB, table string, want [][2]string) error {
+	rows, err := db.Query(`PRAGMA table_info(` + table + `)`)
 	if err != nil {
 		return err
 	}
@@ -120,15 +132,9 @@ func ensurePlayingColumns(db *sql.DB) error {
 	if err := rows.Close(); err != nil {
 		return err
 	}
-	for _, c := range [][2]string{
-		{"title", "TEXT NOT NULL DEFAULT ''"},
-		{"sub", "TEXT NOT NULL DEFAULT ''"},
-		{"album_id", "INTEGER NOT NULL DEFAULT 0"},
-		{"image", "TEXT NOT NULL DEFAULT ''"},
-		{"client", "TEXT NOT NULL DEFAULT ''"},
-	} {
+	for _, c := range want {
 		if !cols[c[0]] {
-			if _, err := db.Exec(`ALTER TABLE playing ADD COLUMN ` + c[0] + ` ` + c[1]); err != nil {
+			if _, err := db.Exec(`ALTER TABLE ` + table + ` ADD COLUMN ` + c[0] + ` ` + c[1]); err != nil {
 				return err
 			}
 		}

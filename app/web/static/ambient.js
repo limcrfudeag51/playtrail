@@ -31,6 +31,33 @@ function paintGrain() {
   x.fillStyle = x.createPattern(tile, 'repeat'); x.fillRect(0, 0, grain.width, grain.height);
 }
 
+// The blur of the shapes, worked out once as gradients: a real filter:blur(200px) on sixteen of them made phones hold still for a moment.
+const BLUR = 200, EDGE = 520, STOPS = 20; // EDGE: --edge in ambient.css
+const cdf = (x) => 1 / (1 + Math.exp(-1.5976 * x - 0.07056 * x ** 3)); // the bell curve, summed up to x
+const between = (a, b) => cdf(b / BLUR) - cdf(a / BLUR);
+const mix = (n) => Array.from({ length: STOPS + 1 }, (_, i) => n(i / STOPS) + ' ' + (i / STOPS * 100).toFixed(1) + '%').join(',');
+const pc = (x) => (x * 100).toFixed(2) + '%';
+function soften() {
+  const discs = new Map(); // size -> gradient: the twelve later blobs share one
+  move.querySelectorAll('.b1,.b2,.b3,.bd').forEach((el) => {
+    const size = el.offsetWidth, R = size / 2 - EDGE;
+    if (!discs.has(size)) discs.set(size, `radial-gradient(closest-side,${mix((t) => {
+      let a = 0; // how much of a disc with radius R ends up at this distance from its middle
+      for (let k = 0; k < 40; k++) { const y = R * (k + 0.5) / 20 - R, half = Math.sqrt(R * R - y * y), d = t * size / 2; a += between(y - R / 40, y + R / 40) * between(-half - d, half - d); }
+      return t === 1 ? 'transparent' : `color-mix(in srgb,var(--c) ${pc(a)},transparent)`;
+    })})`);
+    el.style.background = discs.get(size);
+  });
+  // the aurora: from nothing to the accent (30%), its deep tone (60%) and back to nothing
+  const au = move.querySelector('.au'), w = au.offsetWidth, h = au.offsetHeight, W = w - 2 * EDGE, H = h - 2 * EDGE;
+  au.style.background = `linear-gradient(90deg,${mix((t) => {
+    let a = 0, b = 0;
+    for (let k = 0; k < 60; k++) { const x = (k + 0.5) / 60, d = t * w - EDGE, n = between(x * W - W / 120 - d, x * W + W / 120 - d); a += n * (x < 0.3 ? x / 0.3 : x < 0.6 ? (0.6 - x) / 0.3 : 0); b += n * (x < 0.3 ? 0 : x < 0.6 ? (x - 0.3) / 0.3 : (1 - x) / 0.4); }
+    return a + b < 0.0005 ? 'transparent' : `color-mix(in srgb,var(--mist-a) ${pc(a)},var(--mist-deep) ${pc(b)})`; // together less than 100%: the rest is see-through
+  })})`;
+  au.style.maskImage = au.style.webkitMaskImage = `linear-gradient(${mix((t) => `rgb(0 0 0/${pc(between(EDGE - t * h, EDGE + H - t * h))})`)})`;
+}
+
 // the layer follows the page late: s eases towards scrollY, frame-rate independent
 let s = scrollY, last = 0, raf = 0, rt = 0;
 const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -44,7 +71,7 @@ function step(t) {
   if (!raf) last = 0;
 }
 const kick = () => { if (!raf) raf = requestAnimationFrame(step); };
-const resize = () => { clearTimeout(rt); rt = setTimeout(paintGrain, 200); };
+const resize = () => { clearTimeout(rt); rt = setTimeout(() => { paintGrain(); soften(); }, 200); };
 
 /** Makes the layer once (the background is the same on every page), or takes it away when it is off. */
 export function setAmbient() {
@@ -56,20 +83,24 @@ export function setAmbient() {
     return;
   }
   if (layer) return kick();
-  layer = document.createElement('div');
-  layer.id = 'mist'; // not 'ambient': that is the switch in Settings
-  layer.setAttribute('aria-hidden', 'true');
-  layer.innerHTML = '<div class="mv"><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="au"></i><i class="gv"></i></div><canvas class="gn"></canvas>';
-  document.body.prepend(layer);
+  layer = document.getElementById('mist'); // boot.js kept it over a change of language
+  const kept = Boolean(layer);
+  if (!kept) {
+    layer = document.createElement('div');
+    layer.id = 'mist'; // not 'ambient': that is the switch in Settings
+    layer.setAttribute('aria-hidden', 'true');
+    layer.innerHTML = '<div class="mv"><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="au"></i><i class="gv"></i></div><canvas class="gn"></canvas>';
+    document.body.prepend(layer);
+  }
   move = layer.firstChild; grain = layer.lastChild;
   // further down a long page: about every screen and a half a soft blob somewhere across the width, so a long list is not only black
-  for (let k = 1; k <= 12; k++) {
+  for (let k = 1; k <= 12 && !kept; k++) {
     const b = document.createElement('i'); b.className = 'bd';
     b.style.top = (k * 150 + (Math.random() - 0.5) * 60) + 'vh'; b.style.left = Math.round(Math.random() * 100) + '%';
-    if (k % 3 === 2) b.style.background = 'var(--mist-deep)';
+    if (k % 3 === 2) b.style.setProperty('--c', 'var(--mist-deep)');
     move.append(b);
   }
-  paintGrain(); s = scrollY; step(0);
+  paintGrain(); soften(); s = scrollY; step(0);
   addEventListener('scroll', kick, { passive: true });
   addEventListener('resize', resize);
 }

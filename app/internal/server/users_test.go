@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
@@ -260,5 +261,63 @@ func TestMeSendsVersion(t *testing.T) {
 	defer h.Close()
 	if _, b, _ := call(h, "GET", "/api/v1/me", "", "", ""); !strings.Contains(b, `"version":"v9.9.9"`) {
 		t.Fatalf("no version in /me: %s", b)
+	}
+}
+
+func TestRemovedDataCanGoForGood(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	h := newHub(t, dir)
+	defer h.Close()
+	_, _, c := call(h, "POST", "/api/v1/login", `{"password":"main-password"}`, "", "")
+	add := func(name string) {
+		t.Helper()
+		if code, b, _ := call(h, "POST", "/api/v1/users", `{"name":"`+name+`","password":"some-password"}`, c, ""); code != 200 {
+			t.Fatalf("add %s: %d %s", name, code, b)
+		}
+	}
+	folders := func() (out []string) {
+		fs, _ := os.ReadDir(filepath.Join(dir, "users"))
+		for _, f := range fs {
+			out = append(out, f.Name())
+		}
+		return out
+	}
+	list := func() []removedUser {
+		_, b, _ := call(h, "GET", "/api/v1/users", "", c, "")
+		var out struct{ Removed []removedUser }
+		if err := json.Unmarshal([]byte(b), &out); err != nil {
+			t.Fatal(b, err)
+		}
+		return out.Removed
+	}
+	add("anna")
+	add("bob")
+	add("carl")
+	if code, b, _ := call(h, "DELETE", "/api/v1/users/anna?data=erase", "", c, ""); code != 200 {
+		t.Fatalf("erase: %d %s", code, b)
+	}
+	if got := folders(); len(got) != 2 || len(list()) != 0 {
+		t.Fatalf("anna's data is still there: %v", got)
+	}
+	call(h, "DELETE", "/api/v1/users/bob", "", c, "")
+	kept := list()
+	if len(kept) != 1 || kept[0].Name != "bob" || kept[0].Size == 0 || kept[0].At == 0 {
+		t.Fatalf("bob's data must be kept and listed: %+v", kept)
+	}
+	for _, id := range []string{"carl", "..", "removed.bob", "removed.carl.20260101-000000.000", "%2e%2e%2fplaytrail.db"} {
+		if code, _, _ := call(h, "DELETE", "/api/v1/users/removed/"+id, "", c, ""); code == 200 {
+			t.Errorf("%q was accepted", id)
+		}
+	}
+	_, _, carl := call(h, "POST", "/api/v1/login", `{"username":"carl","password":"some-password"}`, "", "")
+	if code, _, _ := call(h, "DELETE", "/api/v1/users/removed/"+kept[0].ID, "", carl, ""); code != 403 {
+		t.Fatalf("only the main user may erase: %d", code)
+	}
+	if code, b, _ := call(h, "DELETE", "/api/v1/users/removed/"+kept[0].ID, "", c, ""); code != 200 {
+		t.Fatalf("erase kept data: %d %s", code, b)
+	}
+	if got := folders(); len(got) != 1 || got[0] != "carl" {
+		t.Fatalf("left: %v", got)
 	}
 }

@@ -9,19 +9,27 @@ import (
 	"sync"
 	"time"
 
+	"playtrail/internal/egress"
 	"playtrail/internal/store"
 )
 
 // yearSource is a source that also knows when an album first came out (0 when it does not).
 type yearSource interface {
 	Year(ctx context.Context, m store.Missing) (int, error)
+	yearsFrom() string // the service that knows, "" when it may not be asked
 }
+
+func (c *caa) yearsFrom() string {
+	if !c.mbs {
+		return ""
+	}
+	return "musicbrainz"
+}
+
+func (i *itunes) yearsFrom() string { return i.ID() }
 
 // Year: the first release of the album's release group, so a remaster counts from the original.
 func (c *caa) Year(ctx context.Context, m store.Missing) (int, error) {
-	if !c.mbs {
-		return 0, nil
-	}
 	if m.MBID != "" {
 		var r struct {
 			Date string `json:"date"`
@@ -98,10 +106,13 @@ func (g *gate) wait(ctx context.Context, gap time.Duration) bool {
 func (f *Fetcher) yearRound(ctx context.Context, limit int) (full bool, found int) {
 	// MusicBrainz (caa) last: it often answers "too busy", so it only gets the albums the others don't know
 	var srcs, last []yearSource
+	ctx = f.pin(ctx)
 	for _, s := range f.Sources {
-		if y, ok := s.(yearSource); ok && s.ID() == "caa" {
+		if y, ok := s.(yearSource); !ok || y.yearsFrom() == "" || egress.Off(ctx, y.yearsFrom()) {
+			continue
+		} else if s.ID() == "caa" {
 			last = append(last, y)
-		} else if ok {
+		} else {
 			srcs = append(srcs, y)
 		}
 	}
@@ -109,7 +120,6 @@ func (f *Fetcher) yearRound(ctx context.Context, limit int) (full bool, found in
 	if len(srcs) == 0 {
 		return false, 0
 	}
-	ctx = f.pin(ctx)
 	items, err := f.Store.MissingYears(limit)
 	if err != nil {
 		f.Log.Error("listing albums without a release year failed", "err", err)
@@ -167,7 +177,7 @@ func (f *Fetcher) yearRound(ctx context.Context, limit int) (full bool, found in
 
 func (f *Fetcher) findYear(ctx context.Context, srcs []yearSource, m store.Missing) (year int, failed, paused bool) {
 	for _, s := range srcs {
-		y, err := s.Year(ctx, m)
+		y, err := s.Year(egress.To(ctx, s.yearsFrom()), m)
 		if err != nil {
 			failed, paused = true, paused || errors.Is(err, errPaused)
 			if !errors.Is(err, errPaused) && ctx.Err() == nil {

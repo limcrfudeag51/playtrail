@@ -106,3 +106,61 @@ func TestTidalCSV(t *testing.T) {
 		t.Fatalf("%+v", sum)
 	}
 }
+
+// The shape Koito's own exporter writes (internal/export/export.go): names as aliases, one marked primary.
+const koitoExport = `{
+  "version": "1",
+  "exported_at": "2026-12-20T18:00:00Z",
+  "user": "someone",
+  "listens": [
+    {
+      "listened_at": "2026-12-19T15:43:12Z",
+      "client": "navidrome",
+      "track": {"mbid": "11111111-1111-1111-1111-111111111111", "duration": 214, "aliases": [{"alias": "Tune (old name)", "source": "Import", "is_primary": false}, {"alias": "Tune", "source": "Canonical", "is_primary": true}]},
+      "album": {"image_url": "", "mbid": null, "aliases": [{"alias": "Record", "source": "Canonical", "is_primary": true}], "various_artists": false},
+      "artists": [
+        {"image_url": "", "mbid": null, "is_primary": false, "aliases": [{"alias": "Guest", "source": "Canonical", "is_primary": true}]},
+        {"image_url": "", "mbid": "22222222-2222-2222-2222-222222222222", "is_primary": true, "aliases": [{"alias": "Band", "source": "Canonical", "is_primary": true}]}
+      ]
+    },
+    {
+      "listened_at": "2026-12-19T15:50:00Z",
+      "client": "",
+      "track": {"mbid": null, "duration": 180, "aliases": [{"alias": "Other", "source": "Canonical", "is_primary": true}]},
+      "album": {"image_url": "", "mbid": null, "aliases": [{"alias": "Record", "source": "Canonical", "is_primary": true}], "various_artists": false},
+      "artists": [{"image_url": "", "mbid": null, "is_primary": true, "aliases": [{"alias": "Band", "source": "Canonical", "is_primary": true}]}]
+    }
+  ]
+}
+`
+
+func TestKoitoExport(t *testing.T) {
+	var got []store.Listen
+	imp, _ := Get("koito")
+	if err := imp.Parse(strings.NewReader(koitoExport), func(l store.Listen) error { got = append(got, l); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("got %d listens, want 2", len(got))
+	}
+	l := got[0]
+	if l.Track != "Tune" || l.Album != "Record" || strings.Join(l.Artists, "|") != "Band|Guest" || l.TS != 1797694992 || l.Duration != 214 || l.Client != "navidrome" {
+		t.Errorf("first listen: %+v", l)
+	}
+	if l.TrackMBID != "11111111-1111-1111-1111-111111111111" || l.ArtistMBIDs != nil {
+		t.Errorf("mbids: track %q, artists %v (one artist has none, so none)", l.TrackMBID, l.ArtistMBIDs)
+	}
+	if got[1].Client != "Koito" {
+		t.Errorf("without a client it is Koito, got %q", got[1].Client)
+	}
+	st := newStore(t)
+	if s := run(t, st, "koito", koitoExport); s.Added != 2 {
+		t.Fatalf("import: %+v", s)
+	}
+	if s := run(t, st, "koito", koitoExport); s.Added != 0 {
+		t.Fatalf("a second import must add nothing: %+v", s)
+	}
+	if _, err := Run(st, imp, strings.NewReader(`{"scrobbles":[]}`)); err == nil {
+		t.Error("a Maloja file must not pass as a Koito export")
+	}
+}

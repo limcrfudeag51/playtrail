@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"playtrail/internal/egress"
 	"playtrail/internal/store"
 	"playtrail/internal/textnorm"
 )
@@ -28,6 +30,7 @@ type Fetcher struct {
 	Store          *store.Store
 	Dir            string // <data>/images
 	Sources        []Source
+	Gate           egress.Gate       // which sources this account allows; without one no picture is downloaded
 	ImageTransport http.RoundTripper // nil uses the shared public-only transport
 	Log            *slog.Logger
 	OnSaved        func() // called after new pictures were stored (to drop cached pages)
@@ -48,12 +51,25 @@ func (f *Fetcher) Replacing() func() {
 
 type epochKey struct{}
 
-// pin remembers the current epoch in ctx; stale then reports whether a restore came in between.
+// pin remembers the current epoch in ctx; stale then reports whether a restore came in between. It also adds the account's gate.
 func (f *Fetcher) pin(ctx context.Context) context.Context {
 	if ctx.Value(epochKey{}) != nil {
 		return ctx
 	}
-	return context.WithValue(ctx, epochKey{}, f.epoch.Load())
+	return context.WithValue(f.gated(ctx), epochKey{}, f.epoch.Load())
+}
+
+func (f *Fetcher) gated(ctx context.Context) context.Context {
+	if f.Gate == nil {
+		return ctx
+	}
+	return egress.With(ctx, f.Gate)
+}
+
+// Searching reports whether any source is switched on, so whether looking for pictures makes sense.
+func (f *Fetcher) Searching() bool {
+	ctx := f.gated(context.Background())
+	return slices.ContainsFunc(f.Sources, func(s Source) bool { return !egress.Off(ctx, s.ID()) })
 }
 
 func (f *Fetcher) stale(ctx context.Context) bool {
@@ -98,7 +114,9 @@ func (f *Fetcher) Run(stop <-chan struct{}, interval time.Duration) {
 	for i, src := range f.Sources {
 		ids[i] = src.ID()
 	}
-	f.Log.Info("fetching pictures enabled", "sources", ids)
+	if f.Searching() {
+		f.Log.Info("fetching pictures enabled", "sources", ids)
+	}
 	t := time.NewTicker(interval)
 	defer t.Stop()
 	ctx, cancel := context.WithCancel(context.Background()) // stop also aborts a running round
@@ -183,6 +201,9 @@ func sleepCtx(ctx context.Context, d time.Duration) bool {
 }
 
 func (f *Fetcher) round(ctx context.Context, limit int) (full bool, saved int) {
+	if !f.Searching() { // everything is switched off: a miss now says nothing, so do not record one
+		return false, 0
+	}
 	ctx = f.pin(ctx)
 	unseen := 0 // saved, but the pages do not know yet
 	show := func() {
@@ -274,6 +295,10 @@ func (f *Fetcher) same(kind string, m store.Missing) bool {
 // try searches for m and gives the picture to item: the same one, unless only the first of several artists is searched for.
 func (f *Fetcher) try(ctx context.Context, kind string, m, item store.Missing) (saved, failed bool) {
 	for _, src := range f.Sources {
+		if egress.Off(ctx, src.ID()) {
+			continue
+		}
+		ctx := egress.To(ctx, src.ID())
 		u, err := src.Find(ctx, kind, m)
 		if err != nil {
 			var nm *noMatch
@@ -443,16 +468,17 @@ func (f *Fetcher) download(ctx context.Context, raw string) ([]byte, error) {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", "Playtrail/1.0 (self-hosted scrobbler)")
-	hc := http.Client{Timeout: 15 * time.Second, Transport: publicImageTransport,
+	next := http.RoundTripper(publicImageTransport)
+	if f.ImageTransport != nil {
+		next = f.ImageTransport
+	}
+	hc := http.Client{Timeout: 15 * time.Second, Transport: egress.Transport{Next: next},
 		CheckRedirect: func(next *http.Request, via []*http.Request) error {
 			if len(via) >= 5 {
 				return errors.New("too many redirects")
 			}
 			return validatePublicURL(next.URL)
 		}}
-	if f.ImageTransport != nil {
-		hc.Transport = f.ImageTransport
-	}
 	resp, err := hc.Do(req)
 	if err != nil {
 		return nil, err
@@ -492,7 +518,7 @@ func (f *Fetcher) FromBytes(raw []byte) (string, error) { return f.save(raw) }
 
 // FromURL downloads a picture from a public link someone pasted (http/https only) and returns its id.
 func (f *Fetcher) FromURL(ctx context.Context, u string) (string, error) {
-	raw, err := f.download(ctx, u)
+	raw, err := f.download(egress.To(f.gated(ctx), "link"), u)
 	if err != nil {
 		return "", fmt.Errorf("download failed: %w", err)
 	}

@@ -1,5 +1,5 @@
 import {libraryTabs} from './rankings.js';
-import { html, api, plural, ago, sleeve } from './lib.js';
+import { html, get, plural, ago, sleeve } from './lib.js';
 import { seg } from './seg.js';
 import { tr } from './i18n.js';
 import { $, PERIODS, state, ls, ic, empty, by, tile, filterMenu, bindFilterMenu, addViewObs, reveal, swapAnimated } from './ui.js';
@@ -19,8 +19,8 @@ export async function libraryPage(kind, title) {
   let sort = ls.get('playtrail-sort-' + kind) || 'plays';
   if (!SORTS.some(([k]) => k === sort)) sort = 'plays';
   const path = `/${kind}s`, want = state.kept[path] || 60; // back from an album or artist: as far as you had loaded
-  const chunks = async () => { const out = []; for (let n = 1; out.length < want && n;) { const rows = await api(`${kind}s?${per}q=${encodeURIComponent(query)}&limit=${Math.min(200, want - out.length)}&offset=${out.length}&sort=${sort}`); out.push(...rows); n = rows.length; } return out; };
-  const [d, c] = await Promise.all([chunks(), api('counts?'+per)]);
+  const part = (offset, q, fresh) => get(`${kind}s?${per}limit=60&offset=${offset}&sort=${sort}&q=${encodeURIComponent(q)}`, fresh); // the same question as "Load more" asks, so the way back finds every part in memory
+  const [parts, c] = await Promise.all([Promise.all(Array.from({ length: want / 60 }, (_, i) => part(i * 60, query))), get('counts?'+per)]), d = parts.flat();
   const box = kind === 'track' ? 'list' : 'tiles';
   return { title, body: html`<h1 class="ttl">${title}</h1><p class="muted" style="margin:6px 0 20px">${plural(c[kind+'s'],...KIND_WORD[kind])} · ${plural(c.listens,'listen','listens')}</p>
     ${libraryTabs(kind)}
@@ -34,7 +34,7 @@ export async function libraryPage(kind, title) {
     const grid = $('#tiles'), more = $('#more');
     const load = async (reset) => {
       const mine = ++seq; // a slow earlier answer must not overwrite a newer one
-      const rows = await api(`${kind}s?${per}limit=60&offset=${reset ? 0 : offset}&sort=${sort}&q=${encodeURIComponent(q)}`);
+      const rows = await part(reset ? 0 : offset, q, true);
       if (mine !== seq || !grid.isConnected) return;
       const h = rows.map((it) => libCell(it, kind, sort).__raw).join('') || (reset ? empty('search', 'Nothing found', 'Try another name or filter.').__raw : '');
       if (reset) { swapAnimated(grid, h); offset = 60; } else { grid.insertAdjacentHTML('beforeend', h); offset += 60; }

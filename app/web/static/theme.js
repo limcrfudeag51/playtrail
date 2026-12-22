@@ -23,6 +23,10 @@ const MKEY = 'playtrail-home-moves';
 export const homeMoves = () => (read(MKEY) === 'off' ? 'off' : 'on');
 export function setHomeMoves(v) { save(MKEY, v === 'off' ? 'off' : ''); if (v === 'off') root.dataset.homeMoves = 'off'; else delete root.dataset.homeMoves; }
 if (homeMoves() === 'off') root.dataset.homeMoves = 'off';
+/** The clear glass of glass.css; off brings back the even frost. boot.js applies it before the first paint. */
+const GKEY = 'playtrail-glass';
+export const clearGlass = () => (read(GKEY) === 'off' ? 'off' : 'on');
+export function setClearGlass(v) { save(GKEY, v === 'off' ? 'off' : ''); if (v === 'off') root.dataset.glass = 'off'; else delete root.dataset.glass; }
 
 /** The browser bar takes the page colour. Read from the token: the html background itself may still be fading. */
 export function syncMeta() {

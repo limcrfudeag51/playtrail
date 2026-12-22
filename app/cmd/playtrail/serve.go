@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"playtrail/internal/artwork"
+	"playtrail/internal/egress"
 	"playtrail/internal/server"
 	"playtrail/internal/store"
 	"playtrail/web"
@@ -31,15 +32,24 @@ func startUser(parent context.Context, cfg server.Config, sources []artwork.Sour
 	ctx, cancel := context.WithCancel(parent) // also aborts image checks that are still running
 	srv.SetContext(ctx)
 	srv.SplitFeatArtists()
-	fetcher := &artwork.Fetcher{Store: st, Dir: filepath.Join(cfg.DataDir, "images"), Log: log, Sources: sources, OnSaved: srv.Changed}
+	srv.Tidy()
+	fetcher := &artwork.Fetcher{Store: st, Dir: filepath.Join(cfg.DataDir, "images"), Log: log, Sources: sources, Gate: srv, OnSaved: srv.Changed}
 	// New sources or new search rules: retry everything once, not on every restart.
-	if sig := fetcher.Signature(); st.Setting("image_sources", "") != sig {
-		st.ClearTries()
+	sig := fetcher.Signature()
+	if !cfg.ImageSrc["musicbrainz"] {
+		sig += ",-musicbrainz" // it is no source of its own, but it does decide what is found
+	}
+	if st.Setting("image_sources", "") != sig {
+		if err := st.ForgetMisses(); err != nil {
+			log.Error("forgetting earlier misses failed", "err", err)
+		}
 		st.SetSetting("image_sources", sig)
 	}
 	srv.Art = fetcher
 	var bg sync.WaitGroup
 	bg.Go(func() { srv.RunRelay(ctx.Done()) })
+	bg.Go(func() { srv.RunFollow(ctx.Done()) })
+	bg.Go(func() { srv.RunTidy(ctx.Done()) })
 	bg.Go(func() { srv.Players.Watch(ctx.Done()) })
 	bg.Go(func() { fetcher.Run(ctx.Done(), time.Minute) })
 	return srv, func() {
@@ -59,14 +69,14 @@ func startUser(parent context.Context, cfg server.Config, sources []artwork.Sour
 }
 
 func serve() error {
-	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	cfg, err := server.LoadConfig()
 	if err != nil {
 		return err
 	}
+	log := server.NewLog(os.Stdout, cfg.LogTitles)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	hc := &http.Client{Timeout: 20 * time.Second}
+	hc := &http.Client{Timeout: 20 * time.Second, Transport: egress.Transport{}} // each request brings the gate of its account
 	ep := artwork.DefaultEndpoints()
 	ep.SpotifyID, ep.SpotifySecret = cfg.SpotifyID, cfg.SpotifySecret
 	sources := artwork.Sources(cfg.ImageSrc, ep, hc) // shared, so all users together stay within the sources' rate limits

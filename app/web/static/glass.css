@@ -13,3 +13,27 @@
 @media (prefers-reduced-transparency:reduce){.btn.ghost,.seg,.field,.runbtn,.find,.yplay.ycta,.cppodium{-webkit-backdrop-filter:none;backdrop-filter:none}}
 /* glass on glass adds nothing (what is behind is blurred already), and a card that fades in would make it snap */
 :is(.sec.card,.sheet-card,.pal,.pop,dialog,.top,.tabbar,.wcta) :is(.btn.ghost,.seg,.field,.runbtn,.find,.actions .btn){-webkit-backdrop-filter:none;backdrop-filter:none}
+
+/* ===== Clear glass: less blur, more colour and a lit edge. Switched off in Settings -> Display (data-glass=off, set by boot.js) the even frost above returns. =====
+   Two thicknesses: --pane behind a lot of text (results, windows), --pane-thin for the search bar; menus thin --pane themselves.
+   Only variables, so the rules for reduced transparency keep working. html:root[data-theme] outranks the colour themes; :where() adds the switch without outranking anything. */
+html:root[data-theme]:where(:not([data-glass=off])){
+  --blur:saturate(1.7) blur(12px); --blur-scrim:saturate(1.4) blur(17px);
+  --glass:color-mix(in srgb,var(--bg) 70%,transparent);
+  --pane:rgba(255,255,255,.72); --pane-thin:rgba(255,255,255,.5); --pane-rim:rgba(255,255,255,.55); --pane-edge:#fff;
+  --sheen:linear-gradient(140deg,rgba(255,255,255,.5),rgba(255,255,255,.1) 45%,rgba(255,255,255,.25));
+}
+html:root[data-theme=dark]:where(:not([data-glass=off])){
+  --glass:color-mix(in srgb,var(--group) 70%,transparent);
+  --pane:rgba(26,26,30,.7); --pane-thin:rgba(26,26,30,.49); --pane-rim:rgba(255,255,255,.12); --pane-edge:rgba(255,255,255,.4);
+  --sheen:linear-gradient(140deg,rgba(255,255,255,.14),rgba(255,255,255,.02) 45%,rgba(255,255,255,.06));
+}
+:where(:root:not([data-glass=off])) :is(.sheet-card,.confirm-dlg,.pal,.pop){--lg:var(--sheen);--lg-solid:var(--pane);--lg-edge:var(--pane-edge);--lg-rim:var(--pane-rim)}
+:where(:root:not([data-glass=off])) .pal.split>.in{--lg-solid:var(--pane-thin)}
+/* the page behind the search stays recognisable, otherwise there is nothing to see through the glass */
+:where(:root:not([data-glass=off])) .scrim{--blur-scrim:saturate(1.3) blur(9px);--scrim:rgba(0,0,0,.24)}
+[data-theme=dark]:where(:not([data-glass=off])) .scrim{--scrim:rgba(0,0,0,.44)}
+:where(:root:not([data-glass=off])) .tabbar{box-shadow:inset 0 1px 0 var(--pane-edge)}
+/* ===== end of clear glass ===== */
+/* with either glass: covers show through behind the search results, and the quiet text colours are too weak there */
+html .pal :is(.grp,.hint){color:var(--quiet)}

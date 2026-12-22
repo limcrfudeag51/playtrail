@@ -1,4 +1,4 @@
-// Settings → Connect → This phone: the app's own settings, added to the Settings page of whichever Playtrail server
+// Settings → This phone: the app's own settings, added to the Settings page of whichever Playtrail server
 // the app opens, so the server needs no change. Uses the page's own classes; the page's menu shows and hides it.
 (() => {
   const A = window.PlaytrailAndroid;

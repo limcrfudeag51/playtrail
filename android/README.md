@@ -53,7 +53,7 @@ When connected to a server, the app creates a key named `Playtrail Android` for 
 
 ## Manage this phone
 
-Open **Settings → Connect → This phone** inside the Android app. This section shows the last track sent and any delivery error. The app adds it to the settings page, so it only appears inside the app. Before your first visit, **Listening along** in the start menu also shows the status and player switches.
+Open **Settings → This phone** inside the Android app. This section shows the last track sent and any delivery error. The app adds it to the settings page, so it only appears inside the app. Before your first visit, **Listening along** in the start menu also shows the status and player switches.
 
 ![This phone settings, player switches and the Change server option](../docs/screenshots/android-settings.png)
 

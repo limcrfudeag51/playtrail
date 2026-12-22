@@ -5,6 +5,7 @@ const $ = (s) => document.querySelector(s);
 let deps, items = [], hits0 = [], sel = 0, timer, seq = 0, opener = null, ctl = null;
 const memo = new Map(); // term -> hits: typing back and forth costs nothing
 const MEMO_MAX = 60;
+const split = () => $('.pal').classList.contains('split'); // a loose search bar with the results below it (overlays.css)
 
 /** The window grows out of the search button (or the "Search" tab) and shrinks back into it. */
 function aim() {
@@ -24,7 +25,6 @@ export function openPalette(kb = false) {
   $('#scrim').classList.add('open'); document.body.classList.add('pal-open');
   $('#app').inert = true; // Tab and screen readers stay inside the window
   $('#q').value = ''; sel = 0; $('#qClr').hidden = true;
-  $('#q').setAttribute('aria-expanded', 'true');
   render([]);
   $('#q').focus({ preventScroll: true }); // inside the tap itself: iOS only opens the keyboard then
   fit(); window.visualViewport?.addEventListener('resize', fit);
@@ -50,6 +50,7 @@ function mark(text, q) {
 
 function build(hits) {
   const q = $('#q').value.trim().toLowerCase();
+  if (!q && split()) return []; // nothing typed: only the bar
   const pages = deps.NAV.map(([i, l, h]) => ({ g: tr('Go to'), t: l, s: '', href: h, lead: html`<span class="ic">${deps.ic(i)}</span>` }))
     .filter((p) => !q || p.t.toLowerCase().includes(q));
   const found = hits.map((h) => ({
@@ -60,9 +61,14 @@ function build(hits) {
   return [...found, ...pages].slice(0, 12);
 }
 
-function render(hits) {
+/** wait: the server is still being asked. A closed list stays closed until the answer, an open one keeps its rows instead of "nothing found". */
+function render(hits, wait = false) {
   hits0 = hits;
   items = build(hits);
+  const typed = Boolean($('#q').value.trim()), quiet = split() && (!typed || (wait && !(items.length && $('.pal').classList.contains('has'))));
+  if (!quiet || !typed) $('.pal').classList.toggle('has', !quiet);
+  if ($('#scrim').classList.contains('open')) $('#q').setAttribute('aria-expanded', String(!split() || $('.pal').classList.contains('has')));
+  if (quiet) { items = []; return $('#q').removeAttribute('aria-activedescendant'); } // the old rows stay in view, but Enter does nothing
   sel = Math.min(sel, Math.max(items.length - 1, 0));
   let g = '';
   $('#res').innerHTML = items.length
@@ -79,7 +85,7 @@ function render(hits) {
 /** Arrow keys only move the highlight; rebuilding the list would reload every picture. */
 function moveSel(n) {
   const rows = $('#res').querySelectorAll('[data-i]');
-  if (!rows.length) return;
+  if (!items.length) return;
   rows[sel]?.classList.remove('sel'); rows[sel]?.setAttribute('aria-selected', 'false');
   sel = Math.max(0, Math.min(n, rows.length - 1));
   rows[sel].classList.add('sel'); rows[sel].setAttribute('aria-selected', 'true');
@@ -102,7 +108,7 @@ async function search() {
     if (memo.size >= MEMO_MAX) memo.delete(memo.keys().next().value);
     memo.set(key, hits);
     if (mine === seq) render(hits);
-  } catch { /* aborted, offline or logged out: keep what is on screen */ }
+  } catch { if (mine === seq) render(hits0); /* offline or logged out: what we have. Aborted: a newer search answers */ }
   if (mine === seq) $('#palBar').classList.remove('busy');
 }
 
@@ -112,7 +118,7 @@ export function initPalette(d) {
   $('#palIc').innerHTML = d.ic('search').__raw; $('#qClr').innerHTML = d.ic('close').__raw;
   const sync = () => { $('#qClr').hidden = !$('#q').value; };
   $('#q').addEventListener('input', () => {
-    sel = 0; sync(); render($('#q').value.trim() ? hits0 : []); clearTimeout(timer);
+    sel = 0; sync(); render($('#q').value.trim() ? hits0 : [], true); clearTimeout(timer);
     timer = setTimeout(search, memo.has($('#q').value.trim().toLowerCase()) ? 0 : 50);
   });
   $('#qClr').addEventListener('click', () => { $('#q').value = ''; sync(); sel = 0; search(); $('#q').focus(); });

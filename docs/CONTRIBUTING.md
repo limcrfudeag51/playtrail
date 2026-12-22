@@ -1,6 +1,6 @@
 # Contributing to Playtrail
 
-Bug reports, translations, documentation and code changes are welcome. Please use English for issues and pull requests.
+Bug reports, translations, documentation and code changes are welcome. Please use English for issues and pull requests. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 | What you want to do | Where to start |
 | --- | --- |
@@ -37,7 +37,7 @@ Open [localhost on port 4110](http://localhost:4110). Use fictional listening da
 
 ## Check your change
 
-Add a test for a new feature or bug fix. For frontend changes, bump `SHELL` in [sw.js](../app/web/static/sw.js) so installed clients pick up the updated files.
+Add a test for a new feature or bug fix. Installed clients pick up frontend changes by themselves. Add a new file to `FILES` in [sw.js](../app/web/static/sw.js); `go test ./web` tells you when one is missing.
 
 Run the following checks from `app/`. The formatting check should print no filenames.
 

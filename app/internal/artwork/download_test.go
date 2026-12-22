@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/netip"
 	"testing"
+
+	"playtrail/internal/egress"
 )
 
 type imageFixture []byte
@@ -82,14 +84,14 @@ func TestCoverRedirects(t *testing.T) {
 		{"http://192.168.1.1/art", false},
 	} {
 		calls := 0
-		f := Fetcher{ImageTransport: imageRoundTrip(func(req *http.Request) (*http.Response, error) {
+		f := Fetcher{Gate: egress.Open{}, ImageTransport: imageRoundTrip(func(req *http.Request) (*http.Response, error) {
 			calls++
 			if calls == 1 {
 				return &http.Response{StatusCode: 302, Header: http.Header{"Location": {tc.location}}, Body: http.NoBody, Request: req}, nil
 			}
 			return imageFixture(pic).RoundTrip(req)
 		})}
-		data, err := f.download(t.Context(), "https://coverartarchive.org/release/fixture/front")
+		data, err := f.download(egress.To(f.gated(t.Context()), "caa"), "https://coverartarchive.org/release/fixture/front")
 		if tc.ok && (err != nil || calls != 2 || !bytes.Equal(pic, data)) {
 			t.Errorf("valid redirect failed: %v", err)
 		}

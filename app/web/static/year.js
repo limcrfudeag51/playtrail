@@ -1,4 +1,4 @@
-import { html, raw, api, fmtNum, plural, fmtDate, sleeve, avatar, imgTag, hours, AuthError } from './lib.js';
+import { html, raw, get, fmtNum, plural, fmtDate, sleeve, avatar, imgTag, hours, AuthError } from './lib.js';
 import { seg, bounce } from './seg.js';
 import { spring } from './spring.js';
 import { appTag, mergeApps } from './apps.js';
@@ -245,10 +245,23 @@ function artistTones(banner) {
 }
 let pill = null; // where the red month pill and the bar were before a month switch, so the pill can bounce over to the new one
 export const holdStrip = () => { const strip = $('.ystrip'), on = strip?.querySelector('[aria-pressed=true]'); pill = on && { left: on.offsetLeft, width: on.offsetWidth, scroll: strip.scrollLeft }; };
+let plate = null; // the banner of the year you leave: it dissolves into the new one, which stays put instead of sliding in as an empty plate
+export const holdBanner = (to) => { const el = $('.ybanner'), cs = el && getComputedStyle(el); plate = el && { to, el, own: ['--bg', '--fill', '--text'].map((k) => [k, cs.getPropertyValue(k)]) }; };
+function dissolve(banner, year) {
+  const was = plate, main = $('#view').classList; plate = null;
+  if (was?.to !== year || !main.contains('slide') || main.contains('hold')) return; // left over from a switch that was overtaken
+  const old = was.el.cloneNode(false), bg = was.el.querySelector('.ybbg'), now = banner.querySelector('.ybbg');
+  old.classList.add('ybwas'); was.own.forEach(([k, v]) => old.style.setProperty(k, v)); // its own colours, not those of the banner it lies in
+  if (bg) old.append(bg);
+  now ? now.after(old) : banner.prepend(old);
+  banner.classList.add('stays');
+  const ready = Promise.all([...(now?.querySelectorAll('img') || [])].map((i) => i.decode().catch(() => {})));
+  Promise.race([ready, new Promise((r) => setTimeout(r, 400))]).then(() => { old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, easing: 'ease', fill: 'forwards' }).onfinish = () => old.remove(); });
+}
 const YEAR = -1; // the first button of the bar: the whole year instead of a month
 let extras = {}; // the Rewind numbers and last year, kept while you click through the months
 export async function yearPage(y, onYear, onMonth) {
-  const d = await api('year' + (y ? '?y=' + y : ''));
+  const d = await get('year' + (y ? '?y=' + y : ''));
   const title = tr('Year overview');
   const header = html`<div class="yearhead"><h1 class="ttl">${title}</h1>
     ${d.years.length > 4 ? filterMenu(d.years.map(x => [String(x), String(x)]), String(d.year))
@@ -262,11 +275,11 @@ export async function yearPage(y, onYear, onMonth) {
   const m = d.months[requested] ? requested : YEAR; // opens on the whole year; a month is something you pick
   const key = d.year + ':' + d.total; // new listens make a new key, so nothing stale stays
   if (extras.key !== key) extras = { key, load: Promise.all([
-    api('wrapped?y=' + d.year).catch(soft),
-    d.years.includes(d.year-1) ? api('year?y=' + (d.year-1)).catch(soft) : null,
+    get('wrapped?y=' + d.year).catch(soft),
+    d.years.includes(d.year-1) ? get('year?y=' + (d.year-1)).catch(soft) : null,
   ]) };
   extras.load.catch(() => { extras = {}; }); // a lost login must not stay cached
-  const body = m === YEAR ? yearStory(d, ...await extras.load) : monthStory(d, m, await api('year/month?y=' + d.year + '&m=' + (m+1)));
+  const body = m === YEAR ? yearStory(d, ...await extras.load) : monthStory(d, m, await get('year/month?y=' + d.year + '&m=' + (m+1)));
   const pillBtn = (i, label, n) => html`<button data-month="${i}" aria-pressed="${String(i===m)}" ${n?'':'disabled'}><i class="yg" aria-hidden="true"></i><span>${label}</span><b>${fmtNum(n)}×</b></button>`;
   return {title: title+' '+d.year, tint:d.albums[0]?.image, body:html`
     <section class="ybanner" data-edition="${editionOf(d.year)}">
@@ -285,6 +298,7 @@ export async function yearPage(y, onYear, onMonth) {
     ${body}`,
     after(){
       bindYear();
+      dissolve($('.ybanner'), d.year);
       artistTones($('.ybanner'));
       posterTones();
       if (state.rewindHint) { state.rewindHint = false; $('.yplay')?.classList.add('hint'); } // came from the Rewind card on Home: here it is

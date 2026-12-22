@@ -111,6 +111,10 @@ func (s *Server) setImage(w http.ResponseWriter, r *http.Request) {
 		s.RestoreMu.RLock()
 		defer s.RestoreMu.RUnlock()
 		if in.Search {
+			if len(s.Art.Sources) > 0 && !s.Art.Searching() {
+				jsonErr(w, 409, offMsg)
+				return
+			}
 			found, rerr := s.Art.Refresh(r.Context(), kind, id)
 			if rerr != nil {
 				jsonErr(w, 404, "Not found")
@@ -122,6 +126,10 @@ func (s *Server) setImage(w http.ResponseWriter, r *http.Request) {
 			}
 			s.Changed()
 			jsonOK(w, map[string]any{"ok": true})
+			return
+		}
+		if !s.May("link") {
+			jsonErr(w, 409, offMsg)
 			return
 		}
 		picture, err = s.Art.FromURL(r.Context(), strings.TrimSpace(in.URL))

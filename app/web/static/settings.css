@@ -18,46 +18,65 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 
 /* duplicates, themes, API keys and restore warning */
 .duplist{display:flex;flex-direction:column;max-height:380px;overflow:auto;overscroll-behavior:contain;margin:10px 0 14px;border-top:.5px solid var(--line)}
-.dup{display:flex;gap:12px;align-items:flex-start;padding:10px 2px;border-bottom:.5px solid var(--line);font-size:14.5px;line-height:1.35;cursor:pointer}
-.dup input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:var(--accent)}
+.dup{display:flex;gap:4px;align-items:flex-start;padding:10px 2px;border-bottom:.5px solid var(--line);font-size:14.5px;line-height:1.35}
+.dup>div{min-width:0} .dupon{flex:none;display:grid;place-items:center;width:36px;height:36px;margin-left:-8px;cursor:pointer}
+.dupon input{width:18px;height:18px;margin:0;accent-color:var(--accent);cursor:inherit}
+.dupnames{display:flex;flex-wrap:wrap;gap:6px}
+.dupnames label{position:relative;max-width:100%;padding:8px 13px;border-radius:var(--r-m);background:var(--fill);overflow-wrap:anywhere;cursor:pointer;transition:background var(--mid),box-shadow var(--mid),opacity var(--mid)}
+.dupnames label:has(:checked){background:var(--fill-2);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.dupnames label:has(:focus-visible){outline:2px solid var(--text);outline-offset:2px}
+.dup:has([data-g]:not(:checked)) .dupnames label{opacity:.5}
+@media (hover:hover){.dupnames label:hover{background:var(--fill-2)}}
 .dup small{display:block;margin-top:2px;font-size:12.5px}
-.sws{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:18px 14px;margin-top:14px;max-width:560px}
-.sw{display:flex;flex-direction:column;gap:8px;border:0;background:none;padding:0;color:var(--text);font:500 13.5px var(--text-f);text-align:left;cursor:pointer;transition:transform var(--mid) var(--ease)}
+.sws{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 16px;margin-top:16px} /* eight themes: always full rows, as wide as the card */
+.sw{display:flex;flex-direction:column;gap:8px;border:0;background:none;padding:0;color:var(--text);font:500 13.5px var(--text-f);text-align:center;cursor:pointer;transition:transform var(--mid) var(--ease)}
 .sw:active{transform:scale(.97)}
 @media (hover:hover){.sw:hover{transform:translateY(-3px)}}
-.sw-p{display:flex;height:62px;border-radius:var(--r-m);overflow:hidden;box-shadow:0 0 0 .5px var(--line);transition:box-shadow var(--mid)}
+.sw-p{display:flex;height:88px;border-radius:var(--r-m);overflow:hidden;box-shadow:0 0 0 .5px var(--line);transition:box-shadow var(--mid)}
 .sw.on .sw-p{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}
-.sw-p>span{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:5px;padding:10px 9px;background:var(--bg)}
-.sw-p b{width:12px;height:12px;border-radius:50%;background:var(--accent);margin-bottom:auto}
+.sw-p>span{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;padding:12px;background:var(--bg)}
+.sw-p b{width:14px;height:14px;border-radius:50%;background:var(--accent);margin-bottom:auto}
 .sw-p i{display:block;height:4px;border-radius:2px;background:var(--text);width:80%} .sw-p i+i{background:var(--text-2);width:52%}
+@media (max-width:600px){.sws{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 14px} .sw-p{height:66px} .sw-p>span{gap:5px;padding:10px}}
 .keyrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .newkey{margin-top:14px;padding:14px;border-radius:var(--r-m);background:var(--fill);border:1px solid var(--accent)}
 .newkey p{margin:0 0 8px;color:var(--text)}
 .warn{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 16px;border-radius:var(--r-m);background:var(--fill);border:1px solid var(--accent);font-size:14px}
 .warn div div{color:var(--text-2)}
 @media (max-width:600px){.sec .field,.card .inline .filebtn{max-width:none}.card .inline .btn{flex:1 1 auto}
-  .sset .sec .inline select.field{flex:1 1 100%} /* a menu as wide as the buttons under it */
+  .sset .sec .inline .picker{flex:1 1 100%} /* a menu as wide as the buttons under it */
   .sset .list .row .s{white-space:normal} /* "last used" wraps instead of being cut off */}
 
 /* shared parts of the settings designs */
 .sset .sec.card{max-width:none;margin:0;scroll-margin-top:84px;padding:20px 22px 22px;border-radius:var(--r-l);background:var(--lg);border:0;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 1px 0 var(--lg-edge),inset 0 -1px 0 var(--lg-rim),inset 0 0 0 1px var(--lg-rim),var(--lg-drop)}
 .sset .card p{margin:4px 0 0}
-.sset .card > p + *, .sset .card > .chead + .list, .sset .card > .chead + .inline{margin-top:14px}
-.sset .card form, .sset .card > .inline, .sset #tokens + form{margin-top:14px}
+.sset :is(.card,.part,.fb) > p + *, .sset :is(.card,.part) > .chead + .list, .sset :is(.card,.part) > .chead + .inline{margin-top:14px}
+.sset .card form, .sset :is(.card,.part) > .inline, .sset #tokens + form{margin-top:14px}
+.sset .card p .code{margin-top:6px}
 .sset p.note{font-size:13px;color:var(--text-3);margin:10px 0 0}
+.sset p.note a{color:var(--accent-text);text-decoration:underline;text-underline-offset:2px}
+.sset .card form .srow{padding:4px 0 0} /* in a form the row sits between fields and text: the card's 14px rhythm, not a list row's 16px */
+.sset .card form .srow + p.note, .sset .card :is(p,p + [hidden]) + :is(.inline,.sfields,.btn,.keyrow){margin-top:14px} /* text and the control under it: always 14px */
+.sset .card form .sfrom{margin-top:10px;padding-top:10px;border-top:.5px solid var(--line)} .sset .card form .sfrom .srow{padding:0} .sset .card form .sfrom + p.note{margin-top:14px} /* also when the date row is hidden */
+.sset .sfrom .inline{flex:none;flex-wrap:nowrap} /* beside its name, like a switch */
 .sset .sec .field{max-width:none}
 .sfields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:10px}
 .srow{display:flex;align-items:center;justify-content:space-between;gap:10px 18px;flex-wrap:wrap;padding:16px 0}
 .srow + .srow{border-top:.5px solid var(--line)}
+.sset .card .sub + .srow{border-top:.5px solid var(--line);margin-top:18px}
+.chead h3 .badge{padding:3px 8px;font-size:11px}
 .srow .seg{margin:0} /* the page-level seg margin made rows tall and pushed the control off-centre */
-.srow h4{font:600 15px var(--text-f);margin:0}
+.srow h4{font:600 15px var(--text-f);margin:0} .srow h4:has(.badge){display:flex;align-items:center;gap:10px}
 .srow p{margin:2px 0 0;font-size:13px;color:var(--text-2)}
 .sset .card .sub:where(:not(.row)){margin-top:14px;padding-top:14px;border-top:.5px solid var(--line)}
-.sset .card .sub:where(:not(.row)).risky{margin-top:18px}
+.sset .card .sub:where(:not(.row)).risky{margin-top:18px;padding-top:18px} .sset .card form.risky .srow{padding:0}
+.sset .card .srow + .sub:where(:not(.row)){margin-top:0;padding-top:16px} /* the row above already has its own space */
 .sset .sub .srow{padding:0}
 .sset #resout:not(:empty){margin-top:8px}
+.sset :is(#bkpw,#respw){margin-top:14px} .sset #bkpw .note{margin:0} .sset #backup .inline{margin-top:14px} .sset #respw .sfields{margin-bottom:0}
 .btn.danger-t{color:var(--accent-text)}
-.sset .inline select.field{flex:0 1 200px}
+.sset .inline .picker{flex:0 1 200px}
+#appnames .srow{flex-wrap:nowrap} #appnames .srow>div{min-width:0;overflow-wrap:anywhere} #appnames .picker{flex:0 0 clamp(160px,30%,220px)}
 .sset h2.grp{font:650 24px var(--display);letter-spacing:-.02em;margin:40px 0 14px}
 .sgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .sset #view-card,.sset #tokens-card,.sset #dup-card:has(.duplist),.sset #acc-card:only-child{grid-column:1/-1}
@@ -70,6 +89,40 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .sset .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px}
 .sset .btn > .i{width:17px;height:17px;stroke-width:2;margin-left:-2px}
 
+/* several blocks on one surface, with a line between them; a .fold is one line that opens */
+.sset .sec.card.stack{padding:0 22px;overflow-anchor:none}
+.part{padding:20px 0 22px} .part + .part{border-top:.5px solid var(--line)} .part.fold{padding:0}
+.fh{margin:0;font:inherit}
+.fh button{display:flex;align-items:center;gap:10px;width:100%;min-height:66px;padding:12px 0;border:0;background:none;color:var(--text);font:400 13px/1.35 var(--text-f);text-align:left;cursor:pointer}
+.ft{flex:1;min-width:0} .ft>span{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:600;letter-spacing:-.01em} .ft small{display:block;margin-top:2px;font-size:13px;color:var(--text-2);overflow-wrap:anywhere} .ft small.danger-t{color:var(--accent-text)}
+:is(.fh,.srow h4) .badge{position:static;inset:auto;font:600 11px var(--text-f);padding:3px 8px;border-radius:999px;background:var(--fill);color:var(--text-2);letter-spacing:0}
+.fs{flex:none;color:var(--text-2);transition:color var(--mid)} .fh button>.i{flex:none;width:18px;height:18px;color:var(--text-3);transition:transform .3s var(--out),color var(--mid)}
+.fold.open .fh button>.i{transform:rotate(180deg)}
+@media (hover:hover){.fh button:hover>:is(.fs,.i){color:var(--text)}}
+.fw{display:grid;grid-template-rows:0fr;transition:grid-template-rows .32s var(--out)} .fold.open>.fw{grid-template-rows:1fr}
+.fb{min-height:0;overflow:hidden;visibility:hidden;opacity:0;padding:0 4px 0 44px;margin:0 -4px;transition:visibility .32s,opacity .22s} .fold.open .fb{visibility:visible;opacity:1} /* the 4px keep the focus ring from being cut off */
+.fb::after{content:"";display:block;height:22px}
+.fb>p:first-child{margin-top:0}
+@media (max-width:600px){.fb{padding-left:4px} .fh button{padding:15px 0}}
+@media (prefers-reduced-motion:reduce){.fw,.fb,.fh button>.i{transition:none}}
+
+/* what a card is, between its name and its first control: 12px above, 20px below, whatever comes next */
+.sset .card .chead + p{margin-top:12px} .sset .chead + .warn{margin-top:14px}
+.sset :is(.card,.part,.fb) > p:first-of-type + *, .sset .card .chead + p + .inline{margin-top:20px}
+.sset :is(.card,.part,.fb) > p + :is(.srow,#appnames){margin-top:4px} .sset :is(.card,.part,.fb) > p + form > .srow:first-child{padding-top:0} /* a row brings its own 16px */
+
+/* Settings → Privacy: when it last happened below what it is */
+.fb>.srow:last-child,.part>.srow:last-child{padding-bottom:0}
+.srow p.when{color:var(--text-3)} .stat{flex:none;font-size:13px;color:var(--text-2)}
+
+/* two-step login */
+.tfa{display:flex;gap:20px;align-items:center;margin-top:14px} .tfa>div{min-width:0}
+.qr{flex:none;width:176px;height:176px;border-radius:var(--r-m);background:#fff;fill:#000} /* always dark on white: that is what a camera reads */
+#tfakey{font-size:14px;letter-spacing:.04em}
+.rcodes{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px 16px;margin:12px 0 16px;padding:0;list-style:none;font:600 15px ui-monospace,SFMono-Regular,Menlo,monospace;user-select:text}
+#endall{margin-top:14px}
+@media (max-width:600px){.tfa{flex-direction:column;align-items:stretch} .qr{align-self:center}}
+
 /* the menu on the left, the chosen part next to it */
 .sset [hidden]{display:none!important}
 .sback{display:none}
@@ -80,11 +133,11 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .sset .sgrid{grid-template-columns:minmax(0,1fr)}
 .sset .sgroup:not(:has(.card:not([hidden]))){display:none}
 .sgl{margin:18px 10px 4px;font:600 12px var(--text-f);letter-spacing:.04em;text-transform:uppercase;color:var(--text-3)} .sgl:first-child{margin-top:0}
-.snav button{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 8px;border:0;border-radius:var(--r-m);background:none;color:var(--text-2);font:500 15px var(--text-f);text-align:left;cursor:pointer;transition:background var(--mid),color var(--mid)}
+.snav button{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 8px;border:0;border-radius:var(--r-m);background:none;color:var(--quiet);font:500 15px var(--text-f);text-align:left;cursor:pointer;transition:background var(--mid),color var(--mid)}
 .snav button>span:not(.cic){flex:1;display:inline-flex;align-items:center;gap:7px} .snav button>.i:last-child{display:none}
 @media (hover:hover){.snav button:hover{background:none;color:var(--text)}} /* only the text lights up, so the sliding highlight stays the one moving block */
 .snav button.on{background:var(--fill);color:var(--text)}
-.sback{align-items:center;gap:2px;margin:-6px 0 14px -4px;padding:6px 4px;border:0;background:none;color:var(--text-2);font:500 15px var(--text-f);cursor:pointer}
+.sback{align-items:center;gap:2px;margin:-6px 0 14px -4px;padding:6px 4px;border:0;background:none;color:var(--quiet);font:500 15px var(--text-f);cursor:pointer}
 @media (max-width:760px){
   .sset .sbody{display:block} .sset .snav{position:static}
   .sset.open .snav,.sset:not(.open) .spane{display:none} .sset.open .sback{display:inline-flex}
@@ -110,6 +163,7 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .tgl[aria-checked=true]{background:var(--accent)}
 .tgl[aria-checked=true] i{transform:translateX(20px)}
 .tgl:active i{width:26px} .tgl[aria-checked=true]:active i{transform:translateX(16px)}
+.tgl:disabled{opacity:.45;cursor:default}
 .tgl:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 
 /* updates & release notes */
@@ -138,15 +192,16 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .avprev .uav{width:68px;height:68px;font-size:26px}
 .avact{flex:1;min-width:0}
 .avact h4{font:600 15px var(--text-f);margin:0}
-.avact p{margin:2px 0 10px;font-size:13px;color:var(--text-2)}
-.avact .inline{margin-top:0}
+.sset .card .avact p + .inline{margin-top:10px} /* small text beside the photo: a little tighter */
+.avact p{font-size:13px;color:var(--text-2)}
 @media (max-width:480px){.avrow{align-items:flex-start} .avprev .uav{width:56px;height:56px;font-size:22px}}
 
 /* mobile & reduced motion */
 @media (max-width:860px){
-  #view-card .srow:not(:has(> .tgl)){flex-direction:column;align-items:stretch;gap:10px} /* choices always sit under their name, full width */
-  #view-card .srow .seg{display:flex} #view-card .srow .seg button{flex:1;justify-content:center}
-  .srow:has(> .tgl){flex-wrap:nowrap} /* a switch always stays beside its text */
+  :is(#view-card,#lang-card) .srow:not(:has(> .tgl)){flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:10px} /* choices always sit under their name, full width */
+  :is(#view-card,#lang-card) .srow .seg{display:flex} :is(#view-card,#lang-card) .srow .seg button{flex:1;justify-content:center}
+  .srow:has(> :is(.tgl,.stat)){flex-wrap:nowrap} /* a switch always stays beside its text */
+  #users .row,#gone .row{flex-wrap:wrap;gap:8px 10px} #users .row .meta,#gone .row .meta{flex:1 1 100%} /* the name gets the whole line */
 }
 @media (prefers-reduced-motion:reduce){
   .tgl,.tgl i,.updnotes-more .i,.ready .spill{transition:none}

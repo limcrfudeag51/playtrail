@@ -45,6 +45,7 @@ final class T {
         FR.put("the service token is not accepted", "le service token n’est pas accepté");
         FR.put("wrong password (your own account on the NAS? fill in your username)", "mot de passe incorrect (ton propre compte sur le NAS ? saisis ton nom d’utilisateur)");
         FR.put("wrong username or password", "nom d’utilisateur ou mot de passe incorrect");
+        FR.put("this account uses two-step login: type the code from your authenticator app right behind your password", "ce compte utilise la connexion en deux étapes : saisis le code de ton app d’authentification juste après ton mot de passe");
         FR.put("too many tries, try again in a minute", "trop de tentatives, réessaie dans une minute");
         FR.put("login failed (", "échec de la connexion (");
         FR.put("making the key failed (", "échec de la création de la clé (");

@@ -1,5 +1,5 @@
 import {tr,LOC} from './i18n.js'
-import { plural, html, raw, api, avatar, sleeve, fmtNum, imgTag } from './lib.js'
+import { plural, html, raw, get, avatar, sleeve, fmtNum, imgTag } from './lib.js'
 import {seg} from './seg.js'
 import {calHook,step,weekOf,weekNo,weekDates} from './history.js'
 import {filterMenu,bindFilterMenu,rankChange,state,ls,PERIODS,empty,by,ic,ymd} from './ui.js'
@@ -58,7 +58,7 @@ export async function chartsPage(changeLimit,change){
  const period=units.some(([k])=>k===state.period)?state.period:'month',today=ymd(new Date())
  if(rise&&!state.vs[period]){const a=startOf(period,today);state.vs[period]={a,b:before(period,a)}}
  const vs=rise?{...state.vs[period]}:null,running=rise&&[vs.a,vs.b].some(x=>last(period,x)>=today)
- const items=await api(rise?`climbers?kind=${tab}&unit=${period}&from=${vs.a}&than=${vs.b}&limit=${limit}`:`top?compare=1&kind=${tab}&period=${period}&limit=${limit}`)
+ const items=await get(rise?`climbers?kind=${tab}&unit=${period}&from=${vs.a}&than=${vs.b}&limit=${limit}`:`top?compare=1&kind=${tab}&period=${period}&limit=${limit}`)
  const was=x=>html`<span class="cpwas">${fmtNum(x.count-x.up)}× → ${fmtNum(x.count)}×</span>`
  function row(x,i,hero){
   const href=artist?'/artist/'+x.id:'/album/'+x.albumId

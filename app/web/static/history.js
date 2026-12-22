@@ -1,6 +1,6 @@
-import { html, api, AuthError, plural, dayLabel, toast, confirmModal } from './lib.js';
+import { html, api, get, inMemory, AuthError, plural, dayLabel, toast, confirmModal } from './lib.js';
 import { tr, LOC } from './i18n.js';
-import { $, state, MONTHS, W0, WD, ymd, dropHeatCache, ic, empty, runs, histRow, refreshRun, bindRuns, popIsOpen, popShut, popOpen, menuSignal, reveal, riseIn, goneRow, reduced } from './ui.js';
+import { $, state, MONTHS, W0, WD, ymd, ic, empty, runs, histRow, refreshRun, bindRuns, popIsOpen, popShut, popOpen, menuSignal, reveal, riseIn, goneRow, reduced } from './ui.js';
 
 export const step = (day, n) => ymd(new Date(new Date(day + 'T12:00:00').getTime() + n * 864e5));
 /** The first day of the week around a day. */
@@ -24,17 +24,18 @@ const fresh = () => { if (Date.now() - known.ts > 60000) known = { ts: Date.now(
 // shortcut: years before 1970 take the cheap path of the year endpoint, which only returns the list of years; a small endpoint of its own if that ever changes
 const firstYear = () => { const k = fresh(); return k.first || (k.first = api('year?y=0').then((d) => Math.min(...d.years, new Date().getFullYear())).catch(() => { k.first = null; return 0; })); };
 const monthsOf = (y) => { const k = fresh(); return k.months[y] || (k.months[y] = api('year?y=' + y).then((d) => d.months || null).catch(() => { delete k.months[y]; return null; })); };
-/** unit: what one click picks, a 'day', the 'week' around it or a 'month'; pick gets a day in it. */
-export function calHook(menu, day, pick, unit = 'day') {
+/** unit: what one click picks, a 'day', the 'week' around it or a 'month'; pick gets a day in it. any: every past day can be picked, also without listens (to fetch them from elsewhere). float: the calendar opens on the page itself, for a menu inside a glass card (blur in blur shows no blur). */
+export function calHook(menu, day, pick, unit = 'day', { any = false, float = false } = {}) {
   const pop = menu.querySelector('.pop'), btn = menu.querySelector('.btn');
   const today = ymd(new Date());
   let [y, m] = (day || today).split('-').map(Number); m -= 1;
   const top = unit === 'month' ? 'month' : 'day', same = (d) => day && (unit === 'week' ? weekOf(d) === weekOf(day) : d === day);
   let level = top; // 'day', 'month' or 'year': what the grid shows
   let first = 0; // years before this one have no listens and cannot be picked
-  firstYear().then((v) => { first = v; redraw(); });
+  if (any) first = 2002; // the year Last.fm started; older listens are unlikely anywhere
+  else firstYear().then((v) => { first = v; redraw(); });
   const counts = {}; // year → listens per month, once known; unknown counts as having data
-  const need = (...ys) => ys.forEach((v) => { if (!(v in counts)) { counts[v] = null; monthsOf(v).then((c) => { counts[v] = c; redraw(); }); } });
+  const need = (...ys) => !any && ys.forEach((v) => { if (!(v in counts)) { counts[v] = null; monthsOf(v).then((c) => { counts[v] = c; redraw(); }); } });
   // new counts while the menu is open: draw again, focus staying on the same button (or the first that can still be picked)
   const redraw = () => {
     if (!popIsOpen(pop)) return;
@@ -86,9 +87,15 @@ export function calHook(menu, day, pick, unit = 'day') {
       [...body.children].forEach((c, i) => c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: Math.min(i * 12, 160), easing: 'ease-out', fill: 'backwards' })); // the new grid comes in as a quick ripple
     }
   };
-  const shut = () => { const inside = pop.contains(document.activeElement); popShut(pop); btn.setAttribute('aria-expanded', 'false'); if (inside) btn.focus({ preventScroll: true }); };
-  btn.addEventListener('click', (e) => { e.stopPropagation(); if (popIsOpen(pop)) { shut(); return; } level = top; draw(); popOpen(pop); btn.setAttribute('aria-expanded', 'true'); (pop.querySelector('.sel,.td') || pop.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true }); }); // focus goes into the calendar
-  document.addEventListener('click', (e) => { if (!menu.contains(e.target)) shut(); }, { capture: true, signal: menuSignal() }); // capture: another menu's button keeps its click to itself
+  const shut = () => { if (!popIsOpen(pop)) return; const inside = pop.contains(document.activeElement); popShut(pop); btn.setAttribute('aria-expanded', 'false'); if (inside) btn.focus({ preventScroll: true }); };
+  if (float) {
+    const sig = menuSignal();
+    document.body.append(pop); sig.addEventListener('abort', () => pop.remove());
+    addEventListener('scroll', shut, { capture: true, passive: true, signal: sig }); addEventListener('resize', shut, { signal: sig }); // it does not follow the button, so it closes like a system menu
+  }
+  const place = () => { if (!float) return; const r = btn.getBoundingClientRect(); Object.assign(pop.style, { position: 'fixed', top: r.bottom + 6 + 'px', left: 'auto', right: innerWidth - r.right + 'px', transformOrigin: 'top right' }); };
+  btn.addEventListener('click', (e) => { e.stopPropagation(); if (popIsOpen(pop)) { shut(); return; } level = top; draw(); place(); popOpen(pop); btn.setAttribute('aria-expanded', 'true'); (pop.querySelector('.sel,.td') || pop.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true }); }); // focus goes into the calendar
+  document.addEventListener('click', (e) => { if (!menu.contains(e.target) && !pop.contains(e.target)) shut(); }, { capture: true, signal: menuSignal() }); // capture: another menu's button keeps its click to itself
   pop.addEventListener('click', (e) => {
     e.stopPropagation();
     const mv = e.target.closest('[data-m]'), d = e.target.closest('[data-d]'), yr = e.target.closest('[data-yr]'), mo = e.target.closest('[data-mo]');
@@ -114,7 +121,7 @@ export function bindDelete(box, onGone) {
     const row = b.closest('.row'), run = row.closest('.run');
     if (!(await confirmModal(tr('Remove "{title}" at {time} from your history? This can\'t be undone.', { title: (run || row).querySelector('.t').textContent, time: row.querySelector('.time').textContent }), { okLabel: tr('Delete'), danger: true }))) return;
     b.disabled = true; // two quick clicks must not delete twice
-    try { await api('listens/' + b.dataset.del, { method: 'DELETE' }); dropHeatCache(); goneRow(run && run.querySelectorAll('.sub:not(.leaving)').length === 1 ? run : row, () => { if (run?.isConnected) refreshRun(run); onGone(); }); }
+    try { await api('listens/' + b.dataset.del, { method: 'DELETE' }); goneRow(run && run.querySelectorAll('.sub:not(.leaving)').length === 1 ? run : row, () => { if (run?.isConnected) refreshRun(run); onGone(); }); }
     catch (err) { b.disabled = false; if (!(err instanceof AuthError)) toast(err.message); } // an expired login already opened the login screen
   });
 }
@@ -124,7 +131,7 @@ async function historyDay(day, navigate) {
   const start = new Date(y, m - 1, d).getTime() / 1000, end = new Date(y, m - 1, d + 1).getTime() / 1000;
   const items = []; let ts = end, track = 0;
   for (let i = 0; i < 10; i++) { // a day rarely has more than a few hundred listens
-    const r = await api(`history?limit=200&ts=${ts}&track=${track}`);
+    const r = await get(`history?limit=200&ts=${ts}&track=${track}`);
     const part = r.items.filter((p) => p.ts >= start); items.push(...part);
     if (part.length < r.items.length || r.items.length < 200) break;
     ({ ts, trackId: track } = r.items[r.items.length - 1]);
@@ -143,14 +150,15 @@ async function historyDay(day, navigate) {
   } };
 }
 
+const older = (p, limit = 60) => `history?limit=${limit}&ts=${p.ts}&track=${p.trackId}`;
 export async function historyPage(day, navigate) {
   if (day) return historyDay(day, navigate);
-  const first = await api('history?limit=60');
+  const first = await get('history?limit=60');
   const items = [...first.items], want = state.kept['/history'] || 60; // back from an album or artist: as far as you had loaded
   let full = items.length === 60;
   while (full && items.length < want) {
-    const { ts, trackId } = items[items.length - 1], limit = Math.min(200, want - items.length);
-    const part = (await api(`history?limit=${limit}&ts=${ts}&track=${trackId}`)).items;
+    const last = items[items.length - 1], limit = inMemory(older(last)) ? 60 : Math.min(200, want - items.length); // in memory in the parts "Load more" got
+    const part = (await get(older(last, limit))).items;
     items.push(...part); full = part.length === limit;
   }
   return { title: tr('History'), body: html`<h1 class="ttl">${tr('History')}</h1><p class="muted" id="cnt" style="margin:6px 0 0">${plural(first.total, 'listen', 'listens')}</p>${jumpBar('')}<div id="hist" class="${first.items.length ? 'st' : ''}">${first.items.length ? '' : empty('clock', 'Nothing played yet', 'Your listens show up here as soon as they come in.')}</div>
@@ -180,7 +188,7 @@ export async function historyPage(day, navigate) {
       reveal(box);
     };
     add(items);
-    riseIn(box.querySelectorAll('.dayh, .list > *'), 80);
+    riseIn(box.querySelectorAll('.dayh, .list > *'), 0, 14);
     let total = first.total, loading = false;
     bindRuns(box);
     bindDelete(box, () => {
@@ -192,7 +200,7 @@ export async function historyPage(day, navigate) {
       if (loading) return; // a double click would fetch the same page twice
       loading = true; more.disabled = true;
       try {
-        const d = await api(`history?limit=60&ts=${cursor.ts}&track=${cursor.trackId}`);
+        const d = await get(older(cursor), true);
         add(d.items); state.kept['/history'] = (state.kept['/history'] || 60) + d.items.length; if (d.items.length < 60) more.hidden = true;
       } catch { /* the button stays; try again */ } finally { loading = false; more.disabled = false; }
     });

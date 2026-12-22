@@ -25,6 +25,13 @@ func (s *Server) routesAdmin(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/navidrome", s.requireLogin(s.getNavidrome, false))
 	w("POST /api/v1/navidrome", s.setNavidrome)
 	w("DELETE /api/v1/navidrome", s.clearNavidrome)
+	for _, f := range followers {
+		mux.HandleFunc("GET /api/v1/follow/"+f.path, s.requireLogin(s.getFollow(f), false))
+		w("POST /api/v1/follow/"+f.path, s.setFollow(f))
+		w("DELETE /api/v1/follow/"+f.path, s.clearFollow(f))
+	}
+	mux.HandleFunc("GET /api/v1/privacy", s.requireLogin(s.getPrivacy, false))
+	w("POST /api/v1/privacy", s.setPrivacy)
 	mux.HandleFunc("GET /api/v1/images", s.requireLogin(s.imageStatus, false))
 	w("POST /api/v1/images/retry", s.imageRetry)
 	w("POST /api/v1/images/recheck", s.imageRecheck)
@@ -32,6 +39,7 @@ func (s *Server) routesAdmin(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/update", s.requireLogin(s.adminOnly(s.handleUpdate), false))
 	w("POST /api/v1/import/{source}", s.runImport)
 	w("POST /api/v1/export", s.exportAll)
+	w("POST /api/v1/export/listens", s.exportListens)
 	w("POST /api/v1/restore", s.restore)
 	w("POST /api/v1/image/{kind}/{id}", s.setImage)
 	w("POST /api/v1/artists/{id}/merge", s.mergeArtist)
@@ -44,12 +52,23 @@ func (s *Server) routesAdmin(mux *http.ServeMux) {
 	w("POST /api/v1/duplicates/merge", s.mergeDuplicates)
 	w("DELETE /api/v1/listens/{track}/{ts}", s.deleteListen)
 	w("POST /api/v1/password", s.changeOwnPassword)
+	mux.HandleFunc("GET /api/v1/sessions", s.requireLogin(s.listSessions, false))
+	w("DELETE /api/v1/sessions", s.endOtherSessions)
+	w("DELETE /api/v1/sessions/{id}", s.endSession)
 	w("POST /api/v1/avatar", s.setAvatar)
 	w("DELETE /api/v1/avatar", s.deleteAvatar)
 	mux.HandleFunc("GET /api/v1/users", s.requireLogin(s.adminOnly(s.listUsers), false))
 	w("POST /api/v1/users", s.adminOnly(s.addUser))
 	w("POST /api/v1/users/{name}/password", s.adminOnly(s.setUserPassword))
 	w("DELETE /api/v1/users/{name}", s.adminOnly(s.removeUser))
+	w("DELETE /api/v1/users/removed/{id}", s.adminOnly(s.eraseRemoved))
+	w("DELETE /api/v1/2fa/{name}", s.adminOnly(s.resetUserTwoFactor))
+	mux.HandleFunc("GET /api/v1/2fa", s.requireLogin(s.getTwoFactor, false))
+	w("POST /api/v1/2fa/setup", s.setupTwoFactor)
+	w("POST /api/v1/2fa/prove", s.proveTwoFactor)
+	w("POST /api/v1/2fa/on", s.startTwoFactor)
+	w("POST /api/v1/2fa/codes", s.renewRecoveryCodes)
+	w("POST /api/v1/2fa/off", s.stopTwoFactor)
 }
 
 func (s *Server) listTokens(w http.ResponseWriter, r *http.Request) {
@@ -185,6 +204,9 @@ var optionalTables = []string{"artist_splits", "album_years"}
 // resetTables hold state that points at the old data and must not survive a restore.
 var resetTables = []string{"playing", "image_tries", "relay_queue", "unplayed"}
 
+// Private settings stay on this server: a backup leaves them out, and a restore keeps the ones that are here.
+const privateSettings = `(k LIKE 'subsonic\_%' ESCAPE '\' OR k='follow_fm_key' OR k LIKE 'out\_last:%' ESCAPE '\')`
+
 func scrubBackupDB(path string) error {
 	db, err := sql.Open("sqlite", "file:"+path)
 	if err != nil {
@@ -195,7 +217,9 @@ func scrubBackupDB(path string) error {
 		`DELETE FROM sessions`,
 		`DELETE FROM tokens`,
 		`DELETE FROM users`,
-		`DELETE FROM settings WHERE k LIKE 'subsonic\_%' ESCAPE '\'`,
+		`DELETE FROM twofactor`,
+		`DELETE FROM recovery_codes`,
+		`DELETE FROM settings WHERE ` + privateSettings,
 		`VACUUM`, // without it the deleted rows stay readable in the file's free pages
 	} {
 		if _, err := db.Exec(q); err != nil {
@@ -206,6 +230,18 @@ func scrubBackupDB(path string) error {
 }
 
 func (s *Server) exportAll(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Password string } // optional: locks the file
+	if r.ContentLength != 0 && !decode(w, r, &in) {
+		return
+	}
+	if len(in.Password) > maxBackupPassword { // restore reads no more than this
+		jsonErr(w, 400, "Invalid input")
+		return
+	}
+	if in.Password != "" && isWeakPassword(in.Password) {
+		jsonErr(w, 400, passwordRule)
+		return
+	}
 	s.RestoreMu.RLock()
 	defer s.RestoreMu.RUnlock()
 	tmp, err := os.MkdirTemp(s.Cfg.DataDir, ".tmp-export-") // not /tmp: in Docker that is a small RAM disk
@@ -225,10 +261,25 @@ func (s *Server) exportAll(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 500, "Creating the backup failed")
 		return
 	}
-	w.Header().Set("Content-Type", "application/zip")
+	name, kind := "playtrail-backup-"+time.Now().Format("2006-01-02")+".zip", "application/zip"
+	if in.Password != "" {
+		name, kind = name+".age", "application/octet-stream"
+	}
+	w.Header().Set("Content-Type", kind)
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Disposition", `attachment; filename="playtrail-backup-`+time.Now().Format("2006-01-02")+`.zip"`)
-	zw := zip.NewWriter(w)
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	var dst io.Writer = w
+	var sealed io.WriteCloser
+	if in.Password != "" {
+		if sealed, err = seal(w, in.Password); err != nil {
+			s.Log.Error("export encrypt", "err", err)
+			w.Header().Del("Content-Disposition")
+			jsonErr(w, 500, "Creating the backup failed")
+			return
+		}
+		dst = sealed
+	}
+	zw := zip.NewWriter(dst)
 	mf, err := zw.Create("manifest.json")
 	if err != nil {
 		s.Log.Error("export manifest", "err", err)
@@ -278,6 +329,12 @@ func (s *Server) exportAll(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := zw.Close(); err != nil {
 		s.Log.Error("export close", "err", err)
+		return
+	}
+	if sealed != nil {
+		if err := sealed.Close(); err != nil {
+			s.Log.Error("export close", "err", err)
+		}
 	}
 }
 
@@ -296,9 +353,22 @@ func (s *Server) restore(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 400, "Send the file as a form upload")
 		return
 	}
+	password := ""
 	part, err := mr.NextPart()
+	if err == nil && part.FormName() == "password" { // comes before the file
+		var b []byte
+		if b, err = io.ReadAll(io.LimitReader(part, maxBackupPassword)); err == nil {
+			password = string(b)
+			part, err = mr.NextPart()
+		}
+	}
 	if err != nil || part.FileName() == "" {
 		jsonErr(w, 400, "No file received")
+		return
+	}
+	src, err := unseal(part, password)
+	if err != nil {
+		backupRefused(w, err)
 		return
 	}
 	zpath := filepath.Join(tmp, "in.zip")
@@ -307,8 +377,12 @@ func (s *Server) restore(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 500, "Restoring failed")
 		return
 	}
-	_, err = io.Copy(out, part)
+	_, err = io.Copy(out, src)
 	out.Close()
+	if errors.Is(err, errDamaged) {
+		backupRefused(w, err)
+		return
+	}
 	if err != nil {
 		jsonErr(w, 400, "Upload failed")
 		return
@@ -329,6 +403,17 @@ func (s *Server) restore(w http.ResponseWriter, r *http.Request) {
 	}
 	s.Changed()
 	jsonOK(w, map[string]any{"ok": true, "listens": n})
+}
+
+// backupRefused answers when a backup with a password cannot be opened; need tells the page to ask for the password.
+func backupRefused(w http.ResponseWriter, err error) {
+	need := ""
+	if errors.Is(err, errNeedPassword) || errors.Is(err, errWrongPassword) {
+		need = "password"
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_ = json.NewEncoder(w).Encode(map[string]any{"error": err.Error(), "code": 422, "need": need})
 }
 
 func (s *Server) applyBackup(ctx context.Context, zpath, tmp string) (int, error) {
@@ -387,9 +472,7 @@ func (s *Server) applyBackup(ctx context.Context, zpath, tmp string) (int, error
 		}
 	}
 	// safety copy of the current state, kept in the data folder
-	bdir := filepath.Join(s.Cfg.DataDir, "backups")
-	os.MkdirAll(bdir, 0o755)
-	if _, err := s.St.DB.Exec(`VACUUM INTO ?`, filepath.Join(bdir, "before-restore-"+time.Now().Format("20060102-150405.000")+".db")); err != nil {
+	if err := s.safetyCopy("restore"); err != nil {
 		return 0, fmt.Errorf("creating the safety copy failed: %w", err)
 	}
 	conn, err := s.St.DB.Conn(ctx)
@@ -440,12 +523,13 @@ func replaceAll(ctx context.Context, conn *sql.Conn) (int, error) {
 		return 0, err
 	}
 	defer tx.Rollback()
-	// a back-up never holds the Navidrome link (it is scrubbed on export), so keep the current one
+	// a back-up never holds the private settings (they are scrubbed on export), so keep the current ones. What is switched
+	// off in Settings → Privacy stays off as well: a restore may switch more off, never on.
 	// a temp table lives on as long as the connection; a failed earlier restore may have left one behind
 	if _, err := tx.ExecContext(ctx, `DROP TABLE IF EXISTS temp.keep_settings`); err != nil {
 		return 0, err
 	}
-	if _, err := tx.ExecContext(ctx, `CREATE TEMP TABLE keep_settings AS SELECT k,v FROM main.settings WHERE k LIKE 'subsonic\_%' ESCAPE '\'`); err != nil {
+	if _, err := tx.ExecContext(ctx, `CREATE TEMP TABLE keep_settings AS SELECT k,v FROM main.settings WHERE k LIKE 'out\_off%' ESCAPE '\' OR `+privateSettings); err != nil {
 		return 0, err
 	}
 	for _, t := range []string{"listens", "track_stats"} {
@@ -486,7 +570,7 @@ func replaceAll(ctx context.Context, conn *sql.Conn) (int, error) {
 			return 0, fmt.Errorf("%w: %s", errBackup, t)
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM main.settings WHERE k LIKE 'subsonic\_%' ESCAPE '\'`); err != nil { // a tampered back-up may hold one
+	if _, err := tx.ExecContext(ctx, `DELETE FROM main.settings WHERE `+privateSettings); err != nil { // a tampered back-up may hold one
 		return 0, err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO main.settings(k,v) SELECT k,v FROM temp.keep_settings`); err != nil {

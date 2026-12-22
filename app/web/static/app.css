@@ -19,15 +19,19 @@
   --bg:#000; --group:#1c1c1e; --fill:rgba(120,120,128,.24); --fill-2:rgba(120,120,128,.36);
   --text:#f5f5f7; --text-2:#a1a1a6; --text-3:#98989d; --line:rgba(84,84,88,.55);
   --live:#ff4d68; --accent:#ff4d68; --accent-text:#ff4d68; --accent-fill:#e61942; --bar:#5a5a60; --heat0:#1a1a1c;--heat1:#2a2a2e;--heat2:#3e3e44;--heat3:#585860;--heat4:#7a7a84;--heat5:#a4a4ae;--heat6:#dcdce4;
-  --glass:rgba(28,28,30,.74); --glass-2:rgba(58,58,62,.74); --raise:#636366; --scrim:rgba(0,0,0,.5); --overlay:0 0 0 .5px rgba(255,255,255,.12),0 24px 70px rgba(0,0,0,.7);
+  --glass:rgba(28,28,30,.74); --glass-2:rgba(58,58,62,.74); --raise:rgba(255,255,255,.16); --scrim:rgba(0,0,0,.5); --overlay:0 0 0 .5px rgba(255,255,255,.12),0 24px 70px rgba(0,0,0,.7);
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark; --logo-l:none; --logo-d:block;
   --lg:linear-gradient(140deg,rgba(255,255,255,.13),rgba(255,255,255,.035)); --lg-solid:rgba(32,32,36,.8); --lg-edge:rgba(255,255,255,.3); --lg-rim:rgba(255,255,255,.1); --lg-drop:0 14px 44px rgba(0,0,0,.5);
   --bg:#000; --group:#1c1c1e; --fill:rgba(120,120,128,.24); --fill-2:rgba(120,120,128,.36);
   --text:#f5f5f7; --text-2:#a1a1a6; --text-3:#98989d; --line:rgba(84,84,88,.55);
   --live:#ff4d68; --accent:#ff4d68; --accent-text:#ff4d68; --accent-fill:#e61942; --bar:#5a5a60; --heat0:#1a1a1c;--heat1:#2a2a2e;--heat2:#3e3e44;--heat3:#585860;--heat4:#7a7a84;--heat5:#a4a4ae;--heat6:#dcdce4;
-  --glass:rgba(28,28,30,.74); --glass-2:rgba(58,58,62,.74); --raise:#636366; --scrim:rgba(0,0,0,.5); --overlay:0 0 0 .5px rgba(255,255,255,.12),0 24px 70px rgba(0,0,0,.7);
+  --glass:rgba(28,28,30,.74); --glass-2:rgba(58,58,62,.74); --raise:rgba(255,255,255,.16); --scrim:rgba(0,0,0,.5); --overlay:0 0 0 .5px rgba(255,255,255,.12),0 24px 70px rgba(0,0,0,.7);
 }}
+/* the one grey of everything you can click that is not open or hovered: the menu, tabs, Day/Week/Month, the settings list, back links, and the hint in an empty field.
+   Where --text changes, it is worked out again. */
+:root,.ybanner,.wr{--quiet:color-mix(in srgb,var(--text) 10%,var(--text-2))}
+::placeholder{color:var(--quiet);opacity:1}
 @property --tint{syntax:'<color>';inherits:false;initial-value:#e61942} /* only body::before reads it, so fading it does not restyle the page */
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html{background:var(--bg);-webkit-text-size-adjust:100%;overflow-y:scroll;scrollbar-gutter:stable}
@@ -40,6 +44,7 @@ svg.i{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.75;str
 .num,.row .r,.row .time,.facts b,.stats b,.dayh,.calg button{font-variant-numeric:tabular-nums}
 .cap::first-letter{text-transform:uppercase}
 [hidden]{display:none!important}
+:root.soft #app[hidden]{display:flex!important;flex-direction:column;flex:1 0 auto} :root.soft :is(.top>*,.tabbar>*,#foot,#view){opacity:0} /* between two languages (softReload in i18n.js): only the bars and the background stay */
 a,button,[role=button]{touch-action:manipulation}
 button,.btn,.seg button,.tabbar a,.nav a,.ibtn,.tile{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .ttl,.lead,.t{overflow-wrap:anywhere}
@@ -53,7 +58,7 @@ h1,h2,.lead,.ttl{text-wrap:balance}
 .brand img{width:auto;height:24.7px;flex:none} .brand .lg-l{display:var(--logo-l,block)} .brand .lg-d{display:var(--logo-d,none)} .brand .lg-m{display:none;height:20.9px}
 .nav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;min-width:0}
 .nav::-webkit-scrollbar{display:none}
-.nav a{display:inline-flex;align-items:center;padding:7px 14px;border-radius:999px;background:var(--fill);color:var(--text-2);font-weight:500;font-size:14px;white-space:nowrap;transition:background var(--mid),color var(--mid),transform var(--mid) var(--ease)}
+.nav a{display:inline-flex;align-items:center;padding:7px 14px;border-radius:999px;background:var(--fill);color:var(--quiet);font-weight:500;font-size:14px;white-space:nowrap;transition:background var(--mid),color var(--mid),transform var(--mid) var(--ease)}
 .nav a:active,.find:active,.back:active,.rail-b:active,.del:active,.pop button:active,.seg button:active,.seg a:active,.jump a:active,.pal .clr:active,.lg-eye:active,.btn:active,.step:active{transform:scale(.97)}
 @media (hover:hover){.nav a:hover{background:var(--fill-2);color:var(--text)}}
 .nav a.on{background:var(--accent-fill);color:var(--on-accent)}
@@ -61,13 +66,13 @@ h1,h2,.lead,.ttl{text-wrap:balance}
 .btn.loginbtn{min-height:36px;padding:0 13px;border-radius:999px;font-size:13.5px;font-weight:500}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .skip{position:fixed;left:12px;top:calc(10px + env(safe-area-inset-top));z-index:50;padding:10px 16px;border-radius:var(--r-btn);background:var(--text);color:var(--bg);font-weight:600} .skip:not(:focus){clip-path:inset(50%);pointer-events:none} #view:focus{outline:none}
-.find{display:flex;align-items:center;gap:9px;padding:7px 12px;border-radius:999px;border:0;background:var(--fill);color:var(--text-2);cursor:pointer;font-size:14px;min-height:36px;transition:transform var(--mid) var(--ease)}
+.find{display:flex;align-items:center;gap:9px;padding:7px 12px;border-radius:999px;border:0;background:var(--fill);color:var(--quiet);cursor:pointer;font-size:14px;min-height:36px;transition:transform var(--mid) var(--ease)}
 @media (max-width:1120px){.find .ft,.find kbd{display:none} .find{width:40px;height:40px;padding:0;justify-content:center} .nav{gap:4px} .nav a{padding:7px 11px} .top{gap:14px}}
 @media (min-width:861px) and (max-width:960px){.brand .lg-l,.brand .lg-d{display:none} .brand .lg-m{display:block}} /* logo only, so the whole menu stays visible on a small window */
 #icSearch{display:flex;translate:0 -.88px} .find .ft{translate:0 .45px} .find kbd{translate:0 .45px;font:500 12px var(--text-f);color:var(--text-3)}
 @media (min-width:1121px){.find{padding-left:10px;padding-right:11.5px} #icSearch{margin-right:-1.45px} .find kbd{margin-left:.5px}}
 @media (max-width:1120px){#icSearch{translate:-.25px -1.26px}}
-.ibtn{width:40px;height:40px;border-radius:999px;border:0;background:none;color:var(--text-2);display:grid;place-items:center;cursor:pointer;transition:background var(--mid),transform var(--mid) var(--ease)}
+.ibtn{width:40px;height:40px;border-radius:999px;border:0;background:none;color:var(--quiet);display:grid;place-items:center;cursor:pointer;transition:background var(--mid),transform var(--mid) var(--ease)}
 @media (hover:hover){.ibtn:hover{background:var(--fill)}} .ibtn:active{transform:scale(.97)}
 #cog{text-decoration:none}
 .ibtn.on{background:var(--fill);color:var(--text)}
@@ -106,7 +111,7 @@ main{margin:0 auto;padding:32px 32px 64px;max-width:1180px}
 .muted{color:var(--text-2)} .small{font-size:13px}
 a.muted{transition:color var(--mid)} @media (hover:hover){a.muted:hover{color:var(--text)}}
 h2{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:-.02em;margin:44px 0 6px;display:flex;justify-content:space-between;align-items:baseline}
-h2 a{font:500 14px var(--text-f);color:var(--text-2)} @media (hover:hover){h2 a:hover{color:var(--text)}}
+h2 a{font:500 14px var(--text-f);color:var(--quiet)} @media (hover:hover){h2 a:hover{color:var(--text)}}
 h2 a.hl{display:inline-flex;align-items:center;gap:2px;font:inherit;color:var(--text)}
 h2 a.hl .i{width:20px;height:20px;fill:none;stroke:var(--text-3);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform var(--mid) var(--ease),stroke var(--mid)}
 @media (hover:hover){h2 a.hl:hover .i{transform:translateX(3px);stroke:var(--accent)}}
@@ -115,8 +120,10 @@ h2 a.hl .i{width:20px;height:20px;fill:none;stroke:var(--text-3);stroke-width:2.
 /* seg: one control for Day/Week/Month, Library and the tabs of the edit window */
 .seg{position:relative;display:inline-flex;background:var(--fill);border-radius:calc(var(--r-s) + 2px);padding:2px;margin:22px 0 6px}
 .seg .thumb{position:absolute;top:2px;bottom:2px;left:2px;width:0;border-radius:var(--r-s);background:var(--raise);box-shadow:0 .5px 1px rgba(0,0,0,.12),0 1px 4px rgba(0,0,0,.08);pointer-events:none}
+/* dark: the thumb is clear glass (--raise lets the page colour through), with a lit top edge; white text, as the text colour of some themes is too weak on it */
+:where([data-theme=dark]) .seg .thumb{box-shadow:inset 0 .5px 0 var(--lg-edge),inset 0 0 0 .5px var(--lg-rim),0 1px 4px rgba(0,0,0,.16)} :where([data-theme=dark]) .seg .on{color:#fff}
 .seg button,.seg a{display:inline-flex;align-items:center;border:0;background:none;padding:5px 15px;border-radius:var(--r-s);font:500 13.5px var(--text-f);color:var(--text);cursor:pointer;min-height:32px;position:relative;z-index:1;transition:color var(--mid),background var(--mid),transform var(--mid) var(--ease)}
-.seg button:not(.on),.seg a:not(.on){color:var(--text-2)}
+.seg button:not(.on),.seg a:not(.on){color:var(--quiet)}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .libseg{display:none;margin:0 0 18px} /* phone only: on a computer the three are already in the top bar */
 
@@ -153,7 +160,7 @@ i.mono{display:inline-block;width:18px;height:18px;flex:none;vertical-align:midd
 .run{border-bottom:.5px solid var(--line)} .run:last-child{border-bottom:0}
 .run>.head,.subs .row{border-bottom:0}
 .rng{display:flex;flex-direction:column;line-height:1.25;font-size:12px;white-space:nowrap;overflow:visible}
-.runbtn{flex:none;margin-left:6px;display:flex;align-items:center;gap:2px;height:32px;padding:0 7px 0 11px;border:0;border-radius:999px;background:var(--fill);color:var(--text-2);font:inherit;font-size:13px;cursor:pointer;transition:background var(--mid),transform var(--fast) var(--ease)}
+.runbtn{flex:none;margin-left:6px;display:flex;align-items:center;gap:2px;height:32px;padding:0 7px 0 11px;border:0;border-radius:999px;background:var(--fill);color:var(--quiet);font:inherit;font-size:13px;cursor:pointer;transition:background var(--mid),transform var(--fast) var(--ease)}
 .runbtn b{color:var(--text);font-weight:600}
 @media (hover:hover){.runbtn:hover{background:var(--fill-2)}} .runbtn:active{transform:scale(.97)}
 .runbtn .i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform var(--slow) var(--ease)}
@@ -220,7 +227,7 @@ a.tile{display:block;position:relative}
 @media (hover:none){.rail-b{display:none}}
 
 /* detail hero & banner */
-.back{display:inline-flex;align-items:center;gap:2px;color:var(--text-2);border:0;background:none;cursor:pointer;min-height:44px;margin:-10px 0 8px -4px;padding:0 4px;font-weight:500;transition:transform var(--mid) var(--ease),color var(--mid)}
+.back{display:inline-flex;align-items:center;gap:2px;color:var(--quiet);border:0;background:none;cursor:pointer;min-height:44px;margin:-10px 0 8px -4px;padding:0 4px;font-weight:500;transition:transform var(--mid) var(--ease),color var(--mid)}
 @media (hover:hover){.back:hover{color:var(--text)}}
 .hero{display:grid;grid-template-columns:260px 1fr;gap:44px;align-items:center;margin:8px 0 6px}
 .hero>div{min-width:0}
@@ -383,15 +390,17 @@ body.tinted .chart .b.z{background:var(--line)}
 .lg-pw{position:relative}
 .login .field{min-height:50px;text-align:left}
 .lg-pw .field{min-height:50px;padding-right:50px;text-align:left}
-.lg-eye{position:absolute;right:3px;top:50%;translate:0 -50%;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:var(--r-s);background:none;color:var(--text-2);cursor:pointer;transition:transform var(--mid) var(--ease)}
+.lg-eye{position:absolute;right:3px;top:50%;translate:0 -50%;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:var(--r-s);background:none;color:var(--quiet);cursor:pointer;transition:transform var(--mid) var(--ease)}
 .lg-eye svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .lg-eye[aria-pressed=true] .lg-shut{display:none}
+.lg-code{display:flex;flex-direction:column;gap:10px} .lg-code .field{min-height:50px;text-align:center;font-size:20px;letter-spacing:.12em;font-variant-numeric:tabular-nums}
+.tbtn{border:0;background:none;padding:4px 2px;font:inherit;color:var(--accent-text);cursor:pointer;text-decoration:underline;text-underline-offset:2px;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent)} .lg-code .field:not(:placeholder-shown){text-transform:uppercase} .lg-help{margin:0;font-size:13px;color:var(--text-2);text-align:center} .lg-code .tbtn{align-self:center;min-height:36px;font-size:14px}
 .login .btn[type=submit]{min-height:50px;font-size:16px;background:var(--accent-fill);color:var(--on-accent)}
-.login form.bad .lg-pw{animation:lgShake .45s cubic-bezier(.36,.07,.19,.97)}
+.login form.bad :is(.lg-pw,.lg-code .field){animation:lgShake .45s cubic-bezier(.36,.07,.19,.97)}
 @keyframes lgIn{from{opacity:0;transform:translateY(10px) scale(.98)}}
 @keyframes lgShake{15%{translate:-9px 0}30%{translate:9px 0}45%{translate:-6px 0}60%{translate:6px 0}75%{translate:-3px 0}90%{translate:3px 0}}
 @media (prefers-reduced-motion:reduce){.nav a:active,.find:active,.back:active,.rail-b:active,.del:active,.pop button:active,.seg button:active,.seg a:active,.jump a:active,.pal .clr:active,.lg-eye:active,.ibtn:active,.runbtn:active,.tile:active,.btn:active:not(:disabled),.wcta:active,.sw:active{transform:none}}
-@media (prefers-reduced-motion:reduce){.login form,.login form.bad .lg-pw{animation:none}}
+@media (prefers-reduced-motion:reduce){.login form,.login form.bad :is(.lg-pw,.lg-code .field){animation:none}}
 /* The cover wall (see coverWall in app.js): beside the form on a wide screen, above it on a phone */
 .lg-wall{position:relative;overflow:hidden}
 .lg-wall>div{position:absolute;top:-30%;left:-25%;right:-25%;display:grid;grid-template-columns:repeat(8,1fr);gap:12px;padding-bottom:12px;transform:rotate(-12deg);animation:lgDrift 240s linear infinite}
@@ -433,8 +442,11 @@ body.tinted .chart .b.z{background:var(--line)}
 @media (prefers-reduced-transparency:reduce){.wcta .w-bg{display:none}}
 .field{width:100%;padding:11px 13px;border-radius:var(--r-btn);border:.5px solid var(--line);background:var(--fill);font-size:16px;outline:none}
 .field:focus-visible{outline:none;box-shadow:0 0 0 2px var(--text)} /* one focus ring, not outline plus shadow */
-select.field{appearance:none;-webkit-appearance:none;padding-right:36px;color:var(--text);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.5 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center;background-size:16px}
-select.field option{background-color:var(--group);color:var(--text)}
+.picker{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--text);text-align:left;cursor:pointer}
+.picker [data-value]{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.picker .i{flex:none;width:16px;height:16px;color:var(--text-2);transition:transform var(--mid) var(--ease)}
+.picker[aria-expanded=true] .i{transform:rotate(180deg)}
+@media (hover:hover){.picker:hover:not(:disabled){background:var(--fill-2)}}
 .lbar{flex-wrap:nowrap} .lbar .field{flex:1 1 0;min-width:0;max-width:320px;width:auto}
 .field[type=file]{padding:6px 8px;font-size:14px;color:var(--text-2)}
 .field[type=file]::file-selector-button{border:0;border-radius:var(--r-cover);background:var(--fill);color:var(--text);font:500 13.5px var(--text-f);padding:6px 12px;margin-right:10px;cursor:pointer}
@@ -465,7 +477,7 @@ select.field option{background-color:var(--group);color:var(--text)}
 
 /* history: day bar & days as cards */
 .jump{display:flex;gap:8px;margin:18px 0 4px;flex-wrap:wrap}
-.jump a{position:relative;padding:7px 14px;border-radius:999px;background:var(--fill);font:500 14px var(--text-f);color:var(--text-2);transition:transform var(--mid) var(--ease)}
+.jump a{position:relative;padding:7px 14px;border-radius:999px;background:var(--fill);font:500 14px var(--text-f);color:var(--quiet);transition:transform var(--mid) var(--ease)}
 @media (hover:hover){.jump a:hover{color:var(--text);background:var(--fill-2)}}
 .jump a::after{content:"";position:absolute;inset:-7px -2px}
 @media (max-width:600px){.jump{flex-wrap:nowrap;gap:8px}.jump .menu{flex:1;min-width:0}.jump .menu>.btn{width:100%}.jump .menu>.btn>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}} /* day bar stays on one line on a phone */
@@ -542,7 +554,7 @@ main.slide{overflow-x:clip}
   h2{margin-top:36px}
   .libseg{display:inline-flex}
   .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border-top:.5px solid var(--line);z-index:40}
-  .tabbar a,.tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;border:0;background:none;padding:0;font-size:10.5px;font-weight:500;color:var(--text-3);cursor:pointer;transition:transform var(--mid) var(--ease)}
+  .tabbar a,.tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;border:0;background:none;padding:0;font-size:10.5px;font-weight:500;color:var(--quiet);cursor:pointer;transition:transform var(--mid) var(--ease)}
   .tabbar a svg,.tabbar button svg{width:23px;height:23px} .tabbar a:active,.tabbar button:active{transform:scale(.97)}
   .tabbar a.on,.tabbar button.on{color:var(--accent-text)}
   @media (max-width:360px){.tabbar a,.tabbar button{font-size:9.5px;padding:0 2px}} /* Dutch labels touch on 320 px */
@@ -550,8 +562,11 @@ main.slide{overflow-x:clip}
   .chart{height:140px}
 }
 @media (max-width:860px) and (prefers-reduced-motion:reduce){.top{transition:none}}
-@media (display-mode:standalone) and (max-width:860px){[data-theme=light] body::after{background:linear-gradient(rgba(0,0,0,.4),rgba(0,0,0,.15)),var(--glass)}}
-@media (display-mode:standalone){[data-theme=light] .top::before{content:"";position:absolute;inset:0 0 auto;height:env(safe-area-inset-top);background:linear-gradient(rgba(0,0,0,.4),rgba(0,0,0,0));pointer-events:none}}
+/* the home-screen app before iOS 26: the clock is always white, so it needs a shade on a light page. Newer versions adapt the clock (scroll timelines came with 26) */
+@supports not (animation-timeline:scroll()){
+  @media (display-mode:standalone) and (max-width:860px){[data-theme=light] body::after{background:linear-gradient(rgba(0,0,0,.4),rgba(0,0,0,.15)),var(--glass)}}
+  @media (display-mode:standalone){[data-theme=light] .top::before{content:"";position:absolute;inset:0 0 auto;height:env(safe-area-inset-top);background:linear-gradient(rgba(0,0,0,.4),rgba(0,0,0,0));pointer-events:none}}
+}
 @media (max-width:520px){
   .card .row{gap:10px} .card .run{--col:52px}
   .time{width:42px;font-size:13px}

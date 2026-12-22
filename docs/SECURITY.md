@@ -20,10 +20,24 @@ See [Network and access](configuration.md#network-and-access) for the defaults.
 
 ### Accounts and connections
 
-Use long, unique passwords. The main account can reset other users’ passwords, and the server operator can read the stored data. Make sure everyone using a shared server understands who has access.
+Use long, unique passwords and switch on [two-step login](managing.md#two-step-login), especially if Playtrail can be reached from the internet. Check **Settings → Account → Logged-in devices** now and then. The main account can reset other users’ passwords and switch off their two-step login, and the server operator can read the stored data. Make sure everyone using a shared server understands who has access.
 
 Create one [API key per connection](connecting.md#create-an-api-key). If you stop using a player, you can revoke its key without interrupting the others.
 
 ### Files and backups
 
-Keep the Compose file, server data directory and downloaded backups private. The Compose file may contain the main password. A [backup](managing.md#backup-and-restore) includes the account's listening history even though API keys and active sessions are excluded.
+Keep the Compose file, server data directory and downloaded backups private. You can [lock a backup with a password](managing.md#download-a-backup). The Compose file may contain the main password. A [backup](managing.md#backup-and-restore) includes the account's listening history even though API keys, active sessions and two-step login are excluded. The same goes for an [export](managing.md#export-your-listens).
+
+### Check where a release came from
+
+From 0.6.0-beta.3, GitHub signs the Docker image and the Android app while building them. With the [GitHub CLI](https://cli.github.com) you can check that a file was built in this repository:
+
+```bash
+gh attestation verify oci://ghcr.io/limcrfudeag51/playtrail:VERSION -R limcrfudeag51/playtrail
+```
+
+```bash
+gh attestation verify playtrail.apk -R limcrfudeag51/playtrail
+```
+
+This shows who built it and from which commit. It does not say that the code is free of mistakes.
