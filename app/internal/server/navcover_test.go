@@ -76,7 +76,8 @@ func TestNavidromeArtistPicture(t *testing.T) {
 		"Tyler, The Creator": `{"name":"Tyler","coverArt":"ar-wrong"},{"name":"Tyler, The Creator","coverArt":"ar-2"}`,
 		"No picture":         `{"name":"No picture"}`,
 		"Placeholder":        `{"name":"Placeholder","coverArt":"ar-placeholder"}`,
-		"WebP":               `{"name":"WebP","coverArt":"ar-webp"}`,
+		"WebP original":      `{"name":"WebP original","coverArt":"ar-webp"}`,
+		"WebP when resized":  `{"name":"WebP when resized","coverArt":"ar-resized"}`,
 		"Only similar":       `{"name":"Only similar names","coverArt":"ar-wrong"}`,
 		"Moby & Friends":     ``,
 		"Moby":               `{"name":"Moby","coverArt":"ar-1"}`,
@@ -92,8 +93,8 @@ func TestNavidromeArtistPicture(t *testing.T) {
 			switch r.FormValue("id") {
 			case "ar-1", "ar-2":
 				w.Write(tinyPNG(t))
-			case "ar-webp", "ar-placeholder":
-				if r.FormValue("id") == "ar-webp" && r.FormValue("square") == "true" {
+			case "ar-webp", "ar-resized", "ar-placeholder":
+				if id := r.FormValue("id"); id == "ar-webp" && r.FormValue("square") == "true" || id == "ar-resized" && r.FormValue("size") == "" {
 					w.Write(tinyPNG(t))
 					return
 				}
@@ -129,7 +130,7 @@ func TestNavidromeArtistPicture(t *testing.T) {
 		}
 		return id
 	}
-	for name, want := range map[string]bool{"椎名林檎": true, "Tyler, The Creator": true, "No picture": false, "WebP": true, "Placeholder": false, "Only similar": false,
+	for name, want := range map[string]bool{"椎名林檎": true, "Tyler, The Creator": true, "No picture": false, "WebP original": true, "WebP when resized": true, "Placeholder": false, "Only similar": false,
 		"Moby & Friends": true, "Earth, Wind & Fire": false} {
 		if got := st.Image("artist", play(name)) != ""; got != want {
 			t.Errorf("%s: has picture %v, want %v", name, got, want)

@@ -140,9 +140,11 @@ func (s *Server) navidromeArtistPicture(ctx context.Context, l store.Listen) {
 		return
 	}
 	var id string
-	for _, square := range []string{"", "&square=true"} { // WebP is not supported: a square one comes as PNG, but Navidrome's placeholder stays WebP
+	// WebP is not supported. Navidrome can send any resized picture as WebP, but not a JPEG original; a WebP original
+	// can come as PNG when it is made square. Its placeholder is always a WebP.
+	for _, as := range []string{"&size=600", "", "&size=600&square=true"} {
 		var raw []byte
-		if raw, err = subsonicGet(ctx, s.nd, base+"/rest/getCoverArt", params+"&id="+url.QueryEscape(coverID)+"&size=600&v=1.13.0&c=playtrail"+square); err != nil {
+		if raw, err = subsonicGet(ctx, s.nd, base+"/rest/getCoverArt", params+"&id="+url.QueryEscape(coverID)+"&v=1.13.0&c=playtrail"+as); err != nil {
 			break
 		}
 		if id, err = s.Art.FromBytes(raw); err == nil {
