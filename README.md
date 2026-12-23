@@ -7,7 +7,7 @@
 
 **One listening history across your music apps, hosted on your own server.**
 
-Find the song you played on repeat last summer, see which artists you keep coming back to and compare your listening across Navidrome, Spotify, Tidal and more.
+Find the song you played on repeat last summer, see which artists you keep coming back to and relive your year with Playtrail Rewind. Works with Navidrome, Spotify, Tidal and more.
 
 [![Live Demo](https://img.shields.io/badge/live%20demo-c91432?style=for-the-badge)](https://playtrail-demo.netlify.app)
 [![Release](https://img.shields.io/github/v/release/limcrfudeag51/playtrail?style=for-the-badge&color=1d1d1f)](https://github.com/limcrfudeag51/playtrail/releases/latest)
@@ -15,7 +15,8 @@ Find the song you played on repeat last summer, see which artists you keep comin
 [![AGPL-3.0 license](https://img.shields.io/badge/license-AGPL--3.0-1d1d1f?style=for-the-badge)](LICENSE)
 
 <p>
-  <a href="#install">Install Playtrail</a> ·
+  <a href="#install"><b>Install Playtrail</b></a> ·
+  <a href="#playtrail-rewind">Rewind</a> ·
   <a href="#music-sources">Connect your music</a> ·
   <a href="#faq">FAQ</a> ·
   <a href="#documentation">Documentation</a>
@@ -23,11 +24,25 @@ Find the song you played on repeat last summer, see which artists you keep comin
 
 </div>
 
-[![Playtrail Home on desktop alongside an artist profile and album library on mobile](docs/screenshots/hero.webp)](https://playtrail-demo.netlify.app)
+[![Playtrail Home on a desktop, with an artist profile on a phone](docs/screenshots/hero.webp)](https://playtrail-demo.netlify.app)
 
 [Explore the live demo](https://playtrail-demo.netlify.app) with real albums and fictional listening history. No sign-in required.
 
-> **Beta: Playtrail 0.6.0** brings a new Year overview, tappable charts and a fresh look. Try it with the image tag `v0.6.0-beta.3` or the APK from the [beta release](https://github.com/limcrfudeag51/playtrail/releases/tag/v0.6.0-beta.3). `:latest` stays on the stable release. Found a bug or something that feels off? [Open an issue](https://github.com/limcrfudeag51/playtrail/issues/new/choose). The beta code lives on the [`beta` branch](https://github.com/limcrfudeag51/playtrail/tree/beta).
+> **Curious about 0.6.0?** [Try the beta](https://github.com/limcrfudeag51/playtrail/releases/tag/v0.6.0-beta.3) and [tell me what you think](https://github.com/limcrfudeag51/playtrail/issues/new/choose). `:latest` stays on the stable release.
+
+## Why I built Playtrail
+
+I wanted a listening history that looks as good as Apple Music and works just as well on my phone as on my computer. I also wanted to keep it on my own server. There are certainly alternatives, but I couldn't find one that looks like this.
+
+I'm Dutch, and the app was first called *Luistergedrag*, which means "listening habits". I liked how it turned out so much that I decided to bring it to GitHub. To make it international, I gave it a new name: Playtrail.
+
+## Playtrail Rewind
+
+Your year in music, made from your own listening history. Rewind shows your top artists, tracks and albums, your longest streak and the song you couldn't stop playing. At the end you get a card to save or share.
+
+![Five Playtrail Rewind screens in front of a large 2026: release years, your signal, a Daft Punk Rewind card, top tracks and the most played song](docs/screenshots/rewind.webp)
+
+Open **Year overview**, pick a year and select **Playtrail Rewind**. In December there is a shortcut on **Home**.
 
 ## What you can do
 
@@ -37,53 +52,10 @@ Find the song you played on repeat last summer, see which artists you keep comin
 | **Charts** | Compare your top artists, albums and tracks by day, week, month, year or all time. |
 | **Listening habits** | See when you listen most and how long your longest streak lasted. |
 | **Year overview** | Compare this year with the last, from your busiest day to the artists you discovered. |
+| **Playtrail Rewind** | Watch your year back as a story and save your Rewind card. |
 | **Your collection** | Import past listens and merge duplicate artists and tracks. |
 | **Households** | Give each person their own history, settings and API keys. |
 | **On your server** | Run a single Docker container with SQLite built in. |
-
-## Music sources
-
-Choose how new plays reach Playtrail. You can also import older listens separately.
-
-| Source | How to connect |
-| --- | --- |
-| <img src="app/web/static/logos/navidrome.png" width="18" alt=""> Navidrome | [Point its ListenBrainz integration at Playtrail](docs/connecting.md#navidrome). |
-| <img src="app/web/static/logos/pano-scrobbler.png" width="18" alt=""> Pano Scrobbler and other ListenBrainz clients | [Set a custom server address](docs/connecting.md#other-listenbrainz-apps). |
-| <img src="app/web/static/logos/spotify.svg" width="18" alt=""> Spotify, Tidal, Jellyfin and Plex | [Use multi-scrobbler](docs/connecting.md#multi-scrobbler) to forward plays. |
-| <img src="app/web/static/logos/apple-music.svg" width="18" alt=""> Apple Music | [Connect through multi-scrobbler](docs/connecting.md#apple-music). |
-| <img src="app/web/static/logos/youtube-music.svg" width="18" alt=""> Android music apps | [Use the Android app](android/README.md) to track plays on your phone. |
-| ListenBrainz, Last.fm, Spotify, Maloja and Tidal | Import history files in **Settings → Import**. |
-| Koito | [Migrate an existing database](docs/connecting.md#moving-from-koito). |
-
-<details>
-<summary>Which app logos does Playtrail recognise?</summary>
-
-A logo identifies the player reported with a listen. It does not imply a direct connection. Unrecognised players get a music note.
-
-Amperfy, Apple Music, Arpeggi, Bandcamp, Deezer, Feishin, Finamp, foobar2000, Jellyfin, Kodi, Last.fm, ListenBrainz, Mopidy, multi-scrobbler, Music Assistant, Narjo, Navidrome, Pano Scrobbler, play:Sub, Plex, Plexamp, Sonora, SoundCloud, Spotify, Substreamer, Supersonic, Symfonium, Tempus, Tidal, Web Scrobbler, YouTube and YouTube Music.
-
-</details>
-
-## On your phone
-
-Browse your history, compare charts and open an artist to see how your listening changed month by month. Playtrail is available in English, Dutch and French.
-
-![History, Charts in light mode and an artist profile on a phone](docs/screenshots/screens.webp)
-
-<details>
-<summary>See all eight colour themes, each available in light and dark</summary>
-
-![The same Home screen in eight colour themes](docs/screenshots/themes.png)
-
-</details>
-
-## Privacy
-
-Your listening history lives on your server. Playtrail needs no cloud account or subscription.
-
-- Artwork and release year lookups can send artist and album names to external services. [Disable individual sources](docs/configuration.md) if you prefer. Spotify credentials are optional and only add artwork.
-- Playtrail checks GitHub for updates unless you set `PLAYTRAIL_DISABLE_UPDATES=true`.
-- Forwarding plays to another ListenBrainz server is optional. The [configuration guide](docs/configuration.md) lists the relay settings.
 
 ## Install
 
@@ -204,6 +176,50 @@ docker compose pull
 docker compose up -d
 ```
 
+## Music sources
+
+Choose how new plays reach Playtrail. You can also import older listens separately.
+
+| Source | How to connect |
+| --- | --- |
+| <img src="app/web/static/logos/navidrome.png" width="18" alt=""> Navidrome | [Point its ListenBrainz integration at Playtrail](docs/connecting.md#navidrome). |
+| <img src="app/web/static/logos/pano-scrobbler.png" width="18" alt=""> Pano Scrobbler and other ListenBrainz clients | [Set a custom server address](docs/connecting.md#other-listenbrainz-apps). |
+| <img src="app/web/static/logos/spotify.svg" width="18" alt=""> Spotify, Tidal, Jellyfin and Plex | [Use multi-scrobbler](docs/connecting.md#multi-scrobbler) to forward plays. |
+| <img src="app/web/static/logos/apple-music.svg" width="18" alt=""> Apple Music | [Connect through multi-scrobbler](docs/connecting.md#apple-music). |
+| <img src="app/web/static/logos/youtube-music.svg" width="18" alt=""> Android music apps | [Use the Android app](android/README.md) to track plays on your phone. |
+| ListenBrainz, Last.fm, Spotify, Maloja and Tidal | Import history files in **Settings → Import**. |
+| Koito | [Migrate an existing database](docs/connecting.md#moving-from-koito). |
+
+<details>
+<summary>Which app logos does Playtrail recognise?</summary>
+
+A logo identifies the player reported with a listen. It does not imply a direct connection. Unrecognised players get a music note.
+
+Amperfy, Apple Music, Arpeggi, Bandcamp, Deezer, Feishin, Finamp, foobar2000, Jellyfin, Kodi, Last.fm, ListenBrainz, Mopidy, multi-scrobbler, Music Assistant, Narjo, Navidrome, Pano Scrobbler, play:Sub, Plex, Plexamp, Sonora, SoundCloud, Spotify, Substreamer, Supersonic, Symfonium, Tempus, Tidal, Web Scrobbler, YouTube and YouTube Music.
+
+</details>
+
+## On your phone
+
+Browse your history, compare charts and open an artist to see how your listening changed month by month. Playtrail is available in English, Dutch and French.
+
+![A wall of phones showing History, Charts, an artist profile, Home and Rewind, in light and dark](docs/screenshots/screens.webp)
+
+<details>
+<summary>See all eight colour themes, each available in light and dark</summary>
+
+![The same Home screen in eight colour themes](docs/screenshots/themes.png)
+
+</details>
+
+## Privacy
+
+Your listening history lives on your server. Playtrail needs no cloud account or subscription.
+
+- Artwork and release year lookups can send artist and album names to external services. [Disable individual sources](docs/configuration.md) if you prefer. Spotify credentials are optional and only add artwork.
+- Playtrail checks GitHub for updates unless you set `PLAYTRAIL_DISABLE_UPDATES=true`.
+- Forwarding plays to another ListenBrainz server is optional. The [configuration guide](docs/configuration.md) lists the relay settings.
+
 ## FAQ
 
 <details>
@@ -221,13 +237,6 @@ Playtrail itself only needs a local login. Some music services require you to au
 </details>
 
 <details>
-<summary>Can I import my existing listening history?</summary>
-
-Yes. See [Music sources](#music-sources) for file imports and Koito migration.
-
-</details>
-
-<details>
 <summary>Can several people share a server?</summary>
 
 Yes. The main user can add people in **Settings → Users**. Each person connects their own music apps and makes their own backups.
@@ -240,42 +249,6 @@ Yes. The main user can add people in **Settings → Users**. Each person connect
 Yes. Open your server in Safari and use **Share → Add to Home Screen**. To collect plays, [connect a supported music source](#music-sources).
 
 </details>
-
-<details>
-<summary>Can I run it without Docker?</summary>
-
-Yes. Build it with Go or run Playtrail directly on an Android phone. Both options are under [Install](#install).
-
-</details>
-
-<details>
-<summary>What leaves my server?</summary>
-
-See [Privacy](#privacy) for metadata requests, update checks and optional forwarding.
-
-</details>
-
-<details>
-<summary>How do I update Playtrail?</summary>
-
-See [Updates and backups](#updates-and-backups) for NAS and Docker Compose instructions.
-
-</details>
-
-## Roadmap
-
-Playtrail is still in beta. More features are coming over the next few months.
-
-- [ ] Genre statistics
-- [ ] Monthly recaps
-- [ ] Listening milestones
-- [ ] Taste comparisons between listeners (under consideration)
-
-[Suggest a feature](https://github.com/limcrfudeag51/playtrail/issues/new?template=feature.yml) · [Join the discussion](https://github.com/limcrfudeag51/playtrail/discussions) · [Report a bug](https://github.com/limcrfudeag51/playtrail/issues/new?template=bug.yml)
-
-## Why I built Playtrail
-
-I wanted a listening history that looks as good as Apple Music and works just as well on my phone as on my computer. I also wanted to keep it on my own server.
 
 ## Documentation
 
@@ -292,9 +265,15 @@ Playtrail is available in English, Dutch and French. Adding another language tak
 
 ## AI use
 
-I built Playtrail with the help of AI. You’re welcome to use AI when contributing, too.
+I built Playtrail with the help of AI, which wrote much of the code. I decide what gets built and how it should look, and I try things out myself before they're released. Automated tests run before every release as well.
+
+Playtrail itself has no AI features and doesn't send your listening history to any AI service.
+
+You're welcome to use AI when contributing, too. Please test your changes and make sure you can explain what they do.
 
 ## Contributing & license
+
+[Suggest a feature](https://github.com/limcrfudeag51/playtrail/issues/new?template=feature.yml) · [Join the discussion](https://github.com/limcrfudeag51/playtrail/discussions) · [Report a bug](https://github.com/limcrfudeag51/playtrail/issues/new?template=bug.yml)
 
 Playtrail is under the **GNU AGPL-3.0** license, see [LICENSE](LICENSE). Bug reports, pull requests, ideas and translations are all welcome (see [Contributing](docs/CONTRIBUTING.md)). If you fork Playtrail and publish or host a changed version, your changes must stay under AGPL-3.0 with credit to the project.
 
