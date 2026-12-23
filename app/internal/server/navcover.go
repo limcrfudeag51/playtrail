@@ -23,7 +23,7 @@ func (s *Server) kickArt() {
 	}
 }
 
-// navidromeCoverLater runs navidromeCover in the background, so a play or scrobble is never held up by it.
+// navidromeCoverLater runs navidromeCover and navidromeArtistPicture in the background, so a play or scrobble is never held up by them.
 // What Navidrome does not have is then looked up online.
 func (s *Server) navidromeCoverLater(l store.Listen, coverID string) {
 	if base, _ := s.subsonic(); s.Art == nil || base == "" {
@@ -38,7 +38,8 @@ func (s *Server) navidromeCoverLater(l store.Listen, coverID string) {
 		s.RestoreMu.RLock()
 		defer s.RestoreMu.RUnlock()
 		s.navidromeCover(ctx, l, coverID)
-		s.kickArt() // only now, so an online cover never replaces the one from Navidrome
+		s.navidromeArtistPicture(ctx, l)
+		s.kickArt() // only now, so an online picture never replaces the one from Navidrome
 	}()
 }
 
@@ -114,6 +115,77 @@ func findCoverID(ctx context.Context, hc *http.Client, base, params string, l st
 		}
 	}
 	return ""
+}
+
+// navidromeArtistPicture gives the first artist of a listen the picture Navidrome has, when there is none yet.
+func (s *Server) navidromeArtistPicture(ctx context.Context, l store.Listen) {
+	base, params := s.subsonic()
+	if s.Art == nil || base == "" {
+		return
+	}
+	artist, name, ok := s.St.FirstArtist(l)
+	if !ok || s.St.Image("artist", artist) != "" {
+		return
+	}
+	m, err := s.St.MissingFor("artist", artist)
+	if err != nil {
+		return
+	}
+	base = strings.TrimRight(base, "/")
+	coverID, found := findArtistCoverID(ctx, s.nd, base, params, name)
+	if first := textnorm.FirstJoinedArtist(name); !found && first != "" { // "A & B" is not in Navidrome: use the picture of the first name
+		coverID, _ = findArtistCoverID(ctx, s.nd, base, params, first)
+	}
+	if coverID == "" {
+		return
+	}
+	var id string
+	// WebP is not supported. Navidrome can send any resized picture as WebP, but not a JPEG original; a WebP original
+	// can come as PNG when it is made square. Its placeholder is always a WebP.
+	for _, as := range []string{"&size=600", "", "&size=600&square=true"} {
+		var raw []byte
+		if raw, err = subsonicGet(ctx, s.nd, base+"/rest/getCoverArt", params+"&id="+url.QueryEscape(coverID)+"&v=1.13.0&c=playtrail"+as); err != nil {
+			break
+		}
+		if id, err = s.Art.FromBytes(raw); err == nil {
+			break
+		}
+	}
+	if err == nil {
+		var set bool
+		if set, err = s.St.SetFoundImage("artist", m, id); !set {
+			s.St.DeleteUnreferencedImage(s.Art.Dir, id)
+		} else {
+			s.Changed()
+		}
+	}
+	s.Log.Info("navidrome artist picture", "artist", name, "err", err)
+}
+
+// findArtistCoverID searches Navidrome for the artist and returns the cover id of the hit with the same name.
+// found is also true when that artist has no picture, or when Navidrome did not answer.
+func findArtistCoverID(ctx context.Context, hc *http.Client, base, params, name string) (coverID string, found bool) {
+	q := url.Values{"query": {name}, "songCount": {"0"}, "albumCount": {"0"}, "artistCount": {"10"}}
+	raw, err := subsonicGet(ctx, hc, base+"/rest/search3", params+"&"+q.Encode()+"&f=json&v=1.13.0&c=playtrail")
+	if err != nil {
+		return "", true
+	}
+	var out struct {
+		R struct {
+			S struct {
+				Artist []struct{ Name, CoverArt string } `json:"artist"`
+			} `json:"searchResult3"`
+		} `json:"subsonic-response"`
+	}
+	if json.Unmarshal(raw, &out) != nil {
+		return "", true
+	}
+	for _, ar := range out.R.S.Artist {
+		if store.Key(ar.Name) == store.Key(name) {
+			return ar.CoverArt, true
+		}
+	}
+	return "", false
 }
 
 func subsonicGet(ctx context.Context, hc *http.Client, u, params string) ([]byte, error) {
