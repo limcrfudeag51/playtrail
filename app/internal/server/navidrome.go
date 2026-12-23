@@ -139,7 +139,19 @@ func (s *Server) saveNavSettings(n navSettings) error {
 	return err
 }
 
+// subsonic is the Navidrome to talk to, or "" while there is none or it is switched off.
 func (s *Server) subsonic() (string, string) {
+	if s.navidromeOff() {
+		return "", ""
+	}
+	return s.navidromeSet()
+}
+
+// navidromeOff: switched off under Settings → Connections; the address and login stay.
+func (s *Server) navidromeOff() bool { return s.St.Setting(offOne+"navidrome", "") != "" }
+
+// navidromeSet is the connection as it was filled in, also while it is switched off.
+func (s *Server) navidromeSet() (string, string) {
 	if s.Cfg.SubsonicURL != "" {
 		return s.Cfg.SubsonicURL, s.Cfg.SubsonicParams
 	}
@@ -162,7 +174,7 @@ func (s *Server) getNavidrome(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 500, "Could not read settings")
 		return
 	}
-	jsonOK(w, map[string]any{"url": n.base, "user": n.user, "on": n.key != "" || n.token != "", "usesKey": n.key != "", "env": s.Cfg.SubsonicURL != ""})
+	jsonOK(w, map[string]any{"url": n.base, "user": n.user, "on": n.key != "" || n.token != "", "usesKey": n.key != "", "env": s.Cfg.SubsonicURL != "", "off": s.navidromeOff()})
 }
 
 func (s *Server) setNavidrome(w http.ResponseWriter, r *http.Request) {
@@ -238,11 +250,32 @@ func (s *Server) setNavidrome(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if base, _ := s.navidromeSet(); base == "" { // a new connection starts switched on
+		_ = s.St.DeleteSetting(offOne + "navidrome")
+	}
 	if err := s.saveNavSettings(n); err != nil {
 		jsonErr(w, 500, "Saving failed")
 		return
 	}
 	jsonOK(w, map[string]any{"ok": true})
+}
+
+// navidromeNow asks Navidrome right away what plays, which also shows whether the connection works.
+func (s *Server) navidromeNow(w http.ResponseWriter, r *http.Request) {
+	if base, _ := s.subsonic(); base == "" {
+		jsonErr(w, 409, "Not connected")
+		return
+	}
+	n, err := s.Players.Check(r.Context())
+	if errors.Is(err, players.ErrLogin) {
+		jsonErr(w, 502, "Navidrome does not accept this login anymore. Connect it again.")
+		return
+	}
+	if err != nil {
+		jsonErr(w, 502, "Navidrome cannot be reached at this address")
+		return
+	}
+	jsonOK(w, map[string]any{"playing": n})
 }
 
 func (s *Server) clearNavidrome(w http.ResponseWriter, r *http.Request) {

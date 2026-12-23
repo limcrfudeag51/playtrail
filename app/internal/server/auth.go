@@ -213,18 +213,26 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.loginLimit.undo(s.clientIP(r))
+	if err := who.startSession(w, r); err != nil {
+		jsonErr(w, 500, "Login failed")
+		return
+	}
+	jsonOK(w, map[string]any{"ok": true})
+}
+
+// startSession logs this browser in as s.
+func (s *Server) startSession(w http.ResponseWriter, r *http.Request) error {
 	tok := randToken(32)
 	now := time.Now()
 	exp := now.Add(30 * 24 * time.Hour)
-	if _, err := who.St.DB.Exec(`INSERT INTO sessions(id,expires,created,seen,device) VALUES(?,?,?,?,?)`, hashToken(tok), exp.Unix(), now.Unix(), now.Unix(), deviceName(r.UserAgent())); err != nil {
-		jsonErr(w, 500, "Login failed")
-		return
+	if _, err := s.St.DB.Exec(`INSERT INTO sessions(id,expires,created,seen,device) VALUES(?,?,?,?,?)`, hashToken(tok), exp.Unix(), now.Unix(), now.Unix(), deviceName(r.UserAgent())); err != nil {
+		return err
 	}
 	cookie := s.sessionCookie(r)
 	cookie.Value, cookie.Expires = tok, exp
 	http.SetCookie(w, cookie)
-	who.St.DB.Exec(`DELETE FROM sessions WHERE expires<?`, time.Now().Unix())
-	jsonOK(w, map[string]any{"ok": true})
+	s.St.DB.Exec(`DELETE FROM sessions WHERE expires<?`, now.Unix())
+	return nil
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {

@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"playtrail/internal/artwork"
 	"playtrail/internal/store"
@@ -207,6 +209,28 @@ func (s *Server) splitArtist(w http.ResponseWriter, r *http.Request) {
 	}
 	s.Changed()
 	jsonOK(w, map[string]any{"ok": true, "ids": ids})
+}
+
+// setProfileName sets the name shown in the app; empty goes back to the login name, which itself never changes.
+func (s *Server) setProfileName(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Name string `json:"name"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	name := strings.Join(strings.Fields(in.Name), " ")
+	if utf8.RuneCountInString(name) > 40 || strings.ContainsFunc(name, unicode.IsControl) {
+		jsonErr(w, 400, "Use at most 40 characters")
+		return
+	}
+	s.RestoreMu.RLock()
+	defer s.RestoreMu.RUnlock()
+	if err := s.St.SetSetting("profile_name", name); err != nil {
+		jsonErr(w, 500, "Saving failed")
+		return
+	}
+	jsonOK(w, map[string]any{"ok": true, "name": name})
 }
 
 // setAvatar replaces the logged-in user's profile picture with an uploaded JPEG, PNG or GIF.

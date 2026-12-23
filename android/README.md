@@ -49,7 +49,7 @@ To switch later, press and hold the app icon and select **Start menu**.
 
 Supported players include Spotify, YouTube Music, Tidal, Deezer, Apple Music, SoundCloud, Amazon Music and TuneIn. Regular YouTube videos do not count.
 
-When connected to a server, the app creates a key named `Playtrail Android` for your account and does not keep your password. Plays wait on your phone while the server is unreachable. You do not need to configure multi-scrobbler for these phone plays.
+When connected to your own server, the app creates a key named `ListenBrainz` for your account and does not keep your password. Plays wait on your phone while the server is unreachable. You do not need to configure multi-scrobbler for these phone plays.
 
 ## Manage this phone
 
@@ -61,6 +61,8 @@ Open **Settings → This phone** inside the Android app. This section shows the 
 - **Battery optimisation** controls background operation. Android may ask once to let Playtrail run without battery restrictions.
 - **Home network** appears in local mode. Turn it on to open the displayed address on another device on your Wi-Fi. Playtrail uses port `4110`. Access from other devices is off by default.
 - **Change server** returns to the start menu.
+
+The app uses your phone’s own colours. Turn off **System colours** under **Settings → Display** to use Playtrail’s colours and themes instead.
 
 ## Troubleshooting
 
@@ -93,6 +95,7 @@ The [build script](build.sh) packages the arm64 Go server as `libplaytrail.so` a
 | [Android DNS](../app/cmd/playtrail/dns_android.go) | Reads the phone’s DNS servers from `PLAYTRAIL_DNS`. |
 | [Server startup](../app/cmd/playtrail/serve.go) | Uses `PLAYTRAIL_HOST` to keep the local server on `127.0.0.1` until home network access is enabled. |
 | [ListenBrainz receiver](../app/internal/server/lb.go) | Preserves the original player name for plays sent by the Android key. |
+| [Style sheets](assets) | `m3.css` holds the Material shapes, `m3-system.css` and `m3-playtrail.css` the two sets of colours. The fonts for the start menu are Inter and Bricolage Grotesque ([licenses](../app/licenses)). |
 | [Phone settings](assets/phone.js) | Adds the Android controls to Settings. Home uses `window.PlaytrailAndroid` to show **Connect Spotify**. |
 
 Native strings use `T.t("Dutch", "English")`, with the French for each English text in [T.java](src/app/playtrail/local/T.java), and the XML resources in `res/values*`.

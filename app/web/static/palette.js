@@ -1,5 +1,6 @@
 import { html, api, sleeve, avatar } from './lib.js';
 import { tr } from './i18n.js';
+import { by } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 let deps, items = [], hits0 = [], sel = 0, timer, seq = 0, opener = null, ctl = null;
@@ -54,7 +55,7 @@ function build(hits) {
   const pages = deps.NAV.map(([i, l, h]) => ({ g: tr('Go to'), t: l, s: '', href: h, lead: html`<span class="ic">${deps.ic(i)}</span>` }))
     .filter((p) => !q || p.t.toLowerCase().includes(q));
   const found = hits.map((h) => ({
-    g: tr({ artist: 'Artists', album: 'Albums', track: 'Tracks' }[h.kind]), t: h.title, q: true, s: h.sub || '',
+    g: tr({ artist: 'Artists', album: 'Albums', track: 'Tracks' }[h.kind]), t: h.title, q: true, s: h.sub ? html`${by(h)}` : '',
     href: h.kind === 'artist' ? `/artist/${h.id}` : `/album/${h.albumId || h.id}`,
     lead: h.kind === 'artist' ? avatar(h.id, h.title, h.image, 64) : sleeve(h.albumId || h.id, h.title, h.image, 64),
   }));
@@ -93,7 +94,8 @@ function moveSel(n) {
   rows[sel].scrollIntoView({ block: 'nearest' });
 }
 
-const pick = (i) => { const x = items[i]; if (x) { close(); deps.navigate(x.href); } };
+const go = (href) => { close(); deps.navigate(href); };
+const pick = (i) => { if (items[i]) go(items[i].href); };
 
 async function search() {
   const q = $('#q').value.trim(), mine = ++seq;
@@ -122,7 +124,11 @@ export function initPalette(d) {
     timer = setTimeout(search, memo.has($('#q').value.trim().toLowerCase()) ? 0 : 50);
   });
   $('#qClr').addEventListener('click', () => { $('#q').value = ''; sync(); sel = 0; search(); $('#q').focus(); });
-  $('#res').addEventListener('click', (e) => { const r = e.target.closest('[data-i]'); if (r) pick(+r.dataset.i); });
+  $('#res').addEventListener('click', (e) => {
+    const a = e.target.closest('[data-artist]'), r = e.target.closest('[data-i]');
+    if (a) { e.stopPropagation(); go('/artist/' + a.dataset.artist); } // app.js would open it too, but leaves this window open
+    else if (r) pick(+r.dataset.i);
+  });
   $('#scrim').addEventListener('click', (e) => { if (e.target.id === 'scrim') close(); });
   addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'k') { if (document.querySelector('#login:not([hidden])') || document.documentElement.classList.contains('wr-on')) return; e.preventDefault(); $('#scrim').classList.contains('open') ? close() : openPalette(true); return; }

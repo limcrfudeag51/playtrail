@@ -31,6 +31,24 @@ To read a value from a mounted file, append `_FILE` to the variable name. For ex
 
 Read [Running it safely](SECURITY.md#running-it-safely) before setting up remote access.
 
+## Single sign-on
+
+Beta. Let people log in through your own login service: Pocket ID, Authentik, Authelia, Keycloak or another one that supports OpenID Connect (OIDC).
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PLAYTRAIL_OIDC_ISSUER` | Unset | Address of the login service, exactly as it shows its issuer URL. A `/` at the end counts. |
+| `PLAYTRAIL_OIDC_CLIENT_ID` | Unset | Client ID the login service gave Playtrail. Set it together with the issuer. |
+| `PLAYTRAIL_OIDC_CLIENT_SECRET` | Unset | Client secret. Leave it unset for a public client. |
+| `PLAYTRAIL_OIDC_NAME` | `SSO` | Name on the button, for example `Pocket ID`. |
+
+1. Add Playtrail as a client in your login service. Use the address you open Playtrail at, followed by `/api/v1/oidc/callback`, as the callback URL. For example `https://music.example.com/api/v1/oidc/callback`. Do you use more than one address? Add each of them.
+2. If it asks for PKCE, switch it on. Playtrail always uses it, with `S256`.
+3. Set the variables above and restart Playtrail. The server has to be able to reach the issuer address too.
+4. Everyone [links their own account](managing.md#single-sign-on) once.
+
+Use `https://` for both addresses. Your login service decides who may use Playtrail's client, but it never creates an account here.
+
 ## Navidrome
 
 To send plays, first follow [Connect Navidrome](connecting.md#navidrome). For artwork and player names, use **Settings → Connections** or configure the main account below.
@@ -59,7 +77,7 @@ Spotify artwork is optional. Set both `PLAYTRAIL_SPOTIFY_CLIENT_ID` and `PLAYTRA
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `PLAYTRAIL_OFFLINE` | `false` | Set to `true` to contact no outside service at all: no artwork, release years or update checks, and no ListenBrainz, Last.fm or forwarding. Your own Navidrome keeps working. Listens played in the meantime are not forwarded later. |
+| `PLAYTRAIL_OFFLINE` | `false` | Set to `true` to contact no outside service at all: no artwork, release years or update checks, and no ListenBrainz, Last.fm or forwarding. Your own Navidrome and [login service](#single-sign-on) keep working. Listens played in the meantime are not forwarded later. |
 | `PLAYTRAIL_LOG_TITLES` | `false` | The server log leaves out track, album and artist names. Set to `true` for a while if you need them to find out why a listen is missing. |
 
 ## Updates and forwarding

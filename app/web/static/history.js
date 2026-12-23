@@ -1,6 +1,6 @@
 import { html, api, get, inMemory, AuthError, plural, dayLabel, toast, confirmModal } from './lib.js';
 import { tr, LOC } from './i18n.js';
-import { $, state, MONTHS, W0, WD, ymd, ic, empty, runs, histRow, refreshRun, bindRuns, popIsOpen, popShut, popOpen, menuSignal, reveal, riseIn, goneRow, reduced } from './ui.js';
+import { $, state, MONTHS, W0, WD, ymd, ic, empty, runs, histRow, refreshRun, bindRuns, popIsOpen, popShut, popOpen, menuSignal, floatPop, reveal, riseIn, goneRow, reduced } from './ui.js';
 
 export const step = (day, n) => ymd(new Date(new Date(day + 'T12:00:00').getTime() + n * 864e5));
 /** The first day of the week around a day. */
@@ -88,14 +88,9 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
     }
   };
   const shut = () => { if (!popIsOpen(pop)) return; const inside = pop.contains(document.activeElement); popShut(pop); btn.setAttribute('aria-expanded', 'false'); if (inside) btn.focus({ preventScroll: true }); };
-  if (float) {
-    const sig = menuSignal();
-    document.body.append(pop); sig.addEventListener('abort', () => pop.remove());
-    addEventListener('scroll', shut, { capture: true, passive: true, signal: sig }); addEventListener('resize', shut, { signal: sig }); // it does not follow the button, so it closes like a system menu
-  }
-  const place = () => { if (!float) return; const r = btn.getBoundingClientRect(); Object.assign(pop.style, { position: 'fixed', top: r.bottom + 6 + 'px', left: 'auto', right: innerWidth - r.right + 'px', transformOrigin: 'top right' }); };
-  btn.addEventListener('click', (e) => { e.stopPropagation(); if (popIsOpen(pop)) { shut(); return; } level = top; draw(); place(); popOpen(pop); btn.setAttribute('aria-expanded', 'true'); (pop.querySelector('.sel,.td') || pop.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true }); }); // focus goes into the calendar
-  document.addEventListener('click', (e) => { if (!menu.contains(e.target) && !pop.contains(e.target)) shut(); }, { capture: true, signal: menuSignal() }); // capture: another menu's button keeps its click to itself
+  const place = float ? floatPop(menu, btn, pop, shut) : () => {};
+  btn.addEventListener('click', (e) => { e.stopPropagation(); if (popIsOpen(pop)) { shut(); return; } level = top; draw(); popOpen(pop); place(); btn.setAttribute('aria-expanded', 'true'); (pop.querySelector('.sel,.td') || pop.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true }); }); // focus goes into the calendar
+  if (!float) document.addEventListener('click', (e) => { if (!menu.contains(e.target)) shut(); }, { capture: true, signal: menuSignal() }); // capture: another menu's button keeps its click to itself
   pop.addEventListener('click', (e) => {
     e.stopPropagation();
     const mv = e.target.closest('[data-m]'), d = e.target.closest('[data-d]'), yr = e.target.closest('[data-yr]'), mo = e.target.closest('[data-mo]');

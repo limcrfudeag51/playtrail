@@ -2,8 +2,13 @@
 // the app opens, so the server needs no change. Uses the page's own classes; the page's menu shows and hides it.
 (() => {
   const A = window.PlaytrailAndroid;
-  if (window.__ptPhone || !A) return;
+  // no <html> yet: the page is still loading again (first start in Dutch or French); the app runs this once more when it is done
+  if (window.__ptPhone || !A || !document.documentElement) return;
   window.__ptPhone = true;
+  // MainActivity saves downloads from here; a minute longer than the page keeps them, a big backup needs that
+  const blobs = window.__ptBlobs = new Map(), make = URL.createObjectURL, free = URL.revokeObjectURL;
+  URL.createObjectURL = (b) => { const u = make.call(URL, b); if (b instanceof Blob) blobs.set(u, b); return u; };
+  URL.revokeObjectURL = (u) => { free.call(URL, u); setTimeout(() => blobs.delete(u), 60000); };
   const lang = (localStorage.getItem('playtrail-lang') || document.documentElement.lang || '').slice(0, 2);
   const NL = {
     'This phone': 'Deze telefoon', 'On': 'Aan', 'Off': 'Uit', 'Follow your music': 'Meeluisteren', 'Turn on': 'Aanzetten', 'Turn off': 'Uitzetten',
@@ -14,6 +19,7 @@
     'Let other devices on your Wi-Fi open Playtrail on this phone. Only turn this on at home.': 'Laat andere apparaten op je wifi Playtrail op deze telefoon openen. Zet dit alleen thuis aan.',
     'Apps that count': 'Deze apps tellen mee', 'What you play in these apps is added to your history.': 'Wat je in deze apps afspeelt, komt in je geschiedenis.',
     'Server': 'Server', 'Playtrail runs on this phone.': 'Playtrail draait op deze telefoon.', 'This phone sends to your own server.': 'Deze telefoon stuurt naar je eigen server.',
+    'System colours': 'Systeemkleuren', 'Follow the colours of your phone. Off: the colours and themes of Playtrail.': 'Volg de kleuren van je telefoon. Uit: de kleuren en thema’s van Playtrail.',
     'Change server': 'Server wijzigen', 'Saved': 'Opgeslagen', 'Playtrail restarts…': 'Playtrail start opnieuw…',
   };
   const FR = {
@@ -25,6 +31,7 @@
     'Let other devices on your Wi-Fi open Playtrail on this phone. Only turn this on at home.': 'Permet aux autres appareils de ton Wi-Fi d’ouvrir Playtrail sur ce téléphone. À activer uniquement chez toi.',
     'Apps that count': 'Apps prises en compte', 'What you play in these apps is added to your history.': 'Ce que tu écoutes dans ces apps est ajouté à ton historique.',
     'Server': 'Serveur', 'Playtrail runs on this phone.': 'Playtrail fonctionne sur ce téléphone.', 'This phone sends to your own server.': 'Ce téléphone envoie tes écoutes à ton propre serveur.',
+    'System colours': 'Couleurs du système', 'Follow the colours of your phone. Off: the colours and themes of Playtrail.': 'Suit les couleurs de ton téléphone. Désactivé : les couleurs et les thèmes de Playtrail.',
     'Change server': 'Changer de serveur', 'Saved': 'Enregistré', 'Playtrail restarts…': 'Playtrail redémarre…',
   };
   const DICT = { nl: NL, fr: FR }[lang] || {};
@@ -36,7 +43,7 @@
     plug: '<path d="M9 3v5M15 3v5M6.5 8h11v3a5.5 5.5 0 0 1-11 0zM12 16.5V21"/>',
     down: '<path d="m6 9.5 6 6 6-6"/>', next: '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>',
   };
-  const srow = (title, control, note) => `<div class="srow"><div><h4>${esc(title)}</h4>${note ? `<p>${esc(note)}</p>` : ''}</div>${control}</div>`;
+  const srow = (title, control, note, beta) => `<div class="srow"><div><h4>${esc(title)}${beta ? '<span class="badge">Beta</span>' : ''}</h4>${note ? `<p>${esc(note)}</p>` : ''}</div>${control}</div>`;
   const tgl = (on, label, attr) => `<button type="button" role="switch" class="tgl" ${attr} aria-checked="${on}" aria-label="${esc(label)}"><i></i></button>`;
   const state = () => { try { return JSON.parse(A.phone()); } catch { return null; } };
 
@@ -65,8 +72,17 @@
     else if (what === 'battery') A.askBattery();
     else if (what === 'menu') A.openMenu();
     else if (what === 'app') { A.setApp(b.dataset.app, flip(b)); toast(t('Saved')); }
+    else if (what === 'system') { const on = flip(b); themes(on); A.setSystemColors(on); }
     else if (what === 'lan') { A.setLan(flip(b)); toast(t('Playtrail restarts…')); setTimeout(() => location.reload(), 4000); }
   };
+
+  // Settings → Display: a theme changes nothing while the phone's colours are on
+  const themes = (on) => document.querySelectorAll('.sset #pals').forEach((x) => { x.closest('.sub').hidden = on; });
+  const rgb = (sel) => { const m = /^rgba?\((\d+), (\d+), (\d+)/.exec(getComputedStyle(document.querySelector(sel) || document.body).backgroundColor); return m && (m[1] << 16 | m[2] << 8 | m[3]); };
+  const bars = () => { const top = rgb('.top'), bottom = rgb('.tabbar'); if (top != null && bottom != null) A.bars(top, bottom, document.documentElement.dataset.theme === 'dark'); };
+  document.addEventListener('playtrail:scheme', bars);
+  document.addEventListener('playtrail:phone', bars);
+  bars();
 
   const add = (root) => {
     const grid = root.querySelector('#connect .sgrid');
@@ -75,10 +91,16 @@
     const list = root.classList.contains('l-list');
     const sec = document.createElement('section');
     sec.className = 'sec card'; sec.id = 'phone-card'; sec.dataset.s = 'phone'; sec.setAttribute('aria-labelledby', 'phone-card-h');
-    sec.hidden = root.classList.contains('l-side'); // the side layout shows one part at a time; the menu opens this one
+    sec.hidden = root.classList.contains('l-side') || !!root.querySelector('.sback'); // these show one part at a time; the menu opens this one
     sec.innerHTML = inner(p, list);
     sec.addEventListener('click', onClick);
     grid.prepend(sec);
+    const look = root.querySelector('#pals')?.closest('.sub');
+    if (look) {
+      look.insertAdjacentHTML('beforebegin', srow(t('System colours'), tgl(p.system, t('System colours'), 'data-ph="system"'), t('Follow the colours of your phone. Off: the colours and themes of Playtrail.'), true));
+      look.previousElementSibling.addEventListener('click', onClick);
+      look.hidden = p.system;
+    }
     root.querySelector('.snav [data-gl="connect"]')?.insertAdjacentHTML('afterend',
       `<button type="button" data-go="phone"><span class="cic">${ic(IC.phone)}</span><span>${esc(t('This phone'))}</span>${ic(IC.next)}</button>`);
   };

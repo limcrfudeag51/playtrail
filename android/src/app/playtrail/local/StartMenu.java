@@ -7,7 +7,6 @@ import android.content.Intent;
 import android.net.Uri;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
-import android.graphics.Typeface;
 import android.graphics.drawable.StateListDrawable;
 import android.text.InputType;
 import android.util.TypedValue;
@@ -88,7 +87,7 @@ final class StartMenu {
         cfId = field(T.t("Cloudflare Access Client ID (optioneel)", "Cloudflare Access Client ID (optional)"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         cfId.setText(prefs.getString("cf_id", ""));
         remoteExtra.addView(cfId, margins(0, 12, 0, 0));
-        cfSecret = field(prefs.getString("cf_secret", "").isEmpty() ? T.t("Client Secret (optioneel)", "Client Secret (optional)") : T.t("Client Secret is ingesteld (leeg = houden)", "Client Secret is set (empty = keep)"),
+        cfSecret = field(Secret.get(prefs, "cf_secret", "").isEmpty() ? T.t("Client Secret (optioneel)", "Client Secret (optional)") : T.t("Client Secret is ingesteld (leeg = houden)", "Client Secret is set (empty = keep)"),
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         remoteExtra.addView(cfSecret, margins(0, 12, 0, 0));
         remoteExtra.addView(text(T.t("Met het wachtwoord wordt je telefoon een bron: wat je in Spotify en andere muziek-apps afspeelt, komt op je NAS. "
@@ -105,7 +104,7 @@ final class StartMenu {
         go.setText(T.t("Doorgaan", "Continue"));
         go.setAllCaps(false);
         go.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        go.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        go.setTypeface(m.medium);
         go.setTextColor(m.c("on_primary"));
         go.setBackground(m.shape(m.c("primary"), 20, 0, 0));
         go.setStateListAnimator(null);
@@ -248,6 +247,7 @@ final class StartMenu {
             Switch s = new Switch(a);
             s.setText(app);
             s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            s.setTypeface(m.text);
             s.setTextColor(m.c("on_surface"));
             s.setThumbTintList(stateColors(m.c("on_primary"), m.c("outline")));
             s.setTrackTintList(stateColors(m.c("primary"), m.c("outline_variant")));
@@ -278,7 +278,7 @@ final class StartMenu {
     }
 
     private View textButton(String label, View.OnClickListener click) {
-        TextView b = text(label, 14, m.c("primary"), true);
+        TextView b = text(label, 14, m.link(), true);
         b.setPadding(0, m.px(12), 0, m.px(12));
         b.setOnClickListener(click);
         return b;
@@ -297,6 +297,7 @@ final class StartMenu {
         f.setHint(hint);
         f.setSingleLine(true); // before setInputType: it would reset a password field to visible text
         f.setInputType(type);
+        f.setTypeface(m.text); // after setInputType: a password field gets typewriter letters otherwise
         f.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         f.setTextColor(m.c("on_surface"));
         f.setHintTextColor(m.c("on_surface_variant"));
@@ -316,7 +317,8 @@ final class StartMenu {
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setTextColor(color);
         t.setLineSpacing(0, 1.15f);
-        if (medium) t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setTypeface(sp >= 22 ? m.display : medium ? m.medium : m.text);
+        if (sp >= 22) t.setLetterSpacing(-.035f);
         t.setGravity(Gravity.START);
         return t;
     }

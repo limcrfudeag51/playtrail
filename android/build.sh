@@ -46,7 +46,16 @@ rm -rf "$OUT/apk" && mkdir -p "$OUT/apk/res/mipmap-xxxhdpi" "$OUT/apk/classes" "
 cp -r res/. "$OUT/apk/res/"
 cp "$ROOT/app/web/static/icons/icon-192.png" "$OUT/apk/res/mipmap-xxxhdpi/ic_launcher.png"
 "$BT/aapt2$EXE" compile --dir "$OUT/apk/res" -o "$OUT/apk/res.zip"
-"$BT/aapt2$EXE" link -I "$JAR" --manifest AndroidManifest.xml -A assets -o "$OUT/apk/base.apk" "$OUT/apk/res.zip"
+# v0.6.0-beta.4 -> 60004, v0.6.0 -> 60099: Android only installs an update with a higher number. Without a tag: 50, as before 0.6.0-beta.4.
+NAME="${VERSION:-v0.0.0-dev}" NAME="${NAME#v}" CODE=50
+if [[ "$NAME" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-[a-z]+\.([0-9]+))?$ ]]; then
+  PRE="${BASH_REMATCH[5]:-99}"
+  CODE=$((BASH_REMATCH[1] * 1000000 + BASH_REMATCH[2] * 10000 + BASH_REMATCH[3] * 100 + PRE))
+elif [ -n "${VERSION:-}" ]; then
+  echo "VERSION must look like v1.2.3 or v1.2.3-beta.4, not $VERSION" >&2
+  exit 1
+fi
+"$BT/aapt2$EXE" link -I "$JAR" --manifest AndroidManifest.xml --version-name "$NAME" --version-code "$CODE" -A assets -o "$OUT/apk/base.apk" "$OUT/apk/res.zip"
 
 # 3. Java -> dex
 javac -encoding UTF-8 -source 11 -target 11 -nowarn -classpath "$JAR" -d "$OUT/apk/classes" $(find src -name '*.java')

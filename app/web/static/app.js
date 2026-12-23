@@ -7,11 +7,11 @@ import { setAmbient } from './ambient.js';
 import { seg, segs, measure, place } from './seg.js';
 import { syncMeta, homeMoves } from './theme.js';
 import { tr, LOC, TIME, translateStatic, softIn } from './i18n.js';
-import { albumRail, $, PERIODS, WHEN, anim, ls, state, reduced, ic, userAvatar, empty, runs, recentRow, bindRuns, topList, tile, nowCard, notNow, heatmap, clearObs, menuClear, reveal, riseIn } from './ui.js';
+import { albumRail, $, PERIODS, WHEN, anim, ls, state, reduced, ic, userAvatar, profileName, empty, runs, recentRow, bindRuns, topList, tile, nowCard, notNow, heatmap, clearObs, menuClear, reveal, riseIn } from './ui.js';
 import { chartsPage, chartsFromUrl, setRanking, comparisonLabel } from './rankings.js';
 import { libraryPage } from './library.js';
 import { historyPage, bindDelete } from './history.js';
-import { artistPage, albumPage } from './detail.js';
+import { artistPage, albumPage, earlyPage } from './detail.js';
 import { yearPage, wrapCta, holdStrip, holdBanner } from './year.js';
 import { editionOf } from './wrapedition.js';
 import { followPointer, growFrom } from './wrappill.js';
@@ -179,7 +179,7 @@ function chrome(path, title) {
   $('#cog').classList.toggle('on', path === '/settings');
   if (path === '/settings') $('#cog').setAttribute('aria-current', 'page');
   else $('#cog').removeAttribute('aria-current');
-  document.title = path === '/' ? 'Playtrail' : `${title} · Playtrail`;
+  document.title = path === '/' || !title ? 'Playtrail' : `${title} · Playtrail`;
 }
 
 let flying = null;
@@ -252,6 +252,27 @@ function preparePortrait(img, start, end) {
 let clearPortrait;
 /** A named group paints above the flying photo; the root snapshot would sit below it. */
 const titleAbove = () => view.querySelector('.hero h1')?.style.setProperty('view-transition-name', 'hero-title');
+/** The rest of an early page. The banner, the cover (it may still be flying) and the title element stay as they are. */
+function fillEarly(page) {
+  const t = document.createElement('template'); t.innerHTML = page.body.__raw;
+  const old = view.querySelector('.hero'), now = t.content.querySelector('.hero');
+  const h1 = old.querySelector('h1'), top = h1.offsetTop;
+  if (h1.textContent !== page.title) h1.textContent = page.title;
+  while (h1.nextSibling) h1.nextSibling.remove();
+  const rest = [...now.querySelector('h1').parentElement.children].slice(1);
+  h1.after(...rest); h1.parentElement.removeAttribute('aria-busy');
+  while (old.nextSibling) old.nextSibling.remove();
+  while (now.nextSibling) view.append(now.nextSibling);
+  if (reduced()) return;
+  for (const el of rest) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+  if (h1.offsetTop !== top) h1.animate([{ translate: `0 ${top - h1.offsetTop}px` }, { translate: '0 0' }], { duration: 300, easing: 'cubic-bezier(.16,1,.3,1)' }); // more lines than expected next to the cover
+}
+/** The hero starts with the small picture that is on screen already; the sharp one takes its place as soon as it is there. */
+function sharpen(pic, small) {
+  const img = pic.querySelector('img'), sharp = img.cloneNode();
+  img.src = small; img.classList.add('on', 'i'); sharp.classList.add('on', 'i');
+  sharp.decode().then(() => { img.after(sharp); requestAnimationFrame(() => img.remove()); }, () => {});
+}
 let navToken = 0;
 let shown = location.pathname; // the page on screen: going back flies its cover into the tile that led to it
 let segPrev = null;
@@ -264,25 +285,35 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
   const prevThumbs = segPrev; segPrev = null; // belongs to this render only; a render that gets overtaken must not leave it behind
   const hit = ROUTES.map(([re, fn]) => [path.match(re), fn]).find(([m]) => m);
   let page;
+  const failed = (e) => ({ title: tr('Error'), body: html`<h1 class="ttl">${tr('Something went wrong')}</h1><p class="muted">${e.message}</p><button class="btn" type="button" id="retryBtn" style="margin-top:14px">${tr('Try again')}</button>`, after: () => $('#retryBtn').addEventListener('click', () => render(path)) });
+  const flies = document.startViewTransition && !reduced(), early = opts.morph && !opts.name && !opts.pop && isDetail(path) ? earlyPage(path, opts.morph, titles.get(path)) : null;
   const wait = opts.quiet || opts.morph ? 0 : setTimeout(() => { if (token === navToken) view.innerHTML = skeleton(path).__raw; }, 180); // only for slow pages
   try {
-    page = hit ? await hit[1](hit[0]) : { title: tr('Not found'), body: html`<h1 class="ttl">${tr('Not found')}</h1><p class="muted">${tr('This page does not exist.')} <a href="/" style="text-decoration:underline">${tr('Back to home')}</a></p>` };
+    const load = hit?.[1](hit[0]);
+    if (early) { // no answer in a blink: open the page with what is known, the rest follows below
+      early.rest = load.catch((e) => (e instanceof AuthError ? null : failed(e)));
+      page = await Promise.race([load, new Promise((r) => setTimeout(r, 60, early))]);
+    } else page = hit ? await load : { title: tr('Not found'), body: html`<h1 class="ttl">${tr('Not found')}</h1><p class="muted">${tr('This page does not exist.')} <a href="/" style="text-decoration:underline">${tr('Back to home')}</a></p>` };
   } catch (e) {
     clearTimeout(wait);
     if (e instanceof AuthError) return; // the login screen is already open (see onAuth)
-    page = { title: tr('Error'), body: html`<h1 class="ttl">${tr('Something went wrong')}</h1><p class="muted">${e.message}</p><button class="btn" type="button" id="retryBtn" style="margin-top:14px">${tr('Try again')}</button>`, after: () => $('#retryBtn').addEventListener('click', () => render(path)) };
+    page = failed(e);
   }
   clearTimeout(wait);
   if (token !== navToken) return;
-  const used = [...asks];
   menuClear(); clearObs(); // listeners & observers of the previous page
   const hero = () => view.querySelector(opts.name ? '.hero h1' : '.hero .sl, .hero .av'); // opts.name: an artist name grows into the title
+  const pic = !opts.back && opts.morph?.querySelector('img');
+  /** The picture on screen that can fly while the sharp one loads. A name has none, and a song can have another picture than its album. */
+  const small = () => (page.tint && pic?.naturalWidth && pic.currentSrc.includes(`/img/${encodeURIComponent(page.tint)}/`) ? pic.currentSrc : '');
+  let ready = false; // the sharp cover is in
   const commit = () => {
-    const was = shown; shown = path; titles.set(path, page.title);
+    const was = shown; shown = path; if (page.title) titles.set(path, page.title);
     if (path !== was && !opts.swiped) farewell(view.querySelector(':scope>.banner'));
     const prev = cameFrom.get(path), back = page.back && prev && prev !== path ? [prev, titles.get(prev) || page.back[1]] : page.back;
     document.querySelectorAll('#app > .top, #app > .tabbar').forEach((el) => { el.inert = false; }); // the edit window may have been left open
     view.innerHTML = (back ? html`<a class="back" href="${back[0]}" data-back>${ic('back')}${back[1]}</a>`.__raw : '') + page.body.__raw;
+    if (!ready && small()) sharpen(hero(), small());
     chrome(path, page.title);
     reveal(view);
     segs(view).forEach((g, k) => place(g, k, prevThumbs?.[k]));
@@ -300,7 +331,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     if (enter) {
       const h1 = view.querySelector('h1');
       if (h1 && !$('#scrim').classList.contains('open')) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); }
-      announce(path === '/' ? tr('Home page') : page.title);
+      if (page.title) announce(path === '/' ? tr('Home page') : page.title);
     }
     if (page.tint !== tinted) { tinted = page.tint; document.body.classList.remove('tinted'); document.body.style.removeProperty('--tint-target'); } // never the colour of the page before
     if (opts.swiped) { // the phone already showed this page: its colours are simply there too
@@ -310,13 +341,25 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     setAmbient(); // the ambient background (ambient.js), the same on every page
     tintOf(page.tint).then((c) => { if (c && token === navToken) { document.body.style.setProperty('--tint-target', c); document.body.classList.add('tinted'); } });
   };
+  /** After an early page: the real one, once its data is in. */
+  const fill = async () => {
+    if (!page.early) return;
+    const { tint } = page, full = await page.rest;
+    if (!full || token !== navToken) return;
+    page = full;
+    if (page.tint !== tint) { enter = false; commit(); return; } // the song had another picture than its album, or there is no page
+    titles.set(path, page.title); document.title = `${page.title} · Playtrail`;
+    const named = view.querySelector('h1').textContent === page.title;
+    fillEarly(page); reveal(view); rails(); page.after?.(); countUp(view); stagger(view); glassSafe(view);
+    if (!named) announce(page.title);
+  };
   // forward: the tile's cover grows into the hero. back (opts.back = the page we leave): the hero shrinks into that tile.
   const from = opts.morph || (opts.back && hero());
   let medal = null; // the podium number flies back with its cover: [element, first and last place]
   const landing = () => (opts.back ? (opts.name ? nameIn : coverIn)(opts.back, path) : hero());
-  if (from && document.startViewTransition && !reduced()) { // the data is in already, so the old page stays until the swap
+  if (from && flies) {
     const big = !opts.back && page.tint && new Image();
-    if (big) { big.src = `/img/${encodeURIComponent(page.tint)}/640`; await Promise.race([big.decode().catch(() => {}), new Promise((r) => setTimeout(r, 250))]); if (token !== navToken) return; } // the sharp cover is ready when it lands
+    if (big) { big.src = `/img/${encodeURIComponent(page.tint)}/640`; ready = await Promise.race([big.decode().then(() => true, () => false), new Promise((r) => setTimeout(r, small() ? 30 : 250, false))]); if (token !== navToken) return; } // the small one can fly (sharpen); without it the sharp one must be ready when it lands
     document.querySelectorAll('[style*="view-transition-name"]').forEach((x) => x.style.removeProperty('view-transition-name')); // a quick second click left one behind
     const image = from.querySelector('img');
     const start = image?.naturalWidth && (from.closest('.yposter') || (opts.back && path.startsWith('/year'))) ?
@@ -343,6 +386,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
         clearPortrait = preparePortrait(image, start, portraitFrame(h, image));
       }
     });
+    const rest = vt.updateCallbackDone.then(fill, () => {});
     vt.ready.then(() => medal && document.documentElement.animate({ transform: medal.slice(1) }, { pseudoElement: '::view-transition-group(medal)', duration: 400, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' })).catch(() => {}); // the same flight as group(hero) in app.css
     await vt.finished.catch(() => {});
     medal?.[0].style.removeProperty('view-transition-name');
@@ -353,8 +397,9 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
       view.querySelector('.hero h1')?.style.removeProperty('view-transition-name');
       clearPortrait?.(); clearPortrait = null;
     }
-  } else commit();
-  freshen(path, used, token);
+    await rest;
+  } else { commit(); await fill(); }
+  if (token === navToken) freshen(path, [...asks], token);
 }
 
 let touchedAt = 0;
@@ -806,8 +851,8 @@ function syncAvatar() {
   if (!authed) { btn.innerHTML = ''; return; }
   btn.innerHTML = userAvatar(state.me, 128).__raw;
   reveal(btn);
-  btn.setAttribute('aria-label', state.me.username ? `${tr('Account')}: ${state.me.username}` : tr('Account'));
-  btn.title = state.me.username || tr('Account');
+  btn.setAttribute('aria-label', profileName(state.me) ? `${tr('Account')}: ${profileName(state.me)}` : tr('Account'));
+  btn.title = profileName(state.me) || tr('Account');
 }
 
 /* login */
@@ -826,7 +871,7 @@ function showLogin(msg = '') {
     ${multi ? html`<input class="field" name="username" placeholder="${tr('Username')}" autocomplete="username" autocapitalize="off" spellcheck="false" autofocus required aria-label="${tr('Username')}">` : ''}
     <div class="lg-pw"><input class="field" type="password" name="password" placeholder="${tr('Password')}" autocomplete="current-password"${multi ? '' : raw(' autofocus')} required aria-label="${tr('Password')}"><button class="lg-eye" type="button" aria-label="${tr('Show password')}" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="lg-shut" d="M4 4l16 16"/></svg></button></div>
     <div class="lg-code" hidden><input class="field" name="code" inputmode="numeric" maxlength="16" placeholder="${tr('6 digits')}" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" aria-label="${tr('Code from your authenticator app')}"><button class="tbtn" type="button" id="lgrec">${tr('Use a recovery code')}</button><p class="lg-help" hidden>${tr('No codes left? The main user can switch two-step login off for you. Are you the main user? Restart the server with {setting}, log in and remove it again.', { setting: 'PLAYTRAIL_RESET_2FA=true' })}</p></div>
-    <div class="err" role="alert"></div><button class="btn" type="submit">${tr('Log in')}</button>${canCancel ? html`<button class="btn ghost" type="button" id="loginCancel">${tr('Back')}</button>` : ''}</form>`.__raw;
+    <div class="err" role="alert"></div><button class="btn" type="submit">${tr('Log in')}</button>${state.me?.sso && !window.PlaytrailAndroid ? html`<button class="btn ghost" type="button" id="lgsso">${tr('Log in with {name}', { name: state.me.sso })}</button>` : ''}${canCancel ? html`<button class="btn ghost" type="button" id="loginCancel">${tr('Back')}</button>` : ''}</form>`.__raw;
   $('#loginCancel')?.addEventListener('click', () => { box.hidden = true; $('#app').hidden = false; syncPoll(); render(location.pathname, 0, false); });
   coverWall(box);
   const form = box.querySelector('form'), eye = box.querySelector('.lg-eye');
@@ -836,9 +881,9 @@ function showLogin(msg = '') {
     eye.setAttribute('aria-pressed', show); form.password.type = show ? 'text' : 'password'; form.password.focus();
   });
   // two-step login: the password was right, now the code
-  const codeBox = box.querySelector('.lg-code'), rec = box.querySelector('#lgrec');
+  const codeBox = box.querySelector('.lg-code'), rec = box.querySelector('#lgrec'), sso = box.querySelector('#lgsso');
   const askCode = () => {
-    form.querySelectorAll('.lg-pw,[name=username]').forEach((x) => { x.hidden = true; });
+    form.querySelectorAll('.lg-pw,[name=username],#lgsso').forEach((x) => { x.hidden = true; });
     codeBox.hidden = false; form.code.required = true; box.querySelector('.lg-sub').textContent = tr('Enter the code from your authenticator app.');
     form.code.focus();
   };
@@ -849,6 +894,12 @@ function showLogin(msg = '') {
   form.code.addEventListener('input', () => {
     box.querySelector('.err').textContent = '';
     if (!rec.hidden && /^\d{6}$/.test(form.code.value.replace(/\s/g, ''))) form.requestSubmit(); // all there: no need to press the button
+  });
+  sso?.addEventListener('click', async () => {
+    const free = () => { sso.disabled = false; sso.textContent = tr('Log in with {name}', { name: state.me.sso }); };
+    sso.disabled = true; sso.textContent = tr('One moment…');
+    try { location.assign((await api('oidc/start', { method: 'POST', body: { back: location.pathname } })).url); addEventListener('pageshow', free, { once: true }); } // pageshow: came back with the back button
+    catch (err) { free(); box.querySelector('.err').textContent = err.message; }
   });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -883,12 +934,26 @@ function footer(v) {
   if (state.me.admin && state.me.updates !== false) keepUpdatesOff().then((off) => { if (off) state.me.checks = false; if (state.me.checks) return checkUpdate().then((u) => $('#cog')?.classList.toggle('has-upd', Boolean(u?.newer))); }).catch(() => {}); // unreachable: ask again next time
 }
 
+// How it went at the login service (single sign-on, server/oidc.go), from ?sso= in the address.
+const ssoSays = (how, name) => new Map([
+  ['linked', tr('Linked. From now on you can log in with {name}.', { name })],
+  ['taken', tr('This {name} login already belongs to another account here.', { name })],
+  ['unknown', tr('This {name} login is not linked to an account here yet. Log in with your password and link it under Settings → Account.', { name })],
+  ['denied', tr('{name} did not let you in, or you cancelled.', { name })],
+  ['late', tr('That took too long, or it was started somewhere else. Try again.')],
+  ['failed', tr('Something went wrong with {name}. Use your password for now; the server log has the reason.', { name })],
+]).get(how) || '';
+
 async function start() {
   try {
+    const sso = new URLSearchParams(location.search).get('sso');
+    if (sso) history.replaceState(history.state, '', location.pathname);
+    if (sso && location.pathname === '/settings') (await import('./settings.js')).openSettings('sso', () => {}); // back in the part it was started from
     const me = api('me');
     if (ls.get('playtrail-in')) pageFor(location.pathname)?.().catch(() => {}); // logged in last time: at the same time, not after it. render() finds the answers in memory
     state.me = await me;
-    if (state.me.gate && !state.me.authed) return showLogin();
+    const said = ssoSays(sso, state.me.sso);
+    if (state.me.gate && !state.me.authed) return showLogin(said);
     ls.set('playtrail-in', '1');
     $('#login').hidden = true; $('#app').hidden = false;
     syncAvatar();
@@ -898,6 +963,7 @@ async function start() {
     if (soft) render(location.pathname, Number(document.documentElement.dataset.scroll), false, 0, { quiet: true }).finally(softIn);
     else render(location.pathname);
     pollNow();
+    if (said) { if (state.me.authed) toast(said); else showLogin(said); }
   } catch (err) {
     $('#login').hidden = true; $('#app').hidden = false; softIn();
     view.innerHTML = html`<h1 class="ttl">${tr('Not reachable')}</h1><p class="muted">${err.message || tr('Cannot connect to the server.')}</p><button class="btn" type="button" id="retryBtn" style="margin-top:14px">${tr('Try again')}</button>`.__raw;

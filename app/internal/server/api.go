@@ -61,16 +61,18 @@ func (s *Server) routesAPI(mux *http.ServeMux) {
 	r := func(path string, h http.HandlerFunc) { mux.HandleFunc("GET /api/v1/"+path, s.readable(h)) }
 	mux.HandleFunc("GET /api/v1/me", func(w http.ResponseWriter, req *http.Request) {
 		authed := s.authed(req)
-		name, avatar := "", ""
+		name, display, avatar := "", "", ""
 		if authed || !s.Cfg.LoginGate {
 			name = s.username()
-			avatar = s.St.Setting("avatar", "")
+			display, avatar = s.St.Setting("profile_name", ""), s.St.Setting("avatar", "")
 		}
-		jsonOK(w, map[string]any{"authed": authed, "gate": s.Cfg.LoginGate, "username": name, "avatar": avatar,
-			"admin": authed && s.isAdmin(), "multi": s.hub != nil && s.hub.multi(), "updates": !s.Cfg.DisableUpdates && !s.Cfg.Offline, "checks": authed && s.isAdmin() && s.May("github"), "version": Version})
+		jsonOK(w, map[string]any{"authed": authed, "gate": s.Cfg.LoginGate, "username": name, "name": display, "avatar": avatar,
+			"admin": authed && s.isAdmin(), "multi": s.hub != nil && s.hub.multi(), "sso": s.oidcName(), "updates": !s.Cfg.DisableUpdates && !s.Cfg.Offline, "checks": authed && s.isAdmin() && s.May("github"), "version": Version})
 	})
 	mux.HandleFunc("POST /api/v1/login", s.handleLogin)
 	mux.HandleFunc("POST /api/v1/logout", s.handleLogout)
+	mux.HandleFunc("POST /api/v1/oidc/start", s.oidcStart)
+	mux.HandleFunc("GET "+oidcCallback, s.oidcReturn)
 	mux.HandleFunc("GET /api/v1/wall", s.wallCount) // open before login: see wall.go
 	mux.HandleFunc("GET /api/v1/wall/{i}", s.wallImage)
 	r("now", func(w http.ResponseWriter, _ *http.Request) {

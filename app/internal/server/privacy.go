@@ -25,6 +25,9 @@ var lookups = []string{"musicbrainz", "caa", "deezer", "itunes", "spotify", "lin
 // connections belong to one account, so for the other accounts only the big switch of the main user counts.
 var connections = []string{"listenbrainz", "lastfm", "relay"}
 
+// The user's own Navidrome also has a switch (offOne + "navidrome"), but stays on when nothing may go out: it is
+// not an outside service, so it does not pass this gate. See navidromeOff.
+
 // May reports whether this account's requests to a service may go out.
 func (s *Server) May(service string) bool {
 	return !s.setOff(service) && !s.off(service) && (s.Cfg.Barred == nil || !s.Cfg.Barred(service))
@@ -113,14 +116,14 @@ func (s *Server) getPrivacy(w http.ResponseWriter, _ *http.Request) {
 		}
 		out = append(out, o)
 	}
-	navidrome, _ := s.subsonic()
+	navidrome, _ := s.navidromeSet()
 	by := ""
 	if s.Cfg.Offline {
 		by = "server"
 	} else if s.Cfg.Barred != nil && s.Cfg.Barred("") {
 		by = "main"
 	}
-	jsonOK(w, map[string]any{"offline": s.St.Setting(offAll, "") != "", "by": by, "services": out, "navidrome": navidrome})
+	jsonOK(w, map[string]any{"offline": s.St.Setting(offAll, "") != "", "by": by, "services": out, "navidrome": navidrome, "navidromeOn": !s.navidromeOff(), "sso": s.oidcName()})
 }
 
 // setPrivacy switches one service on or off, or with an empty name everything at once.
@@ -134,7 +137,7 @@ func (s *Server) setPrivacy(w http.ResponseWriter, r *http.Request) {
 	}
 	key := offAll
 	if in.Service != "" {
-		if !slices.Contains(lookups, in.Service) && !slices.Contains(connections, in.Service) {
+		if !slices.Contains(lookups, in.Service) && !slices.Contains(connections, in.Service) && in.Service != "navidrome" {
 			jsonErr(w, 400, "Unknown service")
 			return
 		}
@@ -160,6 +163,11 @@ func (s *Server) setPrivacy(w http.ResponseWriter, r *http.Request) {
 				s.Log.Error("privacy", "err", err)
 			}
 			x.kickArt()
+			for _, f := range followers { // what was played meanwhile comes in right away
+				if in.Service == "" || in.Service == f.path && x == s {
+					x.jobs.Go(func() { x.followOnce(x.Ctx(), f) })
+				}
+			}
 		}
 	}
 	s.getPrivacy(w, r)

@@ -10,7 +10,7 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .sec.card{padding:22px 0 24px;margin-top:0;max-width:720px;border-bottom:.5px solid var(--line);scroll-margin-top:84px}
 .sec.card:has(+ h2.grp),.sec.card:last-child{border-bottom:0}
 .card .chead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:2px}
-.card .chead h3{font:600 17px var(--text-f);letter-spacing:-.01em;margin:0}
+.card .chead h3{font:600 16px var(--text-f);letter-spacing:-.01em;margin:0}
 .chead .badge{position:static;inset:auto;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;pointer-events:auto;font:600 12px var(--text-f);padding:4px 10px;border-radius:999px;background:var(--fill);color:var(--text-2);white-space:nowrap}
 .card .row.static::before{display:none}
 .card .sub:where(:not(.row)){margin-top:22px;padding-top:18px;border-top:.5px solid var(--line)}
@@ -44,32 +44,31 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .warn{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 16px;border-radius:var(--r-m);background:var(--fill);border:1px solid var(--accent);font-size:14px}
 .warn div div{color:var(--text-2)}
 @media (max-width:600px){.sec .field,.card .inline .filebtn{max-width:none}.card .inline .btn{flex:1 1 auto}
-  .sset .sec .inline .picker{flex:1 1 100%} /* a menu as wide as the buttons under it */
-  .sset .list .row .s{white-space:normal} /* "last used" wraps instead of being cut off */}
+  .sset .sec .inline .picker{flex:1 1 100%} /* a menu as wide as the buttons under it */}
 
 /* shared parts of the settings designs */
 .sset .sec.card{max-width:none;margin:0;scroll-margin-top:84px;padding:20px 22px 22px;border-radius:var(--r-l);background:var(--lg);border:0;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 1px 0 var(--lg-edge),inset 0 -1px 0 var(--lg-rim),inset 0 0 0 1px var(--lg-rim),var(--lg-drop)}
-.sset .card p{margin:4px 0 0}
+.sset .card p{margin:4px 0 0} .sset :is(p,.ft small){max-width:720px} .sset .list .row .s{font-size:14px;white-space:normal} /* everything that explains: 14px and at most this wide */
 .sset :is(.card,.part,.fb) > p + *, .sset :is(.card,.part) > .chead + .list, .sset :is(.card,.part) > .chead + .inline{margin-top:14px}
 .sset .card form, .sset :is(.card,.part) > .inline, .sset #tokens + form{margin-top:14px}
 .sset .card p .code{margin-top:6px}
-.sset p.note{font-size:13px;color:var(--text-3);margin:10px 0 0}
+.sset p.note{color:var(--text-3);margin:10px 0 0}
 .sset p.note a{color:var(--accent-text);text-decoration:underline;text-underline-offset:2px}
 .sset .card form .srow{padding:4px 0 0} /* in a form the row sits between fields and text: the card's 14px rhythm, not a list row's 16px */
 .sset .card form .srow + p.note, .sset .card :is(p,p + [hidden]) + :is(.inline,.sfields,.btn,.keyrow){margin-top:14px} /* text and the control under it: always 14px */
 .sset .card form .sfrom{margin-top:10px;padding-top:10px;border-top:.5px solid var(--line)} .sset .card form .sfrom .srow{padding:0} .sset .card form .sfrom + p.note{margin-top:14px} /* also when the date row is hidden */
 .sset .sfrom .inline{flex:none;flex-wrap:nowrap} /* beside its name, like a switch */
+.sset .sfrom [id$=at]{margin-top:10px} .sset .sfrom .srow{flex-wrap:nowrap} .sset .sfrom .menu .btn span{font-variant-numeric:tabular-nums}
 .sset .sec .field{max-width:none}
 .sfields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:10px}
 .srow{display:flex;align-items:center;justify-content:space-between;gap:10px 18px;flex-wrap:wrap;padding:16px 0}
 .srow + .srow{border-top:.5px solid var(--line)}
+.srow:has(> :is(.tgl,.stat)){flex-wrap:nowrap} /* a switch always stays beside its text */
 .sset .card .sub + .srow{border-top:.5px solid var(--line);margin-top:18px}
-.chead h3 .badge{padding:3px 8px;font-size:11px}
 .srow .seg{margin:0} /* the page-level seg margin made rows tall and pushed the control off-centre */
-.srow h4{font:600 15px var(--text-f);margin:0} .srow h4:has(.badge){display:flex;align-items:center;gap:10px}
-.srow p{margin:2px 0 0;font-size:13px;color:var(--text-2)}
+.srow h4{font:600 15px var(--text-f);margin:0}
+.srow p{margin:2px 0 0;font-size:14px;color:var(--text-2)}
 .sset .card .sub:where(:not(.row)){margin-top:14px;padding-top:14px;border-top:.5px solid var(--line)}
-.sset .card .sub:where(:not(.row)).risky{margin-top:18px;padding-top:18px} .sset .card form.risky .srow{padding:0}
 .sset .card .srow + .sub:where(:not(.row)){margin-top:0;padding-top:16px} /* the row above already has its own space */
 .sset .sub .srow{padding:0}
 .sset #resout:not(:empty){margin-top:8px}
@@ -89,22 +88,33 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .sset .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px}
 .sset .btn > .i{width:17px;height:17px;stroke-width:2;margin-left:-2px}
 
+/* a window: its name on top, the largest; a small name above settings that belong together */
+.nb{white-space:nowrap} /* Beta stays with the last word */
+.sset .card .chead.win h3,#phone-card.card .chead h3{font:650 20px/1.2 var(--display);letter-spacing:-.02em}
+.gh{margin:30px 0 0;font:600 12px/1.35 var(--text-f);letter-spacing:.04em;text-transform:uppercase;color:var(--text-3)} /* as in the menu */
+.chead + .gh,.srow + .gh{margin-top:16px}
+.gh + .srow{padding-top:12px} .gh + .avrow{margin-top:12px}
+.part:has(> .gh:last-child){padding-bottom:0} .part:has(> .gh:last-child) + .part{border-top:0}
+
 /* several blocks on one surface, with a line between them; a .fold is one line that opens */
 .sset .sec.card.stack{padding:0 22px;overflow-anchor:none}
-.part{padding:20px 0 22px} .part + .part{border-top:.5px solid var(--line)} .part.fold{padding:0}
+.part{padding:20px 0 22px} .part + .part{border-top:.5px solid var(--line)} .part.fold{padding:0} .stack>.fold:last-child{padding-bottom:10px;transition:padding .32s var(--out)} .stack>.fold.open:last-child{padding-bottom:0} /* a closed last line: as much room below as any window */
+.sset .part>.inline:first-child{margin-top:0} .sset .list .row>.btn.danger:last-child{margin-right:-10px} /* its text ends where every control ends */
 .fh{margin:0;font:inherit}
-.fh button{display:flex;align-items:center;gap:10px;width:100%;min-height:66px;padding:12px 0;border:0;background:none;color:var(--text);font:400 13px/1.35 var(--text-f);text-align:left;cursor:pointer}
-.ft{flex:1;min-width:0} .ft>span{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:600;letter-spacing:-.01em} .ft small{display:block;margin-top:2px;font-size:13px;color:var(--text-2);overflow-wrap:anywhere} .ft small.danger-t{color:var(--accent-text)}
-:is(.fh,.srow h4) .badge{position:static;inset:auto;font:600 11px var(--text-f);padding:3px 8px;border-radius:999px;background:var(--fill);color:var(--text-2);letter-spacing:0}
-.fs{flex:none;color:var(--text-2);transition:color var(--mid)} .fh button>.i{flex:none;width:18px;height:18px;color:var(--text-3);transition:transform .3s var(--out),color var(--mid)}
-.fold.open .fh button>.i{transform:rotate(180deg)}
-@media (hover:hover){.fh button:hover>:is(.fs,.i){color:var(--text)}}
+.fh>button{display:flex;align-items:center;gap:10px;width:100%;min-height:66px;padding:12px 0;border:0;background:none;color:var(--text);font:400 14px/1.35 var(--text-f);text-align:left;cursor:pointer}
+.ft{flex:1;min-width:0} .ft>span{display:block;font-size:16px;font-weight:600;letter-spacing:-.01em} .ft small{display:block;margin-top:2px;font-size:14px;color:var(--text-2);overflow-wrap:anywhere;text-wrap:pretty} .ft small.danger-t{color:var(--accent-text)}
+:is(.fh,.chead h3,.srow h4,.sub h4) .badge{position:static;inset:auto;display:inline-block;margin-left:8px;vertical-align:1.5px;line-height:1.25;font:600 11px var(--text-f);padding:3px 8px;border-radius:999px;background:var(--fill);color:var(--text-2);letter-spacing:0}
+.fs{flex:none;color:var(--text-2);transition:color var(--mid)} .fh>button>.i{flex:none;width:18px;height:18px;color:var(--text-3);transition:transform .3s var(--out),color var(--mid)}
+.fold.open .fh>button>.i{transform:rotate(180deg)}
+@media (hover:hover){.fh>button:hover>:is(.fs,.i){color:var(--text)}}
 .fw{display:grid;grid-template-rows:0fr;transition:grid-template-rows .32s var(--out)} .fold.open>.fw{grid-template-rows:1fr}
-.fb{min-height:0;overflow:hidden;visibility:hidden;opacity:0;padding:0 4px 0 44px;margin:0 -4px;transition:visibility .32s,opacity .22s} .fold.open .fb{visibility:visible;opacity:1} /* the 4px keep the focus ring from being cut off */
+.fb{position:relative;min-height:0;overflow:hidden;visibility:hidden;opacity:0;padding:0 4px 0 44px;margin:0 -4px;transition:visibility .32s,opacity .22s} .fold.open .fb{visibility:visible;opacity:1} /* the 4px keep the focus ring from being cut off */
 .fb::after{content:"";display:block;height:22px}
 .fb>p:first-child{margin-top:0}
-@media (max-width:600px){.fb{padding-left:4px} .fh button{padding:15px 0}}
-@media (prefers-reduced-motion:reduce){.fw,.fb,.fh button>.i{transition:none}}
+@media (max-width:600px){.fb{padding-left:4px} .fh>button{padding:15px 0}
+  .fs:not(.room){display:none} .ft small[data-st]:not([data-st=""])::before{content:attr(data-st) " · ";font-weight:600} /* the status in front of the explanation, so the name has the line */
+  .sset .srow>.btn{flex:1 1 100%} #users .row>.btn.ghost{flex:1}} /* one button: the whole line; two share it */
+@media (prefers-reduced-motion:reduce){.fw,.fb,.fh>button>.i,.stack>.fold:last-child{transition:none}}
 
 /* what a card is, between its name and its first control: 12px above, 20px below, whatever comes next */
 .sset .card .chead + p{margin-top:12px} .sset .chead + .warn{margin-top:14px}
@@ -113,14 +123,24 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 
 /* Settings → Privacy: when it last happened below what it is */
 .fb>.srow:last-child,.part>.srow:last-child{padding-bottom:0}
-.srow p.when{color:var(--text-3)} .stat{flex:none;font-size:13px;color:var(--text-2)}
+.srow p.when{color:var(--text-3)} .stat{flex:none;font-size:14px;color:var(--text-2)}
+
+/* a connection: its switch sits on the line, where other lines say their status; the form opens below the buttons */
+.part.fold .fh{position:relative} .fs.room{width:48px}
+.fsw{position:absolute;right:28px;top:50%;display:flex;transform:translateY(-50%)}
+.cstate p{margin:0;font-size:14px;color:var(--text-2);overflow-wrap:anywhere} .cstate p + p{margin-top:6px}
+.sset .fb > .cstate + .inline{margin-top:14px}
+.cedit{display:grid;grid-template-rows:0fr;margin:0 -4px;transition:grid-template-rows .32s var(--out)} .cedit.open{grid-template-rows:1fr}
+.cedit>div{position:relative;min-height:0;overflow:hidden;visibility:hidden;opacity:0;padding:0 4px;transition:visibility .32s,opacity .22s} .cedit.open>div{visibility:visible;opacity:1}
+.sset .card .cedit form{margin-top:18px;padding-top:18px;border-top:.5px solid var(--line)}
+@media (prefers-reduced-motion:reduce){.cedit,.cedit>div{transition:none}}
 
 /* two-step login */
 .tfa{display:flex;gap:20px;align-items:center;margin-top:14px} .tfa>div{min-width:0}
 .qr{flex:none;width:176px;height:176px;border-radius:var(--r-m);background:#fff;fill:#000} /* always dark on white: that is what a camera reads */
 #tfakey{font-size:14px;letter-spacing:.04em}
 .rcodes{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px 16px;margin:12px 0 16px;padding:0;list-style:none;font:600 15px ui-monospace,SFMono-Regular,Menlo,monospace;user-select:text}
-#endall{margin-top:14px}
+#devs>.inline{margin-top:14px}
 @media (max-width:600px){.tfa{flex-direction:column;align-items:stretch} .qr{align-self:center}}
 
 /* the menu on the left, the chosen part next to it */
@@ -167,20 +187,20 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .tgl:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 
 /* updates & release notes */
-.updstate{display:flex;flex-direction:column;gap:2px;min-width:0} .upd-title{display:inline-flex;align-items:center;gap:7px;font:600 15px var(--text-f);color:var(--text)} .upd-pip{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none} .upd-ver{font-size:13px;color:var(--text-2)} .upd-ver b{color:var(--accent-text);font-weight:600}
+.updstate{display:flex;flex-direction:column;gap:2px;min-width:0} .upd-title{display:inline-flex;align-items:center;gap:7px;font:600 15px var(--text-f);color:var(--text)} .upd-pip{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none} .upd-ver{font-size:14px;color:var(--text-2)} .upd-ver b{color:var(--accent-text);font-weight:600}
 .sec.card > .srow:last-child,.sec.card > .srow:has(+ #updnotes){padding-bottom:0} /* the card's own padding is the space below, as in the other cards */
-.updnotes{margin-top:16px;padding:15px 16px;border-radius:var(--r-m);background:var(--fill);font-size:13.5px;line-height:1.55;color:var(--text-2)}
+.updnotes{margin-top:16px;padding:15px 16px;border-radius:var(--r-m);background:var(--fill);font-size:14px;line-height:1.55;color:var(--text-2)}
 .updnotes-h{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
 .updnotes-h h4{margin:0;font-size:14px;font-weight:600;color:var(--text)}
-.updnotes-gh{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:500;color:var(--accent-text);text-decoration:none}
+.updnotes-gh{display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:500;color:var(--accent-text);text-decoration:none}
 .updnotes-gh .i{width:13px;height:13px} @media (hover:hover){.updnotes-gh:hover{text-decoration:underline}}
 .updnotes-b.clamp{max-height:132px;overflow:hidden;-webkit-mask-image:linear-gradient(to bottom,#000 58%,transparent 100%);mask-image:linear-gradient(to bottom,#000 58%,transparent 100%)}
-.updnotes-b h5{margin:12px 0 4px;font-size:13px;font-weight:600;color:var(--text)}
+.updnotes-b h5{margin:12px 0 4px;font-size:14px;font-weight:600;color:var(--text)}
 .updnotes-b p{margin:6px 0} .updnotes-b p:first-child{margin-top:0} .updnotes-b p:last-child{margin-bottom:0}
 .updnotes-b ul{margin:4px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
 .updnotes-b b{color:var(--text);font-weight:600}
 .updnotes-b code{font-family:var(--mono);font-size:12.5px;padding:1px 5px;border-radius:5px;background:var(--fill-2);color:var(--text)}
-.updnotes-more{display:inline-flex;align-items:center;gap:4px;margin-top:10px;padding:4px 0;border:0;background:none;font:600 13px var(--text-f);color:var(--accent-text);cursor:pointer}
+.updnotes-more{display:inline-flex;align-items:center;gap:4px;margin-top:10px;padding:4px 0;border:0;background:none;font:600 14px var(--text-f);color:var(--accent-text);cursor:pointer}
 .updnotes-more .i{width:14px;height:14px;transition:transform var(--mid) var(--ease)}
 .updnotes-more.open .i{transform:rotate(180deg)}
 .udot{display:none;width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none}
@@ -189,18 +209,17 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 /* account profile picture */
 .avrow{display:flex;align-items:center;gap:18px;margin-top:14px}
 .avprev{flex:none}
-.avprev .uav{width:68px;height:68px;font-size:26px}
+.avprev .uav{width:56px;height:56px;font-size:22px}
 .avact{flex:1;min-width:0}
 .avact h4{font:600 15px var(--text-f);margin:0}
-.sset .card .avact p + .inline{margin-top:10px} /* small text beside the photo: a little tighter */
-.avact p{font-size:13px;color:var(--text-2)}
-@media (max-width:480px){.avrow{align-items:flex-start} .avprev .uav{width:56px;height:56px;font-size:22px}}
+.avact p{font-size:14px;color:var(--text-2)}
+.avrow>.inline{flex:none}
+@media (max-width:600px){.avrow{flex-wrap:wrap;gap:14px} .avrow>.inline{flex:1 1 100%}}
 
 /* mobile & reduced motion */
 @media (max-width:860px){
   :is(#view-card,#lang-card) .srow:not(:has(> .tgl)){flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:10px} /* choices always sit under their name, full width */
   :is(#view-card,#lang-card) .srow .seg{display:flex} :is(#view-card,#lang-card) .srow .seg button{flex:1;justify-content:center}
-  .srow:has(> :is(.tgl,.stat)){flex-wrap:nowrap} /* a switch always stays beside its text */
   #users .row,#gone .row{flex-wrap:wrap;gap:8px 10px} #users .row .meta,#gone .row .meta{flex:1 1 100%} /* the name gets the whole line */
 }
 @media (prefers-reduced-motion:reduce){

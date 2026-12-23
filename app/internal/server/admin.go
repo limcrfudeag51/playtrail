@@ -24,10 +24,12 @@ func (s *Server) routesAdmin(mux *http.ServeMux) {
 	w("DELETE /api/v1/tokens/{id}", s.deleteToken)
 	mux.HandleFunc("GET /api/v1/navidrome", s.requireLogin(s.getNavidrome, false))
 	w("POST /api/v1/navidrome", s.setNavidrome)
+	w("POST /api/v1/navidrome/now", s.navidromeNow)
 	w("DELETE /api/v1/navidrome", s.clearNavidrome)
 	for _, f := range followers {
 		mux.HandleFunc("GET /api/v1/follow/"+f.path, s.requireLogin(s.getFollow(f), false))
 		w("POST /api/v1/follow/"+f.path, s.setFollow(f))
+		w("POST /api/v1/follow/"+f.path+"/now", s.followNow(f))
 		w("DELETE /api/v1/follow/"+f.path, s.clearFollow(f))
 	}
 	mux.HandleFunc("GET /api/v1/privacy", s.requireLogin(s.getPrivacy, false))
@@ -55,6 +57,7 @@ func (s *Server) routesAdmin(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/sessions", s.requireLogin(s.listSessions, false))
 	w("DELETE /api/v1/sessions", s.endOtherSessions)
 	w("DELETE /api/v1/sessions/{id}", s.endSession)
+	w("POST /api/v1/profile", s.setProfileName)
 	w("POST /api/v1/avatar", s.setAvatar)
 	w("DELETE /api/v1/avatar", s.deleteAvatar)
 	mux.HandleFunc("GET /api/v1/users", s.requireLogin(s.adminOnly(s.listUsers), false))
@@ -69,6 +72,9 @@ func (s *Server) routesAdmin(mux *http.ServeMux) {
 	w("POST /api/v1/2fa/on", s.startTwoFactor)
 	w("POST /api/v1/2fa/codes", s.renewRecoveryCodes)
 	w("POST /api/v1/2fa/off", s.stopTwoFactor)
+	mux.HandleFunc("GET /api/v1/oidc", s.requireLogin(s.getOIDC, false))
+	w("POST /api/v1/oidc/link", s.oidcLink)
+	w("DELETE /api/v1/oidc/link", s.oidcUnlink)
 }
 
 func (s *Server) listTokens(w http.ResponseWriter, r *http.Request) {
@@ -219,6 +225,7 @@ func scrubBackupDB(path string) error {
 		`DELETE FROM users`,
 		`DELETE FROM twofactor`,
 		`DELETE FROM recovery_codes`,
+		`DELETE FROM oidc_links`,
 		`DELETE FROM settings WHERE ` + privateSettings,
 		`VACUUM`, // without it the deleted rows stay readable in the file's free pages
 	} {

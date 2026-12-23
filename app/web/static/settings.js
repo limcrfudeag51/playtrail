@@ -1,17 +1,18 @@
 import { seg, activate, segs, place, bounce } from './seg.js';
-import { MODES, appMode, setAppMode, LOGOS, logoMode, setLogoMode, logo, KNOWN, shownApp, setAppName, spell } from './apps.js';
+import { MODES, appMode, setAppMode, LOGOS, logoMode, setLogoMode, logo, KNOWN, shownApp, setAppName, spell, oneEach } from './apps.js';
 import { SCHEMES, PALETTES, scheme, palette, setScheme, setPalette, banner, setBanner, homeMoves, setHomeMoves, clearGlass, setClearGlass } from './theme.js';
 import { ambient, setAmbientPref } from './ambient.js';
 import { dupesCard, wireDupes } from './dupes.js';
 import { usersCard, wireUsers } from './users.js';
 import { privacyCard, wirePrivacy } from './privacy.js';
-import { twoStepCard, devicesCard, wireAccount } from './account.js';
+import { twoStepCard, ssoCard, devicesCard, wireAccount } from './account.js';
 import { tr, LANG, LANGS, setLang, WEEK, CLOCK, NUMS, setPref, LOC } from './i18n.js';
 import { ic, syncAvatar } from './app.js';
 import { spring } from './spring.js';
 import { picker, wirePickers } from './ctxmenu.js';
-import { state, userAvatar, reveal, ls } from './ui.js';
+import { state, userAvatar, profileName, reveal, ls, ymd, betaTitle, foldSays } from './ui.js';
 import { calHook } from './history.js';
+import { timeHook } from './timepick.js';
 import { html, raw, api, apiDownload, dropPictures, AuthError, fmtNum, plural, fmtDate, ago, toast, confirmModal, checkUpdate, morph } from './lib.js';
 
 const $ = (s) => document.querySelector(s);
@@ -34,19 +35,19 @@ async function act(btn, fn, done) {
 
 const bad = (what, msg) => html`<div class="warn" role="alert"><div><b>${tr('{what} failed to load.', { what: tr(what) })}</b><div>${msg}</div></div><button class="btn ghost" type="button" data-reload>${tr('Try again')}</button></div>`;
 
-const CARD_IC = { 'tokens-card': 'key', 'nd-card': 'navidrome', 'img-card': 'image', 'imp-card': 'inbox', 'dup-card': 'copy', 'bk-card': 'box', 'view-card': 'palette', 'lang-card': 'globe', 'upd-card': 'refresh', 'apps-card': 'music', 'users-card': 'users', 'acc-card': 'user', 'priv-card': 'shield', 'look-card': 'search', 'conn-card': 'plug', 'tfa-card': 'lock', 'dev-card': 'devices', 'exp-card': 'table' };
+const CARD_IC = { 'tokens-card': 'key', 'nd-card': 'navidrome', 'img-card': 'image', 'imp-card': 'inbox', 'dup-card': 'copy', 'bk-card': 'box', 'view-card': 'palette', 'lang-card': 'globe', 'upd-card': 'refresh', 'apps-card': 'music', 'users-card': 'users', 'acc-card': 'user', 'priv-card': 'shield', 'look-card': 'search', 'conn-card': 'plug', 'tfa-card': 'lock', 'sso-card': 'link', 'dev-card': 'devices', 'exp-card': 'table', 'res-card': 'upload', 'pw-card': 'key', 'idp-card': 'link' };
 /** The menu: per group its parts as [section, title, icon, the cards it shows]. The Android app adds "This phone" to the group 'connect'. */
 const GROUPS = [
-  ['you', 'You', [['account', 'Account', 'user', ['acc-card', 'tfa-card', 'dev-card']], ['privacy', 'Privacy', 'shield', ['priv-card', 'look-card', 'conn-card']], ['display', 'Display', 'palette', ['view-card']], ['language', 'Language and format', 'globe', ['lang-card']]]],
-  ['connect', 'Music', [['connections', 'Connections', 'plug', ['tokens-card', 'nd-card', 'lb-card', 'fm-card']], ['library', 'Library', 'disc', ['dup-card', 'img-card', 'apps-card']], ['import', 'Import and backup', 'inbox', ['imp-card', 'exp-card', 'bk-card']]]],
+  ['you', 'You', [['account', 'Account', 'user', ['acc-card', 'pw-card', 'tfa-card', 'sso-card', 'dev-card']], ['privacy', 'Privacy', 'shield', ['priv-card', 'look-card', 'conn-card', 'idp-card']], ['display', 'Display', 'palette', ['view-card']], ['language', 'Language and format', 'globe', ['lang-card']]]],
+  ['connect', 'Music', [['connections', 'Connections', 'plug', ['tokens-card', 'nd-card', 'lb-card', 'fm-card']], ['library', 'Library', 'disc', ['dup-card', 'img-card', 'apps-card']], ['import', 'Import and backup', 'inbox', ['imp-card', 'exp-card', 'bk-card', 'res-card']]]],
   ['server', 'Server', [['users', 'Users', 'users', ['users-card']], ['updates', 'Updates', 'refresh', ['upd-card']]]]];
 const SEC_OF = Object.fromEntries(GROUPS.flatMap(([, , xs]) => xs.flatMap(([sec, , , cards]) => cards.map((c) => [c, sec]))));
-const BETA = ['lb-card', 'fm-card']; // these cards say Beta behind their name
-const betaTag = (on) => (on ? html`<span class="badge">Beta</span>` : '');
+const BETA = ['priv-card', 'tfa-card', 'sso-card', 'dev-card', 'lb-card', 'fm-card', 'exp-card']; // these cards say Beta behind their name
 let cur = ls.get('playtrail-settings') || 'display'; // the open part is remembered on this device
 /** Opens settings on one part. */
 export function openSettings(sec, go) {
   if (sec === 'keys') { sec = 'connections'; openPart = 'tokens-card'; } // the first step on Home
+  if (sec === 'sso') { sec = 'account'; openPart = 'sso-card'; }
   cur = sec; ls.set('playtrail-settings', cur); jumped = true; go();
 }
 const LOGO_CARD = { 'nd-card': 'navidrome', 'lb-card': 'listenbrainz', 'fm-card': 'Last.fm' };
@@ -55,31 +56,38 @@ const MANY = GROUPS.flatMap(([, , xs]) => xs.map(([, , , cards]) => cards)).filt
 let openPart = ''; // the part that is unfolded, so it stays open when the page is drawn again
 /** One block of settings. In a stack it is a part of the shared surface; with `fold` ({ note, alarm }) that part is one line that unfolds. */
 function card(id, title, intro, body, badge = '', fold = null) {
-  const name = html`${cic(id)}${tr(title)}${betaTag(BETA.includes(id))}`;
+  const label = betaTitle(tr(title), BETA.includes(id));
   const inner = html`${intro ? html`<p>${typeof intro === 'string' ? tr(intro) : intro}</p>` : ''}${body}`;
   if (fold) {
     const on = id === openPart;
-    return html`<section class="part fold${on ? ' open' : ''}" id="${id}" aria-labelledby="${id}-h"><h3 class="fh"><button type="button" aria-expanded="${String(on)}" aria-controls="${id}-b">${cic(id)}<span class="ft"><span id="${id}-h">${tr(title)}${betaTag(BETA.includes(id))}</span><small class="${fold.alarm ? 'danger-t' : ''}">${fold.note}</small></span><span class="fs">${tr(badge)}</span>${ic('down')}</button></h3>
+    return html`<section class="part fold${on ? ' open' : ''}" id="${id}" aria-labelledby="${id}-h"><h3 class="fh"><button type="button" aria-expanded="${String(on)}" aria-controls="${id}-b">${cic(id)}<span class="ft"><span id="${id}-h">${label}</span><small class="${fold.alarm ? 'danger-t' : ''}" data-st="${fold.sw ? '' : tr(badge)}">${fold.note}</small></span><span class="fs${fold.sw ? ' room' : ''}">${fold.sw ? '' : tr(badge)}</span>${ic('down')}</button>${fold.sw ? html`<span class="fsw">${fold.sw}</span>` : ''}</h3>
       <div class="fw"><div class="fb" id="${id}-b">${inner}</div></div></section>`;
   }
   const many = MANY.includes(id);
-  return html`<section class="${many ? 'part' : 'sec card'}" id="${id}"${many ? '' : raw(` data-s="${SEC_OF[id]}"`)} aria-labelledby="${id}-h"><div class="chead"><h3 id="${id}-h">${name}</h3>${badge ? html`<span class="badge">${tr(badge)}</span>` : ''}</div>${inner}</section>`;
+  return html`<section class="${many ? 'part' : 'sec card'}" id="${id}"${many ? '' : raw(` data-s="${SEC_OF[id]}"`)} aria-labelledby="${id}-h"><div class="chead${WINDOW.includes(id) ? ' win' : ''}"><h3 id="${id}-h">${cic(id)}<span>${label}</span></h3>${badge ? html`<span class="badge">${tr(badge)}</span>` : ''}</div>${inner}</section>`;
 }
+const WINDOW = ['acc-card', 'priv-card', 'view-card', 'lang-card', 'users-card', 'upd-card']; // their name is the name of the window
+/** The name on top of a window whose blocks have names of their own; the same name and icon as in the menu. */
+const winHead = (sec) => { const [, t, icon] = GROUPS.flatMap(([, , xs]) => xs).find(([s]) => s === sec); return html`<div class="part"><div class="chead win"><h3><span class="cic">${ic(icon)}</span><span>${tr(t)}</span></h3></div></div>`; };
+/** A small name above a few settings that belong together. */
+const gh = (title) => html`<h4 class="gh">${tr(title)}</h4>`;
 const stack = (sec, ...parts) => html`<div class="sec card stack" data-s="${sec}">${parts}</div>`;
 /** A setting with its name on the left and the control on the right (wraps under it on a phone). beta: still being fine-tuned, says so behind the name. */
-const srow = (title, control, note = '', beta = false) => html`<div class="srow"><div><h4>${tr(title)}${betaTag(beta)}</h4>${note ? html`<p>${tr(note)}</p>` : ''}</div>${control}</div>`;
+const srow = (title, control, note = '', beta = false) => html`<div class="srow"><div><h4>${betaTitle(tr(title), beta)}</h4>${note ? html`<p>${tr(note)}</p>` : ''}</div>${control}</div>`;
 /** A file picker that looks like a button; the chosen file name replaces the label. */
 const filePick = (attrs, label) => html`<label class="btn ghost filebtn"><input class="vh" type="file" name="file" ${raw(attrs)}>${ic('clip')}<span data-fname>${tr(label)}</span></label>`;
 /** One app from the history with the name it is shown as. */
 function appRow(a) {
   const own = spell(a.name), now = shownApp(a.name), same = now === own;
   const opts = [...new Map([...KNOWN, ...(same ? [] : [now])].filter((n) => n.toLowerCase() !== a.name.toLowerCase()).map((n) => [n.toLowerCase(), n])).values()];
-  return srow(own, picker(html`data-app="${a.name}"`.__raw, tr('Show {app} as', { app: own }), [['', tr('Its own name')], ...opts.map((n) => [n, n])], opts.includes(now) ? now : ''), plural(a.count, 'listen', 'listens'));
+  return srow(own, picker(html`data-app="${a.name}"`.__raw, tr('Show {app} as', { app: own }), [['', tr('Not changed')], ...opts.map((n) => [n, n])], opts.includes(now) ? now : ''), plural(a.count, 'listen', 'listens'));
 }
 const group = (id, title, cards) => html`<section class="sgroup" id="${id}" aria-labelledby="${id}-h"><h2 class="grp" id="${id}-h">${tr(title)}</h2><div class="sgrid">${cards}</div></section>`;
 
 export async function settingsPage() {
-  const [privacy, twoStep, sessions, tokens, importers, nd, img, me, apps, lb, fm] = await Promise.all([load('privacy'), load('2fa'), load('sessions'), load('tokens'), load('importers'), load('navidrome'), load('images'), load('me'), load('apps'), load('follow/listenbrainz'), load('follow/lastfm')]);
+  const [privacy, twoStep, sso, sessions, tokens, importers, nd, img, me, appList, lb, fm] = await Promise.all([load('privacy'), load('2fa'), load('oidc'), load('sessions'), load('tokens'), load('importers'), load('navidrome'), load('images'), load('me'), load('apps'), load('follow/listenbrainz'), load('follow/lastfm')]);
+  const apps = Array.isArray(appList) ? oneEach(appList) : appList;
+  for (const [id, d] of [['listenbrainz', lb], ['lastfm', fm]]) d.locked = connLocked(privacy, id);
   if (!me.failed) { state.me = me; syncAvatar(); }
   const people = me.admin ? await load('users') : null;
   const url = location.origin + '/apis/listenbrainz/1';
@@ -93,72 +101,72 @@ export async function settingsPage() {
     <div class="spane"><button type="button" class="sback">${ic('back')}${tr('Settings')}</button>
     ${group('you', 'You', html`
     ${stack('account', html`
-    ${card('acc-card', 'Account', me.username ? html`${tr('Logged in as')} <b>${me.username}</b>.` : '', html`${me.authed ? html`<div class="avrow">
+    ${card('acc-card', 'Account', me.username ? html`${tr('Logged in as')} <b id="accname">${profileName(me)}</b>.` : '', html`${me.authed ? html`${gh('Profile')}<div class="avrow">
       <div class="avprev" id="avprev">${userAvatar(me, 300)}</div>
-      <div class="avact">
-        <h4>${tr('Profile picture')}</h4>
-        <p>${tr('Shown in the top bar. JPEG, PNG or GIF.')}</p>
-        <div class="inline">
-          <label class="btn ghost filebtn" id="avpick"><input class="vh" type="file" name="file" accept="image/jpeg,image/png,image/gif" id="avfile">${ic('image')}<span id="avlabel">${tr(me.avatar ? 'Change photo' : 'Choose photo')}</span></label>
-          <button class="btn ghost danger-t" type="button" id="avdel"${me.avatar ? '' : raw(' hidden')}>${tr('Remove')}</button>
-        </div>
+      <div class="avact"><h4>${tr('Profile picture')}</h4><p>${tr('Shown in the top bar. JPEG, PNG or GIF.')}</p></div>
+      <div class="inline">
+        <label class="btn ghost filebtn" id="avpick"><input class="vh" type="file" name="file" accept="image/jpeg,image/png,image/gif" id="avfile">${ic('image')}<span id="avlabel">${tr(me.avatar ? 'Change photo' : 'Choose photo')}</span></label>
+        <button class="btn ghost danger-t" type="button" id="avdel"${me.avatar ? '' : raw(' hidden')}>${tr('Remove')}</button>
       </div>
-    </div>` : ''}${me.authed && !me.admin ? html`
-      <form class="sub" id="ownpw"><h4>${tr('Change password')}</h4><p>${tr('This logs you out on your other devices.')}</p><input type="text" name="username" value="${me.username}" autocomplete="username" hidden>
+    </div>
+      <form class="sub" id="pname"><h4>${betaTitle(tr('Profile name'))}</h4><p>${tr('How Playtrail calls you. You still log in as {name}.', { name: me.username })}</p>
+        <div class="inline"><input class="field" name="name" value="${me.name || ''}" placeholder="${me.username}" maxlength="40" aria-label="${tr('Profile name')}" autocomplete="nickname" enterkeyhint="done"><button class="btn" type="submit">${tr('Save name')}</button></div></form>${gh('Logging in')}` : ''}`)}
+    ${me.authed && !me.admin ? card('pw-card', 'Change password', '', html`<form id="ownpw"><input type="text" name="username" value="${me.username}" autocomplete="username" hidden>
         <div class="sfields"><input class="field" name="current" type="password" placeholder="${tr('Current password')}" required aria-label="${tr('Current password')}" autocomplete="current-password">
-        <input class="field" name="password" type="password" placeholder="${tr('New password')}" required minlength="8" aria-label="${tr('New password')}" autocomplete="new-password"></div><div class="inline"><button class="btn" type="submit">${tr('Save password')}</button></div></form>` : ''}`)}
+        <input class="field" name="password" type="password" placeholder="${tr('New password')}" required minlength="8" aria-label="${tr('New password')}" autocomplete="new-password"></div><div class="inline"><button class="btn" type="submit">${tr('Save password')}</button></div></form>`, '', { note: tr('This logs you out on your other devices.') }) : ''}
     ${me.authed && twoStep.possible !== false ? twoStepCard(twoStep, me, card, bad) : ''}
+    ${me.authed ? ssoCard(sso, me, twoStep, card, bad) : ''}
     ${me.authed ? devicesCard(sessions, card, bad) : ''}
-    <section class="part"><button class="btn ghost danger-t" id="logout" type="button">${ic('logout')}${tr('Log out')}</button></section>`)}
+    <section class="part"><div class="inline"><button class="btn ghost danger-t" id="logout" type="button">${ic('logout')}${tr('Log out')}</button></div></section>`)}
     ${stack('privacy', privacyCard(privacy, card, bad))}
-    ${card('view-card', 'Display', '', html`${srow('Light or dark', html`<div id="scheme">${seg(SCHEMES, scheme(), { attr: 'data-scheme', label: tr('Light or dark') })}</div>`)}
+    ${card('view-card', 'Display', '', html`${gh('Appearance')}${srow('Light or dark', html`<div id="scheme">${seg(SCHEMES, scheme(), { attr: 'data-scheme', label: tr('Light or dark') })}</div>`)}
       <div class="sub"><h4>${tr('Theme')}</h4><p>${tr('Every theme has a light and a dark side.')}</p><div class="sws" id="pals">${PALETTES.map(swatch)}</div></div>
-      ${srow('Picture banner', html`<button type="button" role="switch" class="tgl" id="banner" aria-checked="${String(banner() === 'on')}" aria-label="${tr('Picture banner')}"><i></i></button>`, 'A large cover or artist photo on artist and album pages.')}
       ${srow('Ambient background', html`<button type="button" role="switch" class="tgl" id="ambient" aria-checked="${String(ambient() === 'on')}" aria-label="${tr('Ambient background')}"><i></i></button>`, 'A soft background in the Playtrail colour. Off: the classic glow at the top.', true)}
       ${srow('Clear glass', html`<button type="button" role="switch" class="tgl" id="clearglass" aria-checked="${String(clearGlass() === 'on')}" aria-label="${tr('Clear glass')}"><i></i></button>`, 'Menus, windows and bars let more of the page show through. Off: the frosted glass of before.', true)}
-      ${srow('App logos', html`<div id="logos">${seg(LOGOS, logoMode(), { attr: 'data-logo', label: tr('App logos') })}</div>`, 'How the app logos in your history look.')}
+      ${srow('Picture banner', html`<button type="button" role="switch" class="tgl" id="banner" aria-checked="${String(banner() === 'on')}" aria-label="${tr('Picture banner')}"><i></i></button>`, 'A large cover or artist photo on artist and album pages.')}
+      ${gh('History')}${srow('App logos', html`<div id="logos">${seg(LOGOS, logoMode(), { attr: 'data-logo', label: tr('App logos') })}</div>`, 'How the app logos in your history look.')}
       ${srow('Apps in your history', html`<div id="appmode">${seg(MODES, appMode(), { attr: 'data-appmode', label: tr('Show apps as') })}</div>`, 'Shown as an icon, a name or both.')}
-      ${srow('Rank changes on Home', html`<button type="button" role="switch" class="tgl" id="homemoves" aria-checked="${String(homeMoves() === 'on')}" aria-label="${tr('Rank changes on Home')}"><i></i></button>`, 'The arrows next to Artists and Tracks that show how many places something moved.', true)}
+      ${gh('Home')}${srow('Rank changes on Home', html`<button type="button" role="switch" class="tgl" id="homemoves" aria-checked="${String(homeMoves() === 'on')}" aria-label="${tr('Rank changes on Home')}"><i></i></button>`, 'The arrows next to Artists and Tracks that show how many places something moved.', true)}
       ${srow('Rewind on Home', html`<button type="button" role="switch" class="tgl" id="homerewind" aria-checked="${String(ls.get('playtrail-rewind-hidden') !== String(new Date().getFullYear()))}" aria-label="${tr('Rewind on Home')}"><i></i></button>`, 'The Playtrail Rewind button on Home in December.', true)}`)}
     ${card('lang-card', 'Language and format', '', html`${srow('Language', html`<div id="lang">${seg(LANGS, LANG, { attr: 'data-lang', label: tr('Language') })}</div>`)}
       ${srow('Week starts on', html`<div data-pref="playtrail-week">${seg([['mon', tr('Monday')], ['sun', tr('Sunday')]], WEEK, { attr: 'data-v', label: tr('Week starts on') })}</div>`, 'For the calendar and the grid of days on Home.')}
       ${srow('Time', html`<div data-pref="playtrail-clock">${seg([['24', '13:46'], ['12', '1:46 PM']], CLOCK, { attr: 'data-v', label: tr('Time') })}</div>`)}
       ${srow('Numbers', html`<div data-pref="playtrail-nums">${seg([['dot', '1.044'], ['comma', '1,044'], ['space', '1 044'], ['none', '1044']], NUMS, { attr: 'data-v', label: tr('Numbers') })}</div>`)}`)}`)}
     ${group('connect', 'Music', html`
-    ${stack('connections', html`
-      ${card('tokens-card', 'API keys', html`${tr('Use a key to send what you listen to to Playtrail (for example with multi-scrobbler). Address:')} <span class="code">${url}</span>`, Array.isArray(tokens) ? html`
-      <div class="list" id="tokens">${tokenRows(tokens)}</div>
-      <form class="inline" id="newtoken"><input class="field" name="label" placeholder="${tr('Name, e.g. multi-scrobbler')}" required maxlength="60" aria-label="${tr('Name of the key')}" autocomplete="off"><button class="btn" type="submit">${ic('plus')}${tr('Create key')}</button></form>
-      <div id="newtokenout" aria-live="polite"></div>` : bad('API keys', tokens.failed), Array.isArray(tokens) ? plural(tokens.length, 'key', 'keys') : 'Not working', { note: tr('Let an app send what you listen to'), alarm: !Array.isArray(tokens) })}
-      ${card('nd-card', 'Navidrome', 'Playtrail stores the API key or a login token on your server.', nd.failed ? bad('Navidrome', nd.failed) : html`
-      <div id="ndstate">${ndState(nd)}</div>
-      ${nd.env ? '' : html`<form id="nd"><div class="sfields"><input class="field" name="url" value="${nd.url || 'http://' + location.hostname + ':4533'}" placeholder="${tr('Navidrome address')}" required aria-label="${tr('Navidrome address')}" autocomplete="off" inputmode="url" autocapitalize="off" spellcheck="false">
+    ${stack('connections', html`${winHead('connections')}
+      ${card('nd-card', 'Navidrome', nd.on || nd.env ? '' : 'Playtrail stores the API key or a login token on your server.', nd.failed ? bad('Navidrome', nd.failed) : html`
+      ${connBody('nd', nd, nd.on || nd.env, ndState(nd), nd.env ? '' : html`<form id="nd"><div class="sfields"><input class="field" name="url" value="${nd.url || 'http://' + location.hostname + ':4533'}" placeholder="${tr('Navidrome address')}" required aria-label="${tr('Navidrome address')}" autocomplete="off" inputmode="url" autocapitalize="off" spellcheck="false">
         ${picker('name="authMode"', tr('Navidrome sign-in method'), [['key', tr('API key')], ['password', tr('Username and password')]], nd.on && !nd.usesKey ? 'password' : 'key')}
         <input class="field" name="apiKey" type="password" placeholder="${tr('Navidrome API key')}" required aria-label="${tr('Navidrome API key')}" autocomplete="off" spellcheck="false">
         <input class="field" name="user" value="${nd.user}" placeholder="${tr('Username')}" required aria-label="${tr('Navidrome username')}" autocomplete="off" autocapitalize="off">
         <input class="field" name="password" type="password" placeholder="${tr('Password')}" required aria-label="${tr('Navidrome password')}" autocomplete="new-password"></div>
         <p id="ndhint" class="note">${tr('Create a key in Navidrome under Players & API keys. For older servers, choose Username and password.')}</p>
         <p id="ndpw" class="note">${tr(PW_GOES)}</p>
-        <div class="inline"><button class="btn" type="submit">${ic('plug')}${tr(nd.on ? 'Reconnect' : 'Connect')}</button>${nd.on ? html`<button class="btn ghost" type="button" id="ndoff">${tr('Disconnect')}</button>` : ''}</div></form>`}`, nd.failed ? 'Not working' : nd.on ? 'Connected' : nd.env ? 'Set on the server' : 'Not connected', nd.on && !nd.env && !nd.usesKey ? { note: tr('Needs an API key before Playtrail 0.6.1'), alarm: true } : { note: tr('Shows which app is playing'), alarm: Boolean(nd.failed) })}
+        <div class="inline"><button class="btn" type="submit" ${nd.on && nd.off ? 'disabled' : ''}>${ic('plug')}${tr(nd.on ? 'Reconnect' : 'Connect')}</button>${nd.on ? html`<button class="btn ghost" type="button" id="ndoff">${tr('Disconnect')}</button>` : ''}</div></form>`)}`, ...ndHead(nd))}
       ${followCard(FOLLOW[0], lb)}
-      ${followCard(FOLLOW[1], fm)}`)}
-    ${stack('library', html`
+      ${followCard(FOLLOW[1], fm)}
+      ${card('tokens-card', 'API keys', html`${tr('Use a key to send what you listen to to Playtrail (for example with multi-scrobbler). Address:')} <span class="code">${url}</span>`, Array.isArray(tokens) ? html`
+      <div class="list" id="tokens">${tokenRows(tokens)}</div>
+      <form class="inline" id="newtoken"><input class="field" name="label" placeholder="${tr('Name, e.g. multi-scrobbler')}" required maxlength="60" aria-label="${tr('Name of the key')}" autocomplete="off"><button class="btn" type="submit">${ic('plus')}${tr('Create key')}</button></form>
+      <div id="newtokenout" aria-live="polite"></div>` : bad('API keys', tokens.failed), Array.isArray(tokens) ? plural(tokens.length, 'key', 'keys') : 'Not working', { note: tr('Let an app send what you listen to'), alarm: !Array.isArray(tokens) })}`)}
+    ${stack('library', html`${winHead('library')}
       ${card('dup-card', 'Duplicates', '', dupesCard)}
       ${card('img-card', 'Pictures', '', img.failed ? bad('Pictures', img.failed) : html`<p id="imgstate" aria-live="polite">${imgText(img)}</p>
       <div class="inline"><button class="btn ghost" id="imgretry" type="button">${ic('refresh')}${tr('Search again')}</button><button class="btn ghost" id="imgcheck" type="button">${ic('search')}${tr('Check covers')}</button></div>
       <p class="note">${tr('Runs in the background. "Check covers" looks for better covers for singles.')}</p>`)}
       ${card('apps-card', 'App names', 'Show an app under another name, for example history from Last.fm as Tidal. Only how it looks changes; your listens stay the same.', html`${apps.failed ? bad('Apps', apps.failed) : apps.length ? html`<div id="appnames">${apps.map(appRow)}</div>` : html`<p class="empty">${tr('No apps in your history yet.')}</p>`}`, apps.failed ? 'Not working' : plural(apps.length, 'app', 'apps'), { note: tr('Show an app under another name'), alarm: Boolean(apps.failed) })}`)}
-    ${stack('import', html`
+    ${stack('import', html`${winHead('import')}
       ${card('imp-card', 'Import', 'Bring in your history from another service. Listens already in Playtrail are skipped.', imp.length ? html`<form id="imp"><div class="inline">${picker('name="source"', tr('Source'), imp.map((i) => [i.id, i.name]))}
         ${filePick('multiple', 'Choose files')}<button class="btn" type="submit">${ic('inbox')}${tr('Import')}</button></div>
         <p id="hint" class="note">${tr(imp[0].hint)}</p><div id="impout" class="muted" aria-live="polite"></div></form>` : bad('Import sources', importers.failed || tr('No sources found.')))}
       ${card('exp-card', 'Export', 'All your listens in an open format, for a spreadsheet, another app or simply to keep.', html`<form id="exp"><div class="inline">${picker('name="format"', tr('Format'), [['csv', tr('Table (CSV)')], ['json', 'ListenBrainz (JSON)']])}<button class="btn ghost" type="submit">${ic('download')}${tr('Download')}</button></div></form>`)}
       ${card('bk-card', 'Backup', 'One file with your listens, settings and pictures. Navidrome and API keys are left out.', html`
-      <form id="backup">${srow('Protect with a password', html`<button type="button" role="switch" class="tgl" id="bklock" aria-checked="false" aria-controls="bkpw" aria-label="${tr('Protect with a password')}"><i></i></button>`, 'Nobody can open the file without it, on your computer or in the cloud.')}
+      <form id="backup">${srow('Protect with a password', html`<button type="button" role="switch" class="tgl" id="bklock" aria-checked="false" aria-controls="bkpw" aria-label="${tr('Protect with a password')}"><i></i></button>`, 'Nobody can open the file without it, on your computer or in the cloud.', true)}
         <div id="bkpw" hidden><div class="sfields"><input class="field" type="password" name="password" placeholder="${tr('Password for this backup')}" aria-label="${tr('Password for this backup')}" autocomplete="new-password"><input class="field" type="password" name="again" placeholder="${tr('The same password again')}" aria-label="${tr('The same password again')}" autocomplete="new-password"></div>
           <p class="note">${tr('Keep it somewhere safe: without this password nobody can restore the backup, not even you.')}</p></div>
-        <div class="inline"><button class="btn ghost" id="expbtn" type="submit">${ic('download')}${tr('Download backup')}</button></div></form>
-      <form id="restore" class="sub risky">${srow('Restore', html`<div class="inline">${filePick('', 'Choose backup')}<button class="btn ghost danger-t" type="submit">${ic('upload')}${tr('Restore')}</button></div>`, 'Replaces your current data. A copy is kept for up to 30 days.')}<div id="respw" hidden><div class="sfields"><input class="field" type="password" name="password" placeholder="${tr('Password of this backup')}" aria-label="${tr('Password of this backup')}" autocomplete="off"></div></div><div id="resout" class="muted" aria-live="polite"></div></form>`)}`)}`)}
+        <div class="inline"><button class="btn ghost" id="expbtn" type="submit">${ic('download')}${tr('Download backup')}</button></div></form>`)}
+      ${card('res-card', 'Restore', 'Replaces your current data. A copy is kept for up to 30 days.', html`<form id="restore"><div class="inline">${filePick('', 'Choose backup')}<button class="btn ghost danger-t" type="submit">${ic('upload')}${tr('Restore')}</button></div>
+        <div id="respw" hidden><div class="sfields"><input class="field" type="password" name="password" placeholder="${tr('Password of this backup')}" aria-label="${tr('Password of this backup')}" autocomplete="off"></div></div><div id="resout" class="muted" aria-live="polite"></div></form>`)}`)}`)}
     ${group('server', 'Server', html`
     ${people ? usersCard(people, card, bad) : ''}
     ${showUpdates ? card('upd-card', 'Updates', '', html`${srow('Check for updates', html`<button type="button" role="switch" class="tgl" id="upd" aria-checked="${String(me.checks)}" aria-label="${tr('Check for updates')}"><i></i></button>`, 'Your server asks GitHub every few hours whether a newer Playtrail is out.')}
@@ -182,11 +190,12 @@ export async function settingsPage() {
       if (me.checks !== on && !me.failed) { me.checks = on; $('#upd')?.setAttribute('aria-checked', String(on)); updState(); }
       stale = true;
     });
+    wireConns(paintPrivacy);
     document.querySelectorAll('[data-jump]').forEach((a) => a.addEventListener('click', (e) => {
       e.preventDefault(); document.getElementById(a.dataset.jump)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     }));
     $('#imp select')?.addEventListener('change', (e) => { $('#hint').textContent = tr(hints[e.target.value] || ''); });
-    const reloadTokens = async () => { const xs = await api('tokens'); $('#tokens').innerHTML = tokenRows(xs).__raw; $('#tokens-card .fs').textContent = plural(xs.length, 'key', 'keys'); };
+    const reloadTokens = async () => { const xs = await api('tokens'); $('#tokens').innerHTML = tokenRows(xs).__raw; foldSays($('#tokens-card'), null, plural(xs.length, 'key', 'keys')); };
     $('#tokens')?.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-del]'); if (!b) return;
       if (!(await confirmModal(tr('Delete this key? Apps that use it can no longer scrobble.'), { okLabel: tr('Delete'), danger: true }))) return;
@@ -246,10 +255,13 @@ export async function settingsPage() {
       const setFrom = (day) => {
         if (day) cal.dataset.day = day; else delete cal.dataset.day;
         cal.querySelector('.btn span').textContent = day ? new Date(day + 'T12:00:00').toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' }) : tr('Everything');
-        clr.hidden = !day;
+        clr.hidden = $(`#${v.id}at`).hidden = !day; // a time only means something with a day
       };
       if (cal) {
-        calHook(cal, '', setFrom, 'day', { any: true, float: true }); // hooked once: hooking again would double its listeners
+        const [day] = followFrom(v.id === 'lb' ? lb : fm);
+        calHook(cal, day, setFrom, 'day', { any: true, float: true }); // hooked once: hooking again would double its listeners
+        timeHook($(`#${v.id}clk`), $(`#${v.id}f`).elements.at);
+        setFrom(day);
         clr.addEventListener('click', () => { setFrom(''); cal.querySelector('.btn').focus(); });
       }
       $(`#${v.id}hist`)?.addEventListener('click', (e) => { const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', String(on)); $(`#${v.id}from`).hidden = !on; });
@@ -257,7 +269,7 @@ export async function settingsPage() {
         e.preventDefault(); const f = e.target, body = { user: f.user.value, history: $(`#${v.id}hist`).getAttribute('aria-checked') === 'true' };
         if (f.apiKey) body.apiKey = f.apiKey.value.trim();
         const from = $(`#${v.id}cal`).dataset.day;
-        if (body.history && from) body.from = Math.floor(new Date(from + 'T00:00').getTime() / 1000); // local midnight
+        if (body.history && from) body.from = Math.floor(new Date(`${from}T${f.at.value || '00:00'}`).getTime() / 1000); // in the time zone of this device
         act(f.querySelector('button[type=submit]'), () => api('follow/' + v.path, { method: 'POST', body }), tr('Connected'))
           .then((ok) => { if (ok) setTimeout(refresh, 1500); }); // the first fetch runs meanwhile, so the status line has news
       });
@@ -450,6 +462,15 @@ export async function settingsPage() {
       paintAvatar('');
       toast(tr('Profile picture removed'));
     }));
+    $('#pname')?.addEventListener('submit', (e) => {
+      e.preventDefault(); const f = e.target;
+      act(f.querySelector('button'), async () => {
+        me.name = f.elements.name.value = (await api('profile', { method: 'POST', body: { name: f.elements.name.value } })).name;
+        if (state.me) state.me.name = me.name;
+        $('#accname').textContent = profileName(me);
+        paintAvatar(me.avatar); // without a picture it shows the first letter
+      }, tr('Saved'));
+    });
     $('#ownpw')?.addEventListener('submit', (e) => {
       e.preventDefault(); const f = e.target;
       act(f.querySelector('button'), async () => {
@@ -498,11 +519,11 @@ function wireLayout(root) {
     const box = part.parentElement, old = box.querySelector('.fold.open'), top = part.getBoundingClientRect().top;
     const gone = old && old !== part && old.compareDocumentPosition(part) & Node.DOCUMENT_POSITION_FOLLOWING ? old.querySelector('.fw').offsetHeight : 0;
     openPart = part === old ? '' : part.id;
-    box.querySelectorAll('.fold').forEach((x) => { const on = x.id === openPart; x.classList.toggle('open', on); x.querySelector('.fh button').setAttribute('aria-expanded', String(on)); });
+    box.querySelectorAll('.fold').forEach((x) => { const on = x.id === openPart; x.classList.toggle('open', on); x.querySelector('.fh > button').setAttribute('aria-expanded', String(on)); });
     if (top - gone < 72) window.scrollBy({ top: top - gone - 84, behavior: calm() ? 'auto' : 'smooth' }); // the one above closes: keep this line in sight
   };
   root.addEventListener('click', (e) => {
-    const line = e.target.closest('.fh button'); if (line) { unfold(line.closest('.fold')); return; }
+    const line = e.target.closest('.fh > button'); if (line) { unfold(line.closest('.fold')); return; }
     const go = e.target.closest('[data-go]');
     if (go) {
       cur = go.dataset.go; ls.set('playtrail-settings', cur); paint();
@@ -527,6 +548,56 @@ const tokenRows = (tokens) => tokens.length
   ? html`${tokens.map((t) => html`<div class="row static"><div class="meta"><div class="t">${t.label}</div><div class="s">${tr('Created')} ${fmtDate(t.created)} · ${t.lastUsed ? tr('last used') + ' ' + ago(t.lastUsed) : tr('not used yet')}</div></div><button class="btn danger" type="button" data-del="${t.id}">${tr('Delete')}</button></div>`)}`
   : html`<div class="empty">${tr('No keys yet.')}</div>`;
 
+/** Switched off from higher up (Send nothing out, the main user or the server), so the connection's own switch cannot turn it on. */
+const connLocked = (p, id) => Boolean(p.offline || p.by || p.services?.find((s) => s.id === id)?.by);
+/** The switch on the line of a connection pauses it (the same one as in Privacy). */
+const connSw = (service, name, d) => html`<button type="button" role="switch" class="tgl" data-conn="${service}" aria-checked="${String(!d.off)}" aria-label="${tr('Use {name}', { name })}" ${d.locked ? 'disabled' : ''}><i></i></button>`;
+/** Connected: how it is doing and what you can do; the form only opens with Edit. Not connected yet: just the form. */
+const connBody = (id, d, on, stateText, form) => !on ? form : html`<div class="cstate" id="${id}state" aria-live="polite">${stateText}</div>
+      <div class="inline"><button class="btn" type="button" data-now ${d.off ? 'disabled' : ''}>${ic('refresh')}${tr('Fetch now')}</button>${form ? html`<button class="btn ghost" type="button" data-edit aria-expanded="false" aria-controls="${id}edit">${tr('Edit')}</button>` : ''}</div>
+      ${form ? html`<div class="cedit" id="${id}edit"><div>${form}</div></div>` : ''}`;
+const CONNS = () => [...FOLLOW.map((v) => ({ card: v.card, id: v.id, path: 'follow/' + v.path, service: v.path, state: (d) => followState(v, d), head: (d) => followHead(v, d) })),
+  { card: 'nd-card', id: 'nd', path: 'navidrome', service: 'navidrome', state: ndState, head: ndHead }];
+function wireConns(paintPrivacy) {
+  for (const c of CONNS()) {
+    const box = $('#' + c.card), sw = box?.querySelector('[data-conn]'), now = box?.querySelector('[data-now]');
+    if (!sw) continue;
+    const paint = (d) => { // in place, so the switch glides and the focus stays
+      d.locked = sw.disabled;
+      $(`#${c.id}state`).innerHTML = c.state(d).__raw;
+      const [, { note, alarm }] = c.head(d), small = box.querySelector('.ft small');
+      foldSays(box, note); small.classList.toggle('danger-t', alarm);
+      box.querySelectorAll('[data-now],[type=submit]').forEach((b) => { b.disabled = Boolean(d.off); });
+    };
+    box.querySelector('[data-edit]')?.addEventListener('click', (e) => {
+      const on = box.querySelector('.cedit').classList.toggle('open');
+      e.currentTarget.setAttribute('aria-expanded', String(on));
+    });
+    sw.addEventListener('click', async () => {
+      if (sw.dataset.busy) return;
+      const on = sw.getAttribute('aria-checked') !== 'true';
+      sw.setAttribute('aria-checked', String(on)); sw.dataset.busy = '1'; // answers the click at once
+      try {
+        paintPrivacy(await api('privacy', { method: 'POST', body: { service: c.service, on } }));
+        paint(await api(c.path));
+        if (on) setTimeout(() => api(c.path).then((d) => { if (box.isConnected && !d.off) paint(d); }).catch(() => {}), 2500); // it fetches at once: show what came in
+      } catch (e) {
+        sw.setAttribute('aria-checked', String(!on));
+        if (!(e instanceof AuthError)) toast(why(e));
+      }
+      delete sw.dataset.busy;
+    });
+    now.addEventListener('click', () => act(now, async () => {
+      const r = await api(c.path + '/now', { method: 'POST', body: {} });
+      if (r.user) paint(r);
+      now.disabled = true; // until the button has told how it went
+      if (r.status?.error) throw new Error(tr(r.status.error));
+      return r;
+    }, (r) => (r.running ? tr('Still fetching') : c.id === 'nd' ? (r.playing ? tr('{n} playing', { n: fmtNum(r.playing) }) : tr('Nothing playing'))
+      : r.status?.added ? tr('{n} new', { n: fmtNum(r.status.added) }) : tr('Nothing new'))));
+  }
+}
+
 /** ListenBrainz and Last.fm: a user name (and for Last.fm a key) whose listens Playtrail fetches every few minutes. */
 const FOLLOW = [
   { id: 'lb', path: 'listenbrainz', card: 'lb-card', name: 'ListenBrainz', short: 'Fetches plays from Spotify and more', intro: 'Playtrail also keeps the app each track was played in.',
@@ -536,22 +607,30 @@ const FOLLOW = [
     user: () => tr('Last.fm user name'), hist: 'Off: only what you play from now on. Leave it off if you already imported a Last.fm export.',
     note: () => html`${tr('Reading scrobbles needs an API key from a Last.fm Pro account.')} <a href="https://www.last.fm/api/account/create" target="_blank" rel="noopener">${tr('Create a key')}</a>. ${tr('No Pro? Connect Last.fm to ListenBrainz on listenbrainz.org under Settings → Connect services, and connect ListenBrainz here. Your scrobbles then come in that way.')}`, key: true },
 ];
+const followBad = (d) => Boolean(d.failed || (d.status?.error && !d.status.wait && !d.off)); // wait: it passes by itself
+/** What the folded card says: [status, { note, alarm }]. */
+const followHead = (v, d) => [followBad(d) ? 'Not working' : d.user ? (d.off ? 'Paused' : 'Connected') : 'Not connected',
+  { note: !d.user ? tr(v.short) : d.off ? tr(d.locked ? 'Switched off in Privacy' : 'Paused') : followBad(d) ? tr(d.status.error) : tr('Connected as {user}', { user: d.user }), alarm: followBad(d), sw: d.user ? connSw(v.path, v.name, d) : '' }];
 const followState = (v, d) => !d.user ? ''
-  : html`<p>${tr('Following {user} on {service}.', { user: d.user, service: v.name })}</p><p class="muted">${d.off ? tr('Paused: switched off in Privacy. Listens from this time come in later.') : !d.status ? tr('Fetching listens…')
+  : html`<p>${d.off ? tr(d.locked ? 'Paused: switched off in Privacy. Listens from this time come in later.' : 'Paused. Listens from this time come in later.') : !d.status ? tr('Fetching listens…')
     : d.status.error ? tr(d.status.error) : tr('Checked {when} · {n} new', { when: ago(d.status.at), n: fmtNum(d.status.added) })}${d.off ? '' : ` · ${tr('checks every 2 minutes')}`}</p>`;
 const keyField = (d) => html`<input class="field" name="apiKey" type="password" ${d.hasKey || d.serverKey ? '' : 'required'} maxlength="32" autocomplete="off" spellcheck="false" aria-label="${tr('Last.fm API key')}"
   placeholder="${d.hasKey ? tr('Key saved; leave empty to keep it') : d.serverKey ? tr('Optional: the server has a key') : tr('Last.fm API key')}">`;
-const followCard = (v, d) => card(v.card, v.name, v.intro, d.failed ? bad(v.name, d.failed) : html`
-      <div id="${v.id}state" aria-live="polite">${followState(v, d)}</div>
-      <form id="${v.id}f"><div class="sfields"><input class="field" name="user" value="${d.user || ''}" placeholder="${v.user()}" required maxlength="64" aria-label="${v.user()}" autocomplete="off" autocapitalize="off" spellcheck="false">${v.key ? keyField(d) : ''}</div>
-        ${srow('Also fetch earlier listens', html`<button type="button" role="switch" class="tgl" id="${v.id}hist" aria-checked="false" aria-label="${tr('Also fetch earlier listens')}"><i></i></button>`, v.hist)}
-        <div class="sfrom" id="${v.id}from" hidden>${srow('From', html`<div class="inline"><button class="btn ghost sq" type="button" id="${v.id}clr" aria-label="${tr('Everything')}" hidden>${ic('close')}</button><div class="menu" id="${v.id}cal"><button class="btn ghost" type="button" aria-haspopup="dialog" aria-expanded="false"><span>${tr('Everything')}</span>${ic('down')}</button><div class="pop cal" role="dialog" aria-label="${tr('Fetch listens from')}" hidden></div></div></div>`, 'Everything, or from the day you choose.')}</div>
+const followFrom = (d) => { if (!d.history || !(d.from > 0)) return ['', '00:00']; const t = new Date(d.from * 1000); return [ymd(t), t.toTimeString().slice(0, 5)]; }; // the day and time chosen when connecting
+const followCard = (v, d) => card(v.card, v.name, d.user ? '' : v.intro, d.failed ? bad(v.name, d.failed) : html`
+      ${connBody(v.id, d, d.user, followState(v, d), html`<form id="${v.id}f"><div class="sfields"><input class="field" name="user" value="${d.user || ''}" placeholder="${v.user()}" required maxlength="64" aria-label="${v.user()}" autocomplete="off" autocapitalize="off" spellcheck="false">${v.key ? keyField(d) : ''}</div>
+        ${srow('Also fetch earlier listens', html`<button type="button" role="switch" class="tgl" id="${v.id}hist" aria-checked="${String(Boolean(d.history))}" aria-label="${tr('Also fetch earlier listens')}"><i></i></button>`, v.hist)}
+        <div class="sfrom" id="${v.id}from" ${d.history ? '' : 'hidden'}>${srow('From', html`<div class="inline"><button class="btn ghost sq" type="button" id="${v.id}clr" aria-label="${tr('Everything')}" hidden>${ic('close')}</button><div class="menu" id="${v.id}cal"><button class="btn ghost" type="button" aria-haspopup="dialog" aria-expanded="false"><span>${tr('Everything')}</span>${ic('down')}</button><div class="pop cal" role="dialog" aria-label="${tr('Fetch listens from')}" hidden></div></div></div>`)}
+          <div id="${v.id}at" hidden>${srow('Time', html`<div class="menu" id="${v.id}clk"><input type="hidden" name="at" value="${followFrom(d)[1]}"><button class="btn ghost" type="button" aria-haspopup="dialog" aria-expanded="false"><span></span>${ic('down')}</button><div class="pop clk" role="dialog" aria-label="${tr('Fetch listens from')}: ${tr('Time')}" hidden></div></div>`)}</div></div>
         <p class="note">${v.note()}</p>
-        <div class="inline"><button class="btn" type="submit">${ic('plug')}${tr(d.user ? 'Reconnect' : 'Connect')}</button>${d.user ? html`<button class="btn ghost" type="button" id="${v.id}off">${tr('Disconnect')}</button>` : ''}</div></form>`, d.failed || (d.status?.error && !d.off) ? 'Not working' : d.user ? (d.off ? 'Paused' : 'Connected') : 'Not connected', { note: tr(d.off ? 'Switched off in Privacy' : d.status?.error || v.short), alarm: Boolean(d.failed || (d.status?.error && !d.off)) });
+        <div class="inline"><button class="btn" type="submit" ${d.user && d.off ? 'disabled' : ''}>${ic('plug')}${tr(d.user ? 'Reconnect' : 'Connect')}</button>${d.user ? html`<button class="btn ghost" type="button" id="${v.id}off">${tr('Disconnect')}</button>` : ''}</div></form>`)}`, ...followHead(v, d));
 // shortcut: username and password still work in 0.6.0; remove them, this notice and the password code in navidrome.go in 0.6.1
 const PW_GOES = 'Username and password stop working in Playtrail 0.6.1, because Playtrail moves to API keys, which are safer. Create a key in Navidrome under Players & API keys.';
-const ndState = (nd) => nd.env ? html`<p class="muted">${tr('Set through the server\'s environment variables.')}</p>`
-  : nd.on ? html`<p>${tr('Connected to {url} as {user}.', { url: nd.url, user: nd.user })}</p>${nd.usesKey ? '' : html`<p class="muted">${tr(PW_GOES)}</p>`}` : '';
+const ndHead = (nd) => [nd.failed ? 'Not working' : !nd.on && !nd.env ? 'Not connected' : nd.off ? 'Paused' : nd.env ? 'Set on the server' : 'Connected',
+  { ...(nd.on && !nd.env && !nd.usesKey ? { note: tr('Needs an API key before Playtrail 0.6.1'), alarm: true }
+    : { note: nd.failed || (!nd.on && !nd.env) ? tr('Shows which app is playing') : nd.off ? tr('Paused') : nd.env ? tr('Set on the server') : tr('Connected as {user}', { user: nd.user }), alarm: Boolean(nd.failed) }),
+  sw: nd.on || nd.env ? connSw('navidrome', 'Navidrome', nd) : '' }];
+const ndState = (nd) => html`<p>${nd.off ? tr('Paused. What Navidrome sends itself with an API key still comes in.') : nd.env ? tr('Shows which app is playing. Set through the server\'s environment variables.') : tr('Shows which app is playing, from {url}.', { url: nd.url })}</p>${nd.on && !nd.env && !nd.usesKey ? html`<p>${tr(PW_GOES)}</p>` : ''}`;
 
 /** Turns simple GitHub release notes (headings, bullets, **bold**, `code`) into escaped HTML. */
 function releaseNotes(md) {

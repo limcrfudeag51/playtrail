@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -37,7 +38,8 @@ const (
 )
 
 // follower is one service to follow. Its settings are <pre>_user, _since (newest listen fetched), _floor
-// (nothing older: the moment of connecting, or 0 for the whole history), _status and, for Last.fm, _key.
+// (nothing older: the moment of connecting, or 0 for the whole history), _history (1: earlier listens were asked
+// for too), _status and, for Last.fm, _key.
 type follower struct {
 	path, pre, name string
 	// pull stores every listen after from, calling mark with the newest time stored so far; it returns how many were new
@@ -58,15 +60,27 @@ type followStatus struct {
 	At    int64  `json:"at"`
 	Added int    `json:"added"`
 	Err   string `json:"error,omitempty"`
+	Since int64  `json:"since,omitempty"` // failing since
+	Wait  bool   `json:"wait,omitempty"`  // it passes by itself and has not lasted a day yet: no alarm
 }
 
 var (
 	errLBNoUser = errors.New("There is no ListenBrainz user with that name.")
 	errLBBusy   = errors.New("ListenBrainz is busy; Playtrail tries again in a few minutes.")
+	errLBCheck  = errors.New("ListenBrainz is checking for bots right now, so nothing came in. Playtrail tries again by itself.")
 	errFMBusy   = errors.New("Last.fm is busy; Playtrail tries again in a few minutes.")
 	errFMKey    = errors.New("Last.fm does not accept this API key. Since December 2026 reading listens needs Last.fm Pro on the account that made the key.")
 	fmKeyRe     = regexp.MustCompile(`^[0-9a-fA-F]{32}$`)
 )
+
+// passes reports whether the service only refused for now.
+func passes(err error) bool {
+	return errors.Is(err, errLBBusy) || errors.Is(err, errLBCheck) || errors.Is(err, errFMBusy)
+}
+
+// isWebPage: ListenBrainz now and then answers an API request with status 200 and a "Verifying your browser" page.
+// Playtrail does not try to get past it; it asks again later.
+func isWebPage(body []byte) bool { return bytes.HasPrefix(bytes.TrimSpace(body), []byte("<")) }
 
 // followApp names the app a ListenBrainz listen was played in: the player the scrobbler names (ListenBrainz
 // Android says "Plexamp"), else the streaming service (ListenBrainz's own Spotify reader, Web Scrobbler on
@@ -128,6 +142,13 @@ func (s *Server) fetchLB(ctx context.Context, user string, since int64, count in
 	if secs, _ := strconv.Atoi(res.Header.Get("X-RateLimit-Reset-In")); res.Header.Get("X-RateLimit-Remaining") == "0" || res.StatusCode == 429 {
 		wait = time.Duration(min(max(secs, 1), 60)) * time.Second
 	}
+	raw, err := io.ReadAll(io.LimitReader(res.Body, 32<<20))
+	if err != nil {
+		return nil, 0, errors.New("Could not reach ListenBrainz.")
+	}
+	if (res.StatusCode == 200 || res.StatusCode == 403) && isWebPage(raw) {
+		return nil, 0, errLBCheck
+	}
 	switch res.StatusCode {
 	case 200:
 	case 404:
@@ -143,7 +164,7 @@ func (s *Server) fetchLB(ctx context.Context, user string, since int64, count in
 			Listens []lbItem `json:"listens"`
 		} `json:"payload"`
 	}
-	if err := json.NewDecoder(io.LimitReader(res.Body, 32<<20)).Decode(&body); err != nil {
+	if err := json.Unmarshal(raw, &body); err != nil {
 		return nil, 0, errors.New("ListenBrainz sent something Playtrail could not read.")
 	}
 	return body.Payload.Listens, wait, nil
@@ -156,6 +177,7 @@ func lbCheck(s *Server, ctx context.Context, user, _ string) error {
 
 // lbPull pages through everything after from a thousand listens at a time, within ListenBrainz's rate limit.
 func lbPull(s *Server, ctx context.Context, user string, from int64, still func() bool, mark func(int64)) (added int, err error) {
+	from = max(from, 1) // without a start time ListenBrainz sends the newest listens instead of the oldest, and the rest would be skipped
 	for still() {
 		items, wait, err := s.fetchLB(ctx, user, from, lbPage)
 		if errors.Is(err, errLBBusy) && wait > 0 && sleepCtx(ctx, wait) {
@@ -333,14 +355,14 @@ func (s *Server) addFollowed(ls []store.Listen) (added int, newest int64) {
 	return added, newest
 }
 
-// followOnce fetches everything new since the last run of one service.
-func (s *Server) followOnce(ctx context.Context, f follower) {
+// followOnce fetches everything new since the last run of one service. It reports false when a run was already going.
+func (s *Server) followOnce(ctx context.Context, f follower) bool {
 	user := s.St.Setting(f.k("user"), "")
 	if user == "" || !s.May(f.path) {
-		return
+		return true
 	}
 	if _, busy := s.following.LoadOrStore(f.pre, true); busy {
-		return
+		return false
 	}
 	defer s.following.Delete(f.pre)
 	since, _ := strconv.ParseInt(s.St.Setting(f.k("since"), "0"), 10, 64)
@@ -355,11 +377,16 @@ func (s *Server) followOnce(ctx context.Context, f follower) {
 	}
 	added, err := f.pull(s, ctx, user, max(since-followLookback, floor, 0), still, mark)
 	if !still() {
-		return
+		return true
 	}
 	st := followStatus{At: time.Now().Unix(), Added: added}
 	if err != nil {
-		st.Err = err.Error()
+		var prev followStatus
+		_ = json.Unmarshal([]byte(s.St.Setting(f.k("status"), "")), &prev)
+		if st.Since = prev.Since; st.Since == 0 {
+			st.Since = st.At
+		}
+		st.Err, st.Wait = err.Error(), passes(err) && st.At-st.Since < 86400
 	}
 	b, _ := json.Marshal(st)
 	_ = s.St.SetSetting(f.k("status"), string(b))
@@ -367,6 +394,7 @@ func (s *Server) followOnce(ctx context.Context, f follower) {
 		s.Log.Info("follow", "service", f.name, "added", added)
 		s.kickArt()
 	}
+	return true
 }
 
 // sleepCtx waits d, or less when ctx ends; it reports whether the full wait passed.
@@ -403,12 +431,42 @@ func (s *Server) RunFollow(stop <-chan struct{}) {
 	}
 }
 
+// followNow fetches right away and answers like getFollow. A long history goes on in the background ("running").
+func (s *Server) followNow(f follower) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if s.St.Setting(f.k("user"), "") == "" {
+			jsonErr(w, 409, "Not connected")
+			return
+		}
+		if !s.May(f.path) {
+			jsonErr(w, 409, offMsg)
+			return
+		}
+		done := make(chan bool, 1)
+		s.jobs.Go(func() { done <- s.followOnce(s.Ctx(), f) })
+		select {
+		case ran := <-done:
+			if ran {
+				s.getFollow(f)(w, r)
+				return
+			}
+		case <-time.After(10 * time.Second):
+		}
+		jsonOK(w, map[string]any{"running": true})
+	}
+}
+
 func (s *Server) getFollow(f follower) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		out := map[string]any{"user": s.St.Setting(f.k("user"), ""), "off": !s.May(f.path)}
 		var st followStatus
 		if json.Unmarshal([]byte(s.St.Setting(f.k("status"), "")), &st) == nil && st.At > 0 {
 			out["status"] = st
+		}
+		// what was chosen when connecting; before _history existed only the whole history (floor 0) can be told apart
+		if floor, h := s.St.Setting(f.k("floor"), ""), s.St.Setting(f.k("history"), ""); h == "1" || h == "" && floor == "0" {
+			out["history"] = true
+			out["from"], _ = strconv.ParseInt(floor, 10, 64)
 		}
 		if f.pre == fmFollow.pre { // only whether there is a key, never the key
 			out["hasKey"], out["serverKey"] = s.St.Setting(f.k("key"), "") != "", s.Cfg.LastfmKey != ""
@@ -448,16 +506,21 @@ func (s *Server) setFollow(f follower) http.HandlerFunc {
 				return
 			}
 		}
+		if s.St.Setting(f.k("user"), "") == "" { // a new connection starts switched on
+			_ = s.St.DeleteSetting(offOne + f.path)
+		}
 		if !s.May(f.path) {
 			jsonErr(w, 409, offMsg)
 			return
 		}
-		if err := f.check(s, r.Context(), user, key); err != nil {
+		if err := f.check(s, r.Context(), user, key); err != nil && !passes(err) { // refused for now: connect anyway, the next run tells
 			jsonErr(w, 400, err.Error())
 			return
 		}
 		// reconnecting the same name carries on where it was, so nothing in between goes missing
+		set[f.k("history")] = "0"
 		if in.History {
+			set[f.k("history")] = "1"
 			from := strconv.FormatInt(min(max(in.From, 0), time.Now().Unix()), 10)
 			set[f.k("since")], set[f.k("floor")] = from, from
 		} else if user != s.St.Setting(f.k("user"), "") {
@@ -478,7 +541,7 @@ func (s *Server) setFollow(f follower) http.HandlerFunc {
 
 func (s *Server) clearFollow(f follower) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
-		for _, k := range []string{"user", "since", "floor", "status", "key"} {
+		for _, k := range []string{"user", "since", "floor", "history", "status", "key"} {
 			if err := s.St.DeleteSetting(f.k(k)); err != nil {
 				jsonErr(w, 500, "Saving failed")
 				return

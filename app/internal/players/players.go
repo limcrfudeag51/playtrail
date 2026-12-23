@@ -78,6 +78,9 @@ func New(conf func() (string, string)) *Resolver {
 	return &Resolver{conf: conf, hc: &http.Client{Timeout: 3 * time.Second}, now: time.Now, seen: map[string][]sighting{}, act: map[string]*active{}, state: map[string][]sighting{}}
 }
 
+// ErrLogin: the server answers, but refuses the key or password.
+var ErrLogin = errors.New("players: login refused")
+
 var errNotConfigured = errors.New("players: no Subsonic server configured")
 
 // Player returns the app that played (or plays) the track, or "".
@@ -135,13 +138,17 @@ func (r *Resolver) poll(ctx context.Context) (int, error) {
 	}
 	var out struct {
 		R struct {
-			NP struct {
+			Status string `json:"status"`
+			NP     struct {
 				Entry []entry `json:"entry"`
 			} `json:"nowPlaying"`
 		} `json:"subsonic-response"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out); err != nil {
 		return 0, fmt.Errorf("players: decode: %w", err)
+	}
+	if out.R.Status == "failed" {
+		return 0, ErrLogin
 	}
 	r.mu.Lock()
 	t := r.now()
@@ -175,9 +182,22 @@ func (r *Resolver) poll(ctx context.Context) (int, error) {
 	return len(out.R.NP.Entry), nil
 }
 
+// Check reads the now-playing list right now and returns how many of the user's own tracks are in it.
+func (r *Resolver) Check(ctx context.Context) (int, error) {
+	if _, err := r.poll(ctx); err != nil {
+		return 0, err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.act), nil
+}
+
 // Watching reports whether the now-playing list was read in the last two minutes, so plays are counted from it.
 func (r *Resolver) Watching() bool {
 	if r == nil {
+		return false
+	}
+	if url, _ := r.conf(); url == "" { // disconnected or switched off a moment ago: scrobbles count by themselves again
 		return false
 	}
 	r.mu.Lock()

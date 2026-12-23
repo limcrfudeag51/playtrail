@@ -20,13 +20,13 @@ See [Network and access](configuration.md#network-and-access) for the defaults.
 
 ### Accounts and connections
 
-Use long, unique passwords and switch on [two-step login](managing.md#two-step-login), especially if Playtrail can be reached from the internet. Check **Settings → Account → Logged-in devices** now and then. The main account can reset other users’ passwords and switch off their two-step login, and the server operator can read the stored data. Make sure everyone using a shared server understands who has access.
+Use long, unique passwords and switch on [two-step login](managing.md#two-step-login), especially if Playtrail can be reached from the internet. Check **Settings → Account → Logged-in devices** now and then. With [single sign-on](managing.md#single-sign-on), whoever controls the login service can log in to the linked accounts. The main account can reset other users’ passwords and switch off their two-step login, and the server operator can read the stored data. Make sure everyone using a shared server understands who has access.
 
 Create one [API key per connection](connecting.md#create-an-api-key). If you stop using a player, you can revoke its key without interrupting the others.
 
 ### Files and backups
 
-Keep the Compose file, server data directory and downloaded backups private. You can [lock a backup with a password](managing.md#download-a-backup). The Compose file may contain the main password. A [backup](managing.md#backup-and-restore) includes the account's listening history even though API keys, active sessions and two-step login are excluded. The same goes for an [export](managing.md#export-your-listens).
+Keep the Compose file, server data directory and downloaded backups private. You can [lock a backup with a password](managing.md#download-a-backup). The Compose file may contain the main password. A [backup](managing.md#backup-and-restore) includes the account's listening history even though API keys, active sessions, two-step login and single sign-on links are excluded. The same goes for an [export](managing.md#export-your-listens).
 
 ### Check where a release came from
 

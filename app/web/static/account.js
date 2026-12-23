@@ -1,7 +1,7 @@
-// Settings → Account: two-step login and the devices that are logged in.
+// Settings → Account: two-step login, single sign-on and the devices that are logged in.
 import { html, api, ago, fmtDate, toast, morph, plural } from './lib.js';
 import { tr } from './i18n.js';
-import { ic } from './ui.js';
+import { ic, foldSays } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -15,7 +15,7 @@ export function twoStepCard(t, me, card, bad) {
       <form id="tfaon"><div class="sfields">${pwField(me)}<input class="field" name="code" placeholder="${tr('Code from the app, or a recovery code')}" required maxlength="16" aria-label="${tr('Code from the app, or a recovery code')}" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false"></div>
         <div class="inline"><button class="btn ghost" type="submit" value="codes">${ic('refresh')}${tr('New recovery codes')}</button><button class="btn ghost danger-t" type="submit" value="off">${tr('Switch off')}</button></div></form>
       <div id="tfaout" aria-live="polite"></div>` : html`
-      <form id="tfaset"><div class="sfields">${pwField(me)}</div><div class="inline"><button class="btn" type="submit">${ic('lock')}${tr('Set up')}</button></div></form>
+      <form id="tfaset"><div class="inline">${pwField(me)}<button class="btn" type="submit">${ic('lock')}${tr('Set up')}</button></div></form>
       <div id="tfaout" aria-live="polite"></div>`, t.failed ? 'Not working' : t.on ? 'On' : 'Off', { note: few ? tr('Make new recovery codes') : tr('A code from your phone besides your password'), alarm: Boolean(t.failed || few) });
 }
 
@@ -32,18 +32,38 @@ const codesStep = (codes, start) => html`<div class="newkey"><p>${tr('Save these
     <ul class="rcodes">${codes.map((c) => html`<li>${c}</li>`)}</ul>
     <div class="inline"><button class="btn ghost" type="button" data-codes="copy">${ic('copy')}${tr('Copy')}</button><button class="btn ghost" type="button" data-codes="file">${ic('download')}${tr('Download')}</button><button class="btn" type="button" data-codes="${start ? 'start' : 'done'}">${tr(start ? 'I saved them, switch on' : 'I saved them')}</button></div></div>`;
 
+/* ---------- single sign-on ---------- */
+// Not in the Android app: it opens other addresses in the browser of the phone, and a login there does not reach the app.
+export function ssoCard(s, me, twoStep, card, bad) {
+  if (window.PlaytrailAndroid || !(s.failed || s.name)) return '';
+  const vars = { name: s.name }, title = s.failed ? 'Single sign-on' : s.name;
+  return card('sso-card', title, s.failed ? '' : s.linked ? (s.label ? html`${tr('Linked with')} <b>${s.label}</b>.` : 'Linked.') : tr('Link your account once, then you no longer need your password here. From then on {name} decides how you prove who you are. Your password keeps working.', vars),
+    s.failed ? bad('Single sign-on', s.failed) : s.linked ? html`<div class="inline"><button class="btn ghost danger-t" type="button" id="ssooff">${tr('Unlink')}</button></div>` : html`
+      <form id="ssoon"><div class="sfields">${pwField(me)}${twoStep.on ? html`<input class="field" name="code" placeholder="${tr('Code from the app, or a recovery code')}" required maxlength="16" aria-label="${tr('Code from the app, or a recovery code')}" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false">` : ''}</div>
+        <div class="inline"><button class="btn" type="submit">${ic('link')}${tr('Link')}</button></div></form>`,
+    s.failed ? 'Not working' : s.linked ? 'Linked' : 'Not linked', { note: tr('Log in without your password'), alarm: Boolean(s.failed) });
+}
+
 /* ---------- devices ---------- */
 const device = (d) => (d.browser && d.system ? tr('{browser} on {system}', d) : d.browser || d.system || tr('Unknown device'));
 const deviceRow = (d) => html`<div class="row static"><div class="meta"><div class="t">${device(d)}</div><div class="s">${d.this ? tr('This device') : d.seen ? `${tr('last used')} ${ago(d.seen)}` : tr('not used since the update')}${d.created ? ` · ${tr('logged in on {date}', { date: fmtDate(d.created) })}` : ''}</div></div>${d.this ? '' : html`<button class="btn danger" type="button" data-end="${d.id}">${tr('Log out')}</button>`}</div>`;
-const deviceList = (list) => html`<div class="list">${list.map(deviceRow)}</div>${list.length > 2 ? html`<div class="inline"><button class="btn ghost danger-t" type="button" id="endall">${ic('logout')}${tr('Log out everywhere else')}</button></div>` : ''}`;
+const FEW = 5;
+let allDevs = false; // a long list starts short
+const deviceList = (list) => html`<div class="list">${(allDevs || list.length <= FEW + 1 ? list : list.slice(0, FEW)).map(deviceRow)}</div>${list.length > 2 ? html`<div class="inline">${!allDevs && list.length > FEW + 1 ? html`<button class="btn ghost" type="button" id="alldevs">${tr('Show all {n}', { n: list.length })}</button>` : ''}<button class="btn ghost danger-t" type="button" id="endall">${ic('logout')}${tr('Log out everywhere else')}</button></div>` : ''}`;
 
 export const devicesCard = (list, card, bad) => card('dev-card', 'Logged-in devices', 'Only the browser and system are kept, no address. A login ends by itself after 30 days.',
   list.failed ? bad('Logged-in devices', list.failed) : html`<div id="devs">${deviceList(list)}</div>`, list.failed ? 'Not working' : plural(list.length, 'device', 'devices'),
   { note: tr('Where you are logged in'), alarm: Boolean(list.failed) });
 
 export function wireAccount(act, refresh, name) {
+  allDevs = false;
   const out = $('#tfaout');
   let codes = [];
+  $('#ssoon')?.addEventListener('submit', (e) => {
+    e.preventDefault(); const f = e.target;
+    act(f.querySelector('button'), async () => location.assign((await api('oidc/link', { method: 'POST', body: { password: f.password.value, code: f.code?.value || '' } })).url));
+  });
+  $('#ssooff')?.addEventListener('click', (e) => act(e.currentTarget, async () => { await api('oidc/link', { method: 'DELETE' }); toast(tr('Unlinked')); refresh(); }));
   const showCodes = (list, start) => { codes = list; $('#tfaon')?.setAttribute('hidden', ''); out.innerHTML = codesStep(list, start).__raw; out.querySelector('[data-codes]').focus({ preventScroll: true }); };
   $('#tfaset')?.addEventListener('submit', (e) => {
     e.preventDefault(); const f = e.target;
@@ -81,8 +101,9 @@ export function wireAccount(act, refresh, name) {
       else { showCodes((await api('2fa/codes', { method: 'POST', body })).codes); f.reset(); }
     });
   });
-  const reload = async () => { const list = await api('sessions'); $('#devs').innerHTML = deviceList(list).__raw; $('#dev-card .fs').textContent = plural(list.length, 'device', 'devices'); };
+  const reload = async () => { const list = await api('sessions'); $('#devs').innerHTML = deviceList(list).__raw; foldSays($('#dev-card'), null, plural(list.length, 'device', 'devices')); };
   $('#devs')?.addEventListener('click', (e) => {
+    if (e.target.closest('#alldevs')) { allDevs = true; reload().then(() => $('#devs').querySelectorAll('[data-end]')[FEW - 1]?.focus({ preventScroll: true })).catch((err) => toast(err.message)); return; }
     const b = e.target.closest('[data-end],#endall'); if (!b) return;
     act(b, async () => { await api(b.dataset.end ? 'sessions/' + b.dataset.end : 'sessions', { method: 'DELETE' }); await reload(); toast(tr('Logged out there')); });
   });

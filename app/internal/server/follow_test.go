@@ -30,7 +30,7 @@ func followServer(t *testing.T) *Server {
 	return New(st, Config{DataDir: t.TempDir()}, fstest.MapFS{"index.html": {Data: []byte("x")}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 }
 
-// fakeLB serves the listens like ListenBrainz: after min_ts, the oldest first, at most count, newest on top.
+// fakeLB serves the listens like ListenBrainz: after min_ts the oldest, without min_ts the newest, at most count, newest on top.
 func fakeLB(t *testing.T, listens []map[string]any, before func(w http.ResponseWriter) bool) {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -50,7 +50,11 @@ func fakeLB(t *testing.T, listens []map[string]any, before func(w http.ResponseW
 			}
 		}
 		sort.Slice(out, func(i, j int) bool { return out[i]["listened_at"].(int64) < out[j]["listened_at"].(int64) })
-		out = out[:min(count, len(out))]
+		if n := min(count, len(out)); minTS > 0 {
+			out = out[:n]
+		} else {
+			out = out[len(out)-n:]
+		}
 		sort.Slice(out, func(i, j int) bool { return out[i]["listened_at"].(int64) > out[j]["listened_at"].(int64) })
 		json.NewEncoder(w).Encode(map[string]any{"payload": map[string]any{"count": len(out), "listens": out}})
 	}))
@@ -143,6 +147,119 @@ func TestFollowWaitsWhenListenBrainzIsBusy(t *testing.T) {
 	s.followOnce(context.Background(), lbFollow)
 	if n, _, _, _, _ := s.St.Counts(); n != 1 {
 		t.Fatalf("listens = %d after a 429, want 1", n)
+	}
+}
+
+// ListenBrainz sometimes answers with a page that checks for bots: nothing is lost, connecting still works and
+// what was chosen stays visible.
+func TestFollowBotCheckPasses(t *testing.T) {
+	s := followServer(t)
+	blocked := true
+	page := func(w http.ResponseWriter) bool {
+		if blocked {
+			fmt.Fprint(w, "<!DOCTYPE html><title>Verifying your browser</title>")
+		}
+		return blocked
+	}
+	fakeLB(t, []map[string]any{lbListen(1_700_000_000, "Artist", "Track", nil)}, page)
+	rr := httptest.NewRecorder()
+	s.setFollow(lbFollow)(rr, httptest.NewRequest("POST", "/api/v1/follow/listenbrainz", strings.NewReader(`{"user":"listener","history":true,"from":1600000000}`)))
+	s.Wait()
+	get := func() (out struct {
+		User    string
+		History bool
+		From    int64
+		Status  followStatus
+	}) {
+		rr := httptest.NewRecorder()
+		s.getFollow(lbFollow)(rr, httptest.NewRequest("GET", "/api/v1/follow/listenbrainz", nil))
+		json.Unmarshal(rr.Body.Bytes(), &out)
+		return out
+	}
+	if d := get(); rr.Code != 200 || d.User != "listener" || !d.History || d.From != 1_600_000_000 || d.Status.Err != errLBCheck.Error() || !d.Status.Wait {
+		t.Fatalf("during the check: %d %+v", rr.Code, d)
+	}
+	b, _ := json.Marshal(followStatus{At: 1, Err: "x", Since: time.Now().Unix() - 90000})
+	s.St.SetSetting(lbFollow.k("status"), string(b))
+	s.followOnce(context.Background(), lbFollow)
+	if get().Status.Wait {
+		t.Error("after a day it must say that it does not work")
+	}
+	blocked = false
+	s.followOnce(context.Background(), lbFollow)
+	if d := get(); d.Status.Added != 1 || d.Status.Err != "" || d.Status.Since != 0 {
+		t.Errorf("after the check: %+v", d.Status)
+	}
+}
+
+// Switched off, a connection keeps everything; switched on again it fetches what was played meanwhile.
+func TestFollowOffAndNow(t *testing.T) {
+	s := followServer(t)
+	now := time.Now().Unix()
+	listens := []map[string]any{lbListen(now-60, "Artist", "One", nil)}
+	var calls atomic.Int32
+	fakeLB(t, listens, func(http.ResponseWriter) bool { calls.Add(1); return false })
+	call := func(h http.HandlerFunc, body string) (int, string) {
+		rr := httptest.NewRecorder()
+		h(rr, httptest.NewRequest("POST", "/", strings.NewReader(body)))
+		s.Wait()
+		return rr.Code, rr.Body.String()
+	}
+	count := func() int64 { n, _, _, _, _ := s.St.Counts(); return int64(n) }
+	fetch := s.followNow(lbFollow)
+	if code, _ := call(fetch, ""); code != 409 || calls.Load() != 0 {
+		t.Errorf("not connected: %d after %d requests", code, calls.Load())
+	}
+	s.St.SetSetting(lbFollow.k("user"), "listener")
+	s.St.SetSetting(lbFollow.k("floor"), strconv.FormatInt(now-3600, 10))
+	if code, body := call(fetch, ""); code != 200 || !strings.Contains(body, `"added":1`) || count() != 1 {
+		t.Fatalf("fetch now: %d %s", code, body)
+	}
+	call(s.setPrivacy, `{"service":"listenbrainz","on":false}`)
+	since, n := s.St.Setting(lbFollow.k("since"), ""), calls.Load()
+	if code, _ := call(fetch, ""); code != 409 || calls.Load() != n {
+		t.Errorf("switched off: %d, and %d new requests", code, calls.Load()-n)
+	}
+	if s.St.Setting(lbFollow.k("user"), "") != "listener" || since == "" || s.St.Setting(lbFollow.k("since"), "") != since {
+		t.Error("switching off must remember everything")
+	}
+	fakeLB(t, append(listens, lbListen(now-30, "Artist", "Meanwhile", nil)), nil)
+	if call(s.setPrivacy, `{"service":"listenbrainz","on":true}`); count() != 2 {
+		t.Errorf("%d listens after switching on, want 2", count())
+	}
+	// a run that is still going is not started twice
+	s.following.Store(lbFollow.pre, true)
+	if code, body := call(fetch, ""); code != 200 || !strings.Contains(body, `"running":true`) {
+		t.Errorf("busy: %d %s", code, body)
+	}
+	s.following.Delete(lbFollow.pre)
+	// switched off, disconnected and connected again: on
+	call(s.setPrivacy, `{"service":"listenbrainz","on":false}`)
+	call(s.clearFollow(lbFollow), "")
+	if code, body := call(s.setFollow(lbFollow), `{"user":"listener"}`); code != 200 || !s.May("listenbrainz") {
+		t.Errorf("connecting anew: %d %s", code, body)
+	}
+}
+
+// A page instead of the API's answer is not a delivery: the listen stays queued.
+func TestRelayKeepsListenDuringBotCheck(t *testing.T) {
+	s := followServer(t)
+	answer := "<!DOCTYPE html><title>Verifying your browser</title>"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, answer) }))
+	defer srv.Close()
+	s.Cfg.RelayURL, s.Cfg.RelayToken = srv.URL, "x"
+	left := func() (n int) {
+		s.St.DB.QueryRow(`SELECT count(*) FROM relay_queue`).Scan(&n)
+		return n
+	}
+	s.enqueueRelay([]byte(`{}`), false)
+	if s.relayOnce(); left() != 1 {
+		t.Fatal("the listen was dropped after a bot check")
+	}
+	answer = `{"status":"ok"}`
+	s.St.DB.Exec(`UPDATE relay_queue SET next_try=0`)
+	if s.relayOnce(); left() != 0 {
+		t.Error("a delivered listen stayed queued")
 	}
 }
 

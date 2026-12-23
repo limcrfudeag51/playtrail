@@ -66,9 +66,11 @@ const IC = {
 };
 export const ic = (n) => raw(`<svg class="i" aria-hidden="true" viewBox="0 0 24 24">${IC[n]}</svg>`);
 
+/** The name someone chose for themselves, else the name they log in with. */
+export const profileName = (me) => me?.name || me?.username || '';
 /** Logged-in user's circular avatar: uploaded picture, else their initial or a person icon. */
 export function userAvatar(me, size = 128) {
-  const ch = [...String(me?.username || '').trim()][0]?.toUpperCase() || '';
+  const ch = [...profileName(me).trim()][0]?.toUpperCase() || '';
   const fb = ch ? html`<span class="uav-in" aria-hidden="true">${ch}</span>` : ic('user');
   return html`<span class="av uav${me?.avatar ? ' has-img' : ''}">${fb}${raw(imgTag(me?.avatar, size))}</span>`;
 }
@@ -208,6 +210,19 @@ export const menuAbort = () => {
   return menuCtl.signal;
 };
 
+/** A menu in a card that would cut it off: it lives in the body and closes on a scroll, like a system menu, because it does not follow its button.
+    Returns what puts it next to the button; call that once it is open. */
+export const floatPop = (menu, btn, pop, shut) => {
+  const signal = menuSignal();
+  document.body.append(pop); signal.addEventListener('abort', () => pop.remove());
+  addEventListener('scroll', (e) => { if (!pop.contains(e.target)) shut(); }, { capture: true, passive: true, signal }); addEventListener('resize', shut, { signal });
+  document.addEventListener('click', (e) => { if (!menu.contains(e.target) && !pop.contains(e.target)) shut(); }, { capture: true, signal }); // capture: another menu's button keeps its click to itself
+  return () => {
+    const r = btn.getBoundingClientRect(), below = innerHeight - r.bottom - 14, up = pop.offsetHeight > below && r.top > below; // no room below: open upwards
+    Object.assign(pop.style, { position: 'fixed', top: up ? 'auto' : r.bottom + 6 + 'px', bottom: up ? innerHeight - r.top + 6 + 'px' : 'auto', left: 'auto', right: document.documentElement.clientWidth - r.right + 'px', transformOrigin: up ? 'bottom right' : 'top right' });
+  };
+};
+
 export function reveal(root) {
   root.querySelectorAll('img').forEach((i) => { if (i.complete && i.naturalWidth) i.classList.add('on', 'i'); });
 }
@@ -301,4 +316,13 @@ export function bindFilterMenu(select) {
     btn.focus({ preventScroll: true });
     select(b.dataset.sort);
   });
+}
+
+/** A settings title with Beta behind it; the label stays on the line of the last word. */
+export const betaTitle = (title, on = true) => { const at = title.lastIndexOf(' ') + 1; return on ? html`${title.slice(0, at)}<span class="nb">${title.slice(at)}<span class="badge">Beta</span></span>` : title; };
+/** What a folded settings card says: its explanation and its status. On a phone the status sits before the explanation (data-st, settings.css). */
+export function foldSays(card, note, status) {
+  const small = card.querySelector('.ft small');
+  if (note !== null) small.textContent = note;
+  if (status !== undefined) { small.dataset.st = status; card.querySelector('.fs').textContent = status; }
 }

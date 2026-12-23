@@ -2,7 +2,8 @@
 // Transport, which asks the Gate of the account it is for whether that service may be contacted. A request that does
 // not say which service or account it is for is refused, so code that forgets to ask never lets anything out.
 //
-// Only the connection with the user's own Navidrome has a client of its own (server/navidrome.go).
+// Only two of the owner's own servers have a client of their own: Navidrome (server/navidrome.go) and the login service
+// of single sign-on (server/oidc.go).
 package egress
 
 import (

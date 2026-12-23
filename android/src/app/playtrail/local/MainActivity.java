@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -79,9 +80,31 @@ public class MainActivity extends Activity {
         if (MENU.equals(intent.getAction())) showMenu();
     }
 
+    /** Light or dark changed (by hand or at sunset): new colours on the same page, instead of Android starting the app again on Home. */
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        boolean night = (c.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        if (night != m3.dark) recolour();
+    }
+
+    private void recolour() {
+        m3 = new M3(this);
+        materialJs = null;
+        paintSystemBars();
+        if (web == null) {
+            setContentView(new StartMenu(this, m3, this::open).build());
+            return;
+        }
+        web.setBackgroundColor(m3.c("surface"));
+        material(web);
+        web.evaluateJavascript("document.dispatchEvent(new Event('playtrail:phone'))", null); // phone.js: the bars follow the page
+    }
+
     private void showMenu() {
         back = web != null && mode != null && !StartMenu.DEMO.equals(mode) ? web.getUrl() : null; // Back in the menu returns here
         closeWeb();
+        paintSystemBars(); // they had the colours of the page
         setContentView(new StartMenu(this, m3, this::open).build());
     }
 
@@ -154,7 +177,8 @@ public class MainActivity extends Activity {
             }
         });
 
-        // Blob downloads (backup, "Playtrail Rewind" picture): read the blob in the page and save it via the bridge.
+        // Blob downloads (backup, "Playtrail Rewind" picture): phone.js kept the blob, because the server's
+        // Content-Security-Policy does not let the page fetch a blob: address. Save it via the bridge.
         web.setDownloadListener((url, ua, cd, mime, len) -> {
             if (!url.startsWith("blob:") || StartMenu.DEMO.equals(mode)) {
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
@@ -162,10 +186,11 @@ public class MainActivity extends Activity {
             }
             String js = "(async()=>{const u=" + JSONObject.quote(url) + ";"
                     + "const a=document.querySelector('a[href=\"'+u+'\"]');"
-                    + "const b=await (await fetch(u)).blob();"
+                    + "const b=window.__ptBlobs.get(u);"
                     + "const r=new FileReader();"
                     + "r.onload=()=>PlaytrailAndroid.save(r.result.split(',')[1],(a&&a.download)||'playtrail-download',b.type||" + JSONObject.quote(mime) + ");"
-                    + "r.readAsDataURL(b);})()";
+                    + "r.onerror=()=>PlaytrailAndroid.saveFailed();"
+                    + "r.readAsDataURL(b);})().catch(()=>PlaytrailAndroid.saveFailed())";
             web.evaluateJavascript(js, null);
         });
 
@@ -190,10 +215,10 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Lays the Material 3 sheet (assets/m3.css plus the phone's colours) over every page. */
+    /** Lays the Material 3 sheets (assets/m3*.css) over every page, in the phone's colours or in Playtrail's. */
     private void material(WebView v) {
         if (materialJs == null) {
-            String css = m3.cssVars() + asset("m3.css");
+            String css = m3.system ? m3.cssVars() + asset("m3-system.css") + asset("m3.css") : asset("m3.css") + asset("m3-playtrail.css");
             materialJs = "(function(c){var s=document.getElementById('pt-m3');if(!s){s=document.createElement('style');s.id='pt-m3';"
                     + "(document.head||document.documentElement).appendChild(s)}if(s.textContent!==c)s.textContent=c})(" + JSONObject.quote(css) + ")";
         }
@@ -212,15 +237,18 @@ public class MainActivity extends Activity {
     }
 
     private void paintSystemBars() {
-        int surface = m3.c("surface");
-        getWindow().setStatusBarColor(surface);
-        getWindow().setNavigationBarColor(m3.c("surface_container"));
-        if (m3.dark) return;
+        paintSystemBars(m3.c("surface"), m3.c("surface_container"), m3.dark);
+    }
+
+    private void paintSystemBars(int top, int bottom, boolean dark) {
+        getWindow().setStatusBarColor(top);
+        getWindow().setNavigationBarColor(bottom);
         if (Build.VERSION.SDK_INT >= 30) {
             int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-            getWindow().getInsetsController().setSystemBarsAppearance(light, light);
+            // through the decor view: getWindow().getInsetsController() crashes before the first setContentView
+            getWindow().getDecorView().getWindowInsetsController().setSystemBarsAppearance(dark ? 0 : light, light);
         } else {
-            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+            getWindow().getDecorView().setSystemUiVisibility(dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         }
     }
 
@@ -259,6 +287,7 @@ public class MainActivity extends Activity {
                 boolean local = StartMenu.LOCAL.equals(mode);
                 return new org.json.JSONObject()
                         .put("mode", mode)
+                        .put("system", m3.system)
                         .put("status", MediaListener.status(MainActivity.this))
                         .put("error", p.contains("st_err"))
                         .put("listening", getSystemService(android.app.NotificationManager.class)
@@ -282,6 +311,19 @@ public class MainActivity extends Activity {
             p.edit().putStringSet("apps_off", off).apply();
         }
 
+        /** Settings -> Display: the phone's colours, or Playtrail's own. */
+        @JavascriptInterface
+        public void setSystemColors(boolean on) {
+            MediaListener.prefs(MainActivity.this).edit().putBoolean(M3.SYSTEM, on).apply();
+            runOnUiThread(MainActivity.this::recolour);
+        }
+
+        /** The status and navigation bar take the colours of the page: a theme, or light on a dark phone. */
+        @JavascriptInterface
+        public void bars(int top, int bottom, boolean dark) {
+            runOnUiThread(() -> { if (web != null) paintSystemBars(0xFF000000 | top, 0xFF000000 | bottom, dark); });
+        }
+
         /** Home network: lets other devices on the Wi-Fi open the server on this phone. The server restarts. */
         @JavascriptInterface
         public void setLan(boolean on) {
@@ -298,6 +340,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void openMenu() {
             runOnUiThread(() -> startActivity(new Intent(MainActivity.this, MainActivity.class).setAction(MENU)));
+        }
+
+        @JavascriptInterface
+        public void saveFailed() {
+            toast(T.t("Opslaan mislukt", "Saving failed"));
         }
 
         @JavascriptInterface

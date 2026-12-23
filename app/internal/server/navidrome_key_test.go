@@ -83,6 +83,23 @@ func TestNavidromeKeyLifecycle(t *testing.T) {
 	if e.srv.Players.Player(t.Context(), "Band", "Tune") != "Player A" || e.srv.Players.Player(t.Context(), "Band", "Other") != "" {
 		t.Fatal("incorrect player attribution")
 	}
+	if rr := e.do("POST", "/api/v1/navidrome/now", nil, hdr); rr.Code != 200 || !strings.Contains(rr.Body.String(), `"playing":1`) {
+		t.Fatalf("check now: %d %s", rr.Code, rr.Body)
+	}
+	before, _ := e.srv.navSettings()
+	setOut(t, e, "navidrome", false)
+	if base, _ := e.srv.subsonic(); base != "" || e.srv.Players.Watching() || e.do("POST", "/api/v1/navidrome/now", nil, hdr).Code != 409 {
+		t.Fatal("switched off, but still in use")
+	}
+	if kept, _ := e.srv.navSettings(); kept != before {
+		t.Fatal("switching off must keep the login")
+	}
+	setOut(t, e, "navidrome", true)
+	e.st.SetSetting("subsonic_api_key", "revoked")
+	if rr := e.do("POST", "/api/v1/navidrome/now", nil, hdr); rr.Code != 502 || !strings.Contains(rr.Body.String(), "does not accept") {
+		t.Fatalf("a refused key: %d %s", rr.Code, rr.Body)
+	}
+	e.st.SetSetting("subsonic_api_key", key)
 	e.srv.Art = &artwork.Fetcher{Store: e.st, Dir: t.TempDir()}
 	l := store.Listen{Track: "Tune", Album: "Record", Artists: []string{"Band"}, TS: 100}
 	if _, _, err := e.st.AddListen(l); err != nil {

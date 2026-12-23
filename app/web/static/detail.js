@@ -37,3 +37,15 @@ export async function albumPage(id, editHooks) {
     <h2>${tr('Tracks')}</h2>${discList(a)}`,
   after: () => ed?.bindEdit('album', a, editHooks) };
 }
+
+/** An artist or album before its data is in: what the tapped cover already tells, and grey where the rest comes. null: that cover tells too little. */
+export function earlyPage(path, cover, known) {
+  const img = cover.querySelector('img'), id = img?.naturalWidth && /^\/img\/([^/]+)\/\d+$/.exec(img.getAttribute('src'))?.[1], link = cover.closest('a');
+  if (!id || !link || link.matches('.yposter')) return null; // the poster photo flies along with its name, which must stay the same element
+  const artist = path.startsWith('/artist'), image = decodeURIComponent(id);
+  const name = known || (artist || link.matches('.tile') ? link.querySelector('.t')?.lastChild?.textContent : '') || ''; // a row can be a song: its title is not that of the album
+  return { early: true, title: name, tint: image, back: artist ? ['/artists', tr('Artists')] : ['/albums', tr('Albums')], body: html`
+    <div class="banner${artist ? ' ar' : ''}" aria-hidden="true">${raw(imgTag(image, 1000))}</div>
+    <div class="hero">${(artist ? avatar : sleeve)(0, name, image, 640)}<div aria-busy="true"><h1 class="ttl" style="font-size:${artist ? 'clamp(34px,6vw,56px)' : 'clamp(32px,5.5vw,52px)'}">${name || html`<span class="sk" style="width:220px;height:1em"></span>`}</h1>${artist ? '' : html`<div class="sk" style="width:140px;height:20px;margin-top:12px"></div>`}<div class="sk" style="width:260px;max-width:100%;height:44px;margin-top:22px"></div>${state.me?.authed ? html`<div class="inline actions" style="visibility:hidden"><button class="btn ghost" type="button">.</button></div>` : ''}</div></div>
+    <div style="margin-top:38px">${Array.from({ length: 6 }, (_, i) => html`<div class="sk-row"><span class="sk"></span><span class="sk" style="height:16px;width:${60 - (i % 3) * 12}%"></span></div>`)}</div>` };
+}

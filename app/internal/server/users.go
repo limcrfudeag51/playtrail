@@ -28,7 +28,8 @@ type Hub struct {
 	mu     sync.RWMutex
 	users  map[string]*member
 
-	codeLimit *limiter // wrong codes of two-step login, per account
+	codeLimit *limiter   // wrong codes of two-step login, per account
+	oidc      *oidcLogin // single sign-on, nil without
 }
 
 type member struct {
@@ -56,7 +57,7 @@ func cleanName(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
 
 // NewHub starts the main user and everyone added earlier.
 func NewHub(cfg Config, start func(Config) (*Server, func(), error)) (*Hub, error) {
-	h := &Hub{start: start, users: map[string]*member{}, codeLimit: &limiter{hits: map[string][]time.Time{}, max: 10, window: time.Hour}}
+	h := &Hub{start: start, users: map[string]*member{}, codeLimit: &limiter{hits: map[string][]time.Time{}, max: 10, window: time.Hour}, oidc: newOIDC(cfg.OIDC)}
 	srv, stop, err := start(cfg)
 	if err != nil {
 		return nil, err
@@ -96,6 +97,9 @@ func (h *Hub) keepMainPassword() error {
 		return nil
 	}
 	if _, err := db.Exec(`DELETE FROM sessions`); err != nil {
+		return err
+	}
+	if err := h.dropLink(""); err != nil {
 		return err
 	}
 	hash, err := hashPassword(pw)
@@ -406,6 +410,9 @@ func (s *Server) setUserPassword(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		_, err = m.srv.St.DB.Exec(`DELETE FROM sessions`)
 	}
+	if err == nil {
+		err = h.dropLink(name)
+	}
 	if err != nil {
 		s.Log.Error("set password", "err", err)
 		jsonErr(w, 500, "Saving failed")
@@ -463,6 +470,9 @@ func (s *Server) changeOwnPassword(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		_, err = s.St.DB.Exec(`DELETE FROM sessions WHERE id<>?`, hashToken(c.Value))
 	}
+	if err == nil {
+		err = s.hub.dropLink(s.account()) // whoever knew the old password may have made it
+	}
 	if err != nil {
 		s.Log.Error("change password", "err", err)
 		jsonErr(w, 500, "Saving failed")
@@ -494,6 +504,9 @@ func (s *Server) removeUser(w http.ResponseWriter, r *http.Request) {
 	_, err := s.St.DB.Exec(`DELETE FROM users WHERE name=?`, name)
 	if err == nil {
 		_, err = ResetTwoFactor(s.St, name) // or the next user with this name would need the codes of this one
+	}
+	if err == nil {
+		err = h.dropLink(name)
 	}
 	if err != nil {
 		jsonErr(w, 500, "Deleting failed")

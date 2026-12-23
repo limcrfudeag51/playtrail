@@ -395,7 +395,7 @@ body.tinted .chart .b.z{background:var(--line)}
 .lg-eye[aria-pressed=true] .lg-shut{display:none}
 .lg-code{display:flex;flex-direction:column;gap:10px} .lg-code .field{min-height:50px;text-align:center;font-size:20px;letter-spacing:.12em;font-variant-numeric:tabular-nums}
 .tbtn{border:0;background:none;padding:4px 2px;font:inherit;color:var(--accent-text);cursor:pointer;text-decoration:underline;text-underline-offset:2px;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent)} .lg-code .field:not(:placeholder-shown){text-transform:uppercase} .lg-help{margin:0;font-size:13px;color:var(--text-2);text-align:center} .lg-code .tbtn{align-self:center;min-height:36px;font-size:14px}
-.login .btn[type=submit]{min-height:50px;font-size:16px;background:var(--accent-fill);color:var(--on-accent)}
+.login :is(.btn[type=submit],#lgsso){min-height:50px;font-size:16px} .login .btn[type=submit]{background:var(--accent-fill);color:var(--on-accent)}
 .login form.bad :is(.lg-pw,.lg-code .field){animation:lgShake .45s cubic-bezier(.36,.07,.19,.97)}
 @keyframes lgIn{from{opacity:0;transform:translateY(10px) scale(.98)}}
 @keyframes lgShake{15%{translate:-9px 0}30%{translate:9px 0}45%{translate:-6px 0}60%{translate:6px 0}75%{translate:-3px 0}90%{translate:3px 0}}
@@ -546,7 +546,7 @@ main.slide{overflow-x:clip}
   .cols{grid-template-columns:1fr}
   .hero{grid-template-columns:1fr;gap:20px;align-items:start} .hero .sl,.hero .av{width:min(240px,62vw)}
   .facts{gap:14px 28px}
-  .hero{justify-items:center;text-align:center} .hero h1.ttl{margin-inline:auto} .hero :is(.facts,.actions){justify-content:center}
+  .hero{justify-items:center;text-align:center} .hero :is(h1.ttl,.sk){margin-inline:auto} .hero :is(.facts,.actions){justify-content:center}
   .banner::after{background:color-mix(in srgb,var(--bg) 62%,transparent)} /* the text is in the middle, so no darker left side */
   .scroll .tile{width:140px} .scroll-in{gap:20px}
   .scroll{margin:0 -18px;padding-left:18px;padding-right:18px;scroll-padding:0 18px} /* covers run to the screen edge */

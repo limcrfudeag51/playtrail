@@ -108,6 +108,22 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
   .pop.cal .calh button{height:44px;min-width:44px} .pop.cal .calg button{width:100%;max-width:44px;height:44px}
 }
 
+/* time popup (timepick.js): the chosen time stands in the band in the middle, the numbers around it fade and tilt away */
+.pop.clk{--row:40px;display:flex;min-width:0;padding:8px} .pop.clk[hidden]{display:none}
+.pop.clk::before{content:"";position:absolute;inset:calc(50% - var(--row)/2) 8px auto;height:var(--row);border-radius:var(--r-s);background:var(--fill)}
+.whl{position:relative;width:72px;height:calc(var(--row)*5);overflow-y:scroll;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;outline:0;border-radius:var(--r-s);
+  -webkit-mask:linear-gradient(transparent,#000 38% 62%,transparent);mask:linear-gradient(transparent,#000 38% 62%,transparent)}
+.whl::-webkit-scrollbar{display:none}
+.whl::before,.whl::after{content:"";display:block;height:calc(var(--row)*2)}
+.whl div{height:var(--row);display:grid;place-items:center;scroll-snap-align:center;font:600 21px var(--text-f);font-variant-numeric:tabular-nums;cursor:pointer;user-select:none;-webkit-user-select:none}
+@media (hover:hover) and (pointer:fine){.whl{cursor:grab} .whl div{transition:color var(--fast)} .whl div:hover{color:var(--accent-text)} .whl.held,.whl.held div{cursor:grabbing;color:inherit}}
+.whl:focus-visible{background:linear-gradient(var(--accent),var(--accent)) 50% calc(50% + var(--row)/2 - 4px)/22px 2px no-repeat} /* the wheel the keys turn; an outline would be cut off by the fade */
+@supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){
+  .whl div{animation:whl linear both;animation-timeline:view()}
+  @keyframes whl{0%{transform:perspective(320px) rotateX(-62deg) scale(.8)}50%{transform:none}100%{transform:perspective(320px) rotateX(62deg) scale(.8)}}
+}}
+@media (pointer:coarse){.pop.clk{--row:44px} .whl{width:84px}}
+
 /* edit window (.sheet) */
 .sheet{position:fixed;inset:0;z-index:60;display:grid;place-items:center;align-items:start;padding:12dvh 16px 16px}
 /* the dark layer is its own layer behind the window, not around it: fading a parent would switch off the window's glass */

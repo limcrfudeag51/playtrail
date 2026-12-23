@@ -1,0 +1,25 @@
+/* Settings -> Display -> System colours on: Playtrail's variables take the phone's own colours (Material You). */
+:root{
+  --bg:var(--m3-surface)!important; --group:var(--m3-surface-container)!important; --raise:var(--m3-surface-container-highest)!important;
+  --fill:var(--m3-surface-container-high)!important; --fill-2:var(--m3-surface-container-highest)!important;
+  --text:var(--m3-on-surface)!important; --text-2:var(--m3-on-surface-variant)!important; --text-3:var(--m3-on-surface-variant)!important;
+  --line:var(--m3-outline-variant)!important; --bar:var(--m3-outline)!important;
+  --live:var(--m3-primary)!important; --accent:var(--m3-primary)!important; --accent-text:var(--m3-primary)!important;
+  --accent-fill:var(--m3-primary)!important; --on-accent:var(--m3-on-primary)!important;
+  --glass:var(--m3-surface-container)!important; --glass-2:var(--m3-surface-container-high)!important;
+  --lg:var(--m3-surface-container-low)!important; --lg-solid:var(--m3-surface-container)!important;
+  --lg-edge:transparent!important; --lg-rim:transparent!important; --lg-drop:none!important;
+  --heat0:var(--m3-surface-container-highest)!important;
+  --heat1:color-mix(in srgb,var(--m3-primary) 18%,var(--m3-surface-container-highest))!important;
+  --heat2:color-mix(in srgb,var(--m3-primary) 34%,var(--m3-surface-container-highest))!important;
+  --heat3:color-mix(in srgb,var(--m3-primary) 50%,var(--m3-surface-container-highest))!important;
+  --heat4:color-mix(in srgb,var(--m3-primary) 66%,var(--m3-surface-container-highest))!important;
+  --heat5:color-mix(in srgb,var(--m3-primary) 83%,var(--m3-surface-container-highest))!important;
+  --heat6:var(--m3-primary)!important;
+}
+/* the ambient background too, except on a page that has the colour of its photo or cover */
+body:not(.tinted:has(main>.banner)) #mist{--mist-a:var(--m3-primary)!important;--mist-deep:var(--m3-primary-container)!important}
+/* the chosen tab lies on that background: a bit stronger than the plain tonal colour */
+:root .seg .thumb{background:color-mix(in srgb,var(--m3-primary) 24%,var(--m3-secondary-container))!important}
+/* no theme picker, so no room for it either */
+#view-card .sub[hidden]+.srow{margin-top:0}
