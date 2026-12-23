@@ -206,7 +206,7 @@ func (f *Fetcher) round(ctx context.Context, limit int) (full bool, saved int) {
 			if i > 0 && f.kicked() { // the newest items come first, so a new round starts with what plays now
 				return true, saved
 			}
-			ok, failed := f.one(ctx, kind, m)
+			ok, miss := f.one(ctx, kind, m)
 			if f.stale(ctx) || (!ok && ctx.Err() != nil) { // restore or shutdown: do not record a failed attempt
 				return false, saved
 			}
@@ -222,9 +222,12 @@ func (f *Fetcher) round(ctx context.Context, limit int) (full bool, saved int) {
 					show()
 				}
 				errStreak = 0
-			case failed: // source error (network, too many requests): retry in an hour instead of a week
+			case miss.failed: // source error (e.g. network): retry in an hour instead of a week
 				f.Store.MarkTriedSoon(kind, m.ID)
 				errStreak++
+			case !miss.retry.IsZero(): // a source was paused, so not everything was searched: try again after the pause
+				f.Store.MarkTriedUntil(kind, m.ID, miss.retry)
+				errStreak = 0
 			default:
 				f.Store.MarkTried(kind, m.ID)
 				errStreak = 0
@@ -232,7 +235,7 @@ func (f *Fetcher) round(ctx context.Context, limit int) (full bool, saved int) {
 			}
 			if errStreak >= 5 {
 				f.Log.Warn("sources return errors, stopping this round", "kind", kind)
-				return false, saved
+				break // the other kind still gets its turn
 			}
 			if !sleepCtx(ctx, 250*time.Millisecond) { // be kind to the sources
 				return false, saved
@@ -241,7 +244,7 @@ func (f *Fetcher) round(ctx context.Context, limit int) (full bool, saved int) {
 		if len(items) > 0 {
 			f.Log.Info("picture round done", "kind", kind, "tried", len(items), "found", found)
 		}
-		if len(items) >= limit {
+		if len(items) >= limit && errStreak < 5 {
 			full = true
 		}
 		show()
@@ -249,20 +252,34 @@ func (f *Fetcher) round(ctx context.Context, limit int) (full bool, saved int) {
 	return full, saved
 }
 
-// one reports whether a picture was saved, and whether a source failed on an error (as opposed to finding nothing).
-func (f *Fetcher) one(ctx context.Context, kind string, m store.Missing) (ok, failed bool) {
-	ok, failed = f.try(ctx, kind, m, m)
+// miss tells why no picture was found; the zero value means that every source answered and had nothing.
+type miss struct {
+	failed bool      // a source failed on an error
+	retry  time.Time // a source was paused until then
+}
+
+func (a miss) and(b miss) miss {
+	if b.retry.After(a.retry) {
+		a.retry = b.retry
+	}
+	a.failed = a.failed || b.failed
+	return a
+}
+
+// one reports whether a picture was saved, and if not, why.
+func (f *Fetcher) one(ctx context.Context, kind string, m store.Missing) (bool, miss) {
+	ok, why := f.try(ctx, kind, m, m)
 	if ok {
-		return true, false
+		return true, miss{}
 	}
 	// Combined artist ("A, B"): use the picture of the first name.
 	if first := textnorm.FirstJoinedArtist(m.Name); kind == "artist" && first != "" {
 		alt := m
 		alt.Name = first
-		ok2, failed2 := f.try(ctx, kind, alt, m)
-		return ok2, failed || failed2
+		ok2, why2 := f.try(ctx, kind, alt, m)
+		return ok2, why.and(why2)
 	}
-	return false, failed
+	return false, why
 }
 
 // same reports whether the id still belongs to the item that was looked up (ids are used again).
@@ -272,15 +289,21 @@ func (f *Fetcher) same(kind string, m store.Missing) bool {
 }
 
 // try searches for m and gives the picture to item: the same one, unless only the first of several artists is searched for.
-func (f *Fetcher) try(ctx context.Context, kind string, m, item store.Missing) (saved, failed bool) {
+func (f *Fetcher) try(ctx context.Context, kind string, m, item store.Missing) (saved bool, why miss) {
 	for _, src := range f.Sources {
 		u, err := src.Find(ctx, kind, m)
 		if err != nil {
 			var nm *noMatch
-			if errors.As(err, &nm) {
+			var pe *pausedError
+			if errors.As(err, &pe) { // not an error of this item: the other sources go on without it
+				why = why.and(miss{retry: pe.until})
+				if pe.fresh {
+					f.Log.Warn("source gets too many requests, pausing it", "source", src.ID(), "until", pe.until)
+				}
+			} else if errors.As(err, &nm) {
 				f.Log.Info("source without a match", "source", src.ID(), "kind", kind, "name", m.Name, "found", nm.got)
 			} else {
-				failed = true
+				why.failed = true
 				f.Log.Warn("picture lookup failed", "source", src.ID(), "kind", kind, "name", m.Name, "err", err)
 			}
 			continue
@@ -289,17 +312,21 @@ func (f *Fetcher) try(ctx context.Context, kind string, m, item store.Missing) (
 			continue
 		}
 		raw, err := f.download(ctx, u)
+		if errors.Is(err, errNoPicture) { // e.g. a release without a cover in the Cover Art Archive
+			f.Log.Info("source has no picture", "source", src.ID(), "kind", kind, "name", m.Name)
+			continue
+		}
 		if err != nil {
-			failed = true
+			why.failed = true
 			f.Log.Warn("picture download failed", "source", src.ID(), "name", m.Name, "err", err)
 			continue
 		}
 		done, ok, err := f.link(ctx, src, kind, item, raw)
 		if done {
-			return ok, err != nil
+			return ok, miss{failed: err != nil}
 		}
 	}
-	return false, failed
+	return false, why
 }
 
 // link saves a downloaded picture and gives it to the item. done is false when another source may still do better.
@@ -432,6 +459,9 @@ var publicImageTransport = &http.Transport{
 	ResponseHeaderTimeout: 10 * time.Second,
 }
 
+// errNoPicture: the link leads nowhere, and trying again soon will not change that.
+var errNoPicture = errors.New("status 404")
+
 // Both provider results and pasted links follow this policy. Navidrome uses
 // its authenticated client and supplies image bytes separately.
 func (f *Fetcher) download(ctx context.Context, raw string) ([]byte, error) {
@@ -458,6 +488,9 @@ func (f *Fetcher) download(ctx context.Context, raw string) ([]byte, error) {
 		return nil, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, errNoPicture
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("status %d", resp.StatusCode)
 	}
