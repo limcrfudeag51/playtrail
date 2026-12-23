@@ -139,16 +139,22 @@ func (s *Server) navidromeArtistPicture(ctx context.Context, l store.Listen) {
 	if coverID == "" {
 		return
 	}
-	raw, err := subsonicGet(ctx, s.nd, base+"/rest/getCoverArt", params+"&id="+url.QueryEscape(coverID)+"&size=600&v=1.13.0&c=playtrail")
+	var id string
+	for _, square := range []string{"", "&square=true"} { // WebP is not supported: a square one comes as PNG, but Navidrome's placeholder stays WebP
+		var raw []byte
+		if raw, err = subsonicGet(ctx, s.nd, base+"/rest/getCoverArt", params+"&id="+url.QueryEscape(coverID)+"&size=600&v=1.13.0&c=playtrail"+square); err != nil {
+			break
+		}
+		if id, err = s.Art.FromBytes(raw); err == nil {
+			break
+		}
+	}
 	if err == nil {
-		var id string
-		if id, err = s.Art.FromBytes(raw); err == nil { // WebP is not supported, which also keeps out Navidrome's placeholder
-			var set bool
-			if set, err = s.St.SetFoundImage("artist", m, id); !set {
-				s.St.DeleteUnreferencedImage(s.Art.Dir, id)
-			} else {
-				s.Changed()
-			}
+		var set bool
+		if set, err = s.St.SetFoundImage("artist", m, id); !set {
+			s.St.DeleteUnreferencedImage(s.Art.Dir, id)
+		} else {
+			s.Changed()
 		}
 	}
 	s.Log.Info("navidrome artist picture", "artist", name, "err", err)
