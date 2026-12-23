@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"playtrail/internal/artwork"
+	"playtrail/internal/players"
 	"playtrail/internal/store"
 )
 
@@ -131,5 +132,40 @@ func TestNavidromeArtistPicture(t *testing.T) {
 	play("椎名林檎")
 	if img := st.Image("artist", id); img != "chosen" || searches.Load() != n {
 		t.Errorf("image %q after %d more searches, want the existing picture left alone", img, searches.Load()-n)
+	}
+}
+
+func TestNavidromePlayFetchesCoverAndArtistPicture(t *testing.T) {
+	nd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/rest/getCoverArt"):
+			w.Write(tinyPNG(t))
+		case strings.HasSuffix(r.URL.Path, "/rest/search3"):
+			w.Write([]byte(`{"subsonic-response":{"status":"ok","searchResult3":{"artist":[{"name":"椎名林檎","coverArt":"ar-1"}]}}}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer nd.Close()
+	dir := t.TempDir()
+	st, err := store.Open(filepath.Join(dir, "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	s := New(st, Config{DataDir: dir, TZ: time.UTC, SubsonicURL: nd.URL, SubsonicParams: "u=demo&t=x&s=y", AllowLocalNavidrome: true}, fstest.MapFS{"index.html": {Data: []byte("x")}}, log)
+	s.Art = &artwork.Fetcher{Store: st, Dir: filepath.Join(dir, "images"), Log: log}
+
+	s.recordPlay(players.Play{Artist: "椎名林檎", Title: "Tune", Album: "Record", CoverArt: "al-1", Start: time.Unix(100, 0)})
+	s.Wait()
+
+	_, album, _, _, _ := st.FindNowPlaying(store.Listen{Artists: []string{"椎名林檎"}, Track: "Tune", Album: "Record"})
+	if st.Image("album", album) == "" {
+		t.Error("no album cover after a play")
+	}
+	artist, _ := st.ArtistID("椎名林檎")
+	if st.Image("artist", artist) == "" {
+		t.Error("no artist picture after a play")
 	}
 }
