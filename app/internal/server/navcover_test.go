@@ -67,3 +67,69 @@ func TestNavidromeCoverWins(t *testing.T) {
 		t.Fatalf("cover id %q after %d downloads, want al-2 from the matching artist", got, covers.Load())
 	}
 }
+
+func TestNavidromeArtistPicture(t *testing.T) {
+	var searches atomic.Int32
+	artists := map[string]string{
+		"椎名林檎":               `{"name":"椎名林檎 tribute","coverArt":"ar-wrong"},{"name":"椎名林檎","coverArt":"ar-1"}`,
+		"Tyler, The Creator": `{"name":"Tyler","coverArt":"ar-wrong"},{"name":"Tyler, The Creator","coverArt":"ar-2"}`,
+		"No picture":         `{"name":"No picture"}`,
+		"Placeholder":        `{"name":"Placeholder","coverArt":"ar-placeholder"}`,
+		"Only similar":       `{"name":"Only similar names","coverArt":"ar-wrong"}`,
+	}
+	nd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/rest/search3"):
+			searches.Add(1)
+			w.Write([]byte(`{"subsonic-response":{"status":"ok","searchResult3":{"artist":[` + artists[r.FormValue("query")] + `]}}}`))
+		case strings.HasSuffix(r.URL.Path, "/rest/getCoverArt"):
+			switch r.FormValue("id") {
+			case "ar-1", "ar-2":
+				w.Write(tinyPNG(t))
+			case "ar-placeholder":
+				w.Write([]byte("RIFF\x1a\x00\x00\x00WEBPVP8L\x0d\x00\x00\x00\x2f\x00\x00\x00\x10\x07\x10\x11\x11\x88\x88\xfe\x07\x00"))
+			default:
+				t.Errorf("downloaded %q", r.FormValue("id"))
+			}
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer nd.Close()
+	dir := t.TempDir()
+	st, err := store.Open(filepath.Join(dir, "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	s := New(st, Config{DataDir: dir, TZ: time.UTC, SubsonicURL: nd.URL, SubsonicParams: "u=demo&t=x&s=y", AllowLocalNavidrome: true}, fstest.MapFS{"index.html": {Data: []byte("x")}}, log)
+	s.Art = &artwork.Fetcher{Store: st, Dir: filepath.Join(dir, "images"), Log: log}
+
+	play := func(name string) int64 {
+		t.Helper()
+		l := store.Listen{Artists: []string{name}, Track: "Tune", Album: "Record", TS: 100}
+		if _, _, err := st.AddListen(l); err != nil {
+			t.Fatal(err)
+		}
+		s.navidromeArtistPicture(context.Background(), l)
+		id, ok := st.ArtistID(name)
+		if !ok {
+			t.Fatalf("artist %q not found", name)
+		}
+		return id
+	}
+	for name, want := range map[string]bool{"椎名林檎": true, "Tyler, The Creator": true, "No picture": false, "Placeholder": false, "Only similar": false} {
+		if got := st.Image("artist", play(name)) != ""; got != want {
+			t.Errorf("%s: has picture %v, want %v", name, got, want)
+		}
+	}
+
+	id, _ := st.ArtistID("椎名林檎")
+	st.SetImage("artist", id, "chosen")
+	n := searches.Load()
+	play("椎名林檎")
+	if img := st.Image("artist", id); img != "chosen" || searches.Load() != n {
+		t.Errorf("image %q after %d more searches, want the existing picture left alone", img, searches.Load()-n)
+	}
+}

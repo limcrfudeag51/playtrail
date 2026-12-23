@@ -40,6 +40,9 @@ func findAlias(q execer, kind, name string) (int64, bool) {
 	return id, err == nil
 }
 
+// ArtistID returns the artist that scrobbles under this name end up at.
+func (s *Store) ArtistID(name string) (int64, bool) { return findAlias(s.DB, "artist", name) }
+
 func addAlias(q execer, kind string, id int64, alias, source string, primary bool) error {
 	p := 0
 	if primary {
