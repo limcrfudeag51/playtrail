@@ -40,9 +40,6 @@ func findAlias(q execer, kind, name string) (int64, bool) {
 	return id, err == nil
 }
 
-// ArtistID returns the artist that scrobbles under this name end up at.
-func (s *Store) ArtistID(name string) (int64, bool) { return findAlias(s.DB, "artist", name) }
-
 func addAlias(q execer, kind string, id int64, alias, source string, primary bool) error {
 	p := 0
 	if primary {
@@ -71,6 +68,21 @@ func findOrCreateArtist(q execer, name, mbid string) (int64, error) {
 	}
 	id, _ := r.LastInsertId()
 	return id, addAlias(q, "artist", id, name, "scrobble", true)
+}
+
+// FirstArtist finds the artist that the first name of a stored listen belongs to, the way a scrobble does.
+// name is the name it was found by: the first part when the user split that artist.
+func (s *Store) FirstArtist(l Listen) (id int64, name string, ok bool) {
+	names, mbids := cleanArtists(l.Artists, l.ArtistMBIDs)
+	names, mbids = expandSplits(s.DB, names, mbids)
+	if len(names) == 0 {
+		return 0, "", false
+	}
+	if mbids[0] != "" && s.DB.QueryRow(`SELECT id FROM artists WHERE mbid=?`, mbids[0]).Scan(&id) == nil {
+		return id, names[0], true
+	}
+	id, ok = findAlias(s.DB, "artist", names[0])
+	return id, names[0], ok
 }
 
 func findOrCreateAlbum(q execer, title, mbid string, artistID int64) (int64, error) {

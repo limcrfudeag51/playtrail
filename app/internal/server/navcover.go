@@ -120,11 +120,10 @@ func findCoverID(ctx context.Context, hc *http.Client, base, params string, l st
 // navidromeArtistPicture gives the first artist of a listen the picture Navidrome has, when there is none yet.
 func (s *Server) navidromeArtistPicture(ctx context.Context, l store.Listen) {
 	base, params := s.subsonic()
-	if s.Art == nil || base == "" || len(l.Artists) == 0 {
+	if s.Art == nil || base == "" {
 		return
 	}
-	name := l.Artists[0]
-	artist, ok := s.St.ArtistID(name)
+	artist, name, ok := s.St.FirstArtist(l)
 	if !ok || s.St.Image("artist", artist) != "" {
 		return
 	}
@@ -133,14 +132,17 @@ func (s *Server) navidromeArtistPicture(ctx context.Context, l store.Listen) {
 		return
 	}
 	base = strings.TrimRight(base, "/")
-	coverID := findArtistCoverID(ctx, s.nd, base, params, name)
+	coverID, found := findArtistCoverID(ctx, s.nd, base, params, name)
+	if first := textnorm.FirstJoinedArtist(name); !found && first != "" { // "A & B": use the picture of the first name, like online
+		coverID, _ = findArtistCoverID(ctx, s.nd, base, params, first)
+	}
 	if coverID == "" {
 		return
 	}
 	raw, err := subsonicGet(ctx, s.nd, base+"/rest/getCoverArt", params+"&id="+url.QueryEscape(coverID)+"&size=600&v=1.13.0&c=playtrail")
 	if err == nil {
 		var id string
-		if id, err = s.Art.FromBytes(raw); err == nil { // fails on Navidrome's placeholder, a WebP
+		if id, err = s.Art.FromBytes(raw); err == nil { // WebP is not supported, which also keeps out Navidrome's placeholder
 			var set bool
 			if set, err = s.St.SetFoundImage("artist", m, id); !set {
 				s.St.DeleteUnreferencedImage(s.Art.Dir, id)
@@ -153,11 +155,12 @@ func (s *Server) navidromeArtistPicture(ctx context.Context, l store.Listen) {
 }
 
 // findArtistCoverID searches Navidrome for the artist and returns the cover id of the hit with the same name.
-func findArtistCoverID(ctx context.Context, hc *http.Client, base, params, name string) string {
+// found is also true when that artist has no picture, or when Navidrome did not answer.
+func findArtistCoverID(ctx context.Context, hc *http.Client, base, params, name string) (coverID string, found bool) {
 	q := url.Values{"query": {name}, "songCount": {"0"}, "albumCount": {"0"}, "artistCount": {"10"}}
 	raw, err := subsonicGet(ctx, hc, base+"/rest/search3", params+"&"+q.Encode()+"&f=json&v=1.13.0&c=playtrail")
 	if err != nil {
-		return ""
+		return "", true
 	}
 	var out struct {
 		R struct {
@@ -167,14 +170,14 @@ func findArtistCoverID(ctx context.Context, hc *http.Client, base, params, name 
 		} `json:"subsonic-response"`
 	}
 	if json.Unmarshal(raw, &out) != nil {
-		return ""
+		return "", true
 	}
 	for _, ar := range out.R.S.Artist {
 		if store.Key(ar.Name) == store.Key(name) {
-			return ar.CoverArt
+			return ar.CoverArt, true
 		}
 	}
-	return ""
+	return "", false
 }
 
 func subsonicGet(ctx context.Context, hc *http.Client, u, params string) ([]byte, error) {

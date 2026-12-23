@@ -77,6 +77,10 @@ func TestNavidromeArtistPicture(t *testing.T) {
 		"No picture":         `{"name":"No picture"}`,
 		"Placeholder":        `{"name":"Placeholder","coverArt":"ar-placeholder"}`,
 		"Only similar":       `{"name":"Only similar names","coverArt":"ar-wrong"}`,
+		"Moby & Friends":     ``,
+		"Moby":               `{"name":"Moby","coverArt":"ar-1"}`,
+		"Earth, Wind & Fire": `{"name":"Earth, Wind & Fire"}`,
+		"Earth":              `{"name":"Earth","coverArt":"ar-wrong"}`,
 	}
 	nd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
@@ -114,19 +118,20 @@ func TestNavidromeArtistPicture(t *testing.T) {
 			t.Fatal(err)
 		}
 		s.navidromeArtistPicture(context.Background(), l)
-		id, ok := st.ArtistID(name)
+		id, _, ok := st.FirstArtist(l)
 		if !ok {
 			t.Fatalf("artist %q not found", name)
 		}
 		return id
 	}
-	for name, want := range map[string]bool{"椎名林檎": true, "Tyler, The Creator": true, "No picture": false, "Placeholder": false, "Only similar": false} {
+	for name, want := range map[string]bool{"椎名林檎": true, "Tyler, The Creator": true, "No picture": false, "Placeholder": false, "Only similar": false,
+		"Moby & Friends": true, "Earth, Wind & Fire": false} {
 		if got := st.Image("artist", play(name)) != ""; got != want {
 			t.Errorf("%s: has picture %v, want %v", name, got, want)
 		}
 	}
 
-	id, _ := st.ArtistID("椎名林檎")
+	id, _, _ := st.FirstArtist(store.Listen{Artists: []string{"椎名林檎"}})
 	st.SetImage("artist", id, "chosen")
 	n := searches.Load()
 	play("椎名林檎")
@@ -160,12 +165,68 @@ func TestNavidromePlayFetchesCoverAndArtistPicture(t *testing.T) {
 	s.recordPlay(players.Play{Artist: "椎名林檎", Title: "Tune", Album: "Record", CoverArt: "al-1", Start: time.Unix(100, 0)})
 	s.Wait()
 
-	_, album, _, _, _ := st.FindNowPlaying(store.Listen{Artists: []string{"椎名林檎"}, Track: "Tune", Album: "Record"})
+	l := store.Listen{Artists: []string{"椎名林檎"}, Track: "Tune", Album: "Record"}
+	_, album, _, _, _ := st.FindNowPlaying(l)
 	if st.Image("album", album) == "" {
 		t.Error("no album cover after a play")
 	}
-	artist, _ := st.ArtistID("椎名林檎")
+	artist, _, _ := st.FirstArtist(l)
 	if st.Image("artist", artist) == "" {
 		t.Error("no artist picture after a play")
+	}
+}
+
+func TestNavidromeArtistPictureFollowsScrobble(t *testing.T) {
+	const mbid = "11111111-1111-1111-1111-111111111111"
+	for _, c := range []struct {
+		name, stored, played, search string
+		mbids, split                 []string
+	}{
+		{name: "same MBID, other spelling", stored: "椎名林檎", played: "Sheena Ringo", search: "Sheena Ringo", mbids: []string{mbid}},
+		{name: "split by the user", stored: "椎名林檎 & 宇多田ヒカル", played: "椎名林檎 & 宇多田ヒカル", search: "椎名林檎", split: []string{"椎名林檎", "宇多田ヒカル"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			nd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if strings.HasSuffix(r.URL.Path, "/rest/getCoverArt") {
+					w.Write(tinyPNG(t))
+					return
+				}
+				if q := r.FormValue("query"); q != c.search {
+					t.Errorf("searched for %q, want %q", q, c.search)
+				}
+				w.Write([]byte(`{"subsonic-response":{"status":"ok","searchResult3":{"artist":[{"name":"` + c.search + `","coverArt":"ar-1"}]}}}`))
+			}))
+			defer nd.Close()
+			dir := t.TempDir()
+			st, err := store.Open(filepath.Join(dir, "t.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer st.Close()
+			log := slog.New(slog.NewTextHandler(io.Discard, nil))
+			s := New(st, Config{DataDir: dir, TZ: time.UTC, SubsonicURL: nd.URL, SubsonicParams: "u=demo&t=x&s=y", AllowLocalNavidrome: true}, fstest.MapFS{"index.html": {Data: []byte("x")}}, log)
+			s.Art = &artwork.Fetcher{Store: st, Dir: filepath.Join(dir, "images"), Log: log}
+
+			l := store.Listen{Artists: []string{c.stored}, ArtistMBIDs: c.mbids, Track: "Tune", Album: "Record", TS: 100}
+			if _, _, err := st.AddListen(l); err != nil {
+				t.Fatal(err)
+			}
+			want, _, _ := st.FirstArtist(l)
+			if c.split != nil {
+				ids, err := st.SplitArtist(want, c.split)
+				if err != nil {
+					t.Fatal(err)
+				}
+				want = ids[0]
+			}
+			l.Artists, l.TS = []string{c.played}, 5000
+			if _, _, err := st.AddListen(l); err != nil {
+				t.Fatal(err)
+			}
+			s.navidromeArtistPicture(context.Background(), l)
+			if st.Image("artist", want) == "" {
+				t.Error("no picture for the artist the play counts for")
+			}
+		})
 	}
 }
