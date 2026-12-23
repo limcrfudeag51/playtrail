@@ -49,14 +49,18 @@ func addAlias(q execer, kind string, id int64, alias, source string, primary boo
 	return err
 }
 
-func findOrCreateArtist(q execer, name, mbid string) (int64, error) {
+func findArtist(q execer, name, mbid string) (int64, bool) {
 	if mbid != "" {
 		var id int64
 		if q.QueryRow(`SELECT id FROM artists WHERE mbid=?`, mbid).Scan(&id) == nil {
-			return id, nil
+			return id, true
 		}
 	}
-	if id, ok := findAlias(q, "artist", name); ok {
+	return findAlias(q, "artist", name)
+}
+
+func findOrCreateArtist(q execer, name, mbid string) (int64, error) {
+	if id, ok := findArtist(q, name, mbid); ok {
 		if mbid != "" { // created earlier without an MBID: fill it in (the MBID must not belong to another item yet)
 			_, _ = q.Exec(`UPDATE artists SET mbid=?1 WHERE id=?2 AND mbid IS NULL AND NOT EXISTS (SELECT 1 FROM artists WHERE mbid=?1)`, mbid, id)
 		}
@@ -78,10 +82,7 @@ func (s *Store) FirstArtist(l Listen) (id int64, name string, ok bool) {
 	if len(names) == 0 {
 		return 0, "", false
 	}
-	if mbids[0] != "" && s.DB.QueryRow(`SELECT id FROM artists WHERE mbid=?`, mbids[0]).Scan(&id) == nil {
-		return id, names[0], true
-	}
-	id, ok = findAlias(s.DB, "artist", names[0])
+	id, ok = findArtist(s.DB, names[0], mbids[0])
 	return id, names[0], ok
 }
 

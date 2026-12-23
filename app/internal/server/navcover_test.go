@@ -230,3 +230,42 @@ func TestNavidromeArtistPictureFollowsScrobble(t *testing.T) {
 		})
 	}
 }
+
+func TestNavidromeArtistPictureSearchFails(t *testing.T) {
+	for name, fail := range map[string]func(http.ResponseWriter){
+		"error status": func(w http.ResponseWriter) { w.WriteHeader(http.StatusInternalServerError) },
+		"not JSON":     func(w http.ResponseWriter) { w.Write([]byte("<html>")) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			nd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch {
+				case strings.HasSuffix(r.URL.Path, "/rest/getCoverArt"):
+					w.Write(tinyPNG(t))
+				case r.FormValue("query") == "Earth, Wind & Fire":
+					fail(w)
+				default:
+					w.Write([]byte(`{"subsonic-response":{"status":"ok","searchResult3":{"artist":[{"name":"Earth","coverArt":"ar-wrong"}]}}}`))
+				}
+			}))
+			defer nd.Close()
+			dir := t.TempDir()
+			st, err := store.Open(filepath.Join(dir, "t.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer st.Close()
+			log := slog.New(slog.NewTextHandler(io.Discard, nil))
+			s := New(st, Config{DataDir: dir, TZ: time.UTC, SubsonicURL: nd.URL, SubsonicParams: "u=demo&t=x&s=y", AllowLocalNavidrome: true}, fstest.MapFS{"index.html": {Data: []byte("x")}}, log)
+			s.Art = &artwork.Fetcher{Store: st, Dir: filepath.Join(dir, "images"), Log: log}
+
+			l := store.Listen{Artists: []string{"Earth, Wind & Fire"}, Track: "Tune", Album: "Record", TS: 100}
+			if _, _, err := st.AddListen(l); err != nil {
+				t.Fatal(err)
+			}
+			s.navidromeArtistPicture(context.Background(), l)
+			if id, _, _ := st.FirstArtist(l); st.Image("artist", id) != "" {
+				t.Error("got the picture of Earth after a failed search")
+			}
+		})
+	}
+}

@@ -133,7 +133,7 @@ func (s *Server) navidromeArtistPicture(ctx context.Context, l store.Listen) {
 	}
 	base = strings.TrimRight(base, "/")
 	coverID, found := findArtistCoverID(ctx, s.nd, base, params, name)
-	if first := textnorm.FirstJoinedArtist(name); !found && first != "" { // "A & B": use the picture of the first name, like online
+	if first := textnorm.FirstJoinedArtist(name); !found && first != "" { // "A & B" is not in Navidrome: use the picture of the first name
 		coverID, _ = findArtistCoverID(ctx, s.nd, base, params, first)
 	}
 	if coverID == "" {
