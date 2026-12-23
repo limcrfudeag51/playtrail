@@ -154,7 +154,8 @@ public class MainActivity extends Activity {
             }
         });
 
-        // Blob downloads (backup, "Playtrail Rewind" picture): read the blob in the page and save it via the bridge.
+        // Blob downloads (backup, "Playtrail Rewind" picture): phone.js kept the blob, because the server's
+        // Content-Security-Policy does not let the page fetch a blob: address. Save it via the bridge.
         web.setDownloadListener((url, ua, cd, mime, len) -> {
             if (!url.startsWith("blob:") || StartMenu.DEMO.equals(mode)) {
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
@@ -162,10 +163,11 @@ public class MainActivity extends Activity {
             }
             String js = "(async()=>{const u=" + JSONObject.quote(url) + ";"
                     + "const a=document.querySelector('a[href=\"'+u+'\"]');"
-                    + "const b=await (await fetch(u)).blob();"
+                    + "const b=window.__ptBlobs.get(u);"
                     + "const r=new FileReader();"
                     + "r.onload=()=>PlaytrailAndroid.save(r.result.split(',')[1],(a&&a.download)||'playtrail-download',b.type||" + JSONObject.quote(mime) + ");"
-                    + "r.readAsDataURL(b);})()";
+                    + "r.onerror=()=>PlaytrailAndroid.saveFailed();"
+                    + "r.readAsDataURL(b);})().catch(()=>PlaytrailAndroid.saveFailed())";
             web.evaluateJavascript(js, null);
         });
 
@@ -218,7 +220,8 @@ public class MainActivity extends Activity {
         if (m3.dark) return;
         if (Build.VERSION.SDK_INT >= 30) {
             int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-            getWindow().getInsetsController().setSystemBarsAppearance(light, light);
+            // through the decor view: getWindow().getInsetsController() crashes before the first setContentView
+            getWindow().getDecorView().getWindowInsetsController().setSystemBarsAppearance(light, light);
         } else {
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         }
@@ -298,6 +301,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void openMenu() {
             runOnUiThread(() -> startActivity(new Intent(MainActivity.this, MainActivity.class).setAction(MENU)));
+        }
+
+        @JavascriptInterface
+        public void saveFailed() {
+            toast(T.t("Opslaan mislukt", "Saving failed"));
         }
 
         @JavascriptInterface

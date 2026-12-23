@@ -2,8 +2,13 @@
 // the app opens, so the server needs no change. Uses the page's own classes; the page's menu shows and hides it.
 (() => {
   const A = window.PlaytrailAndroid;
-  if (window.__ptPhone || !A) return;
+  // no <html> yet: the page is still loading again (first start in Dutch or French); the app runs this once more when it is done
+  if (window.__ptPhone || !A || !document.documentElement) return;
   window.__ptPhone = true;
+  // MainActivity saves downloads from here; a minute longer than the page keeps them, a big backup needs that
+  const blobs = window.__ptBlobs = new Map(), make = URL.createObjectURL, free = URL.revokeObjectURL;
+  URL.createObjectURL = (b) => { const u = make.call(URL, b); if (b instanceof Blob) blobs.set(u, b); return u; };
+  URL.revokeObjectURL = (u) => { free.call(URL, u); setTimeout(() => blobs.delete(u), 60000); };
   const lang = (localStorage.getItem('playtrail-lang') || document.documentElement.lang || '').slice(0, 2);
   const NL = {
     'This phone': 'Deze telefoon', 'On': 'Aan', 'Off': 'Uit', 'Follow your music': 'Meeluisteren', 'Turn on': 'Aanzetten', 'Turn off': 'Uitzetten',

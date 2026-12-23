@@ -31,6 +31,7 @@ final class T {
         FR.put("Spotify is connected. What you play shows up here by itself.", "Spotify est connecté. Ce que tu écoutes apparaît ici automatiquement.");
         FR.put("Turn on Playtrail to follow your music", "Active Playtrail pour suivre ta musique");
         FR.put("Saved in Downloads: ", "Enregistré dans Téléchargements : ");
+        FR.put("Saving failed", "Échec de l’enregistrement");
         FR.put("Saving failed: ", "Échec de l’enregistrement : ");
         // MediaListener
         FR.put("login page in front of the server (Cloudflare token expired?)", "page de connexion devant le serveur (jeton Cloudflare expiré ?)");
