@@ -1,6 +1,6 @@
 import { seg, activate, segs, place, bounce } from './seg.js';
 import { MODES, appMode, setAppMode, LOGOS, logoMode, setLogoMode, logo, KNOWN, shownApp, setAppName, spell, oneEach } from './apps.js';
-import { SCHEMES, PALETTES, scheme, palette, setScheme, setPalette, banner, setBanner, homeMoves, setHomeMoves, clearGlass, setClearGlass } from './theme.js';
+import { SCHEMES, PALETTES, STYLES, style, setStyle, scheme, palette, setScheme, setPalette, banner, setBanner, homeMoves, setHomeMoves, clearGlass, setClearGlass } from './theme.js';
 import { ambient, setAmbientPref } from './ambient.js';
 import { dupesCard, wireDupes } from './dupes.js';
 import { usersCard, wireUsers } from './users.js';
@@ -119,7 +119,8 @@ export async function settingsPage() {
     ${me.authed ? devicesCard(sessions, card, bad) : ''}
     <section class="part"><div class="inline"><button class="btn ghost danger-t" id="logout" type="button">${ic('logout')}${tr('Log out')}</button></div></section>`)}
     ${stack('privacy', privacyCard(privacy, card, bad))}
-    ${card('view-card', 'Display', '', html`${gh('Appearance')}${srow('Light or dark', html`<div id="scheme">${seg(SCHEMES, scheme(), { attr: 'data-scheme', label: tr('Light or dark') })}</div>`)}
+    ${card('view-card', 'Display', '', html`${gh('Appearance')}${srow('Style', html`<div id="look">${seg(STYLES, style(), { attr: 'data-look', label: tr('Style') })}</div>`, 'Record shelf shows your covers and photos large.', true)}
+      ${srow('Light or dark', html`<div id="scheme">${seg(SCHEMES, scheme(), { attr: 'data-scheme', label: tr('Light or dark') })}</div>`)}
       <div class="sub"><h4>${tr('Theme')}</h4><p>${tr('Every theme has a light and a dark side.')}</p><div class="sws" id="pals">${PALETTES.map(swatch)}</div></div>
       ${srow('Ambient background', html`<button type="button" role="switch" class="tgl" id="ambient" aria-checked="${String(ambient() === 'on')}" aria-label="${tr('Ambient background')}"><i></i></button>`, 'A soft background in the Playtrail colour. Off: the classic glow at the top.', true)}
       ${srow('Clear glass', html`<button type="button" role="switch" class="tgl" id="clearglass" aria-checked="${String(clearGlass() === 'on')}" aria-label="${tr('Clear glass')}"><i></i></button>`, 'Menus, windows and bars let more of the page show through. Off: the frosted glass of before.', true)}
@@ -427,6 +428,9 @@ export async function settingsPage() {
     });
     $('#scheme')?.addEventListener('click', (e) => {
       const b = e.target.closest('[data-scheme]'); if (b && !b.classList.contains('on')) setScheme(b.dataset.scheme);
+    });
+    $('#look')?.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-look]'); if (b && !b.classList.contains('on')) { activate(b.closest('.seg'), b); setStyle(b.dataset.look); }
     });
     $('#pals')?.addEventListener('click', (e) => {
       const b = e.target.closest('[data-skin]'); if (!b || b.classList.contains('on')) return;

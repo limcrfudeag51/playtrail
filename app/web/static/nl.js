@@ -151,6 +151,7 @@ export default {
   'Backup': 'Back-up',
   'Download backup': 'Download back-up', 'Restore': 'Terugzetten',
   'Display': 'Weergave', 'Language': 'Taal',
+  'Style': 'Stijl', 'Record shelf': 'Platenkast', 'Record shelf shows your covers and photos large.': 'Platenkast toont je hoezen en foto’s in het groot.',
   'Theme': 'Thema', 'Every theme has a light and a dark side.': 'Elk thema heeft een lichte en een donkere kant.', 'Default': 'Standaard',
   'Apps in your history': 'Apps in je geschiedenis',
   'Show apps as': 'Toon apps als', 'Icon and name': 'Icoon en naam', 'Icon only': 'Alleen icoon', 'Name only': 'Alleen naam', 'System': 'Systeem', 'Light': 'Licht', 'Dark': 'Donker',

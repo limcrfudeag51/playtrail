@@ -1,10 +1,12 @@
 // Light/dark and the colour theme (themes.css). boot.js applies them before the first paint; this switches them afterwards.
-import { activate } from './seg.js';
+import { activate, place, segs } from './seg.js';
 import { tr } from './i18n.js';
 
 export const SCHEMES = [['system', tr('System')], ['light', tr('Light')], ['dark', tr('Dark')]];
 export const PALETTES = [['std', 'Default'], ['catppuccin', 'Catppuccin'], ['tokyo', 'Tokyo Night'], ['rosepine', 'Rosé Pine'], ['nord', 'Nord'], ['neon', 'Neon'], ['vinyl', 'Vinyl'], ['mono', 'Mono']];
-const KEY = 'playtrail-theme', PKEY = 'playtrail-palette';
+/** The look: letters, shapes and layout. Loose from the colours above, so every theme works in every style. */
+export const STYLES = [['std', 'Playtrail'], ['shelf', tr('Record shelf')]];
+const KEY = 'playtrail-theme', PKEY = 'playtrail-palette', SKEY = 'playtrail-style';
 const root = document.documentElement, mq = matchMedia('(prefers-color-scheme: dark)');
 
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -63,6 +65,11 @@ export function setScheme(s) {
 }
 export function setPalette(p) {
   swap(() => { if (p === 'std') delete root.dataset.palette; else root.dataset.palette = p; save(PKEY, p === 'std' ? '' : p); });
+}
+export const style = () => root.dataset.style || 'std';
+export function setStyle(s) {
+  swap(() => { if (s === 'std') delete root.dataset.style; else root.dataset.style = s; save(SKEY, s === 'std' ? '' : s);
+    segs(document).forEach((g) => place(g, g)); }); // the buttons are wider or narrower in another style: the lines and pills follow
 }
 
 mq.addEventListener('change', () => { if (scheme() === 'system') swap(() => {}); });

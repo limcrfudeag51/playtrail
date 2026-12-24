@@ -27,7 +27,7 @@ export async function libraryPage(kind, title) {
     <div class="libperiod">${seg(PERIODS, period, {attr:'data-per',label:tr('Period')})}<a class="cplink" href="/charts">${ic('chart')}${tr("Charts")} ${ic('next')}</a></div>
     <div class="inline lbar" style="margin-bottom:24px"><input class="field" id="filter" value="${query}" placeholder="${tr('Filter by name')}" aria-label="${tr('Filter by name')}">
     ${filterMenu(SORTS, sort)}</div>
-    <div class="${box}" id="tiles" data-kind="${kind}">${d.length ? d.map((it) => libCell(it, kind, sort)) : query ? empty('search','Nothing found','Try another name or filter.') : empty('ear','Nothing in this period yet','As soon as you listen to something, it shows up here.')}</div>
+    <div class="${box}" id="tiles" data-kind="${kind}" data-sort="${sort}">${d.length ? d.map((it) => libCell(it, kind, sort)) : query ? empty('search','Nothing found','Try another name or filter.') : empty('ear','Nothing in this period yet','As soon as you listen to something, it shows up here.')}</div>
     ${c[kind+'s'] >= 60 ? html`<button ${d.length < want ? 'hidden' : ''} class="btn ghost more" type="button" id="more">${tr('Load more')}</button>` : ''}`,
   after() {
     let offset = want, q = query, t, seq = 0, busy = false;
@@ -56,7 +56,7 @@ export async function libraryPage(kind, title) {
     $('#filter').addEventListener('input', (e) => { clearTimeout(t); searches[kind] = e.target.value; t = setTimeout(() => { if (!grid.isConnected) return; q = e.target.value; load(true).catch(() => {}); }, 200); });
     bindFilterMenu(value => {
       sort = value;
-      ls.set('playtrail-sort-' + kind, sort);
+      ls.set('playtrail-sort-' + kind, sort); $('#tiles').dataset.sort = sort;
       load(true).catch(() => {});
     });
   } };

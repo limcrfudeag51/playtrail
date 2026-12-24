@@ -1,0 +1,160 @@
+/* The Record shelf style (Settings → Display → Style, data-style=shelf set by boot.js): covers and photos do the talking.
+   Walls of sleeves edge to edge, a crate you flip through, hardly any lines or panels. The same pages as the default style; only this file
+   makes the difference, plus the larger pictures in imgTag (lib.js). Every colour theme works in it: the colours below are only for the
+   default theme. The Rewind keeps its own look (last block). */
+:root[data-style=shelf]{--r-s:2px;--r-m:3px;--r-l:4px;--r-cover:2px;--r-cover-lg:2px;--gap:4px;--shelf:color-mix(in srgb,var(--text) 14%,var(--bg));--shelf-2:color-mix(in srgb,var(--text) 6%,var(--bg));--under:light-dark(#0000002e,#000000b3)}
+:root[data-style=shelf]:not([data-palette]){--bg:#fff;--text:#141416;--text-2:#606066;--text-3:#606066}
+:root[data-style=shelf][data-theme=dark]:not([data-palette]){--bg:#0e0e10;--text:#f4f4f5;--text-2:#a2a2a9;--text-3:#a2a2a9}
+
+:root[data-style=shelf]{
+  /* ===== everywhere ===== */
+  & body{background:var(--bg)} & #mist,& body::before,& .banner,& .hl svg{display:none!important}
+  & #view{max-width:1480px;padding-inline:32px}
+  & .av:not(.uav,.wr *){border-radius:var(--r-cover)}
+  & h2{letter-spacing:-.02em}
+
+  /* the choices: plain words, a line slides under the chosen one (seg.js moves it) */
+  & .seg{background:none;padding:0 2px;gap:18px;-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:0}
+  & .seg :is(button,a){padding:4px 0;border-radius:0} & .seg :is(button,a).on{color:var(--text)}
+  & .seg .thumb{top:auto;bottom:0;height:2px;border-radius:0;background:var(--accent);box-shadow:none}
+
+  /* top bar */
+  & .top{height:calc(56px + env(safe-area-inset-top));padding-inline:max(32px,calc(50% - 708px));background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none;border:0;box-shadow:none}
+  & .top::after{display:none} & .nav.seg{gap:18px;margin-left:14px;padding:0 2px} & .nav.seg a{padding:4px 0;color:var(--quiet)} & .nav.seg a.on{color:var(--text)} & .nav.seg .thumb{background:var(--accent);box-shadow:none}
+  & .find,& .top .ibtn:not(.avbtn){background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none} & .find kbd{display:none}
+  & .tabbar{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
+
+  & .pal.split>:is(.in,.bar){border-radius:var(--r-l)}
+
+  /* ===== a wall: number one takes four places, the names stand on the pictures ===== */
+  & :is(.hcols .list.rank:has(>:nth-child(5)),.ymain:not(:has(.yposter)) .list.rank:has(>:nth-child(5)),#tiles.tiles:has(>.tile)){display:grid;gap:var(--gap);margin:0;border:0}
+  & :is(.hcols,.ymain:not(:has(.yposter))) .list.rank:has(>:nth-child(5)){grid-template-columns:repeat(4,minmax(0,1fr))}
+  & #tiles.tiles:has(>.tile){grid-template-columns:repeat(auto-fill,minmax(172px,1fr))}
+  & :is(.hcols .list.rank:has(>:nth-child(5))>.row,.ymain:not(:has(.yposter)) .list.rank:has(>:nth-child(5))>.row,#tiles.tiles>.tile){position:relative;display:block;aspect-ratio:1;min-height:0;min-width:0;padding:0;margin:0;border:0;overflow:hidden;border-radius:var(--r-cover);color:#fff;text-align:left;background:var(--shelf-2);isolation:isolate;
+    &:first-child:not([data-sort] *){grid-area:span 2/span 2} &::before{display:none}
+    & :is(.sl,.av){position:absolute;inset:0;width:100%;height:100%;margin:0;border-radius:0;transform:none;box-shadow:none} & :is(.sl,.av)::after{display:none}
+    & img{transition:opacity var(--mid),scale .5s var(--out)}
+    &::after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(transparent,#000000c7);pointer-events:none}
+    & :is(.rk,.rankchange,.bar2){display:none}
+    & .meta{position:absolute;z-index:2;left:10px;right:10px;bottom:8px} & .t{color:#fff;font:600 13px/17px var(--text-f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis} & :is(.s,.by){color:#ffffffd0;font-size:12px;line-height:16px;margin:0} & .s:empty{display:none}
+    & .r{position:absolute;z-index:2;top:8px;right:8px;min-width:0;color:#fff;font:600 12px/16px var(--text-f);padding:3px 7px;border-radius:3px;background:#141416b8;opacity:0;transition:opacity .2s}
+  }
+  & #view :is(.hcols,.ymain:not(:has(.yposter))) .list.rank>.row:first-child:nth-last-child(n+5){& .t{font:700 clamp(20px,2vw,28px)/1.1 var(--display);white-space:normal;letter-spacing:-.02em} & .s{font-size:14px;line-height:20px} & .meta{left:16px;right:16px;bottom:14px} & .r{opacity:1;font-size:13px;top:12px;right:12px}}
+  /* the library: the first one is only larger when it is the most played */
+  & #tiles[data-sort=plays]>.tile:first-child:not(:only-child){grid-area:span 2/span 2;& .t{font:700 26px/1.1 var(--display);white-space:normal;letter-spacing:-.02em} & .s{font-size:14px;line-height:20px} & .t{left:16px;right:16px;bottom:38px} & .s{left:16px;bottom:14px;right:16px} & .badge.badge{left:12px;top:12px;font-size:13px}}
+  & #tiles.tiles>.tile{& .t{position:absolute;z-index:2;left:10px;right:10px;bottom:24px} & .s{position:absolute;z-index:2;left:10px;right:10px;bottom:8px} & .badge{z-index:2;left:8px;right:auto;transform:none}}
+  & .badge{-webkit-backdrop-filter:none;backdrop-filter:none} & .badge:not(.fh *,.chead *,.srow *,.sub *){border-radius:3px}
+
+  /* ===== a shelf of singles: sleeve, title, artist ===== */
+  & :is(#tiles.list:has(>.row),#hist .list,#view:has(>.top2)>.list){display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:0 14px;margin:0;padding:0;border:0;background:none;box-shadow:none;grid-auto-flow:row dense;-webkit-backdrop-filter:none;backdrop-filter:none}
+  & #tiles.list:has(>.row){grid-template-columns:repeat(auto-fill,minmax(148px,1fr))}
+  @media (min-width:600px){& #view:has(>.top2)>.list:has(>:nth-child(8)){grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}}
+  & :is(#tiles.list,#hist .list,#view:has(>.top2)>.list) .row:not(.sub){position:relative;display:block;min-height:0;min-width:0;padding:0;margin:0 0 22px;border:0;
+    &::before,&::after{display:none}
+    &>.rl{display:flex;flex-direction:column;align-items:stretch;gap:0}
+    & .sl{width:100%;height:auto;aspect-ratio:1;margin:0;transition:filter var(--mid)} & .meta{margin-top:8px;flex:none} & .t{font:600 13px/17px var(--text-f)} & .s{font-size:12px;line-height:16px;margin:0}
+    & .r{font-size:12px;line-height:16px;text-align:left;margin-top:2px;min-width:0;max-width:none;overflow:hidden;text-overflow:ellipsis}
+    & .del{position:absolute;top:4px;right:4px;width:30px;height:30px;margin:0;color:#fff;background:#141416b8}
+    & .runbtn{position:absolute;top:6px;left:6px;height:24px;padding:0 4px 0 8px;margin:0;border-radius:3px;color:#fff;background:#141416d9;-webkit-backdrop-filter:none;backdrop-filter:none} & .runbtn b{color:#fff}
+  }
+  & #tiles.list .row .r.num{position:absolute;top:6px;left:6px;margin:0;padding:3px 7px;border-radius:3px;color:#fff;background:#141416b8;font-weight:600}
+  & #hist .row:not(.sub) .rl{& .sl{order:-2} & .meta{order:-1} & .time.rng{display:block} & .time.rng span+span{display:none} & .time{width:auto;font-size:12px;line-height:16px;margin-top:2px} & .r{position:absolute;right:0;top:calc(100% - 17px);max-width:64%;text-align:right}}
+  & #hist .row:not(.sub) .r .app>span:not(.sr-only){display:none} & #hist .list.card{overflow:visible}
+  /* played several times in a row: the times open under the row of sleeves */
+  & .run{display:contents} & .subs{grid-column:1/-1} & .run.open .subs{margin:0 0 22px} & .subs>div{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;padding:0 12px;background:var(--shelf-2)} & .subs>div::before{display:none}
+  & .row.sub{flex:none;width:auto;min-height:44px;padding:0 8px;gap:4px;font-size:13px} & .row.sub::before{display:none} & .subs>div>.row.row.sub{margin:0}
+  & .dayg{margin-top:30px}
+
+  /* ===== Home ===== */
+  & .top2{grid-template-columns:minmax(0,1fr) 400px;gap:56px;align-items:end;margin:0 0 30px} & .top2 .date{margin:0;font-size:13.5px} & .top2 .lead{font-size:clamp(26px,2.5vw,34px);line-height:1.14;max-width:22em;margin:6px 0 16px}
+  & .top2 .perrow{margin:0;gap:12px 22px} & .top2 .stats{margin:14px 0 0;font-size:13.5px} & .top2 .stats .num>.i{display:none}
+  & .col-r{& .h2s,& .sub,& .legend,& .heatd{display:none} & .heatw{grid-template-columns:0 1fr;gap:4px 0;margin:0} & .heat{grid-column:2;gap:2px} & .heat button{border-radius:1px}}
+  & .cpentry{margin:0 0 8px} & .hcols{gap:28px;margin:0} & .hcols h2,& .cpentry+.hcols.cols h2{margin:0 0 10px;font-size:17px;line-height:24px} & #view:has(>.top2)>h2{margin:40px 0 14px;font-size:17px;line-height:24px} & .hcols h2 .hl,& h2 .hl{color:var(--text)}
+  & #nowslot:has(.row){display:contents;& .row{border:0} & .r{color:var(--accent-text)!important}}
+  & .hcols .rankchange{display:none} & .cpentry .rankhint{display:none}
+  & .more{margin-top:12px}
+
+  /* the crate: sleeves behind each other on a shelf, they flip past your hand and the one under it faces you */
+  & .rail{margin:0 -32px} & .rail::after{content:"";position:absolute;left:0;right:0;bottom:46px;height:12px;background:linear-gradient(var(--shelf),var(--shelf-2));box-shadow:0 14px 22px -12px var(--under);pointer-events:none;z-index:0} & .rail .scroll{position:relative;z-index:1;margin:0;padding:10px 32px 58px;scroll-padding:0 32px}
+  & .rail-b.l{left:12px} & .rail-b.r{right:12px} & .rail .tile{& .badge{border-radius:3px;transform:none} &:hover .sl{transform:none}}
+  @media (min-width:861px) and (hover:hover){ /* crate.js places every sleeve: --x --z --r, how dark it is and how much of its name shows */
+    & .scroll{scroll-snap-type:none} & .scroll-in{display:block;position:relative;width:var(--long);height:var(--w)}
+    & .scroll-in .tile{position:absolute;left:0;top:0;width:var(--w);margin:0;z-index:var(--on);transform:translateX(var(--x)) perspective(1400px) translateZ(var(--z)) rotateY(var(--r));transform-origin:50% 100%;transition:none}
+    & .scroll-in .sl{margin:0;box-shadow:0 0 22px -4px var(--under)} & .scroll-in .sl::after{background:#000;box-shadow:none;opacity:var(--dim)}
+    & .scroll-in :is(.badge,.t,.s){opacity:var(--name);transition:none} & .scroll-in :is(.t,.s){position:absolute;top:calc(100% + 18px);left:0;max-width:calc(var(--w)*1.5)} & .scroll-in .s{top:calc(100% + 37px)} & .scroll-in .tile:last-child :is(.t,.s){max-width:100%}
+  }
+
+  /* ===== Charts: three large ones, the rest on the shelf ===== */
+  & .cppodium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap);padding:0;margin:0 0 28px;border-radius:0;background:none;overflow:visible;-webkit-backdrop-filter:none;backdrop-filter:none} & .cppodium.lit::before,& .cpglow,& .cpstep,& .cphero::before,& .cpimage::after{display:none}
+  & .cppodium.cppodium .cphero.cphero{order:0;width:auto;max-width:none;margin:0;padding:0;display:block;position:relative;aspect-ratio:1;overflow:hidden;color:#fff;text-align:left;isolation:isolate;border-radius:var(--r-cover);opacity:1;translate:none!important}
+  & .cphero{&::after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(transparent,#000000cc);pointer-events:none} & .cpimage{position:absolute;inset:0;max-width:none;width:100%!important;margin:0;aspect-ratio:auto;animation:none} & .cpimage :is(.av,.sl){border-radius:0;box-shadow:none} & .cpimage :is(.av,.sl)::after{display:none}
+    & .cpimage b,&.p1 .cpimage b{left:14px;top:12px;bottom:auto;transform:none;width:34px;height:34px;border-radius:3px;font-size:19px;-webkit-backdrop-filter:none;backdrop-filter:none} /* no glass in here: the photo, its shade and its name then fade in as one */
+    & .cpname{position:absolute;z-index:2;left:18px;right:18px;bottom:40px;text-shadow:0 0 12px #0008} & strong{font-size:clamp(20px,2.1vw,30px);line-height:1.08} & small{color:#ffffffd0} & .cpstat{position:absolute;z-index:2;left:18px;bottom:14px;margin:0;justify-content:flex-start;flex-direction:row!important;color:#fff} & .rankchange{color:#fff}  & .cpwas{color:#ffffffd0}}
+  & .cpresults{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:22px 14px;animation:none}
+  & .cpline{display:grid;grid-template-columns:auto 1fr auto;gap:2px 6px;padding:0;border:0;min-height:0;align-content:start;align-items:baseline;&::before{display:none} & :is(.av,.sl){grid-column:1/-1;grid-row:1;width:100%;height:auto;margin-bottom:6px} & .cpno{grid-column:1;grid-row:2;min-width:0;text-align:left;font-size:13px} & .cpname{grid-column:2/-1;grid-row:2;& strong,& small{font-size:13px;line-height:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0} & small{font-size:12px}} & .rankchange{grid-row:3;grid-column:3;min-width:0;font-size:12px} & b{grid-row:3;grid-column:1/3;min-width:0;text-align:left;font-size:12px;font-weight:500;color:var(--text-2)}}
+
+  /* ===== Artist and album: the picture large, and the record half out of its sleeve ===== */
+  & .hero{grid-template-columns:320px 1fr;gap:44px;align-items:end;margin:4px 0 14px;padding:0!important;position:relative;isolation:isolate} & .hero :is(.sl,.av){width:320px} & .hero>.sl{box-shadow:6px 0 24px -6px #000a} & .hero:has(>.sl){gap:158px}
+  & .hero:has(>.sl)::before{content:"";position:absolute;z-index:-1;left:126px;bottom:8px;width:304px;height:304px;border-radius:50%;box-shadow:0 10px 30px -8px var(--under);animation:shelfdisc .7s var(--out) .42s backwards;
+    background:radial-gradient(circle,var(--bg) 0 1.6%,transparent 1.9%),radial-gradient(circle,var(--accent-fill) 0 16.6%,transparent 17%),conic-gradient(from 25deg,#ffffff00 0 8%,#ffffff24 13%,#ffffff00 19% 58%,#ffffff24 63%,#ffffff00 69%),repeating-radial-gradient(circle,#131315 0 1.4px,#222226 1.8px 2.6px)}
+  & main.still .hero::before,& main#view.still .hero::before{animation:none}
+  & #view>.hero~.list:has(>.trk){display:block;columns:2;column-gap:48px} & .row.trk{break-inside:avoid}
+
+  /* ===== Year overview ===== */
+  & .ybanner{--r:var(--r-l);margin-bottom:14px} & .ystrip{gap:18px;padding:0 2px;margin:0 0 22px} & .ystrip button{min-height:48px;padding:4px 0;border-radius:0;&::before,&::after,& .yg{display:none}} & .ystrip button[aria-pressed=true]{color:var(--text)} & .ystrip .ythumb{top:auto;bottom:0;height:2px;border-radius:0;background:var(--accent)} & .ystrip:has(.ythumb){margin-inline:0;padding-inline:2px}
+  & .yposter{border-radius:var(--r-cover);clip-path:inset(0 round 2px);min-height:460px} & .ymain{gap:28px} & .ymain:not(:has(.yposter)){grid-template-columns:repeat(2,minmax(0,1fr))} & .ymain:not(:has(.yposter)) section{display:flex;flex-direction:column} & #view .ymain:not(:has(.yposter)) section>.list.rank:has(>:nth-child(5)){margin-top:auto} /* two walls next to each other end on one line, also when one has a subtitle */
+  /* the top five next to the poster: five photos cut to a strip, like spines in a row */
+  & .yposter+section{display:flex;flex-direction:column;& .list.rank{flex:1;display:grid;gap:var(--gap);margin:0} & .list.rank:has(>:nth-child(5)){grid-auto-rows:1fr}
+    & .row{padding:0 16px;margin:0;border:0;min-height:58px;overflow:hidden;color:#fff;isolation:isolate;border-radius:var(--r-cover);&::before{inset:0;z-index:-1;opacity:1;border-radius:0;background:linear-gradient(90deg,#000000c9,#00000059 55%,#0000008c)} & .av{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;border-radius:0;z-index:-2;&::after{display:none}} & .av img{object-position:50% 28%} & .bar2{display:none} & .rk{color:#ffffffd0} & .t{color:#fff;font:700 19px/24px var(--display);letter-spacing:-.02em} & .r{color:#fff;font-weight:600}}}
+  & .ymogrid{gap:var(--gap)} & .ymo,& .ymo.wide{border-radius:var(--r-cover);clip-path:inset(0 round 2px)}
+  & .yrecords{gap:var(--gap)} & .yrecords>div{border-radius:var(--r-cover);clip-path:inset(0 round 2px)}
+
+  /* ===== Settings ===== */
+  & .sset .sec.card{background:var(--shelf-2);box-shadow:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none} & #cog.on{background:none;color:var(--accent-text);box-shadow:none}
+  & .srow:has(:is(#ambient,#banner,#homemoves)){display:none} /* these do nothing in this style */
+
+  @media (hover:hover) and (pointer:fine){
+    & #view :is(.hcols .list.rank,.ymain:not(:has(.yposter)) .list.rank:has(>:nth-child(5)))>.row:hover img,& #tiles.tiles>.tile:hover img,& .cphero:hover .cpimage img,& .yposter+section .row:hover img{scale:1.05} & #view :is(.hcols,.ymain:not(:has(.yposter))) .list.rank>.row:hover .r{opacity:1}
+    & .ystrip button:not([disabled],[aria-pressed=true]){&::after{display:block;inset:auto 0 0;height:2px;border-radius:0;background:color-mix(in srgb,var(--text) 32%,transparent);opacity:0;scale:.4 1;transition:opacity .2s,scale .35s var(--out)} &:hover{translate:none} &:hover::after{opacity:1;scale:1}} /* a grey line where the red one lands */
+    & #view .row:not(.sset *){isolation:isolate} /* keeps the grey bar of a hovered line in front of the page background */
+    & :is(#tiles.list,#hist .list,#view>.list,.ymain .list,.cpresults) :is(.row,.cpline) :is(.sl,.av) img{transition:opacity var(--mid),scale .5s var(--out)} & :is(#tiles.list,#hist .list,#view>.list,.ymain .list,.cpresults) :is(.row,.cpline):hover :is(.sl,.av) img{scale:1.05}
+    & :is(.row,.cpline) :is(.t,strong){transition:color .2s} & .cpline:hover strong,& :is(#tiles.list,#hist .list,#view>.list,.ymain:not(:has(.yposter)) .list:not(:has(>:nth-child(5)))) .row:not(.trk,.static):hover .t{color:var(--accent-text)}
+  }
+
+  @media (hover:none){& :is(#hist .list,#view>.list) .row:not(.sub) .del{width:26px;height:26px;opacity:.75;background:#14141680;& .i{width:14px;height:14px} &::after{content:"";position:absolute;inset:-6px -6px -14px -14px}}}
+  @media (max-width:1100px){& .top2{grid-template-columns:minmax(0,1fr) 300px;gap:32px} & .hero{grid-template-columns:260px 1fr} & .hero :is(.sl,.av){width:260px} & .hero:has(>.sl){gap:128px} & .hero:has(>.sl)::before{left:102px;width:248px;height:248px;bottom:6px}}
+  @media (max-width:860px){
+    & #view{padding-inline:16px} & .top{height:calc(54px + env(safe-area-inset-top));padding-inline:16px}
+    & .top2,& .hcols{grid-template-columns:minmax(0,1fr);gap:22px} & .hcols{margin-inline:-16px} & .hcols h2{padding-left:16px} & .hcols .row .r{opacity:1!important}
+    & #tiles.tiles:has(>.tile){grid-template-columns:repeat(3,minmax(0,1fr));margin-inline:-16px} & :is(.hcols .list.rank,#tiles.tiles){--gap:2px}
+    & :is(#tiles.list:has(>.row),#hist .list,#view:has(>.top2)>.list,.cpresults){grid-template-columns:repeat(3,minmax(0,1fr));column-gap:12px}
+    & .rail{margin-inline:-16px} & .rail::after{bottom:52px} & .rail .scroll{padding:6px 16px 8px;scroll-padding:0 16px} & .scroll-in .tile{width:150px} & .scroll-in{gap:12px} & .rail .tile .sl{margin:0 0 22px} & .rail .tile .t{line-height:18px} & .rail .tile .s{line-height:16px}
+    & .rail-b{display:none}
+    & .seg{gap:18px} & .seg.libseg,& .cpcontrols .seg,& .libperiod .seg{gap:0}
+    & .cppodium{grid-template-columns:repeat(2,minmax(0,1fr));margin-inline:-16px;--gap:2px} & .cppodium .cphero.p1{grid-column:1/-1} & .cphero .cpname{left:14px;right:14px} & .cphero .cpstat{left:14px}
+    & .hero,& .hero:has(>.sl){grid-template-columns:minmax(0,1fr);gap:20px;justify-items:start;text-align:left} & .hero :is(.sl,.av){width:min(250px,62vw)} & .hero:has(>.sl)::before{--d:min(236px,58vw);width:var(--d);height:var(--d);left:min(92px,23vw);top:7px;bottom:auto} & .hero :is(h1.ttl,.sk){margin-inline:0} & .hero :is(.facts,.actions){justify-content:flex-start}
+    & #view>.hero~.list:has(>.trk){columns:1} & .ymain.ymain{gap:22px;grid-template-columns:minmax(0,1fr)} & .yposter{min-height:330px} & .ymain .list.rank>.row .r{opacity:1!important}
+  }
+
+  /* a tablet: the phone's edges, but more next to each other */
+  @media (min-width:600px) and (max-width:860px){
+    & .top2{grid-template-columns:minmax(0,1fr) 280px;gap:28px} & .hcols{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-inline:0} & .hcols h2{padding-left:0}
+    & #tiles.tiles:has(>.tile){grid-template-columns:repeat(5,minmax(0,1fr))} & :is(#tiles.list:has(>.row),#hist .list,#view:has(>.top2)>.list,.cpresults){grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}
+    & .cppodium{grid-template-columns:repeat(3,minmax(0,1fr))} & .cppodium .cphero.p1{grid-column:auto} & .ymain.ymain:not(:has(.yposter)){grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+
+  /* ===== the Rewind keeps its own look ===== */
+  & .wr{--r-s:8px;--r-m:12px;--r-l:20px;--r-cover:8px;--r-cover-lg:14px} & .wr .av{border-radius:50%}
+}
+/* back to the list: the record slides into its sleeve while that flies away (recordAt in app.js) */
+:root[data-style=shelf] .hero:has(>.sl):has([style*=view-transition-name])::before{view-transition-name:record}
+::view-transition-old(record){animation:shelfout .25s ease-in both}
+@keyframes shelfout{to{opacity:0}}
+/* on a wall the name, the shade and the number stand on the picture: they come up while it lands, instead of all at once after it */
+:root[data-style=shelf] #view :is(.hcols .list.rank>.row,.ymain:not(:has(.yposter)) .list.rank>.row,#tiles.tiles>.tile,.cphero):has(:is(.sl,.av)[style*=view-transition-name]){
+  &::after{view-transition-name:wall-shade} & :is(.meta,.cpname),&.tile .t{view-transition-name:wall-name} &.tile .s{view-transition-name:wall-by} & :is(.r,.badge,.cpstat){view-transition-name:wall-count}}
+::view-transition-old(wall-shade),::view-transition-old(wall-name),::view-transition-old(wall-by),::view-transition-old(wall-count){animation-duration:.1s}
+::view-transition-new(wall-shade),::view-transition-new(wall-name),::view-transition-new(wall-by),::view-transition-new(wall-count){animation-duration:.22s;animation-delay:.12s}
+/* the record waits until the sleeve has landed (group(hero) in app.css), then slides out */
+@keyframes shelfdisc{from{opacity:0;transform:translateX(-120px) rotate(-90deg)} 1%{opacity:1}}
+@media (prefers-reduced-motion:reduce){:root[data-style=shelf]{& main:not(.still) .hero:has(>.sl)::before{animation:fade .15s .2s backwards!important;animation-delay:.2s!important} & #view :is(.row,.tile,.cphero,.cpline) img{scale:none!important} & .ystrip button::after{scale:none!important}}}

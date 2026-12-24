@@ -2,10 +2,11 @@
 // data-theme always holds the resolved light or dark, also when following the system (theme.js keeps it up to date).
 (() => {
   const d = document.documentElement;
-  let t = null, p = null, g = null;
-  try { t = localStorage.getItem('playtrail-theme'); p = localStorage.getItem('playtrail-palette'); g = localStorage.getItem('playtrail-glass'); } catch { /* storage blocked: system colours */ }
+  let t = null, p = null, g = null, s = null;
+  try { t = localStorage.getItem('playtrail-theme'); p = localStorage.getItem('playtrail-palette'); g = localStorage.getItem('playtrail-glass'); s = localStorage.getItem('playtrail-style'); } catch { /* storage blocked: system colours */ }
   d.dataset.theme = t === 'light' || t === 'dark' ? t : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   if (p) d.dataset.palette = p;
+  if (s === 'shelf') d.dataset.style = s; // another look altogether (shelf.css)
   if (g === 'off') d.dataset.glass = 'off'; // the even frost instead of the clear glass (glass.css)
   try { // a new language or number format reloads the page: hidden until it is drawn (softIn in i18n.js)
     const keep = JSON.parse(sessionStorage.getItem('playtrail-soft')); sessionStorage.removeItem('playtrail-soft');

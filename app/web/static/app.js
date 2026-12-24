@@ -2,6 +2,7 @@ import { html, raw, api, get, inMemory, track, recheck, forget, dropPictures, Au
 import { initPalette, openPalette } from './palette.js';
 import { initContextMenu, openMenu } from './ctxmenu.js';
 import { spring, project, rubberband } from './spring.js';
+import { crate } from './crate.js';
 import { tintOf } from './color.js';
 import { setAmbient } from './ambient.js';
 import { seg, segs, measure, place } from './seg.js';
@@ -158,7 +159,11 @@ function chrome(path, title) {
   const fromBox = nav.querySelector('.thumb')?.getBoundingClientRect();
   nav.innerHTML = '<i class="thumb" aria-hidden="true"></i>' + NAV.map(([, l, h]) => `<a href="${h}" class="${h === cur ? 'on' : ''}"${h === cur ? ' aria-current="page"' : ''}>${l}</a>`).join('');
   const moves = nav.offsetParent && !reduced(), toCog = path === '/settings', target = nav.querySelector('.on');
-  if (moves && toCog && from?.width && !cog.hidden) { // the red pill flies from the menu into the cog
+  if (moves && document.documentElement.dataset.style === 'shelf' && (toCog || wasCog)) { // here the choice is a thin line: it fades out and in, a flying line would become a disc over the cog
+    place(nav, 'nav', null);
+    if (toCog && from?.width && !cog.hidden) lineOut(fromBox);
+    else if (wasCog && target) nav.querySelector('.thumb')?.animate({ opacity: 0, offset: 0 }, { duration: 200, easing: 'ease-out' });
+  } else if (moves && toCog && from?.width && !cog.hidden) { // the red pill flies from the menu into the cog
     cog.classList.add('wait');
     fly(fromBox, cog.getBoundingClientRect(), () => cog.classList.remove('wait', 'lit'), () => cog.classList.add('lit')); // the icon turns white as the red arrives, not when it has stopped bouncing
   } else if (moves && wasCog && target) { // and back out of it
@@ -180,6 +185,15 @@ function chrome(path, title) {
   if (path === '/settings') $('#cog').setAttribute('aria-current', 'page');
   else $('#cog').removeAttribute('aria-current');
   document.title = path === '/' || !title ? 'Playtrail' : `${title} · Playtrail`;
+}
+
+/** The line under the menu (Record shelf) fades out where it stood. */
+function lineOut(box) {
+  const bar = $('.top'), h = bar.getBoundingClientRect(), g = document.createElement('i');
+  g.className = 'navfly';
+  Object.assign(g.style, { left: box.left - h.left + 'px', top: box.top - h.top + 'px', width: box.width + 'px', height: box.height + 'px', boxShadow: 'none' });
+  bar.prepend(g);
+  g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-out' }).finished.catch(() => {}).then(() => g.remove());
 }
 
 let flying = null;
@@ -248,6 +262,13 @@ function preparePortrait(img, start, end) {
     root.classList.remove('portrait-flight', 'portrait-back');
     for (const k of Object.keys(styles)) root.style.removeProperty('--portrait-' + k);
   };
+}
+/** The record next to the sleeve (Record shelf): its middle and size on screen, or null when there is none. */
+function recordAt(hero) {
+  const cs = getComputedStyle(hero, '::before'), size = parseFloat(cs.width);
+  if (document.documentElement.dataset.style !== 'shelf' || cs.content === 'none' || !size) return null;
+  const h = hero.getBoundingClientRect();
+  return { x: h.x + parseFloat(cs.left) + size / 2, y: h.y + parseFloat(cs.top) + size / 2, size };
 }
 /** While a cover flies the browser gives every click to <html>. Such a click ends the flight and goes to what is under it.
  *  The second click of a double click does not: that one was still meant for the page before. */
@@ -387,7 +408,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     if (page.tint !== tint) { enter = false; commit(); return; } // the song had another picture than its album, or there is no page
     titles.set(path, page.title); document.title = `${page.title} · Playtrail`;
     const named = view.querySelector('h1').textContent === page.title;
-    fillEarly(page); reveal(view); rails(); page.after?.(); countUp(view); stagger(view); glassSafe(view);
+    fillEarly(page); reveal(view); rails(false, opts.pop); page.after?.(); countUp(view); stagger(view); glassSafe(view);
     if (!named) announce(page.title);
   };
   // forward: the tile's cover grows into the hero. back (opts.back = the page we leave): the hero shrinks into that tile.
@@ -404,6 +425,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     if (start && from.closest('.yposter')) from.nextElementSibling.style.viewTransitionName = 'month-caption';
     if (start && opts.back) titleAbove(); // the shrinking photo passes under the artist name, not over it
     const a = from.getBoundingClientRect();
+    const disc = opts.back ? recordAt(from.parentElement) : null; let slide = null; // the record slides into its sleeve on the way back
     from.style.viewTransitionName = 'hero';
     $('#tabbar').style.viewTransitionName = 'tabbar'; // the cover flies under the bar at the bottom
     const vt = document.startViewTransition(() => {
@@ -413,6 +435,10 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
       const h = landing();
       if (!h) return;
       h.style.viewTransitionName = 'hero';
+      if (disc) {
+        const c = h.getBoundingClientRect(), at = (x, y, k) => `translate(${x - disc.size / 2}px,${y - disc.size / 2}px) scale(${k})`;
+        slide = [at(disc.x, disc.y, 1), at(c.x + c.width / 2, c.y + c.height / 2, c.width / a.width)];
+      }
       const no = opts.back && h.parentElement.matches('.cpimage') && h.parentElement.querySelector(':scope>b');
       if (no) {
         const c = h.getBoundingClientRect(), m = no.getBoundingClientRect(), k = a.width / c.width; // as far below the big cover as below the small one
@@ -427,6 +453,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     flight = vt; vt.finished.catch(() => {}).then(() => { if (flight === vt) { flight = null; $('#tabbar').style.removeProperty('view-transition-name'); } });
     const rest = vt.updateCallbackDone.then(fill, () => {});
     vt.ready.then(() => medal && document.documentElement.animate({ transform: medal.slice(1) }, { pseudoElement: '::view-transition-group(medal)', duration: 400, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' })).catch(() => {}); // the same flight as group(hero) in app.css
+    vt.ready.then(() => slide && document.documentElement.animate({ transform: slide }, { pseudoElement: '::view-transition-group(record)', duration: 400, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' })).catch(() => {});
     await vt.finished.catch(() => {});
     medal?.[0].style.removeProperty('view-transition-name');
     if (token === navToken) {
@@ -510,7 +537,7 @@ function dragRail(sc, signal) {
 }
 
 /** Horizontal rows (albums): arrows left and right for people without a trackpad. */
-function rails(restore) { // restore: back or forward, where the rows stood; a fresh render (another period) starts at the left
+function rails(restore, back = restore) { // restore: back or forward, where the rows stood; a fresh render (another period) starts at the left
   railCtl?.abort(); railCtl = new AbortController();
   view.querySelectorAll('.scroll').forEach((sc, index) => {
     const inner = document.createElement('div'); inner.className = 'scroll-in'; inner.append(...sc.childNodes); sc.append(inner); // one layer moves instead of every tile separately
@@ -519,6 +546,7 @@ function rails(restore) { // restore: back or forward, where the rows stood; a f
     const mk = (dir) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'rail-b ' + (dir < 0 ? 'l' : 'r'); b.setAttribute('aria-label', tr(dir < 0 ? 'Previous' : 'Next')); b.innerHTML = ic(dir < 0 ? 'back' : 'next').__raw; b.addEventListener('click', () => sc.scrollBy({ left: dir * sc.clientWidth * 0.8, behavior: reduced() ? 'auto' : 'smooth' })); return b; };
     wrap.append(mk(-1), mk(1));
     const upd = () => { wrap.classList.toggle('at-start', sc.scrollLeft < 4); wrap.classList.toggle('at-end', sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 4); };
+    crate(sc, inner, back ? history.state?.crates?.[index] : 0, railCtl.signal); // first: it gives the row its width
     if (restore && history.state?.railPositions?.[index]) sc.scrollLeft = history.state.railPositions[index];
     let still;
     sc.addEventListener('scroll', () => { upd(); sc.classList.add('moving'); clearTimeout(still); still = setTimeout(() => sc.classList.remove('moving'), 350); }, { passive: true }); addEventListener('resize', upd, { signal: railCtl.signal }); upd(); dragRail(sc, railCtl.signal);
@@ -662,7 +690,8 @@ document.addEventListener('click', (e) => {
   const cover = isDetail(href) && a.querySelector('.sl,.av');
   if (cover && a.closest('.scroll')) {
     const railPositions = [...view.querySelectorAll('.scroll')].map(sc => sc.scrollLeft);
-    history.replaceState({...history.state, railPositions}, '');
+    const crates = [...view.querySelectorAll('.scroll')].map((sc) => Number(sc.dataset.open) || 0); // which sleeve faced you (crate.js)
+    history.replaceState({...history.state, railPositions, crates}, '');
   }
   if (cover) viaName.delete(location.pathname + '|' + href);
   if (cover) picked.set(location.pathname + '|' + href, [...view.querySelectorAll(`a[href="${href}"]`)].filter((x) => x.querySelector('.sl,.av')).indexOf(a));
