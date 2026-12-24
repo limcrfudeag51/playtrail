@@ -484,6 +484,7 @@ body.tinted .chart .b.z{background:var(--line)}
 .jump a{position:relative;padding:7px 14px;border-radius:999px;background:var(--fill);font:500 14px var(--text-f);color:var(--quiet);transition:transform var(--mid) var(--ease)}
 @media (hover:hover){.jump a:hover{color:var(--text);background:var(--fill-2)}}
 .jump a::after{content:"";position:absolute;inset:-7px -2px}
+#calbtn>span{white-space:nowrap}
 @media (max-width:600px){.jump{flex-wrap:nowrap;gap:8px}.jump .menu{flex:1;min-width:0}.jump .menu>.btn{width:100%}.jump .menu>.btn>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}} /* day bar stays on one line on a phone */
 .card{isolation:isolate} /* lists without a grey surface, as on Home */
 .dayg{margin-top:36px}

@@ -327,6 +327,18 @@ function enterSettings() {
     for (const n of el === nav ? nav.children : el ? [el] : []) n.animate([{ opacity: 0 }, { opacity: 1 }], { ...t, duration: 180, easing: 'ease-out' }); // the menu part by part: its highlight is glass
   });
 }
+/** The date in the day button moves along with the page: the old one leaves on one side, the new one comes in from the other. */
+function slideDay(before, dir) {
+  const btn = view.querySelector('#calbtn'), now = btn?.querySelector('span');
+  if (!now || reduced()) return;
+  const t = { duration: 320, easing: 'cubic-bezier(.16,1,.3,1)' }, old = before.span, x = now.offsetLeft, width = btn.offsetWidth;
+  old.setAttribute('aria-hidden', 'true');
+  Object.assign(old.style, { position: 'absolute', left: x + 'px', top: now.offsetTop + 'px', whiteSpace: 'nowrap', pointerEvents: 'none' });
+  btn.append(old);
+  old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${dir * -12}px)` }], { duration: 90, easing: 'ease-in', fill: 'forwards' }).finished.then(() => old.remove(), () => {});
+  now.animate([{ opacity: 0, transform: `translateX(${dir * 14}px)` }, { opacity: 1, transform: 'none' }], { ...t, delay: 70, fill: 'backwards' }); // after the old one: two dates through each other cannot be read
+  if (width !== before.width) btn.animate([{ width: before.width + 'px' }, { width: width + 'px' }], t); // a longer date: the next button glides along instead of jumping
+}
 let navToken = 0;
 let shown = location.pathname; // the page on screen: going back flies its cover into the tile that led to it
 let segPrev = null;
@@ -364,6 +376,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
   const small = () => (page.tint && pic?.naturalWidth && pic.currentSrc.includes(`/img/${encodeURIComponent(page.tint)}/`) ? pic.currentSrc : '');
   let ready = false; // the sharp cover is in
   const commit = () => {
+    const chosen = dir && dayDir(shown, path) ? view.querySelector('#calbtn') : null, before = chosen && { span: chosen.querySelector('span'), width: chosen.offsetWidth };
     const was = shown; shown = path; if (page.title) titles.set(path, page.title);
     if (path !== was && !opts.swiped) farewell(view.querySelector(':scope>.banner'));
     const prev = cameFrom.get(path), back = page.back && prev && prev !== path ? [prev, titles.get(prev) || page.back[1]] : page.back;
@@ -381,6 +394,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     if (opts.name && !opts.back) view.classList.add('nm'); // the photo scales in while the name flies to the title
     if (dir) { view.style.setProperty('--dx', dir * 56 + 'px'); void view.offsetWidth; view.classList.add('slide'); }
     else if (enter && !opts.still) { void view.offsetWidth; view.classList.add('enter'); if (opts.morph) view.classList.add('m'); } // 'm': the hero must not fade in while the cover flies to it
+    if (before) slideDay(before, dir);
     anim.still = Boolean(opts.still); page.after?.(); anim.still = false;
     if (toCog && path === '/settings') enterSettings();
     if ((enter || dir) && !opts.still && !opts.hold) { countUp(view); stagger(view); } // hold: the totals did not change, so they do not count up again
