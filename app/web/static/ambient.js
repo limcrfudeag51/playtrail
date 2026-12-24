@@ -1,4 +1,4 @@
-// Ambient background in the Playtrail colour: soft blobs, one aurora band and record grooves in the top right, with grain.
+// Ambient background in the colour of the theme: soft blobs, one aurora band and record grooves in the top right, with grain.
 // It follows the scroll a little late, so it eases into place. Off in Settings, or with reduced transparency: the glow of 0.4.5
 // (data-ambient="off"), and then no layer, listener or frame loop at all.
 const root = document.documentElement, KEY = 'playtrail-ambient', LAG = 0.85;
@@ -72,6 +72,8 @@ function step(t) {
 }
 const kick = () => { if (!raf) raf = requestAnimationFrame(step); };
 const resize = () => { clearTimeout(rt); rt = setTimeout(() => { paintGrain(); soften(); }, 200); };
+
+document.addEventListener('playtrail:style', () => { if (layer && move.offsetWidth) soften(); }); // hidden in the Record shelf style, so nothing could be measured there
 
 /** Makes the layer once (the background is the same on every page), or takes it away when it is off. */
 export function setAmbient() {

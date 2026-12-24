@@ -36,9 +36,9 @@ export function syncMeta() {
   if (c) document.querySelectorAll('meta[name=theme-color]').forEach((m) => m.setAttribute('content', c));
 }
 const resolve = () => { const s = scheme(); root.dataset.theme = s === 'system' ? (mq.matches ? 'dark' : 'light') : s; };
-/** Applies a change with a cross-fade, then tells the page (the sun/moon icon) it happened. */
+/** Applies a change with a cross-fade, then tells the page (the sun/moon icon) it happened. slide: another style slides over the page instead, 'l' or 'r' is the side it comes from. */
 let switching;
-function swap(f) {
+function swap(f, slide = '') {
   const g = () => { f(); resolve(); syncMeta(); document.dispatchEvent(new Event('playtrail:scheme')); };
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return g();
   if (!document.startViewTransition) {
@@ -49,12 +49,14 @@ function swap(f) {
     return;
   }
   switching?.skipTransition();
-  root.classList.add('theme-swap');
+  root.classList.toggle('theme-swap', !slide);
+  if (slide) root.dataset.slide = slide; else delete root.dataset.slide;
   const current = switching = document.startViewTransition(g);
+  current.ready.catch(() => {}); // skipped by the next click
   current.finished.finally(() => {
     if (switching !== current) return;
     switching = null;
-    root.classList.remove('theme-swap');
+    root.classList.remove('theme-swap'); delete root.dataset.slide;
   });
 }
 
@@ -68,8 +70,9 @@ export function setPalette(p) {
 }
 export const style = () => root.dataset.style || 'std';
 export function setStyle(s) {
+  const at = (k) => STYLES.findIndex(([x]) => x === k);
   swap(() => { if (s === 'std') delete root.dataset.style; else root.dataset.style = s; save(SKEY, s === 'std' ? '' : s);
-    segs(document).forEach((g) => place(g, g)); }); // the buttons are wider or narrower in another style: the lines and pills follow
+    segs(document).forEach((g) => place(g, g)); document.dispatchEvent(new Event('playtrail:style')); }, at(s) > at(style()) ? 'r' : 'l'); // the buttons are wider or narrower in another style: the lines and pills follow
 }
 
 mq.addEventListener('change', () => { if (scheme() === 'system') swap(() => {}); });

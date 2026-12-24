@@ -597,6 +597,14 @@ html.wgrow :is(.wr,.wc){visibility:hidden} /* the Rewind waits for its grow-out-
 :root.theme-swap::view-transition-old(root){animation-name:theme-base}
 @keyframes theme-in{from{opacity:0}to{opacity:1}}
 @keyframes theme-base{from,to{opacity:1}}
+/* another style slides over the page like a sleeve, from the side of the button you chose; the page below gives way a little */
+:root[data-slide]::view-transition{pointer-events:none;background:var(--bg)}
+:root[data-slide]::view-transition-old(root),:root[data-slide]::view-transition-new(root){animation:.56s cubic-bezier(.3,0,.1,1) both;mix-blend-mode:normal}
+:root[data-slide=r]{--sl:1}:root[data-slide=l]{--sl:-1}
+:root[data-slide]::view-transition-old(root){animation-name:style-out}
+:root[data-slide]::view-transition-new(root){animation-name:style-in;box-shadow:0 0 60px #0007}
+@keyframes style-in{from{transform:translateX(calc(var(--sl)*100%))}}
+@keyframes style-out{to{transform:translateX(calc(var(--sl)*-22%));filter:brightness(.55)}}
 :root.theme-fallback,:root.theme-fallback :is(body,.top,.tabbar,.card,.menu,.btn,main,.seg,.tgl,.muted,.sub){
   transition:background-color .3s ease,color .3s ease,border-color .3s ease
 }

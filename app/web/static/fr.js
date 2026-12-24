@@ -103,7 +103,7 @@ export default {
   'The Playtrail Rewind button on Home in December.': 'Le bouton Playtrail Rewind sur l’accueil en décembre.',
   'Ambient background': 'Arrière-plan d’ambiance',
   'Clear glass': 'Verre clair', 'Menus, windows and bars let more of the page show through. Off: the frosted glass of before.': 'Les menus, fenêtres et barres laissent mieux voir la page. Désactivé : le verre dépoli d’avant.',
-  'A soft background in the Playtrail colour. Off: the classic glow at the top.': 'Un arrière-plan doux aux couleurs de Playtrail. Désactivé : le halo classique en haut de la page.',
+  'A soft background in the colour of your theme. Off: the classic glow at the top.': 'Un arrière-plan doux à la couleur de votre thème. Désactivé : le halo classique en haut de la page.',
   'Rank changes on Home': 'Évolution des positions sur l’accueil',
   'The arrows next to Artists and Tracks that show how many places something moved.': 'Les flèches à côté des artistes et des titres, qui indiquent le nombre de places gagnées ou perdues.',
   'Search': 'Recherche',

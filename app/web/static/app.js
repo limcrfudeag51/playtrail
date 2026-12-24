@@ -546,7 +546,7 @@ function rails(restore, back = restore) { // restore: back or forward, where the
     const mk = (dir) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'rail-b ' + (dir < 0 ? 'l' : 'r'); b.setAttribute('aria-label', tr(dir < 0 ? 'Previous' : 'Next')); b.innerHTML = ic(dir < 0 ? 'back' : 'next').__raw; b.addEventListener('click', () => sc.scrollBy({ left: dir * sc.clientWidth * 0.8, behavior: reduced() ? 'auto' : 'smooth' })); return b; };
     wrap.append(mk(-1), mk(1));
     const upd = () => { wrap.classList.toggle('at-start', sc.scrollLeft < 4); wrap.classList.toggle('at-end', sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 4); };
-    crate(sc, inner, back ? history.state?.crates?.[index] : 0, railCtl.signal); // first: it gives the row its width
+    crate(sc, inner, back ? history.state?.crates?.[index] : undefined, railCtl.signal); // first: it gives the row its width
     if (restore && history.state?.railPositions?.[index]) sc.scrollLeft = history.state.railPositions[index];
     let still;
     sc.addEventListener('scroll', () => { upd(); sc.classList.add('moving'); clearTimeout(still); still = setTimeout(() => sc.classList.remove('moving'), 350); }, { passive: true }); addEventListener('resize', upd, { signal: railCtl.signal }); upd(); dragRail(sc, railCtl.signal);
@@ -690,7 +690,7 @@ document.addEventListener('click', (e) => {
   const cover = isDetail(href) && a.querySelector('.sl,.av');
   if (cover && a.closest('.scroll')) {
     const railPositions = [...view.querySelectorAll('.scroll')].map(sc => sc.scrollLeft);
-    const crates = [...view.querySelectorAll('.scroll')].map((sc) => Number(sc.dataset.open) || 0); // which sleeve faced you (crate.js)
+    const crates = [...view.querySelectorAll('.scroll')].map((sc) => Number(sc.dataset.open ?? -1)); // which sleeve faced you (crate.js)
     history.replaceState({...history.state, railPositions, crates}, '');
   }
   if (cover) viaName.delete(location.pathname + '|' + href);

@@ -122,7 +122,7 @@ export async function settingsPage() {
     ${card('view-card', 'Display', '', html`${gh('Appearance')}${srow('Style', html`<div id="look">${seg(STYLES, style(), { attr: 'data-look', label: tr('Style') })}</div>`, 'Record shelf shows your covers and photos large.', true)}
       ${srow('Light or dark', html`<div id="scheme">${seg(SCHEMES, scheme(), { attr: 'data-scheme', label: tr('Light or dark') })}</div>`)}
       <div class="sub"><h4>${tr('Theme')}</h4><p>${tr('Every theme has a light and a dark side.')}</p><div class="sws" id="pals">${PALETTES.map(swatch)}</div></div>
-      ${srow('Ambient background', html`<button type="button" role="switch" class="tgl" id="ambient" aria-checked="${String(ambient() === 'on')}" aria-label="${tr('Ambient background')}"><i></i></button>`, 'A soft background in the Playtrail colour. Off: the classic glow at the top.', true)}
+      ${srow('Ambient background', html`<button type="button" role="switch" class="tgl" id="ambient" aria-checked="${String(ambient() === 'on')}" aria-label="${tr('Ambient background')}"><i></i></button>`, 'A soft background in the colour of your theme. Off: the classic glow at the top.', true)}
       ${srow('Clear glass', html`<button type="button" role="switch" class="tgl" id="clearglass" aria-checked="${String(clearGlass() === 'on')}" aria-label="${tr('Clear glass')}"><i></i></button>`, 'Menus, windows and bars let more of the page show through. Off: the frosted glass of before.', true)}
       ${srow('Picture banner', html`<button type="button" role="switch" class="tgl" id="banner" aria-checked="${String(banner() === 'on')}" aria-label="${tr('Picture banner')}"><i></i></button>`, 'A large cover or artist photo on artist and album pages.')}
       ${gh('History')}${srow('App logos', html`<div id="logos">${seg(LOGOS, logoMode(), { attr: 'data-logo', label: tr('App logos') })}</div>`, 'How the app logos in your history look.')}
@@ -504,8 +504,9 @@ function wireLayout(root) {
   const glide = () => { // the menu highlight moves to the chosen one
     segs(root).forEach((s) => place(s, s)); // cards that just became visible or changed width were measured at width 0 or at another size
     const on = root.querySelector('.snav .on'), pill = root.querySelector('.spill');
-    if (on && pill) { movePill(pill, on.offsetTop); pill.style.height = on.offsetHeight + 'px'; }
+    if (on && pill) { movePill(pill, on.offsetTop); pill.style.height = on.offsetHeight + 'px'; const t = on.children[1]; pill.style.setProperty('--x', t.offsetLeft + 'px'); pill.style.setProperty('--w', t.offsetWidth + 'px'); } // --x, --w: the words, for the line under them (shelf.css)
   };
+  document.addEventListener('playtrail:style', function restyle() { if (root.isConnected) glide(); else document.removeEventListener('playtrail:style', restyle); }); // the words have moved
   let growing = null, settle = () => {}; // the running change of part; settle() finishes it at once
   /** Another part: the window itself stays and springs to its new height. The old content fades out, the new one comes in from the side of the menu you go to. */
   const change = (was, height, dir) => {

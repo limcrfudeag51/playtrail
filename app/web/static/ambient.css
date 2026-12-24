@@ -1,4 +1,4 @@
-/* Ambient background (ambient.js) in the Playtrail colour: blobs, an aurora band and record grooves, with grain.
+/* Ambient background (ambient.js) in the colour of the theme: blobs, an aurora band and record grooves, with grain.
    Off (data-ambient=off): body::before, the glow of 0.4.5. */
 @property --mist-a{syntax:'<color>';inherits:true;initial-value:#e61942} /* registered, so the colour can fade */
 @property --mist-deep{syntax:'<color>';inherits:true;initial-value:#7a0a26}
@@ -9,6 +9,11 @@
   --strength:.7;--blobs:.45;--edge:520px;--aurora:.32;--angle:-8deg;--grooves:.22;--gap:14px;--later:.3}
 :root:not([data-theme=dark]) #mist{--mist-a:#e61942;--mist-deep:#ff9db2}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) #mist{--mist-a:#ff4d68;--mist-deep:#7a0a26}}
+/* another colour theme: its own accent, softened towards its own background */
+:root[data-palette]:not([data-ambient=off]) #mist{--mist-a:var(--accent);--mist-deep:color-mix(in oklab,var(--accent) 45%,var(--bg))}
+:root[data-palette]:not([data-ambient=off],[data-theme=dark]) #mist{--mist-a:color-mix(in oklab,var(--accent) 78%,var(--bg))} /* a little softer in light: these texts are less dark than those of Default */
+/* Mono has no colour to spread: plain white or black */
+:root[data-palette=mono][data-theme]:not([data-ambient=off]) #mist{--mist-a:var(--bg);--mist-deep:var(--bg)}
 /* an artist or album: the colour of the photo or cover (the one the chart has), so no red shines through it.
    It starts with the page, in step with the photo that dissolves (farewell in app.js). Only a detail page that does not know its
    colour yet waits a moment, so from one artist to the next it fades straight to the new colour, not by way of red. */
