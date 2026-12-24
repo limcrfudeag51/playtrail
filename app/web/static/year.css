@@ -24,6 +24,7 @@
 .yposter::before{content:'';position:absolute;inset:0;z-index:1;border-radius:inherit;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 8%,transparent);pointer-events:none} /* the same thin rim as the banner, over the photo */
 .yposter>.av::after{content:none} /* the photo's own square rim was cut off at the rounded corners: the poster's rim above is the only one */
 .yposter>.av,.yposter:after{position:absolute;inset:0;width:100%;height:100%;border-radius:0;z-index:-2}
+.yposter>.av{height:calc(100% - 1px)} /* its own layer: while the poster lifts on hover it stuck out a pixel under the shade, as a light line */
 .yposter .av img{object-position:center 32%}
 .yposter:after{content:'';background:linear-gradient(0deg,#090611fa,#0a061349 60%,transparent);z-index:-1}
 .yposter h2{display:block;font:700 clamp(29px,3.55vw,48px)/1.04 var(--display);margin:12px 0;letter-spacing:-.04em;overflow-wrap:anywhere;color:white}
