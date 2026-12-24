@@ -60,7 +60,7 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 .btn.sq{width:46px;padding:0;flex:none}
 .menu{position:relative}
 .menu .btn{display:inline-flex;align-items:center;gap:6px;background:var(--fill);color:var(--text);border:.5px solid var(--line);border-radius:var(--r-m);font:500 15px var(--text-f);padding:0 14px}
-.menu .btn .i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform var(--mid) var(--ease)}
+.menu .btn .i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;transition:transform var(--mid) var(--ease)}
 .menu .btn[aria-expanded=true] .i{transform:rotate(180deg)}
 .pop{position:absolute;top:calc(100% + 6px);left:0;min-width:230px;padding:6px;border-radius:var(--r-card);background:var(--glass-2);border:.5px solid var(--line);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--overlay);z-index:60;transform-origin:top left;animation:pop .16s var(--out)}
 .pop.out{animation:popout .12s ease-out forwards}
@@ -80,7 +80,7 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 .calh b{font:650 15px var(--text-f)}
 .pop.cal .calh button{width:32px;height:32px;padding:0;justify-content:center}
 .pop.cal .calh button:disabled{opacity:.3;pointer-events:none}
-.calh .i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.calh .i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
 .calt{border:0;background:none;color:var(--text);font:650 15px var(--text-f);padding:6px 10px;border-radius:var(--r-s);cursor:pointer}
 @media (hover:hover){button.calt:hover{background:var(--fill)}}
 .pop.cal .calh .calt{width:auto;height:32px;padding:0 12px;justify-content:center;white-space:nowrap} /* the title button is as wide as its text, not a 32px square like the arrows */
@@ -152,7 +152,7 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 .e-opt.off :is(.cic,h4,.field){opacity:.5} /* switched off in Privacy; the button fades by itself */
 .sheet-b > p + :is(.inline,.e-find,.field){margin-top:4px} .e-opt :is(p,h4) + :is(.btn,.inline){margin-top:6px} /* with the gap: 14px between text and its control, as in Settings */
 .sheet .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px}
-.sheet .btn > .i,.filebtn > .i{width:17px;height:17px;stroke-width:2}
+.sheet .btn > .i,.filebtn > .i{width:17px;height:17px}
 .sheet-b .inline .filebtn{flex:1;min-width:0;max-width:none;justify-content:flex-start}
 .e-find{position:relative;display:block}
 .e-find .i{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:var(--text-3);pointer-events:none}

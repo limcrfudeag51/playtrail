@@ -41,6 +41,7 @@ button,input{font:inherit;color:inherit} body,button,input,select,textarea{lette
 :focus-visible{outline:2px solid var(--text);outline-offset:2px;border-radius:var(--r-s)}
 h1[tabindex="-1"]:focus{outline:none} /* the heading gets focus for screen readers, not for the eye */
 svg.i{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.i.cv{stroke-width:2.2} /* one line width for every drawing, a firmer one for every chevron: do not set it per place */
 .num,.row .r,.row .time,.facts b,.stats b,.dayh,.calg button{font-variant-numeric:tabular-nums}
 .cap::first-letter{text-transform:uppercase}
 [hidden]{display:none!important}
@@ -113,7 +114,7 @@ a.muted{transition:color var(--mid)} @media (hover:hover){a.muted:hover{color:va
 h2{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:-.02em;margin:44px 0 6px;display:flex;justify-content:space-between;align-items:baseline}
 h2 a{font:500 14px var(--text-f);color:var(--quiet)} @media (hover:hover){h2 a:hover{color:var(--text)}}
 h2 a.hl{display:inline-flex;align-items:center;gap:2px;font:inherit;color:var(--text)}
-h2 a.hl .i{width:20px;height:20px;fill:none;stroke:var(--text-3);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform var(--mid) var(--ease),stroke var(--mid)}
+h2 a.hl .i{width:20px;height:20px;fill:none;stroke:var(--text-3);stroke-linecap:round;stroke-linejoin:round;transition:transform var(--mid) var(--ease),stroke var(--mid)}
 @media (hover:hover){h2 a.hl:hover .i{transform:translateX(3px);stroke:var(--accent)}}
 .date{color:var(--text-2);margin-bottom:10px}
 
@@ -143,7 +144,7 @@ a.row{color:inherit}
 .row .s{color:var(--text-2);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .r{color:var(--text-2);font-size:13.5px;text-align:right;white-space:nowrap}
 .app{display:inline-flex;align-items:center;gap:6px;vertical-align:middle;max-width:100%} .app>span:not(.sr-only){overflow:hidden;text-overflow:ellipsis}
-svg.i.ap{width:17px;height:17px;stroke-width:1.7} /* the app a listen came from */
+svg.i.ap{width:17px;height:17px} /* the app a listen came from */
 img.real{width:18px;height:18px;flex:none;object-fit:contain;vertical-align:middle} img.real.ap{width:17px;height:17px} /* the apps' own logo files */
 /* a hairline in the text colour: dark tiles stay visible on a dark theme, white ones on a light theme */
 img.real{filter:drop-shadow(0 0 1px color-mix(in srgb,var(--text) 65%,transparent))}
@@ -163,7 +164,7 @@ i.mono{display:inline-block;width:18px;height:18px;flex:none;vertical-align:midd
 .runbtn{flex:none;margin-left:6px;display:flex;align-items:center;gap:2px;height:32px;padding:0 7px 0 11px;border:0;border-radius:999px;background:var(--fill);color:var(--quiet);font:inherit;font-size:13px;cursor:pointer;transition:background var(--mid),transform var(--fast) var(--ease)}
 .runbtn b{color:var(--text);font-weight:600}
 @media (hover:hover){.runbtn:hover{background:var(--fill-2)}} .runbtn:active{transform:scale(.97)}
-.runbtn .i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform var(--slow) var(--ease)}
+.runbtn .i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;transition:transform var(--slow) var(--ease)}
 .run.open .runbtn .i{transform:rotate(180deg)}
 .subs{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows var(--slow) var(--ease),opacity var(--mid)}
 .run.open .subs{grid-template-rows:1fr;opacity:1}
@@ -178,7 +179,7 @@ i.mono{display:inline-block;width:18px;height:18px;flex:none;vertical-align:midd
 .row .r b{color:var(--text);font-weight:600}
 .del{margin-left:6px;border:0;background:none;color:var(--text-3);width:36px;height:36px;border-radius:var(--r-s);display:grid;place-items:center;cursor:pointer;flex:none;opacity:0;transition:opacity var(--fast),color var(--mid),transform var(--mid) var(--ease)}
 @media (pointer:coarse){.del{width:44px;height:44px}}
-.del .i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.del .i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
 .del:focus-visible{opacity:1} @media (hover:hover){.row:hover .del{opacity:1} .del:hover{color:var(--accent-text)}}
 @media (hover:none){.del{opacity:.7}}
 
@@ -221,7 +222,7 @@ a.tile{display:block;position:relative}
 .scroll img{-webkit-user-drag:none}
 .rail-b{position:absolute;top:calc(50% - 30px);width:38px;height:38px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;color:var(--text);background:var(--glass-2);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:0 0 0 .5px var(--line),0 4px 16px rgba(0,0,0,.18);opacity:0;transition:opacity var(--mid),transform var(--mid) var(--ease);z-index:3}
 .rail-b.l{left:-8px}.rail-b.r{right:-8px}
-.rail-b .i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.rail-b .i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
 @media (hover:hover){.rail:hover .rail-b{opacity:1}.rail.at-start .rail-b.l,.rail.at-end .rail-b.r{opacity:0;pointer-events:none}}
 .rail-b:focus-visible{opacity:1}
 @media (hover:none){.rail-b{display:none}}
@@ -297,11 +298,11 @@ main.enter>.banner{animation:bannerin .7s var(--out) backwards}
 .top2 .sub{margin-bottom:0}
 .stats{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:baseline;margin:14px 0 4px;color:var(--text-2);font-size:14.5px}
 .stats b{color:var(--text);font-weight:650;display:inline-block} .stats a{color:var(--accent-text);font-weight:600;display:inline-flex;align-items:center;gap:1px}
-.stats a .i{width:16px;height:16px;stroke-width:2.2}
-.stats button{border:0;background:none;padding:0;font:inherit;color:var(--accent-text);font-weight:600;display:inline-flex;align-items:center;gap:1px;cursor:pointer} .stats button .i{width:16px;height:16px;stroke-width:2.2}
+.stats a .i{width:16px;height:16px}
+.stats button{border:0;background:none;padding:0;font:inherit;color:var(--accent-text);font-weight:600;display:inline-flex;align-items:center;gap:1px;cursor:pointer} .stats button .i{width:16px;height:16px}
 .stats .num > .i{width:15px;height:15px;stroke-width:2;vertical-align:-2px;margin-right:5px;color:var(--rc,var(--accent-text))} /* coloured like the records on the Year overview (year.css) */
 .perrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:22px 0 6px} .top2 .stats{margin-top:18px} .perrow .seg{margin:0}
-.yrlink{color:var(--text);font-weight:600;font-size:14.5px;display:inline-flex;align-items:center;gap:1px;padding:6px 8px;margin-left:-8px;border-radius:var(--r-s);transition:color var(--mid)} .yrlink .i{width:16px;height:16px;stroke:var(--text-3);stroke-width:2.2;transition:transform var(--mid) var(--ease),stroke var(--mid)}
+.yrlink{color:var(--text);font-weight:600;font-size:14.5px;display:inline-flex;align-items:center;gap:1px;padding:6px 8px;margin-left:-8px;border-radius:var(--r-s);transition:color var(--mid)} .yrlink .i{width:16px;height:16px;stroke:var(--text-3);transition:transform var(--mid) var(--ease),stroke var(--mid)}
 @media (hover:hover){.seg button:not(.on):hover,.seg a:not(.on):hover{color:var(--text);background:none} .yrlink:hover .i{transform:translateX(3px);stroke:var(--accent)}}
 
 /* onboarding steps & ghost rows on empty Home */
@@ -309,7 +310,7 @@ main.enter>.banner{animation:bannerin .7s var(--out) backwards}
 .step{display:flex;align-items:center;gap:14px;padding:13px 0} .step+.step{border-top:.5px solid var(--line)}
 .step .n{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--accent-fill);color:var(--on-accent);font:650 15px var(--display)}
 .step .tx{flex:1;min-width:0} .step b{display:block;font-weight:600} .step small{color:var(--text-2);font-size:13.5px}
-.step .i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.step .i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
 @media (hover:hover){.step:hover b{text-decoration:underline}}
 .ghosts>div{display:flex;align-items:center;gap:16px;padding:12px 0;border-bottom:.5px solid var(--line)}
 .ghosts span{width:18px;text-align:right;color:var(--text-2)}
@@ -375,7 +376,7 @@ body.tinted .chart .b.z{background:var(--line)}
 .ycard{position:relative;display:flex;flex-direction:column;gap:3px;padding:18px 20px 18px;border-radius:var(--r-l);overflow:hidden;min-width:0;
   background:radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 60%),var(--fill);box-shadow:inset 0 0 0 .5px var(--line),inset 0 1px 0 rgba(255,255,255,.04)}
 .yic{display:grid;place-items:center;width:34px;height:34px;border-radius:var(--r-m);margin-bottom:12px;color:var(--accent-text);background:color-mix(in srgb,var(--accent) 16%,transparent)}
-.yic .i{width:18px;height:18px;stroke-width:2}
+.yic .i{width:18px;height:18px}
 .ycard b{font-family:var(--display);font-size:clamp(28px,3.2vw,38px);font-weight:700;letter-spacing:-.035em;line-height:1;color:var(--text)}
 .ycard .yl{margin-top:6px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ycard small{color:var(--text-2);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -391,7 +392,7 @@ body.tinted .chart .b.z{background:var(--line)}
 .login .field{min-height:50px;text-align:left}
 .lg-pw .field{min-height:50px;padding-right:50px;text-align:left}
 .lg-eye{position:absolute;right:3px;top:50%;translate:0 -50%;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:var(--r-s);background:none;color:var(--quiet);cursor:pointer;transition:transform var(--mid) var(--ease)}
-.lg-eye svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.lg-eye svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .lg-eye[aria-pressed=true] .lg-shut{display:none}
 .lg-code{display:flex;flex-direction:column;gap:10px} .lg-code .field{min-height:50px;text-align:center;font-size:20px;letter-spacing:.12em;font-variant-numeric:tabular-nums}
 .tbtn{border:0;background:none;padding:4px 2px;font:inherit;color:var(--accent-text);cursor:pointer;text-decoration:underline;text-underline-offset:2px;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent)} .lg-code .field:not(:placeholder-shown){text-transform:uppercase} .lg-help{margin:0;font-size:13px;color:var(--text-2);text-align:center} .lg-code .tbtn{align-self:center;min-height:36px;font-size:14px}
@@ -456,7 +457,7 @@ body.tinted .chart .b.z{background:var(--line)}
 .btn.pri{background:var(--accent-fill);color:var(--on-accent)}
 @media (hover:hover){.btn:hover:not(:disabled){opacity:.88} .btn.ghost:hover:not(:disabled){opacity:1;background:var(--fill-2)} .find:hover{background:var(--fill-2);color:var(--text)}}
 .btn.danger{background:none;color:var(--accent-text);padding:6px 10px;min-height:44px}
-.btn .br{width:18px;height:18px;margin-right:7px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.btn .br{width:18px;height:18px;margin-right:7px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
 .err{color:var(--accent-text);font-size:14px;min-height:20px}
 .inline{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--fill);padding:3px 7px;border-radius:var(--r-s);user-select:all;display:inline-block;max-width:100%;overflow-wrap:anywhere}
@@ -485,7 +486,7 @@ body.tinted .chart .b.z{background:var(--line)}
 .dayg{margin-top:36px}
 .dayh{position:relative;display:inline-flex;align-items:center;gap:2px;margin:0 0 10px;font:650 20px var(--display);letter-spacing:-.02em}
 .dayh::after{content:"";position:absolute;inset:-6px -4px}
-.dayh .i{width:16px;height:16px;fill:none;stroke:var(--text-3);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform var(--mid) var(--ease),stroke var(--mid)}
+.dayh .i{width:16px;height:16px;fill:none;stroke:var(--text-3);stroke-linecap:round;stroke-linejoin:round;transition:transform var(--mid) var(--ease),stroke var(--mid)}
 @media (hover:hover){.dayh:hover .i{transform:translateX(3px);stroke:var(--accent)}}
 
 /* skeletons and empty states */

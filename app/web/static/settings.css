@@ -84,9 +84,9 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .sset .card .list > .empty{padding:0;text-align:left;font-size:14px;color:var(--text-2)}
 .sset .card .chead h3{display:flex;align-items:center;gap:10px}
 .cic{display:grid;place-items:center;width:30px;height:30px;border-radius:var(--r-s);flex:none;color:var(--accent-text);background:color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:inset 0 1px 0 var(--lg-edge)}
-.cic .i{width:17px;height:17px;stroke-width:1.9}
+.cic .i{width:17px;height:17px}
 .sset .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px}
-.sset .btn > .i{width:17px;height:17px;stroke-width:2;margin-left:-2px}
+.sset .btn > .i{width:17px;height:17px;margin-left:-2px}
 
 /* a window: its name on top, the largest; a small name above settings that belong together */
 .nb{white-space:nowrap} /* Beta stays with the last word */
