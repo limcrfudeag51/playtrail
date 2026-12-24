@@ -61,6 +61,7 @@
   & #hist .row:not(.sub) .rl{& .sl{order:-2} & .meta{order:-1} & .time.rng{display:block} & .time.rng span+span{display:none} & .time{width:auto;font-size:12px;line-height:16px;margin-top:2px} & .r{position:absolute;right:0;top:calc(100% - 17px);max-width:64%;text-align:right}}
   & #hist .row:not(.sub) .r .app>span:not(.sr-only){display:none} & #hist .list.card{overflow:visible}
   /* played several times in a row: the times open under the row of sleeves */
+  @media (prefers-reduced-motion:no-preference){& main.enter .run[style*="--i"]>.row{animation:enter .36s var(--out) backwards;animation-delay:calc(var(--i)*30ms)}} /* .run has no box of its own here, so its sleeve comes in by itself */
   & .run{display:contents} & .subs{grid-column:1/-1} & .run.open .subs{margin:0 0 22px} & .subs>div{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;padding:0 12px;background:var(--shelf-2)} & .subs>div::before{display:none}
   & .row.sub{flex:none;width:auto;min-height:44px;padding:0 8px;gap:4px;font-size:13px} & .row.sub::before{display:none} & .subs>div>.row.row.sub{margin:0}
   & .dayg{margin-top:30px}
