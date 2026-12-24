@@ -30,7 +30,7 @@ Find the song you played on repeat last summer, see which artists you keep comin
 
 > You are on the `beta` branch. The stable release is on [`main`](https://github.com/limcrfudeag51/playtrail).
 >
-> **Playtrail 0.6.0 beta** brings a new Year overview, privacy controls, two-step login, single sign-on and following ListenBrainz or Last.fm. Try it with the image tag `v0.6.0-beta.4` or the APK from the [beta release](https://github.com/limcrfudeag51/playtrail/releases/tag/v0.6.0-beta.4). `:latest` stays on the stable release. Found a bug or something that feels off? [Open an issue](https://github.com/limcrfudeag51/playtrail/issues/new/choose).
+> **Playtrail 0.6.0 beta** brings a new Year overview, privacy controls, two-step login, single sign-on and following ListenBrainz or Last.fm. Try it with the image tag `v0.6.0-beta.5` or the APK from the [beta release](https://github.com/limcrfudeag51/playtrail/releases/tag/v0.6.0-beta.5). `:latest` stays on the stable release. Found a bug or something that feels off? [Open an issue](https://github.com/limcrfudeag51/playtrail/issues/new/choose).
 
 ## Why I built Playtrail
 
