@@ -41,9 +41,9 @@ final class M3 {
         this.ctx = ctx;
         dark = (ctx.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         system = MediaListener.prefs(ctx).getBoolean(SYSTEM, true);
-        display = new Typeface.Builder(ctx.getAssets(), "fonts/BricolageGrotesque.ttf").setFontVariationSettings("'wght' 700").build();
-        text = Typeface.createFromAsset(ctx.getAssets(), "fonts/Inter-Regular.ttf");
-        medium = Typeface.createFromAsset(ctx.getAssets(), "fonts/Inter-Medium.ttf");
+        display = Typeface.createFromAsset(ctx.getAssets(), "fonts/Mattone-Regular.ttf");
+        text = Typeface.createFromAsset(ctx.getAssets(), "fonts/Ronzino-Regular.otf");
+        medium = Typeface.createFromAsset(ctx.getAssets(), "fonts/Ronzino-Medium.otf");
         dp = ctx.getResources().getDisplayMetrics().density;
     }
 

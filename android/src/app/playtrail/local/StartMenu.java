@@ -314,11 +314,12 @@ final class StartMenu {
     private TextView text(String s, float sp, int color, boolean medium) {
         TextView t = new TextView(a);
         t.setText(s);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        boolean title = sp >= 22; // Mattone is wide and has tall lines: a little smaller and closer
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, title ? sp * .86f : sp);
         t.setTextColor(color);
-        t.setLineSpacing(0, 1.15f);
-        t.setTypeface(sp >= 22 ? m.display : medium ? m.medium : m.text);
-        if (sp >= 22) t.setLetterSpacing(-.035f);
+        t.setLineSpacing(0, title ? .85f : 1.15f);
+        t.setTypeface(title ? m.display : medium ? m.medium : m.text);
+        if (title) t.setLetterSpacing(-.035f);
         t.setGravity(Gravity.START);
         return t;
     }
