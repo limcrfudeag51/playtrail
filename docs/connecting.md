@@ -82,7 +82,17 @@ Play a track through to the end. Open **History** in Playtrail and look under to
 
 ## Import files
 
-Open **Settings → Import and backup**, select ListenBrainz, Last.fm, Spotify, Maloja or Tidal and read the file instructions for that source. Select **Choose files**, then **Import**. Playtrail skips listens it already has. Check an older date in **History** to confirm the import.
+Open **Settings → Import and backup**, select ListenBrainz, Last.fm, Spotify, Apple Music, Maloja or Tidal and read the file instructions for that source. Select **Choose files**, then **Import**. Playtrail skips listens it already has. Check an older date in **History** to confirm the import.
+
+### Apple Music history
+
+1. Sign in at [privacy.apple.com](https://privacy.apple.com), request a copy of your data and select **Apple Media Services information**. Apple prepares the download, which can take several days.
+2. Unpack the download, and the ZIP inside it. Find **Apple Music - Play History Daily Tracks.csv**.
+3. In Playtrail, choose **Apple Music** under **Settings → Import and backup** and import that file.
+
+Apple only lists the hour in which you played something, so the times in your history are approximate. The file has no album names either: a song without a known album is stored under its own title. Plays under 30 seconds and music videos are left out. Playtrail compares the number of plays per song and day, so importing a newer download later only adds what is missing.
+
+The file **Apple Music Play Activity.csv** does not work, because it has no dependable artist names.
 
 ## Moving from Koito
 

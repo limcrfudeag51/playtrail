@@ -1,7 +1,7 @@
 import { seg, activate, segs, place, bounce } from './seg.js';
 import { MODES, appMode, setAppMode, LOGOS, logoMode, setLogoMode, logo, KNOWN, shownApp, setAppName, spell, oneEach } from './apps.js';
 import { SCHEMES, PALETTES, STYLES, style, setStyle, scheme, palette, setScheme, setPalette, banner, setBanner, homeMoves, setHomeMoves, clearGlass, setClearGlass, blur, setBlur } from './theme.js';
-import { ambient, setAmbientPref } from './ambient.js';
+import { AMBIENTS, ambient, setAmbientPref } from './ambient.js';
 import { dupesCard, wireDupes } from './dupes.js';
 import { usersCard, wireUsers } from './users.js';
 import { privacyCard, wirePrivacy } from './privacy.js';
@@ -122,7 +122,7 @@ export async function settingsPage() {
     ${card('view-card', 'Display', '', html`${gh('Appearance')}${srow('Style', html`<div id="look">${seg(STYLES, style(), { attr: 'data-look', label: tr('Style') })}</div>`, 'Record shelf shows your covers and photos large.', true)}
       ${srow('Light or dark', html`<div id="scheme">${seg(SCHEMES, scheme(), { attr: 'data-scheme', label: tr('Light or dark') })}</div>`)}
       <div class="sub"><h4>${tr('Theme')}</h4><p>${tr('Every theme has a light and a dark side.')}</p><div class="sws" id="pals">${PALETTES.map(swatch)}</div></div>
-      ${srow('Ambient background', html`<button type="button" role="switch" class="tgl" id="ambient" aria-checked="${String(ambient() === 'on')}" aria-label="${tr('Ambient background')}"><i></i></button>`, 'A soft background in the colour of your theme. Off: the classic glow at the top.', true)}
+      ${srow('Background', html`<div id="ambient">${seg(AMBIENTS, ambient(), { attr: 'data-ambient-pick', label: tr('Background') })}</div>`, 'New: soft colour behind every page. Classic: the glow at the top.', true)}
       ${srow('Blur', html`<button type="button" role="switch" class="tgl" id="blur" aria-checked="${String(blur() === 'on')}" aria-label="${tr('Blur')}"><i></i></button>`, 'Frosted menus and windows, and soft photos in the background. Off: plain solid surfaces.', true)}
       ${srow('Clear glass', html`<button type="button" role="switch" class="tgl" id="clearglass" aria-checked="${String(clearGlass() === 'on')}" aria-label="${tr('Clear glass')}"><i></i></button>`, 'Menus, windows and bars let more of the page show through. Off: the frosted glass of before.', true)}
       ${srow('Picture banner', html`<button type="button" role="switch" class="tgl" id="banner" aria-checked="${String(banner() === 'on')}" aria-label="${tr('Picture banner')}"><i></i></button>`, 'A large cover or artist photo on artist and album pages.')}
@@ -406,8 +406,7 @@ export async function settingsPage() {
       b.setAttribute('aria-checked', String(on)); ls.set('playtrail-rewind-hidden', on ? '' : String(new Date().getFullYear())); toast(tr('Saved'));
     });
     $('#ambient')?.addEventListener('click', (e) => {
-      const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
-      b.setAttribute('aria-checked', String(on)); setAmbientPref(on ? 'on' : 'off'); toast(tr('Saved'));
+      const b = e.target.closest('[data-ambient-pick]'); if (b && !b.classList.contains('on')) { activate(b.closest('.seg'), b); setAmbientPref(b.dataset.ambientPick); toast(tr('Saved')); }
     });
     $('#blur')?.addEventListener('click', (e) => {
       const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';

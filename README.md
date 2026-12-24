@@ -189,7 +189,7 @@ Choose how new plays reach Playtrail. You can also import older listens separate
 | <img src="app/web/static/logos/spotify.svg" width="18" alt=""> Spotify, Tidal, Jellyfin and Plex | [Use multi-scrobbler](docs/connecting.md#multi-scrobbler) to forward plays. |
 | <img src="app/web/static/logos/apple-music.svg" width="18" alt=""> Apple Music | [Connect through multi-scrobbler](docs/connecting.md#apple-music). |
 | <img src="app/web/static/logos/youtube-music.svg" width="18" alt=""> Android music apps | [Use the Android app](android/README.md) to track plays on your phone. |
-| ListenBrainz, Last.fm, Spotify, Maloja and Tidal | Import history files in **Settings → Import and backup**. |
+| ListenBrainz, Last.fm, Spotify, Apple Music, Maloja and Tidal | Import history files in **Settings → Import and backup**. |
 | Koito | Import `koito_export.json` in **Settings → Import and backup**, or [migrate the whole database](docs/connecting.md#moving-from-koito). |
 
 <details>

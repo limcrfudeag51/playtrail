@@ -1,8 +1,10 @@
 // Ambient background in the colour of the theme: soft blobs, one aurora band and record grooves in the top right, with grain.
-// It follows the scroll a little late, so it eases into place. Off in Settings, or with reduced transparency: the glow of 0.4.5
+// It follows the scroll a little late, so it eases into place. Classic in Settings, or with reduced transparency: the glow of 0.4.5
 // (data-ambient="off"), and then no layer, listener or frame loop at all.
+import { tr } from './i18n.js';
 const root = document.documentElement, KEY = 'playtrail-ambient', LAG = 0.85;
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* private mode */ } } };
+export const AMBIENTS = [['on', tr('New')], ['off', tr('Classic')]];
 export const ambient = () => (ls.get(KEY) === 'off' ? 'off' : 'on');
 const plain = () => ambient() === 'off' || matchMedia('(prefers-reduced-transparency:reduce)').matches;
 const mark = () => { if (plain()) root.dataset.ambient = 'off'; else delete root.dataset.ambient; };

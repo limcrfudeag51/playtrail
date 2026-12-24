@@ -377,3 +377,27 @@ func nearDuplicate(tx *sql.Tx, l Listen, window int64) (bool, error) {
 	}
 	return false, rows.Err()
 }
+
+// PlayKey is the key PlaysBetween counts by: the title and the lead artist, without case or accents.
+func PlayKey(artist, track string) string {
+	return textnorm.Fold(strings.TrimSpace(textnorm.LeadArtist(artist))) + "\x00" + textnorm.Fold(strings.TrimSpace(track))
+}
+
+// PlaysBetween counts the listens per PlayKey from `from` up to `to`. A listen counts once for each of its artists.
+func (s *Store) PlaysBetween(from, to int64) (map[string]int, error) {
+	rows, err := s.DB.Query(`SELECT t.title, a.name FROM listens x JOIN tracks t ON t.id=x.track_id
+		JOIN track_artists ta ON ta.track_id=t.id JOIN artists a ON a.id=ta.artist_id WHERE x.ts>=? AND x.ts<?`, from, to)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var title, name string
+		if err := rows.Scan(&title, &name); err != nil {
+			return nil, err
+		}
+		out[PlayKey(name, title)]++
+	}
+	return out, rows.Err()
+}
