@@ -5,7 +5,7 @@ html.wr-on{overflow:hidden} /* keep the scrollbar space, so the page and its pil
 /* Edition 2026 · "Signaal". Every year gets its own block here; wrapart.js and the share card (wrapcard.js) read these colours too.
    The story keeps this palette in every app theme, so a Rewind looks like its year everywhere. */
 .wr[data-edition="signal"]{color-scheme:dark;
- --ed-display:"Mattone Story";--ed-year:"Year 2026";/* only digits (year.css) */--ed-text:Ronzino;--ed-width:75%;--ed-label:#ffac98;
+ --ed-display:"Mattone Story";--ed-year:"Year 2026";/* the year and the big figures (year.css) */--ed-text:Ronzino;--ed-width:75%;--ed-label:#ffac98;
  --ed-night:#c0a4ff;--ed-morning:#7ee0ff;--ed-afternoon:#ffc199;--ed-evening:#ff654f;
  --display:var(--ed-display),system-ui,sans-serif;--text-f:var(--ed-text),system-ui,sans-serif;
  --ed-bg:#070a1c;--ed-ink:#f3f1ff;--ed-1:#ff5b47;--ed-2:#7ee0ff;--ed-3:#a58bff;--ed-soft:#ffb3a3;
@@ -204,6 +204,7 @@ html.wr-on{overflow:hidden} /* keep the scrollbar space, so the page and its pil
 
 /* Type hierarchy, usable with the same motion and control layout in every edition. */
 .wr .big.word,.wr .wr-ranking .big{font-stretch:100%;color:var(--text);background:none;letter-spacing:-.043em}
+.wr .wr-fact .big:not(.word),.wr-year h2,.wr-picture strong,.wr-years b,.wr-clue{font-family:var(--ed-year),var(--display);letter-spacing:-.008em} /* figures, with the word that belongs to them */
 .wr .big.word{font-size:min(12.4cqw,10cqh,80px);line-height:1.04}
 .wr .wr-ranking .big{font-size:min(14cqw,10cqh,74px)}
 .wr .k,.wr .wr-ranking .num{font-variant-numeric:tabular-nums}

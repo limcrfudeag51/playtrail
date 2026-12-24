@@ -15,7 +15,7 @@ export function drawScene(svg, key, w, stamp) {
     x +
     '" y="' +
     y +
-    '" style="font-family:var(--display)" font-weight="800" font-size="' +
+    '" style="font-family:var(--ed-year),var(--display)" font-weight="800" font-size="' +
     size +
     '" fill="' +
     color +

@@ -178,7 +178,7 @@ main.slide>.ybanner.stays{animation:none!important}
 #ytrail-f stop:nth-child(1){stop-color:color-mix(in srgb,var(--t2) 55%,transparent)}#ytrail-f stop:nth-child(2){stop-color:transparent}
 .ybmid{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin:6px 0 10px}
 @font-face{font-family:"Year";src:url(/year-mattone.woff2) format("woff2");font-weight:800;size-adjust:72%;ascent-override:95%;descent-override:25%;line-gap-override:0%;font-display:swap} /* Mattone Bold, only the digits: the big year of 2025 and before */
-@font-face{font-family:"Year 2026";src:url(/year-bricolage.woff2) format("woff2");font-weight:800;font-display:swap} /* Bricolage Grotesque, narrow, only the digits: the face the 2026 edition was drawn with */
+@font-face{font-family:"Year 2026";src:url(/year-bricolage.woff2) format("woff2");font-weight:800;font-display:swap} /* Bricolage Grotesque, narrow, only Latin: the face the 2026 edition was drawn with, for its year and its big figures */
 .ybyear{font:800 clamp(84px,12.5vw,164px)/.82 "Year",system-ui,sans-serif;letter-spacing:-.06em;margin-left:-.04em;padding:0 .08em .04em 0;margin-right:-.08em;-webkit-background-clip:text;background-clip:text;color:transparent}
 .ybfaces{display:flex;padding:0 6px 8px 0}
 .ybfaces a{position:relative;width:clamp(52px,6vw,76px);aspect-ratio:1;margin-left:-16px;border-radius:50%;z-index:calc(3 - var(--i));transition:translate .35s var(--out),scale .35s var(--out)}
