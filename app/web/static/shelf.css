@@ -115,6 +115,7 @@
   /* the menu on the left: the same line as in the top bar, under the words */
   & .snav button>span:not(.cic){flex:none;position:relative} & .snav button>.i:last-child{margin-left:auto} & .snav .spill{background:none;box-shadow:none;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none;&::after{content:"";position:absolute;left:var(--x);width:var(--w);bottom:4px;height:2px;background:var(--accent)}} & .ready .spill::after{transition:width .3s var(--out)}
   & .srow:has(:is(#ambient,#banner,#homemoves)){display:none} /* these do nothing in this style */
+  & .gh:has(+.srow:last-child #homemoves){display:none} /* outside the Rewind season nothing is left under Home */
 
   @media (hover:hover) and (pointer:fine){
     & #view :is(.hcols .list.rank,.ymain:not(:has(.yposter)) .list.rank:has(>:nth-child(5)))>.row:hover img,& #tiles.tiles>.tile:hover img,& .cphero:hover .cpimage img,& .yposter+section .row:hover img{scale:1.05} & #view :is(.hcols,.ymain:not(:has(.yposter))) .list.rank>.row:hover .r{opacity:1}

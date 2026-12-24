@@ -17,6 +17,12 @@ export const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).
 export const W0 = WEEK === 'sun' ? 7 : 6; // getDay() + W0, mod 7: how far a day is from the start of the week
 export const WD = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, (WEEK === 'sun' ? 0 : 1) + i).toLocaleDateString(LOC, { weekday: 'short' }).replace('.', '').slice(0, 2)); // 1 Jan 2024 was a Monday
 export const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** Playtrail Rewind season: 15 December up to and including 15 January, by the clock of this device (nothing is looked up online).
+ *  The year it is about, so in January the year before; 0 outside the season: then Home has no button and Settings no switch for it. */
+export const rewindYear = (d = new Date()) => {
+  const day = (d.getMonth() + 1) * 100 + d.getDate();
+  return day >= 1215 ? d.getFullYear() : day <= 115 ? d.getFullYear() - 1 : 0;
+};
 export const reduced = still;
 
 

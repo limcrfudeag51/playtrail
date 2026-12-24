@@ -44,7 +44,7 @@ Your year in music, made from your own listening history. Rewind shows your top 
 
 ![Five Playtrail Rewind screens in front of a large 2026: release years, your signal, a Daft Punk Rewind card, top tracks and the most played song](docs/screenshots/rewind.webp)
 
-Open **Year overview**, pick a year and select **Playtrail Rewind**. In December there is a shortcut on **Home**.
+Open **Year overview**, pick a year and select **Playtrail Rewind**. From 15 December to 15 January there is a shortcut on **Home**.
 
 ## What you can do
 

@@ -100,7 +100,7 @@ export default {
   'Charts': 'Classements',
   'Library': 'Bibliothèque',
   'Rewind on Home': 'Rewind sur l’accueil',
-  'The Playtrail Rewind button on Home in December.': 'Le bouton Playtrail Rewind sur l’accueil en décembre.',
+  'The Playtrail Rewind button on Home from mid-December to mid-January.': 'Le bouton Playtrail Rewind sur l’accueil de la mi-décembre à la mi-janvier.',
   'Background': 'Arrière-plan', 'Classic': 'Classique', 'New': 'Nouveau',
   'Blur': 'Flou', 'Frosted menus and windows, and soft photos in the background. Off: plain solid surfaces.': 'Verre dépoli dans les menus et fenêtres, et photos floues en arrière-plan. Désactivé : des surfaces unies.',
   'Clear glass': 'Verre clair', 'Menus, windows and bars let more of the page show through. Off: the frosted glass of before.': 'Les menus, fenêtres et barres laissent mieux voir la page. Désactivé : le verre dépoli d’avant.',

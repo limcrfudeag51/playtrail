@@ -10,7 +10,7 @@ import { tr, LANG, LANGS, setLang, WEEK, CLOCK, NUMS, setPref, LOC } from './i18
 import { ic, syncAvatar } from './app.js';
 import { spring, still } from './spring.js';
 import { picker, wirePickers } from './ctxmenu.js';
-import { state, userAvatar, profileName, reveal, ls, ymd, betaTitle, foldSays } from './ui.js';
+import { state, userAvatar, profileName, reveal, ls, ymd, betaTitle, foldSays, rewindYear } from './ui.js';
 import { calHook } from './history.js';
 import { timeHook } from './timepick.js';
 import { html, raw, api, apiDownload, dropPictures, AuthError, fmtNum, plural, fmtDate, ago, toast, confirmModal, checkUpdate, morph } from './lib.js';
@@ -129,7 +129,7 @@ export async function settingsPage() {
       ${gh('History')}${srow('App logos', html`<div id="logos">${seg(LOGOS, logoMode(), { attr: 'data-logo', label: tr('App logos') })}</div>`, 'How the app logos in your history look.')}
       ${srow('Apps in your history', html`<div id="appmode">${seg(MODES, appMode(), { attr: 'data-appmode', label: tr('Show apps as') })}</div>`, 'Shown as an icon, a name or both.')}
       ${gh('Home')}${srow('Rank changes on Home', html`<button type="button" role="switch" class="tgl" id="homemoves" aria-checked="${String(homeMoves() === 'on')}" aria-label="${tr('Rank changes on Home')}"><i></i></button>`, 'The arrows next to Artists and Tracks that show how many places something moved.', true)}
-      ${srow('Rewind on Home', html`<button type="button" role="switch" class="tgl" id="homerewind" aria-checked="${String(ls.get('playtrail-rewind-hidden') !== String(new Date().getFullYear()))}" aria-label="${tr('Rewind on Home')}"><i></i></button>`, 'The Playtrail Rewind button on Home in December.', true)}`)}
+      ${rewindYear() ? srow('Rewind on Home', html`<button type="button" role="switch" class="tgl" id="homerewind" aria-checked="${String(ls.get('playtrail-rewind-hidden') !== String(rewindYear()))}" aria-label="${tr('Rewind on Home')}"><i></i></button>`, 'The Playtrail Rewind button on Home from mid-December to mid-January.', true) : ''}`)}
     ${card('lang-card', 'Language and format', '', html`${srow('Language', html`<div id="lang">${seg(LANGS, LANG, { attr: 'data-lang', label: tr('Language') })}</div>`)}
       ${srow('Week starts on', html`<div data-pref="playtrail-week">${seg([['mon', tr('Monday')], ['sun', tr('Sunday')]], WEEK, { attr: 'data-v', label: tr('Week starts on') })}</div>`, 'For the calendar and the grid of days on Home.')}
       ${srow('Time', html`<div data-pref="playtrail-clock">${seg([['24', '13:46'], ['12', '1:46 PM']], CLOCK, { attr: 'data-v', label: tr('Time') })}</div>`)}
@@ -403,7 +403,7 @@ export async function settingsPage() {
     });
     $('#homerewind')?.addEventListener('click', (e) => {
       const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
-      b.setAttribute('aria-checked', String(on)); ls.set('playtrail-rewind-hidden', on ? '' : String(new Date().getFullYear())); toast(tr('Saved'));
+      b.setAttribute('aria-checked', String(on)); ls.set('playtrail-rewind-hidden', on ? '' : String(rewindYear() || new Date().getFullYear())); toast(tr('Saved'));
     });
     $('#ambient')?.addEventListener('click', (e) => {
       const b = e.target.closest('[data-ambient-pick]'); if (b && !b.classList.contains('on')) { activate(b.closest('.seg'), b); setAmbientPref(b.dataset.ambientPick); toast(tr('Saved')); }

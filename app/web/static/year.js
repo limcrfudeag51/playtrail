@@ -9,7 +9,7 @@ import { $, MONTHS, ic, state, empty, by, topList, albumRail, heatLevel, heatmap
 /** The Rewind button in the look of its year: the logo, and for an edition from 2026 on the wave on hover. */
 const rewindInner = (ed) => html`${raw(REWIND_LOGO)}${ed === 'classic' ? '' : html`<span class="ywave" aria-hidden="true"></span>`}`;
 /** Home: the same button as on the Year overview, it leads there. */
-export function wrapCta(y, _artists, { href } = {}) {
+export function wrapCta(y, { href } = {}) {
   const ed = editionOf(y);
   return html`<a class="yplay ycta" href="${href}" data-edition="${ed}" aria-label="${tr('Playtrail Rewind {y}', { y })}">${rewindInner(ed)}</a>`;
 }

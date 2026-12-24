@@ -8,7 +8,7 @@ import { setAmbient } from './ambient.js';
 import { seg, segs, measure, place } from './seg.js';
 import { syncMeta, homeMoves } from './theme.js';
 import { tr, LOC, TIME, translateStatic, softIn } from './i18n.js';
-import { albumRail, $, PERIODS, WHEN, anim, ls, state, reduced, ic, userAvatar, profileName, empty, runs, recentRow, bindRuns, topList, tile, nowCard, notNow, heatmap, clearObs, menuClear, reveal, riseIn } from './ui.js';
+import { albumRail, $, PERIODS, WHEN, anim, ls, state, reduced, ic, userAvatar, profileName, empty, runs, recentRow, bindRuns, topList, tile, nowCard, notNow, heatmap, clearObs, menuClear, reveal, riseIn, rewindYear } from './ui.js';
 import { chartsPage, chartsFromUrl, setRanking, comparisonLabel } from './rankings.js';
 import { libraryPage } from './library.js';
 import { historyPage, bindDelete } from './history.js';
@@ -41,11 +41,11 @@ setInterval(() => document.querySelectorAll('[data-clock]').forEach((el) => { el
 let nowAsked = null; // the question what plays now, while it is under way
 const askNow = () => (nowAsked ||= api('now').then((r) => { state.now = r.now; return r; }).finally(() => { nowAsked = null; }));
 async function home() {
-  const dec = new Date().getMonth() === 11, wy = new Date().getFullYear();
+  const wy = rewindYear(), wanted = wy && ls.get('playtrail-rewind-hidden') !== String(wy);
   const url = 'home?period=' + state.period;
-  const [nowRes, d, heat, wAr] = await Promise.all([inMemory(url) && !nowAsked ? { now: state.now } : askNow(), get(url), get('heatmap'),
-    dec ? get('top?kind=artist&period=year&limit=5') : []]);
-  const moves = homeMoves() === 'on', rewind = dec && wAr.length && ls.get('playtrail-rewind-hidden') !== String(wy);
+  const [nowRes, d, heat, wrap] = await Promise.all([inMemory(url) && !nowAsked ? { now: state.now } : askNow(), get(url), get('heatmap'),
+    wanted ? get('year?y=' + wy).catch((e) => { if (e instanceof AuthError) throw e; return null; }) : null]);
+  const moves = homeMoves() === 'on', rewind = wrap?.year === wy && wrap.total > 0;
   const comparison = moves && d.period!=='all' && d.total ? html`<p class="rankhint">${comparisonLabel(d.period)}</p>` : '';
   const chartsLink = html`<a class="cplink" href="/charts">${ic('chart')}${tr("All charts")} ${ic('next')}</a>`;
   const sentence = d.total === 0 ? html`${tr(d.period === 'all' ? 'Nothing played yet.' : 'Nothing played yet ' + WHEN[d.period].toLowerCase() + '.')}`
@@ -63,7 +63,7 @@ async function home() {
     <div class="top2"><div class="col-l">
       <div class="date" data-clock>${clock()}</div>
       <h1 class="lead">${first ? tr('Nothing played yet.') : sentence}</h1>
-      <div class="perrow">${seg(PERIODS, state.period, { attr: 'data-per', label: tr('Period') })}${rewind ? wrapCta(wy, wAr, { href: '/year/' + wy }) : ''}${linkUp ? chartsLink : inStats ? html`<span class="pcharts">${chartsLink}</span>` : ''}</div>
+      <div class="perrow">${seg(PERIODS, state.period, { attr: 'data-per', label: tr('Period') })}${rewind ? wrapCta(wy, { href: '/year/' + wy }) : ''}${linkUp ? chartsLink : inStats ? html`<span class="pcharts">${chartsLink}</span>` : ''}</div>
       ${first ? steps() : html`<div class="stats"><span class="num r-annual">${ic('clock')}<b>${hours(d.seconds)}</b> ${tr('listened')}</span>${d.streak ? html`<span class="num r-flame">${ic('flame')}<b>${d.streak}</b> ${tr(d.streak === 1 ? 'day in a row' : 'days in a row')}</span>` : ''}${d.bestStreak > d.streak ? html`<span class="num r-trophy">${ic('trophy')}${tr('record')} <b>${d.bestStreak}</b> ${tr(d.bestStreak === 1 ? 'day' : 'days')}</span>` : ''}</div>${inStats ? html`<div class="lcharts">${chartsLink}</div>` : ''}`}
     </div><div class="col-r">
       <h2 class="h2s">${tr('Per day')}</h2><p class="sub muted small">${tr('Last 26 weeks')}</p>
