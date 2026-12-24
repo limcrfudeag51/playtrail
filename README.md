@@ -287,4 +287,4 @@ You're welcome to use AI when contributing, too. Please test your changes and ma
 
 Playtrail is under the **GNU AGPL-3.0** license, see [LICENSE](LICENSE). Bug reports, pull requests, ideas and translations are all welcome (see [Contributing](docs/CONTRIBUTING.md)). If you fork Playtrail and publish or host a changed version, your changes must stay under AGPL-3.0 with credit to the project.
 
-The fonts Mattone, Ronzino and Bricolage Grotesque are under the SIL Open Font License 1.1, and the Go libraries have their own licenses ([app/licenses](app/licenses)). Playtrail is not affiliated with any of the services named here.
+The fonts Mattone, Ronzino, Bricolage Grotesque and Inter are under the SIL Open Font License 1.1, and the Go libraries have their own licenses ([app/licenses](app/licenses)). Playtrail is not affiliated with any of the services named here.

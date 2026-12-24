@@ -148,14 +148,14 @@ export function sleeveSvg(id, title = '?') {
   else if (t === 2) g = `<circle cx="50" cy="100" r="58" fill="${fg}"/><circle cx="50" cy="100" r="40" fill="${bg}"/><circle cx="50" cy="100" r="22" fill="${ac}"/>`;
   else if (t === 3) g = Array.from({ length: 25 }, (_, i) => `<circle cx="${14 + (i % 5) * 18}" cy="${16 + Math.floor(i / 5) * 17}" r="${3 + ((i * 7 + id) % 5)}" fill="${(i + id) % 7 === 0 ? ac : fg}"/>`).join('');
   else if (t === 4) g = `<rect width="50" height="100" fill="${fg}"/><circle cx="50" cy="50" r="${18 + (id % 3) * 3}" fill="${ac}"/>`;
-  else g = `<text x="8" y="86" font-family="Mattone,system-ui,sans-serif" font-weight="800" font-size="104" fill="${fg}" letter-spacing="-6">${L}</text><rect x="62" y="12" width="26" height="9" fill="${ac}"/>`;
+  else g = `<text x="8" y="86" style="font-family:var(--head-font),system-ui,sans-serif" font-weight="800" font-size="104" fill="${fg}" letter-spacing="-6">${L}</text><rect x="62" y="12" width="26" height="9" fill="${ac}"/>`;
   return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="${bg}"/>${g}</svg>`;
 }
 
 export function avatarSvg(id, name = '') {
   const [bg, fg, ac] = PAL[mix(id + 3) % PAL.length], g = 'g' + id;
   const ini = name.replace(/&/g, ' ').split(/\s+/).filter((w) => /^\p{Lu}/u.test(w)).slice(0, 2).map((w) => [...w][0]).join('') || [...name][0] || '?';
-  return `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${bg}"/><stop offset="1" stop-color="${ac}" stop-opacity=".75"/></linearGradient></defs><rect width="100" height="100" fill="${bg}"/><rect width="100" height="100" fill="url(#${g})"/><text x="50" y="63" text-anchor="middle" font-family="Mattone,system-ui,sans-serif" font-weight="700" font-size="38" fill="${fg}">${esc(ini)}</text></svg>`;
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${bg}"/><stop offset="1" stop-color="${ac}" stop-opacity=".75"/></linearGradient></defs><rect width="100" height="100" fill="${bg}"/><rect width="100" height="100" fill="url(#${g})"/><text x="50" y="63" text-anchor="middle" style="font-family:var(--head-font),system-ui,sans-serif" font-weight="700" font-size="38" fill="${fg}">${esc(ini)}</text></svg>`;
 }
 
 const auto = CSS.supports?.('contain-intrinsic-size', 'auto 1px') ? 'auto, ' : ''; // lazy pictures pick by the size they are drawn at, where the browser can

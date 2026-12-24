@@ -334,6 +334,7 @@ export default {
   'Restore': 'Restaurer',
   'Display': 'Affichage',
   'Language': 'Langue',
+  'Font': 'Police', 'New: Mattone and Ronzino. Classic: Bricolage Grotesque and Inter, as before.': 'Nouveau : Mattone et Ronzino. Classique : Bricolage Grotesque et Inter, comme avant.',
   'Style': 'Style', 'Record shelf': 'Discothèque', 'Record shelf shows your covers and photos large.': 'Discothèque affiche vos pochettes et photos en grand.',
   'Theme': 'Thème',
   'Every theme has a light and a dark side.': 'Chaque thème a une version claire et une version sombre.',

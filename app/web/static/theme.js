@@ -34,6 +34,22 @@ const BLKEY = 'playtrail-blur';
 export const blur = () => (read(BLKEY) === 'off' ? 'off' : 'on');
 export function setBlur(v) { save(BLKEY, v === 'off' ? 'off' : ''); if (v === 'off') root.dataset.blur = 'off'; else delete root.dataset.blur; }
 
+/** The letters: Mattone and Ronzino, or Bricolage Grotesque and Inter as before (fontclassic.css). boot.js applies it before the first paint. */
+const FKEY = 'playtrail-font';
+export const FONTS = [['new', tr('New')], ['classic', tr('Classic')]];
+export const font = () => (read(FKEY) === 'classic' ? 'classic' : 'new');
+let fontAsked = 0;
+export async function setFont(v) {
+  const classic = v === 'classic', ask = ++fontAsked;
+  save(FKEY, classic ? 'classic' : '');
+  // the files first, so no other font flashes in between; a slow line does not keep you waiting for ever
+  const files = classic ? ['700 20px "Bricolage Grotesque"', '500 16px Inter'] : ['700 20px Mattone', '400 16px Ronzino', '500 16px Ronzino', '700 16px Ronzino'];
+  await Promise.race([Promise.all(files.map((f) => document.fonts.load(f).catch(() => {}))), new Promise((r) => setTimeout(r, 1500))]);
+  if (ask !== fontAsked) return; // chosen again meanwhile
+  if (classic) root.dataset.font = 'classic'; else delete root.dataset.font;
+  dispatchEvent(new Event('resize')); // words got another width: the pills find their place again
+}
+
 /** The browser bar takes the page colour. Read from the token: the html background itself may still be fading. */
 export function syncMeta() {
   const c = getComputedStyle(root).getPropertyValue('--bg').trim();

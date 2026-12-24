@@ -151,6 +151,7 @@ export default {
   'Backup': 'Back-up',
   'Download backup': 'Download back-up', 'Restore': 'Terugzetten',
   'Display': 'Weergave', 'Language': 'Taal',
+  'Font': 'Lettertype', 'New: Mattone and Ronzino. Classic: Bricolage Grotesque and Inter, as before.': 'Nieuw: Mattone en Ronzino. Klassiek: Bricolage Grotesque en Inter, zoals eerst.',
   'Style': 'Stijl', 'Record shelf': 'Platenkast', 'Record shelf shows your covers and photos large.': 'Platenkast toont je hoezen en foto’s in het groot.',
   'Theme': 'Thema', 'Every theme has a light and a dark side.': 'Elk thema heeft een lichte en een donkere kant.', 'Default': 'Standaard',
   'Apps in your history': 'Apps in je geschiedenis',

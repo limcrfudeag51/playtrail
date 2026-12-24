@@ -15,11 +15,12 @@ async function draw(d, w, who) {
   const css = getComputedStyle(document.documentElement), tok = (k) => css.getPropertyValue(k).trim();
   const [bg, text, text2, accent] = [tok('--bg'), tok('--text'), tok('--text-2'), tok('--accent-text') || tok('--accent')];
   const dark = document.documentElement.dataset.theme === 'dark';
-  await Promise.all(['750 80px "Mattone Story"', '650 40px "Mattone Story"', '500 34px "Mattone Story"'].map((f) => document.fonts.load(f).catch(() => {})));
+  const face = getComputedStyle(document.documentElement).getPropertyValue('--story-font').trim(); // the font chosen in Settings
+  await Promise.all([`750 80px ${face}`, `650 40px ${face}`, `500 34px ${face}`].map((f) => document.fonts.load(f).catch(() => {})));
   const ar = d.artists[0];
   const [pic, mark] = await Promise.all([load(ar?.image ? `/img/${encodeURIComponent(ar.image)}/600` : ''), load('/icons/icon-192.png')]);
   const c = Object.assign(document.createElement('canvas'), { width: W, height: H }), x = c.getContext('2d');
-  const F = (wt, px) => `${wt} ${px}px "Mattone Story", system-ui, sans-serif`;
+  const F = (wt, px) => `${wt} ${px}px ${face}, system-ui, sans-serif`;
   const label = (s, cx, y) => { x.fillStyle = text2; x.font = F(500, 34); x.fillText(s, cx, y); };
   x.fillStyle = bg; x.fillRect(0, 0, W, H);
   const S = 760, sx = (W - S) / 2, sy = 120;
