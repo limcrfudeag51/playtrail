@@ -145,7 +145,7 @@ main.slide.hold>:is(.ybanner,.yearhead,.yannual,.ystrip){animation:none} /* anot
 /* Signal: the colours of the 2026 story and the Rewind button, in every app theme */
 .ybanner[data-edition="signal"]{--bg:#070a1c;--text:#f3f1ff;--text-2:#b6bbdb;--fill:#ffffff12;--fill-2:#ffffff22;--line:#ffffff24;--raise:#ffffff2e;--ring2:#7ee0ff3d;
   background:radial-gradient(70% 130% at 0% 0%,#ff5b4740,transparent 70%),radial-gradient(60% 130% at 100% 100%,#a58bff45,transparent 70%),#070a1c;box-shadow:inset 0 0 0 1px #ffffff1f}
-.ybanner[data-edition="signal"] .ybyear{background-image:linear-gradient(100deg,#ffb3a3,#ff5b47 30%,#a58bff 64%,#7ee0ff)}
+.ybanner[data-edition="signal"] .ybyear{font-family:"Year 2026",system-ui,sans-serif;letter-spacing:-.035em;margin-left:-.013em;background-image:linear-gradient(100deg,#ffb3a3,#ff5b47 30%,#a58bff 64%,#7ee0ff)}
 .ybanner[data-edition="signal"]{--t1:#ff5b47;--t2:#a58bff;--t3:#7ee0ff}
 /* Classic: the app's theme with the year's #1 artist blurred behind, and the year filled with that photo, so every year has its own colours */
 .ybanner[data-edition="classic"]{--ring2:color-mix(in srgb,var(--text) 14%,transparent)}
@@ -176,7 +176,9 @@ main.slide>.ybanner.stays{animation:none!important}
 #ytrail-l stop:nth-child(1){stop-color:var(--t1)}#ytrail-l stop:nth-child(2){stop-color:var(--t2)}#ytrail-l stop:nth-child(3){stop-color:var(--t3)}
 #ytrail-f stop:nth-child(1){stop-color:color-mix(in srgb,var(--t2) 55%,transparent)}#ytrail-f stop:nth-child(2){stop-color:transparent}
 .ybmid{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin:6px 0 10px}
-.ybyear{font:800 clamp(84px,12.5vw,164px)/.82 "Mattone Story",system-ui,sans-serif;letter-spacing:-.06em;margin-left:-.04em;padding:0 .08em .04em 0;margin-right:-.08em;-webkit-background-clip:text;background-clip:text;color:transparent}
+@font-face{font-family:"Year";src:url(/year-mattone.woff2) format("woff2");font-weight:800;size-adjust:72%;ascent-override:95%;descent-override:25%;line-gap-override:0%;font-display:swap} /* Mattone Bold, only the digits: the big year of 2025 and before */
+@font-face{font-family:"Year 2026";src:url(/year-bricolage.woff2) format("woff2");font-weight:800;font-display:swap} /* Bricolage Grotesque, narrow, only the digits: the face the 2026 edition was drawn with */
+.ybyear{font:800 clamp(84px,12.5vw,164px)/.82 "Year",system-ui,sans-serif;letter-spacing:-.06em;margin-left:-.04em;padding:0 .08em .04em 0;margin-right:-.08em;-webkit-background-clip:text;background-clip:text;color:transparent}
 .ybfaces{display:flex;padding:0 6px 8px 0}
 .ybfaces a{position:relative;width:clamp(52px,6vw,76px);aspect-ratio:1;margin-left:-16px;border-radius:50%;z-index:calc(3 - var(--i));transition:translate .35s var(--out),scale .35s var(--out)}
 .ybfaces a:first-child{margin-left:0}
