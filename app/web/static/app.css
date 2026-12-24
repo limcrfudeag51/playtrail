@@ -389,8 +389,7 @@ body.tinted .chart .b.z{background:var(--line)}
 /* forms, buttons & login */
 .login{position:relative;width:100%;max-width:none;margin:0;overflow:hidden;min-height:100dvh;display:grid;place-items:center;padding:calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom))}
 .login form{position:relative;width:min(352px,100%);text-align:center;display:flex;flex-direction:column;gap:12px;animation:lgIn .6s var(--out) both}
-.lg-top{width:auto;height:60px;margin:0 auto 8px}
-.login h1{font:750 40px/1.05 var(--display);letter-spacing:-.035em;margin:0}
+.login h1{margin:0 auto 10px;line-height:0} .login :is(h1,.lg-mark) img{width:auto;height:50px;max-width:none} .login .lg-l{display:var(--logo-l,block)} .login .lg-d{display:var(--logo-d,none)}
 .lg-sub{color:var(--text-2);font-size:15px;margin:0 0 14px}
 .lg-pw{position:relative}
 .login .field{min-height:50px;text-align:left}
@@ -414,7 +413,7 @@ body.tinted .chart .b.z{background:var(--line)}
 .lg-disc :is(i,.lg-ring):nth-of-type(1){--r:var(--r1);--s:var(--c);--t:150s}
 .lg-disc :is(i,.lg-ring):nth-of-type(2){--r:calc(var(--r1)*var(--g2,1.42));--s:calc(var(--c)*1.27);--t:230s}
 .lg-disc :is(i,.lg-ring):nth-of-type(3){--r:calc(var(--r1)*var(--g3,1.95));--s:calc(var(--c)*1.55);--t:320s}
-.lg-mark{display:none;position:absolute;width:auto;height:var(--c);max-width:none;translate:-50% -50%}
+.lg-mark{display:none;position:absolute;translate:-50% -50%}
 .lg-ring{position:absolute;animation:lgSpin var(--t) linear infinite}
 .lg-ring span{position:absolute;transform:rotate(var(--a)) translate(var(--r)) rotate(calc(var(--a)*-1))}
 .lg-ring img{display:block;width:var(--s);height:var(--s);max-width:none;margin:calc(var(--s)/-2);object-fit:cover;border-radius:var(--r-s);box-shadow:0 8px 24px #0004;opacity:0;transition:opacity var(--slow) var(--ease);animation:lgSpin var(--t) linear infinite reverse} /* turns back as fast, so a cover stays upright */
@@ -425,10 +424,9 @@ body:has(#login:not([hidden])) #mist .gv{display:none} /* the record has its own
 #login .err:empty{display:none} /* no gap above the button until there is something to say */
 @media (max-width:860px){
   .login{--u:min(1.3vw,.62dvh);grid-template-rows:minmax(calc(var(--u)*56),1fr) auto;padding:env(safe-area-inset-top) 0 calc(28px + env(safe-area-inset-bottom))}
-  .lg-top{display:none} .lg-mark{display:block}
-  .lg-disc{--r1:calc(var(--u)*19);--c:calc(var(--u)*9);--g2:1.68;--g3:2.47;position:relative;inset:auto;place-self:stretch;-webkit-mask:linear-gradient(#000 72%,transparent);mask:linear-gradient(#000 72%,transparent)} .lg-disc>div{left:50%;top:48%}
+  .login h1{position:absolute;clip-path:inset(50%)} .lg-mark{display:block} .login .lg-mark img{height:calc(var(--u)*7)} /* the logo is the label of the record here; the heading stays for screen readers */
+  .lg-disc{--r1:calc(var(--u)*25);--c:calc(var(--u)*8);--g2:1.54;--g3:2.12;position:relative;inset:auto;place-self:stretch;-webkit-mask:linear-gradient(#000 72%,transparent);mask:linear-gradient(#000 72%,transparent)} .lg-disc>div{left:50%;top:48%}
   .login form{width:min(448px,100%);padding:0 24px}
-  .login h1{font-size:36px}
 }
 .wcta{background:var(--lg);border:0;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 1px 0 var(--lg-edge),inset 0 -1px 0 var(--lg-rim),inset 0 0 0 1px var(--lg-rim),var(--lg-drop)}
 /* The Rewind card in its edition's look. Signaal (2026): the colours of the 2026 block in wrapped.css, in every app theme. */
