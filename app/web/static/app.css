@@ -205,7 +205,7 @@ a.tile{display:block;position:relative}
 .badge{position:absolute;left:8px;top:8px;padding:3px 8px;border-radius:999px;font:600 12px var(--text-f);color:#fff;background:rgba(20,20,22,.72);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:0 0 0 .5px rgba(255,255,255,.18);pointer-events:none;transition:transform var(--mid) var(--ease)} /* how often the album was played */
 @media (hover:hover){.tile:hover .badge{transform:translateY(-3px)}}
 .tile .sl,.tile .av{width:100%;margin-bottom:9px;transition:transform var(--mid) var(--ease),box-shadow var(--mid)}
-@media (hover:hover){.tile:hover .sl,.tile:hover .av{transform:translateY(-3px)} .tile:hover .sl{box-shadow:0 10px 24px rgba(0,0,0,.22)}}
+@media (hover:hover){.tile:hover .sl,.tile:hover .av{transform:translateY(-3px)} .tile:hover .sl{box-shadow:0 4px 16px rgba(0,0,0,.16)}}
 .tile .t{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .s{color:var(--text-2);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile.c{text-align:center}

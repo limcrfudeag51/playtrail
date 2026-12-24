@@ -139,16 +139,17 @@ main.slide.hold>:is(.ybanner,.yearhead,.yannual,.ystrip){animation:none} /* anot
 @media(max-width:560px){.ycta{margin-left:0}} /* on its own line under the periods: left, like the rest */
 
 /* The banner at the top, in the look of the year's Rewind edition: Signal from 2026, before that classic with the #1 artist of the year */
-.ybanner{position:relative;isolation:isolate;overflow:hidden;clip-path:inset(0 round 26px);border-radius:26px;padding:26px 32px 28px;margin-bottom:24px;color:var(--text);background:var(--fill);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 8%,transparent)}
-.ybanner::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:repeating-radial-gradient(circle at 100% 0%,transparent 0 26px,var(--ring2) 27px 28px,transparent 29px 44px);-webkit-mask:radial-gradient(60% 90% at 100% 0%,#000,transparent);mask:radial-gradient(60% 90% at 100% 0%,#000,transparent)} /* rings like a sound wave, from the corner */
+/* the banner itself does not clip, or the year menu would be cut off; the layers behind it do */
+.ybanner{--r:26px;position:relative;isolation:isolate;border-radius:var(--r);padding:26px 32px 28px;margin-bottom:24px;color:var(--text);background:var(--fill);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 8%,transparent)}
+.ybanner::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:repeating-radial-gradient(circle at 100% 0%,transparent 0 26px,var(--ring2) 27px 28px,transparent 29px 44px);-webkit-mask:radial-gradient(60% 90% at 100% 0%,#000,transparent);mask:radial-gradient(60% 90% at 100% 0%,#000,transparent)} /* rings like a sound wave, from the corner */
 /* Signal: the colours of the 2026 story and the Rewind button, in every app theme */
 .ybanner[data-edition="signal"]{--bg:#070a1c;--text:#f3f1ff;--text-2:#b6bbdb;--fill:#ffffff12;--fill-2:#ffffff22;--line:#ffffff24;--raise:#ffffff2e;--ring2:#7ee0ff3d;
-  background:radial-gradient(70% 130% at 0% 0%,#ff5b4740,transparent 70%),radial-gradient(60% 130% at 100% 100%,#a58bff45,transparent 70%),#070a1c;box-shadow:inset 0 0 0 1px #ffffff1f,0 14px 40px #070a1c33}
+  background:radial-gradient(70% 130% at 0% 0%,#ff5b4740,transparent 70%),radial-gradient(60% 130% at 100% 100%,#a58bff45,transparent 70%),#070a1c;box-shadow:inset 0 0 0 1px #ffffff1f}
 .ybanner[data-edition="signal"] .ybyear{font-weight:800;font-stretch:75%;letter-spacing:-.035em;background-image:linear-gradient(100deg,#ffb3a3,#ff5b47 30%,#a58bff 64%,#7ee0ff)}
 .ybanner[data-edition="signal"]{--t1:#ff5b47;--t2:#a58bff;--t3:#7ee0ff}
 /* Classic: the app's theme with the year's #1 artist blurred behind, and the year filled with that photo, so every year has its own colours */
 .ybanner[data-edition="classic"]{--ring2:color-mix(in srgb,var(--text) 14%,transparent)}
-.ybbg{position:absolute;inset:0;z-index:-2;pointer-events:none;overflow:hidden}
+.ybbg{position:absolute;inset:0;z-index:-2;pointer-events:none;overflow:hidden;clip-path:inset(0 round var(--r))}
 .ybbg .av{position:absolute;inset:-40% -10%;width:auto;height:auto;border-radius:0;overflow:visible} /* the blur may spill over the edge, into the next photo */
 /* the top three side by side, left to right like the colours of the year; the blur runs them into each other */
 .ybbg .av:nth-child(1):not(:last-child){right:40%}
@@ -159,7 +160,7 @@ main.slide.hold>:is(.ybanner,.yearhead,.yannual,.ystrip){animation:none} /* anot
 .ybbg .av:not(:only-child){-webkit-mask:linear-gradient(90deg,transparent,#000 30%,#000 70%,transparent);mask:linear-gradient(90deg,transparent,#000 30%,#000 70%,transparent)} /* soft sides, so they fade into each other */
 .ybbg svg{display:none}
 /* another year: the old banner lies over the new one and dissolves (dissolve in year.js) */
-.ybanner.ybwas{position:absolute;inset:0;z-index:-2;margin:0;padding:0;box-shadow:none;pointer-events:none}
+.ybanner.ybwas{position:absolute;inset:0;z-index:-2;margin:0;padding:0;box-shadow:none;pointer-events:none;overflow:hidden;clip-path:inset(0 round var(--r))}
 main.slide>.ybanner.stays{animation:none!important}
 .ybbg img{width:100%;height:100%;object-fit:cover;filter:blur(48px) saturate(1.7);opacity:.75}
 .ybbg::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,color-mix(in srgb,var(--bg) 35%,transparent),color-mix(in srgb,var(--bg) 70%,transparent))}
@@ -167,7 +168,9 @@ main.slide>.ybanner.stays{animation:none!important}
 .ybanner[data-edition="classic"]{--t1:var(--c1,#e61942);--t2:var(--c2,#ff6a3d);--t3:var(--c3,#ff9f43)}
 @media (prefers-reduced-transparency:reduce){.ybbg{display:none}}
 .ybanner .yearhead,.ybanner .yannual{margin:0}
-.ytrail{position:absolute;inset:auto 0 0;width:100%;height:70%;z-index:-1;pointer-events:none;overflow:visible;-webkit-mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.yearhead .menu{margin-left:auto} /* also on its own line: the menu opens to the left */
+.ybanner .yearhead{position:relative;z-index:10}.ybanner:has(.pop:not([hidden])){z-index:5} /* the open year menu lies over the faces and the months */
+.ytrail{position:absolute;inset:auto 0 0;width:100%;height:70%;z-index:-1;pointer-events:none;overflow:hidden;border-radius:0 0 var(--r) var(--r);-webkit-mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
 .ytrail .ytl{stroke-width:2.5px;stroke-linecap:round;opacity:.75}
 .ytrail .ytf{opacity:.5}
 #ytrail-l stop:nth-child(1){stop-color:var(--t1)}#ytrail-l stop:nth-child(2){stop-color:var(--t2)}#ytrail-l stop:nth-child(3){stop-color:var(--t3)}
@@ -179,7 +182,7 @@ main.slide>.ybanner.stays{animation:none!important}
 .ybfaces a:first-child{margin-left:0}
 .ybfaces .av{width:100%;height:100%;display:block;border-radius:50%;box-shadow:0 0 0 3px var(--bg),0 10px 24px #0003} /* the ring sits on the photo, so it floats along */
 @media(hover:hover){.ybfaces a:hover{translate:0 -6px;scale:1.06;z-index:4}}
-@media(max-width:560px){.ybanner{padding:18px 18px 20px;border-radius:22px;clip-path:inset(0 round 22px)}.ybfaces a{margin-left:-12px}}
+@media(max-width:560px){.ybanner{--r:22px;padding:18px 18px 20px}.ybmid{gap:10px}.ybyear{flex:none}.ybfaces{min-width:0;align-items:center}.ybfaces a{flex:0 1 52px;min-width:0;margin-left:-12px}} /* beside a wide year the faces get a little smaller */
 @keyframes ybrise{from{opacity:0;translate:0 18px}}
 @keyframes ytdraw{from{stroke-dashoffset:1}}
 @keyframes ytfade{from{opacity:0}}
@@ -208,7 +211,7 @@ main.slide>.ybanner.stays{animation:none!important}
 
 /* Light theme: Signal as a light print of the same colours instead of a dark plate on a light page; classic keeps the photo light */
 :root[data-theme=light] .ybanner[data-edition="signal"]{--bg:#fbf9ff;--text:#14142b;--text-2:#55597a;--fill:#14142b0d;--fill-2:#14142b17;--line:#14142b1f;--raise:#fff;--ring2:#5b8cff38;
-  background:radial-gradient(70% 130% at 0% 0%,#ff5b4729,transparent 70%),radial-gradient(60% 130% at 100% 100%,#a58bff33,transparent 70%),radial-gradient(40% 80% at 100% 0%,#7ee0ff2e,transparent 70%),#fbf9ff;box-shadow:inset 0 0 0 1px #14142b14,0 14px 40px #a58bff1f}
+  background:radial-gradient(70% 130% at 0% 0%,#ff5b4729,transparent 70%),radial-gradient(60% 130% at 100% 100%,#a58bff33,transparent 70%),radial-gradient(40% 80% at 100% 0%,#7ee0ff2e,transparent 70%),#fbf9ff;box-shadow:inset 0 0 0 1px #14142b14}
 :root[data-theme=light] .ybanner[data-edition="signal"] .ybyear{background-image:linear-gradient(100deg,#ff6a4d,#e61942 30%,#7b5cff 64%,#1a9fd0)}
 :root[data-theme=light] .ybanner[data-edition="signal"] .ytrail{opacity:.8}
 :root[data-theme=light] .ybbg{display:none} /* a dark photo turns a light banner grey: its colours (--c1, --c2 from year.js) glow instead */
@@ -220,7 +223,7 @@ main.slide>.ybanner.stays{animation:none!important}
 .ystrip .ythumb{position:absolute;z-index:2;top:3px;bottom:3px;left:0;border-radius:14px;background:var(--accent-fill);pointer-events:none;will-change:transform}
 .ystrip:has(.ythumb) button[aria-pressed=true]{--yb:var(--fill)} /* keeps its glass until the red pill, which lies over it, arrives */
 /* The year buttons in the banner: frosted glass over the rings and bars */
-.ybanner .yearhead>:last-child{-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.ybanner .yearhead>:last-child:not(.menu),.ybanner .yearhead>.menu>.btn{-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)} /* on the button, not around the menu: the open menu has its own */
 .ybanner .yplay:not([data-edition="signal"]){-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)} /* Rewind before 2026: the same frosted glass as the year buttons */
 .ybanner[data-edition=classic]::before{content:none} /* 2025 and earlier: no rings, the photo and the colours carry it */
 /* the three faces stand centred over the Rewind pill: one column on the right of the banner; the pill a little bigger */
