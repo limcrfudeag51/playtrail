@@ -935,7 +935,7 @@ function showLogin(msg = '') {
   document.body.classList.remove('tinted'); setAmbient(); // the background of every page, in the colour of the theme
   const canCancel = Boolean(state.me && !state.me.gate);
   const multi = Boolean(state.me?.multi);
-  box.innerHTML = html`<div class="lg-disc" aria-hidden="true"><div><i></i><i></i><i></i><img class="lg-mark" src="/icons/mark.svg" alt="" width="88" height="56"></div></div><form><h1>Playtrail</h1><p class="lg-sub">${msg || tr('Log in to see your music.')}</p>
+  box.innerHTML = html`<div class="lg-disc" aria-hidden="true"><div><i></i><i></i><i></i><img class="lg-mark" src="/icons/mark.svg" alt="" width="88" height="56"></div></div><form><img class="lg-top" src="/icons/mark.svg" alt="" width="88" height="56"><h1>Playtrail</h1><p class="lg-sub">${msg || tr('Log in to see your music.')}</p>
     ${multi ? html`<input class="field" name="username" placeholder="${tr('Username')}" autocomplete="username" autocapitalize="off" spellcheck="false" autofocus required aria-label="${tr('Username')}">` : ''}
     <div class="lg-pw"><input class="field" type="password" name="password" placeholder="${tr('Password')}" autocomplete="current-password"${multi ? '' : raw(' autofocus')} required aria-label="${tr('Password')}"><button class="lg-eye" type="button" aria-label="${tr('Show password')}" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="lg-shut" d="M4 4l16 16"/></svg></button></div>
     <div class="lg-code" hidden><input class="field" name="code" inputmode="numeric" maxlength="16" placeholder="${tr('6 digits')}" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" aria-label="${tr('Code from your authenticator app')}"><button class="tbtn" type="button" id="lgrec">${tr('Use a recovery code')}</button><p class="lg-help" hidden>${tr('No codes left? The main user can switch two-step login off for you. Are you the main user? Restart the server with {setting}, log in and remove it again.', { setting: 'PLAYTRAIL_RESET_2FA=true' })}</p></div>
@@ -990,8 +990,9 @@ async function coverWall(box) {
   const disc = box.querySelector('.lg-disc>div');
   if (!n || box.hidden || !disc || disc.querySelector('.lg-ring')) return;
   let at = 0;
-  const rings = [5, 8, 11].map((most) => {
-    const k = Math.min(most, Math.ceil(most * n / 24), n - at), from = at; at += Math.max(0, k); // few covers: fewer places, never the same one twice
+  const places = matchMedia('(max-width:860px)').matches ? [5, 8, 11] : [7, 11, 16], all = places.reduce((a, b) => a + b);
+  const rings = places.map((most) => {
+    const k = Math.min(most, Math.ceil(most * n / all), n - at), from = at; at += Math.max(0, k); // few covers: fewer places, never the same one twice
     return `<div class="lg-ring">${Array.from({ length: Math.max(0, k) }, (_, i) => `<span style="--a:${(i * 360 / k).toFixed(1)}deg"><img src="/api/v1/wall/${from + i}" alt="" decoding="async"></span>`).join('')}</div>`;
   });
   disc.addEventListener('load', (e) => e.target.classList.add('in'), true); // fade each cover in once it is there
