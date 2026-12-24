@@ -572,15 +572,18 @@ let hIdx = history.state?.i ?? 0; // position in the browser history: tells back
 if (history.state?.i == null) history.replaceState({ i: 0 }, '');
 history.scrollRestoration = 'manual'; // render() puts the scroll back itself; the browser doing it too moves the old page before the back animation
 const trail = []; // pages we came from inside the app: "back" may only use history.back() when the previous page really is that one
+/** From day to day in the history: a later day comes in from the right, an earlier one from the left. 0: not from day to day. */
+const dayDir = (from, to) => { const day = /^\/history\/\d/; return !day.test(from) || !day.test(to) || from === to ? 0 : to < from ? -1 : 1; };
 function navigate(path, push = true, opts = {}) {
+  const dir = dayDir(location.pathname, path);
   if (push) {
     const here = location.pathname;
     // from day to day in the history: back still leads to where you opened the first day
     cameFrom.set(path, here.startsWith('/history/') && path.startsWith('/history/') ? cameFrom.get(here) || '/history' : here);
     trail.push(here); if (trail.length > 50) trail.shift(); scrollAt.set(here, scrollY); delete state.kept[path]; // a new visit starts small; back and forward keep it
-    history.pushState({ i: ++hIdx }, '', path);
+    history.pushState({ ...opts.state, i: ++hIdx }, '', path);
   }
-  return render(path, 0, true, 0, opts);
+  return render(path, 0, true, dir, dir ? { ...opts, quiet: true } : opts);
 }
 
 /** What builds this page; it also puts its answers in memory. Never for the settings: those must be up to date. */
@@ -639,10 +642,12 @@ const side = (order, from, to) => (order.indexOf(to) < order.indexOf(from) ? -1 
 followPointer();
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-android-connect]')) { e.preventDefault(); window.PlaytrailAndroid.connectMusic(); return; }
-  const dayCell = e.target.closest('[data-day]');
+  const dayCell = e.target.closest('[data-day],[data-ym]'); // a day in the heatmap or a month in an artist's chart
   if (dayCell) {
     if (lastPtr === 'touch' && armed !== dayCell) { armed = dayCell; const r = dayCell.getBoundingClientRect(); showTip(dayCell.dataset.tip + ' · ' + tr('tap again'), r.left + r.width / 2, r.top); clearTimeout(tipTimer); tipTimer = setTimeout(hideTip, 3500); return; } // a 10 px square: look first, open on the second tap
-    armed = null; $('#tip').style.opacity = 0; navigate('/history/' + dayCell.dataset.day); return;
+    armed = null; $('#tip').style.opacity = 0;
+    if (dayCell.dataset.ym) { const [y, m] = dayCell.dataset.ym.split('-'); navigate('/year/' + y, true, { state: { yearMonth: m - 1 } }); return; }
+    navigate('/history/' + dayCell.dataset.day); return;
   }
   const per = e.target.closest('[data-per]');
   if (per?.classList.contains('on') || e.target.closest('[data-tab]')?.classList.contains('on')) return; // already showing that
@@ -712,13 +717,14 @@ addEventListener('popstate', (e) => { // back/forward: the same intro animations
   const name = viaName.has(fwd ? shown + '|' + location.pathname : location.pathname + '|' + shown);
   const morph = fwd && isDetail(location.pathname) && !swiped && !reduced() ? (name ? nameIn : coverIn)(location.pathname, shown) : null;
   const back = !fwd && !swiped && isDetail(shown) ? shown : '', still = Boolean(back) || swiped; // only leaving an album or artist page keeps the page still (its cover flies home); every other way back comes in like after a click
+  const dir = swiped ? 0 : dayDir(shown, location.pathname);
   scrollAt.set(shown, scrollY);
   anim.charts = fwd; // bars do not grow again either
-  render(location.pathname, scrollAt.get(location.pathname) ?? 0, true, 0, morph ? { quiet: true, morph, name, pop: true } : { quiet: true, back, name, still, swiped, pop: true }).finally(() => { anim.charts = true; });
+  render(location.pathname, scrollAt.get(location.pathname) ?? 0, true, dir, morph ? { quiet: true, morph, name, pop: true } : { quiet: true, back, name, still, swiped, pop: true }).finally(() => { anim.charts = true; });
 });
 
 let lastPtr = '', armed = null;
-addEventListener('pointerdown', (e) => { lastPtr = e.pointerType; if (!e.target.closest?.('[data-day]')) armed = null; }, true);
+addEventListener('pointerdown', (e) => { lastPtr = e.pointerType; if (!e.target.closest?.('[data-day],[data-ym]')) armed = null; }, true);
 /** Heatmap: arrow keys walk the days (up/down a day, left/right a week), Tab leaves it in one step. */
 document.addEventListener('keydown', (e) => {
   const b = e.target.closest?.('.heat button'); if (!b) return;

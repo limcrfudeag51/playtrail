@@ -274,7 +274,7 @@ main.enter>.banner{animation:bannerin .7s var(--out) backwards}
 .chart .b{flex:1;padding:0;border:0;background:var(--bar);border-radius:3px 3px 0 0;min-width:2px;outline:2px solid transparent;outline-offset:1px;transition:background var(--mid),outline-color .08s;cursor:pointer;position:relative}
 .chart .b::after{content:"";position:absolute;inset:auto 0 0;height:max(100%,28px)}
 .chart .b.hi{background:var(--live)}
-.chart .b.z{height:1px;min-height:1px;background:var(--line);border-radius:0} /* nothing played: a hairline, not a bar */
+.chart .b.z{height:1px;min-height:1px;background:var(--line);border-radius:0;cursor:default} /* nothing played: a hairline, not a bar */
 .chart .b:focus-visible{outline:2px solid var(--text);outline-offset:1px}
 @media (hover:hover){.chart .b:hover{background:var(--live);outline-color:color-mix(in srgb,var(--text) 30%,transparent)}}
 .chart.grow .b{transform-origin:bottom;animation:rise .4s var(--ease) both;animation-delay:calc(.1s + min(var(--i)*8ms,160ms))}
@@ -518,7 +518,7 @@ main.slide,#app:has(.sset){overflow-x:clip}
   main.enter>.list>:is(.row,.run)[style*="--i"],main.enter>.list>#nowslot>.row[style*="--i"],main.enter .st :is(.dayh,.row,.run)[style*="--i"]{animation:enter .36s var(--out) backwards;animation-delay:calc(var(--i)*30ms)}
   main.enter>.st{animation:none}
   main.enter.m>.hero{animation:none} /* the cover flies in from the list (view transition) */
-  main.slide>*:not(.seg):not(.sheet){animation:slidein .5s var(--out) backwards}
+  main.slide>*:not(.seg,.sheet,.back,.jump){animation:slidein .5s var(--out) backwards}
   main.slide>:nth-child(n+4){animation-delay:60ms} main.slide>:nth-child(n+6){animation-delay:110ms}
 }
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}

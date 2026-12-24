@@ -90,9 +90,11 @@ export function bars(counts, labelAt, opts = {}) {
   const max = Math.max(...counts, 0), top = max || 1, last = counts.length - 1, hi = opts.hi ?? last;
   const mid = max >= 2 ? Math.round(max / 2) : ''; // with 0 or 1 plays a middle number would only repeat the top one
   return html`<div class="chart ${(opts.grow ?? anim.charts) ? 'grow' : ''}"><div class="ax num"><span>${max || ''}</span><span>${mid}</span><span>0</span></div>
-    <div class="plot" ${opts.wide ? raw('style="gap:clamp(6px,1.4vw,18px)"') : ''}>${counts.map((v, i) => html`<button type="button" class="b ${i === hi ? 'hi' : ''}${v ? '' : ' z'}" style="--i:${i};${v ? `height:${Math.max((v / top) * 100, 1.5)}%` : ''}" aria-label="${labelAt(i)}: ${plural(v, 'listen', 'listens')}" data-tip="${labelAt(i)}: ${plural(v, 'listen', 'listens')}"></button>`)}</div></div>
+    <div class="plot" ${opts.wide ? raw('style="gap:clamp(6px,1.4vw,18px)"') : ''}>${counts.map((v, i) => html`<button type="button" class="b ${i === hi ? 'hi' : ''}${v ? '' : ' z'}" style="--i:${i};${v ? `height:${Math.max((v / top) * 100, 1.5)}%` : ''}" aria-label="${labelAt(i)}: ${plural(v, 'listen', 'listens')}" data-tip="${labelAt(i)}: ${plural(v, 'listen', 'listens')}" ${raw(opts.month && v ? `data-ym="${opts.month(i)}"` : '')}></button>`)}</div></div>
     <div class="xl"><span>${labelAt(0)}</span><span>${labelAt(Math.floor(last / 2))}</span><span>${opts.lastLabel || labelAt(last)}</span></div>`;
 }
+/** The month of a bar as "2026-10"; a click on it opens that month in the Year overview (app.js). */
+export const monthAt = (from) => (i) => { const [y, m] = from.split('-').map(Number); return ymd(new Date(y, m - 1 + i, 1)).slice(0, 7); };
 export const monthLabelAt = (from) => (i) => { const [y, m] = from.split('-').map(Number); return new Date(y, m - 1 + i, 1).toLocaleDateString(LOC, { month: 'short', year: '2-digit' }); };
 
 /** The artist names under a title: each one opens its artist page (a click inside a row link, caught in the click handler). */

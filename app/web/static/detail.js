@@ -1,6 +1,6 @@
 import { html, raw, get, fmtNum, fmtDate, dur, ago, sleeve, avatar, imgTag, hours } from './lib.js';
 import { tr } from './i18n.js';
-import { state, bars, monthLabelAt, topList, tile, facts } from './ui.js';
+import { state, bars, monthAt, monthLabelAt, topList, tile, facts } from './ui.js';
 
 let editMod = null;
 const loadEdit = () => (editMod ||= import('./edit.js'));
@@ -12,7 +12,7 @@ export async function artistPage(id, editHooks) {
     <div class="hero">${avatar(a.id, a.name, a.image, 640)}<div><h1 class="ttl" style="font-size:clamp(34px,6vw,56px)">${a.name}</h1>
       ${facts([[fmtNum(a.plays), a.plays === 1 ? 'listen' : 'listens'], [hours(a.seconds), 'listening time'], [fmtNum(a.albums.length), a.albums.length === 1 ? 'album' : 'albums'], [a.first ? fmtDate(a.first) : '-', 'first listen'], [a.last ? ago(a.last) : '-', 'last listen']])}${ed ? html`<div class="inline actions">${ed.editButton()}</div>` : ''}</div></div>
     ${ed ? ed.editPanel('artist', a) : ''}
-    <h2>${tr('Per month')}</h2>${bars(m.counts, monthLabelAt(m.from), { wide: true })}
+    <h2>${tr('Per month')}</h2>${bars(m.counts, monthLabelAt(m.from), { wide: true, month: monthAt(m.from) })}
     <h2>${tr('Top tracks')}</h2>${topList(a.tracks, 'track')}
     <h2>${tr('Albums')}</h2><div class="scroll">${a.albums.map((x) => tile(x, 'album'))}</div>`,
   after: () => ed?.bindEdit('artist', a, editHooks) };
