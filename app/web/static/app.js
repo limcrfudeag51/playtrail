@@ -8,7 +8,7 @@ import { setAmbient } from './ambient.js';
 import { seg, segs, measure, place } from './seg.js';
 import { syncMeta, homeMoves } from './theme.js';
 import { tr, LOC, TIME, translateStatic, softIn } from './i18n.js';
-import { albumRail, $, PERIODS, WHEN, anim, ls, state, reduced, ic, userAvatar, profileName, empty, runs, recentRow, bindRuns, topList, tile, nowCard, notNow, heatmap, clearObs, menuClear, reveal, riseIn, rewindYear } from './ui.js';
+import { albumRail, $, PERIODS, WHEN, anim, ls, state, reduced, ic, userAvatar, profileName, empty, runs, recentRow, bindRuns, topList, tile, nowCard, notNow, heatmap, clearObs, menuClear, reveal, riseIn, rewindYear, syncNews, sawNews } from './ui.js';
 import { chartsPage, chartsFromUrl, setRanking, comparisonLabel } from './rankings.js';
 import { libraryPage } from './library.js';
 import { historyPage, bindDelete } from './history.js';
@@ -57,6 +57,7 @@ async function home() {
   const shownRuns = runs(notNow(recent, now)).slice(0, n), moreRuns = runs(notNow(recent, now)).length > n || (n > 8 && limit < 200 && recent.length === limit);
   state.recentTs = recent[0]?.ts || 0;
   const first = !now && !d.recent.length && state.me?.authed;
+  if (first) sawNews(); // just started: everything is new
   const linkUp = !moves && !rewind; // nothing else in the period row: All charts takes the Rewind spot
   const inStats = !moves && rewind && !first; // Rewind has that spot: All charts goes under the heatmap, on the line of the stats
   return { title: tr('Home'), tint: d.topArtists[0]?.image || d.topAlbums[0]?.image, body: html`
@@ -178,7 +179,7 @@ function chrome(path, title) {
     ? `<button type="button" data-pal>${ic(i).__raw}${l}</button>`
     : `<a href="${h}" class="${h === tab ? 'on' : ''}"${h === tab ? ' aria-current="page"' : ''}>${ic(i).__raw}${l}</a>`).join('');
   const authed = Boolean(state.me?.authed);
-  $('#cog').hidden = !authed;
+  $('#cog').hidden = !authed; syncNews();
   if ($('#loginbtn')) $('#loginbtn').hidden = authed;
   syncAvatar();
   $('#cog').classList.toggle('on', path === '/settings');

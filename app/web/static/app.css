@@ -94,8 +94,8 @@ h1,h2,.lead,.ttl{text-wrap:balance}
 #cog,.topright > *,.nav.seg a{position:relative;z-index:2} /* the pill flies over the grey menu background, under its text and the buttons */
 #cog.on.wait{background:none;color:var(--text-2);box-shadow:none;transition:none}
 #cog.on.wait.lit{color:var(--on-accent);transition:color var(--fast) var(--ease)}
-#cog.has-upd::after{content:"";position:absolute;top:8px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--bg);pointer-events:none;transition:background var(--fast) var(--ease),box-shadow var(--fast) var(--ease)}
-#cog.has-upd.on:not(.wait)::after,#cog.has-upd.on.lit::after{background:var(--on-accent);box-shadow:0 0 0 2px var(--accent-fill)}
+#cog:is(.has-upd,.has-new)::after{content:"";position:absolute;top:8px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--bg);pointer-events:none;transition:background var(--fast) var(--ease),box-shadow var(--fast) var(--ease)}
+#cog:is(.has-upd,.has-new).on:not(.wait)::after,#cog:is(.has-upd,.has-new).on.lit::after{background:var(--on-accent);box-shadow:0 0 0 2px var(--accent-fill)}
 .avbtn{padding:4px;text-decoration:none}
 .avbtn .uav{width:30px;height:30px;font-size:13px;transition:box-shadow var(--mid) var(--ease),transform .4s cubic-bezier(.3,1.5,.45,1)}
 .avbtn[aria-expanded=true] .uav{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}

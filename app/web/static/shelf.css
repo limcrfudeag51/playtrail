@@ -111,7 +111,7 @@
   & .yrecords{gap:var(--gap)} & .yrecords>div{border-radius:var(--r-cover);clip-path:inset(0 round 2px)}
 
   /* ===== Settings ===== */
-  & .sset .sec.card{background:var(--shelf-2);box-shadow:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none} & #cog.on{background:none;color:var(--accent-text);box-shadow:none}
+  & .sset .sec.card{background:var(--shelf-2);box-shadow:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none} & #cog.on{background:none;color:var(--accent-text);box-shadow:none} & #cog.on::after{background:var(--accent);box-shadow:0 0 0 2px var(--bg)}
   /* the menu on the left: the same line as in the top bar, under the words */
   & .snav button>span:not(.cic){flex:none;position:relative} & .snav button>.i:last-child{margin-left:auto} & .snav .spill{background:none;box-shadow:none;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none;&::after{content:"";position:absolute;left:var(--x);width:var(--w);bottom:4px;height:2px;background:var(--accent)}} & .ready .spill::after{transition:width .3s var(--out)}
   & .srow:has(:is(#ambient,#banner,#homemoves)){display:none} /* these do nothing in this style */

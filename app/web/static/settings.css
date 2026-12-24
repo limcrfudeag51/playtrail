@@ -209,7 +209,8 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .updnotes-more .i{width:14px;height:14px;transition:transform var(--mid) var(--ease)}
 .updnotes-more.open .i{transform:rotate(180deg)}
 .udot{display:none;width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none}
-.sset.has-upd .udot{display:inline-block}
+.sset.has-upd [data-go=updates] .udot,.snav .has-new .udot,.srow h4>.udot{display:inline-block}
+.srow h4>.udot{margin-left:8px;vertical-align:1.5px;transition:opacity .5s var(--ease),scale .5s var(--ease)} .srow.seen h4>.udot{opacity:0;scale:.4} /* a new setting (wireNews): leaves without moving anything */
 
 /* account profile picture */
 .avrow{display:flex;align-items:center;gap:18px;margin-top:14px}
