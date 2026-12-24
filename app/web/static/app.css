@@ -102,7 +102,7 @@ h1,h2,.lead,.ttl{text-wrap:balance}
 .av.uav svg.i{width:54%;height:54%;color:var(--text-2)}
 .av.uav.has-img:has(img.on) .uav-in,.av.uav.has-img:has(img.on) svg.i{opacity:0}
 /* checkmark animation on save buttons */
-@keyframes icswap{from{opacity:0;filter:blur(4px);transform:scale(.6) rotate(-40deg)}}
+@keyframes icswap{from{opacity:0;filter:var(--blur-in,blur(4px));transform:scale(.6) rotate(-40deg)}}
 
 main{margin:0 auto;padding:32px 32px 64px;max-width:1180px}
 .foot{display:flex;justify-content:center;gap:8px;max-width:1180px;margin:0 auto;padding:0 32px 36px;font-size:13px;color:var(--text-3)} .foot a{color:inherit;transition:color var(--mid)} .foot a:hover{color:var(--text)}
@@ -473,7 +473,7 @@ body.tinted .chart .b.z{background:var(--line)}
 .btn.busy .i{opacity:0}
 .btn.busy::after{content:"";position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:turn .7s linear infinite}
 @media (prefers-reduced-motion:no-preference){.btn.done .i{animation:icswap var(--mid) var(--ease)} .btn.done>span{display:inline-block;animation:lblin var(--mid) var(--ease)}}
-@keyframes lblin{from{opacity:0;filter:blur(3px);transform:translateY(3px)}}
+@keyframes lblin{from{opacity:0;filter:var(--blur-in,blur(3px));transform:translateY(3px)}}
 .btn.done{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 
 /* history: day bar & days as cards */

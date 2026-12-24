@@ -166,7 +166,7 @@ export function clock(slide, w, colors, motion) {
   }
   // the words arrive as a slow, soft fade (out of a little blur) once the clock has nearly settled
   slide.querySelector('.wr-copy')?.animate(
-    [{ opacity: 0, filter: 'blur(8px)', transform: 'translateY(8px)' }, { opacity: 1, filter: 'blur(0)', transform: 'none' }],
+    [{ opacity: 0, filter: 'var(--blur-in,blur(8px))', transform: 'translateY(8px)' }, { opacity: 1, filter: 'blur(0)', transform: 'none' }],
     { duration: 900, delay: 1150, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'backwards' },
   );
 }

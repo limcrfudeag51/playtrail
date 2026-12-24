@@ -215,7 +215,7 @@ main.slide>.ybanner.stays{animation:none!important}
 :root[data-theme=light] .ybanner[data-edition="signal"] .ybyear{background-image:linear-gradient(100deg,#ff6a4d,#e61942 30%,#7b5cff 64%,#1a9fd0)}
 :root[data-theme=light] .ybanner[data-edition="signal"] .ytrail{opacity:.8}
 :root[data-theme=light] .ybbg{display:none} /* a dark photo turns a light banner grey: its colours (--c1, --c2 from year.js) glow instead */
-:root[data-theme=light] .ybanner[data-edition="classic"]{background:radial-gradient(60% 130% at 0% 0%,color-mix(in srgb,var(--c1,#e61942) 20%,transparent),transparent 70%),radial-gradient(50% 120% at 50% 110%,color-mix(in srgb,var(--c2,#ff6a3d) 18%,transparent),transparent 70%),radial-gradient(55% 130% at 100% 0%,color-mix(in srgb,var(--c3,#ff9f43) 22%,transparent),transparent 70%),var(--bg)}
+:root:is([data-theme=light],[data-blur=off]) .ybanner[data-edition="classic"]{background:radial-gradient(60% 130% at 0% 0%,color-mix(in srgb,var(--c1,#e61942) 20%,transparent),transparent 70%),radial-gradient(50% 120% at 50% 110%,color-mix(in srgb,var(--c2,#ff6a3d) 18%,transparent),transparent 70%),radial-gradient(55% 130% at 100% 0%,color-mix(in srgb,var(--c3,#ff9f43) 22%,transparent),transparent 70%),var(--bg)}
 :root[data-theme=light] .ybanner[data-edition="classic"] .ytrail{opacity:.8}
 
 /* The red month pill is one thumb that bounces to the new month, like the top bar (year.js) */

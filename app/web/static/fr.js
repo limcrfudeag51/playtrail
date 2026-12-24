@@ -102,6 +102,7 @@ export default {
   'Rewind on Home': 'Rewind sur l’accueil',
   'The Playtrail Rewind button on Home in December.': 'Le bouton Playtrail Rewind sur l’accueil en décembre.',
   'Ambient background': 'Arrière-plan d’ambiance',
+  'Blur': 'Flou', 'Frosted menus and windows, and soft photos in the background. Off: plain solid surfaces.': 'Verre dépoli dans les menus et fenêtres, et photos floues en arrière-plan. Désactivé : des surfaces unies.',
   'Clear glass': 'Verre clair', 'Menus, windows and bars let more of the page show through. Off: the frosted glass of before.': 'Les menus, fenêtres et barres laissent mieux voir la page. Désactivé : le verre dépoli d’avant.',
   'A soft background in the colour of your theme. Off: the classic glow at the top.': 'Un arrière-plan doux à la couleur de votre thème. Désactivé : le halo classique en haut de la page.',
   'Rank changes on Home': 'Évolution des positions sur l’accueil',

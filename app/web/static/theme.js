@@ -29,6 +29,10 @@ if (homeMoves() === 'off') root.dataset.homeMoves = 'off';
 const GKEY = 'playtrail-glass';
 export const clearGlass = () => (read(GKEY) === 'off' ? 'off' : 'on');
 export function setClearGlass(v) { save(GKEY, v === 'off' ? 'off' : ''); if (v === 'off') root.dataset.glass = 'off'; else delete root.dataset.glass; }
+/** Every blur in the app (glass.css); off makes the surfaces solid. boot.js applies it before the first paint. */
+const BLKEY = 'playtrail-blur';
+export const blur = () => (read(BLKEY) === 'off' ? 'off' : 'on');
+export function setBlur(v) { save(BLKEY, v === 'off' ? 'off' : ''); if (v === 'off') root.dataset.blur = 'off'; else delete root.dataset.blur; }
 
 /** The browser bar takes the page colour. Read from the token: the html background itself may still be fading. */
 export function syncMeta() {
