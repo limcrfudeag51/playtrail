@@ -501,9 +501,10 @@ body.tinted .chart .b.z{background:var(--line)}
 .void b{color:var(--text);font:650 17px var(--display)}
 
 /* page change & animations */
-@keyframes enter{from{opacity:0;transform:translateY(10px)}}
+@keyframes enter{from{opacity:0;transform:translate(var(--ex,0),var(--ey,10px))}}
+main.fromleft>*{--ex:-48px;--ey:0px} main.fromleft>.banner{--ex:0px} /* back from Settings: from the other side */
 @keyframes slidein{from{opacity:0;transform:translateX(var(--dx,48px))}}
-main.slide{overflow-x:clip}
+main.slide,#app:has(.sset){overflow-x:clip}
 @media (prefers-reduced-motion:no-preference){
   main.enter>*:not(.sheet){animation:enter .36s var(--out) backwards}
   main.enter>:nth-child(2){animation-delay:40ms} main.enter>:nth-child(3){animation-delay:80ms}
@@ -520,6 +521,8 @@ main.slide{overflow-x:clip}
 ::view-transition-group(hero){animation-duration:.4s;animation-timing-function:cubic-bezier(.16,1,.3,1)}
 ::view-transition-old(hero),::view-transition-new(hero){height:100%}
 ::view-transition-new(medal){animation-duration:.12s}
+::view-transition-group(tabbar){z-index:1}
+::view-transition-group(tabbar),::view-transition-old(tabbar),::view-transition-new(tabbar){animation-duration:.2s}
 @keyframes fade{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){
   /* less motion is not no feedback: fades and colour changes stay, everything that moves or scales goes */

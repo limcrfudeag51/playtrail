@@ -1,7 +1,7 @@
 // One segmented control for the whole app: Day/Week/Month, Artists/Albums/Tracks and the tabs in the edit window.
 // A white thumb slides under the active item with a spring.
 import { html, raw, esc } from './lib.js';
-import { spring } from './spring.js';
+import { spring, still } from './spring.js';
 
 /** items: [key, label, href?]. With an href the items are links (aria-current), otherwise tabs (aria-selected). */
 export const seg = (items, cur, { attr = '', label = '', cls = '' } = {}) => {
@@ -37,7 +37,7 @@ export function place(g, key, from) {
   const set = (l, w) => { t.style.transform = `translateX(${l - 2}px) scaleX(${w / toW})`; };
   const old = running.get(key);
   old?.l.stop(); old?.w.stop();
-  if (!from || (Math.abs(from.left - toL) < 0.5 && Math.abs(from.width - toW) < 0.5) || matchMedia('(prefers-reduced-motion:reduce)').matches) { running.delete(key); set(toL, toW); return; }
+  if (!from || (Math.abs(from.left - toL) < 0.5 && Math.abs(from.width - toW) < 0.5) || still()) { running.delete(key); set(toL, toW); return; }
   let left = from.left, width = from.width;
   const cfg = bounce(toL - from.left);
   set(left, width); // start at the old spot, not at the left edge until the first frame

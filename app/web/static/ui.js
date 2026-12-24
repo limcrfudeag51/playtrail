@@ -1,4 +1,5 @@
 import { html, raw, esc, plural, hm, ago, dayLabel, sleeve, avatar, imgTag } from './lib.js';
+import { still } from './spring.js';
 import { appTag, shownApp } from './apps.js';
 import { tr, LOC, WEEK } from './i18n.js';
 
@@ -16,7 +17,7 @@ export const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).
 export const W0 = WEEK === 'sun' ? 7 : 6; // getDay() + W0, mod 7: how far a day is from the start of the week
 export const WD = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, (WEEK === 'sun' ? 0 : 1) + i).toLocaleDateString(LOC, { weekday: 'short' }).replace('.', '').slice(0, 2)); // 1 Jan 2024 was a Monday
 export const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-export const reduced = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+export const reduced = still;
 
 
 // simple drawings of our own, no official logos

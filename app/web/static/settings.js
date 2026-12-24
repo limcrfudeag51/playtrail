@@ -8,7 +8,7 @@ import { privacyCard, wirePrivacy } from './privacy.js';
 import { twoStepCard, ssoCard, devicesCard, wireAccount } from './account.js';
 import { tr, LANG, LANGS, setLang, WEEK, CLOCK, NUMS, setPref, LOC } from './i18n.js';
 import { ic, syncAvatar } from './app.js';
-import { spring } from './spring.js';
+import { spring, still } from './spring.js';
 import { picker, wirePickers } from './ctxmenu.js';
 import { state, userAvatar, profileName, reveal, ls, ymd, betaTitle, foldSays } from './ui.js';
 import { calHook } from './history.js';
@@ -482,7 +482,7 @@ export async function settingsPage() {
   } };
 }
 
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const calm = still;
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
 let stale = false; // something was switched in Privacy that another part shows as well
 let jumped = false; // came for one part (a link on Home): on a phone open it straight away
@@ -502,9 +502,23 @@ function wireLayout(root) {
     const on = root.querySelector('.snav .on'), pill = root.querySelector('.spill');
     if (on && pill) { movePill(pill, on.offsetTop); pill.style.height = on.offsetHeight + 'px'; }
   };
-  const animate = () => {
-    if (calm()) return;
-    cards().filter((c) => !c.hidden).forEach((c, k) => c.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: k * 45, easing: EASE, fill: 'backwards' }));
+  let growing = null, settle = () => {}; // the running change of part; settle() finishes it at once
+  /** Another part: the window itself stays and springs to its new height. The old content fades out, the new one comes in from the side of the menu you go to. */
+  const change = (was, height, dir) => {
+    const speed = growing?.velocity ?? 0; settle();
+    const now = cards().find((c) => !c.hidden);
+    if (calm() || !was || !now || was === now) return;
+    const full = now.offsetHeight, moves = [];
+    was.hidden = false; was.inert = true; was.classList.add('going'); now.classList.add('coming');
+    const mine = settle = () => {
+      settle = () => {}; growing?.stop(); growing = null; moves.forEach((m) => m.cancel());
+      was.hidden = was.dataset.s !== cur; was.inert = false; was.classList.remove('going'); now.classList.remove('coming'); now.style.height = '';
+    };
+    const out = was.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateY(${dir * -8}px)` }], { duration: 100, easing: 'ease-out', fill: 'forwards' });
+    out.onfinish = () => { was.hidden = true; };
+    moves.push(out, ...[...now.children].map((c, k) => c.animate([{ opacity: 0, transform: `translateY(${dir * 16}px)` }, { opacity: 1, transform: 'none' }],
+      { duration: 280, delay: 70 + Math.min(k, 6) * 20, easing: EASE, fill: 'backwards' })));
+    growing = spring({ ...bounce(full - height), from: height, to: full, velocity: speed, onUpdate: (h) => { now.style.height = h + 'px'; }, onDone: () => Promise.allSettled(moves.map((m) => m.finished)).then(() => { if (settle === mine) settle(); }) });
   };
   const paint = () => {
     root.querySelectorAll('[data-go]').forEach((b) => {
@@ -526,8 +540,9 @@ function wireLayout(root) {
     const line = e.target.closest('.fh > button'); if (line) { unfold(line.closest('.fold')); return; }
     const go = e.target.closest('[data-go]');
     if (go) {
+      const order = [...root.querySelectorAll('[data-go]')], was = cards().find((c) => !c.hidden && !c.inert), height = was?.offsetHeight, dir = Math.sign(order.indexOf(go) - order.findIndex((b) => b.dataset.go === cur));
       cur = go.dataset.go; ls.set('playtrail-settings', cur); paint();
-      if (phone()) { ls.set('playtrail-settings-open', '1'); root.classList.add('open'); glide(); slide(root.querySelector('.spane'), 40); window.scrollTo(0, 0); root.querySelector('.sback').focus({ preventScroll: true }); } else animate();
+      if (phone()) { ls.set('playtrail-settings-open', '1'); root.classList.add('open'); glide(); slide(root.querySelector('.spane'), 40); window.scrollTo(0, 0); root.querySelector('.sback').focus({ preventScroll: true }); } else change(was, height, dir);
       if (stale) { stale = false; document.dispatchEvent(new Event('playtrail:refresh')); }
     } else if (e.target.closest('.sback')) { ls.set('playtrail-settings-open', ''); root.classList.remove('open'); slide(root.querySelector('.snav'), -40); glide(); root.querySelector(`[data-go="${cur}"]`)?.focus(); }
   });
@@ -537,7 +552,8 @@ function wireLayout(root) {
   }
   paint();
   requestAnimationFrame(() => root.classList.add('ready')); // from now on the highlight glides; not on the first paint
-  new ResizeObserver(glide).observe(root);
+  let width = 0; // only when the width changes: the height moves along with every change of part
+  new ResizeObserver(() => { if (root.offsetWidth !== width) { width = root.offsetWidth; glide(); } }).observe(root);
   return glide;
 }
 

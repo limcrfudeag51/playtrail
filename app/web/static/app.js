@@ -249,6 +249,18 @@ function preparePortrait(img, start, end) {
     for (const k of Object.keys(styles)) root.style.removeProperty('--portrait-' + k);
   };
 }
+/** While a cover flies the browser gives every click to <html>. Such a click ends the flight and goes to what is under it.
+ *  The second click of a double click does not: that one was still meant for the page before. */
+let flight = null;
+addEventListener('click', async (e) => {
+  if (!flight || !e.isTrusted || e.target !== document.documentElement || e.detail > 1 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const { clientX, clientY } = e, vt = flight;
+  vt.skipTransition();
+  await vt.finished.catch(() => {});
+  const el = document.elementFromPoint(clientX, clientY);
+  el?.closest('input,select,textarea')?.focus();
+  el?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: window, clientX, clientY, detail: 1 }));
+}, true);
 let clearPortrait;
 /** A named group paints above the flying photo; the root snapshot would sit below it. */
 const titleAbove = () => view.querySelector('.hero h1')?.style.setProperty('view-transition-name', 'hero-title');
@@ -273,6 +285,27 @@ function sharpen(pic, small) {
   img.src = small; img.classList.add('on', 'i'); sharp.classList.add('on', 'i');
   sharp.decode().then(() => { img.after(sharp); requestAnimationFrame(() => img.remove()); }, () => {});
 }
+/** Settings lies to the right, where the red pill flies to: the old page moves off to the other side while the new one loads. Part by part around glass (see glassSafe); the photo banner has its own farewell. */
+function leaveView(dir) {
+  const glass = new Set(glassIn(view));
+  (function walk(n) { for (const c of n.children) {
+    if (c.matches('.banner')) continue;
+    if (!glass.has(c) && [...glass].some((g) => c.contains(g))) walk(c); else c.animate([{ translate: '0 0' }, { /* from its own opacity: the arrows of a row are mostly hidden */ opacity: 0, translate: `${dir * -36}px 0` }], { duration: 110, easing: 'ease-in', fill: 'forwards' }); // picks up speed, the new page slows down
+  } })(view);
+  return new Promise((done) => setTimeout(done, 65)); // building the new page takes the rest
+}
+/** Settings comes in from the right in layers: the title first, the menu after it, the window from furthest away. */
+function enterSettings() {
+  const page = view.querySelector('.sset'), card = page && [...page.querySelectorAll('.sec.card')].find((c) => c.offsetParent);
+  if (!page) return;
+  page.style.animation = 'none'; // not also the general entrance
+  const nav = page.querySelector('.snav');
+  [[page.querySelector('.ttl'), 48], [nav, 80], [page.querySelector('.sback'), 80], [card, 140]].forEach(([el, x], k) => {
+    const t = { delay: k * 20, fill: 'backwards' };
+    el?.animate([{ transform: `translateX(${x}px)` }, { transform: 'none' }], { ...t, duration: 480, easing: 'cubic-bezier(.16,1,.3,1)' });
+    for (const n of el === nav ? nav.children : el ? [el] : []) n.animate([{ opacity: 0 }, { opacity: 1 }], { ...t, duration: 180, easing: 'ease-out' }); // the menu part by part: its highlight is glass
+  });
+}
 let navToken = 0;
 let shown = location.pathname; // the page on screen: going back flies its cover into the tile that led to it
 let segPrev = null;
@@ -287,7 +320,8 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
   let page;
   const failed = (e) => ({ title: tr('Error'), body: html`<h1 class="ttl">${tr('Something went wrong')}</h1><p class="muted">${e.message}</p><button class="btn" type="button" id="retryBtn" style="margin-top:14px">${tr('Try again')}</button>`, after: () => $('#retryBtn').addEventListener('click', () => render(path)) });
   const flies = document.startViewTransition && !reduced(), early = opts.morph && !opts.name && !opts.pop && isDetail(path) ? earlyPage(path, opts.morph, titles.get(path)) : null;
-  const wait = opts.quiet || opts.morph ? 0 : setTimeout(() => { if (token === navToken) view.innerHTML = skeleton(path).__raw; }, 180); // only for slow pages
+  const toCog = path !== shown && (path === '/settings' || shown === '/settings') && !reduced() && !opts.still && !opts.morph, left = toCog && leaveView(path === '/settings' ? 1 : -1);
+  const wait = (opts.quiet || opts.morph) && !toCog ? 0 : setTimeout(() => { if (token === navToken) view.innerHTML = skeleton(path).__raw; }, 180); // only for slow pages
   try {
     const load = hit?.[1](hit[0]);
     if (early) { // no answer in a blink: open the page with what is known, the rest follows below
@@ -300,6 +334,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     page = failed(e);
   }
   clearTimeout(wait);
+  if (left) await left;
   if (token !== navToken) return;
   menuClear(); clearObs(); // listeners & observers of the previous page
   const hero = () => view.querySelector(opts.name ? '.hero h1' : '.hero .sl, .hero .av'); // opts.name: an artist name grows into the title
@@ -319,12 +354,14 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     segs(view).forEach((g, k) => place(g, k, prevThumbs?.[k]));
     rails(opts.pop);
     view.classList.remove('enter', 'slide', 'm', 'nm', 'hold');
+    view.classList.toggle('fromleft', Boolean(toCog && path !== '/settings'));
     if (opts.hold) view.classList.add('hold');
     view.classList.toggle('still', Boolean(opts.still)); // going back: the page is simply there again, only the cover flies home
     if (opts.name && !opts.back) view.classList.add('nm'); // the photo scales in while the name flies to the title
     if (dir) { view.style.setProperty('--dx', dir * 56 + 'px'); void view.offsetWidth; view.classList.add('slide'); }
     else if (enter && !opts.still) { void view.offsetWidth; view.classList.add('enter'); if (opts.morph) view.classList.add('m'); } // 'm': the hero must not fade in while the cover flies to it
     anim.still = Boolean(opts.still); page.after?.(); anim.still = false;
+    if (toCog && path === '/settings') enterSettings();
     if ((enter || dir) && !opts.still && !opts.hold) { countUp(view); stagger(view); } // hold: the totals did not change, so they do not count up again
     glassSafe(view);
     window.scrollTo(0, scroll);
@@ -368,6 +405,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     if (start && opts.back) titleAbove(); // the shrinking photo passes under the artist name, not over it
     const a = from.getBoundingClientRect();
     from.style.viewTransitionName = 'hero';
+    $('#tabbar').style.viewTransitionName = 'tabbar'; // the cover flies under the bar at the bottom
     const vt = document.startViewTransition(() => {
       from.style.viewTransitionName = '';
       if (token !== navToken) return;
@@ -386,6 +424,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
         clearPortrait = preparePortrait(image, start, portraitFrame(h, image));
       }
     });
+    flight = vt; vt.finished.catch(() => {}).then(() => { if (flight === vt) { flight = null; $('#tabbar').style.removeProperty('view-transition-name'); } });
     const rest = vt.updateCallbackDone.then(fill, () => {});
     vt.ready.then(() => medal && document.documentElement.animate({ transform: medal.slice(1) }, { pseudoElement: '::view-transition-group(medal)', duration: 400, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' })).catch(() => {}); // the same flight as group(hero) in app.css
     await vt.finished.catch(() => {});
@@ -767,7 +806,7 @@ function glassSafe(root) {
     if (!kf.some((k) => 'opacity' in k)) continue;
     a.effect.setKeyframes(kf.map(({ opacity, computedOffset, ...k }) => k));
     const t = a.effect.getComputedTiming(), ease = kf[0].easing || 'linear';
-    const fade = (n) => n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: t.duration, delay: t.delay, easing: ease, fill: 'backwards' });
+    const fade = (n) => n.animate({ opacity: 0, offset: 0 }, { duration: t.duration, delay: t.delay, easing: ease, fill: 'backwards' });
     const keep = view.classList.contains('hold'); // another month: the glass stays put, only what is around it fades
     (function walk(n) { for (const c of n.children) glass.has(c) ? (keep || fade(c)) : !around.has(c) ? fade(c) : walk(c); })(el);
   }

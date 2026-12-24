@@ -1,4 +1,5 @@
 // Small helpers: escaped templates, API calls, formatting and generated artwork.
+import { still } from './spring.js';
 import { tr, single, LOC, TIME, CLOCK, NUMLOC, NUMOPT } from './i18n.js';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -214,7 +215,7 @@ function relabel(btn, html) {
   [...btn.childNodes].forEach((n) => { if (n.nodeName !== 'INPUT') n.remove(); }); // the input is never moved: it keeps focus and listeners
   btn.insertAdjacentHTML('beforeend', html);
   const to = btn.getBoundingClientRect().width;
-  if (Math.abs(from - to) < 1 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (Math.abs(from - to) < 1 || still()) return;
   btn.style.whiteSpace = 'nowrap'; btn.style.overflow = 'hidden'; // the label never wraps while the width moves
   btn.animate([{ width: from + 'px' }, { width: to + 'px' }], { duration: 340, easing: 'cubic-bezier(.2,.8,.2,1)' })
     .finished.catch(() => {}).finally(() => { btn.style.whiteSpace = btn.style.overflow = ''; });

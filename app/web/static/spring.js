@@ -1,6 +1,7 @@
 // Springs like iOS: no fixed duration, but damping and response time. A new target or an interruption
 // keeps the speed, so there is no jolt. Units: px (or 0..1), seconds.
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Nothing glides: asked for in the system settings. */
+export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Moves from `from` to `to`. `damping` 1 = no overshoot, ~0.8 = a little bounce. Returns a controller. */
 export function spring({ from, to, velocity = 0, response = 0.4, damping = 1, onUpdate, onDone }) {

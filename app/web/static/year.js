@@ -1,6 +1,6 @@
 import { html, raw, get, fmtNum, plural, fmtDate, sleeve, avatar, imgTag, hours, AuthError } from './lib.js';
 import { seg, bounce } from './seg.js';
-import { spring } from './spring.js';
+import { spring, still } from './spring.js';
 import { appTag, mergeApps } from './apps.js';
 import { tr, LOC, WEEK } from './i18n.js';
 import { editionOf } from './wrapedition.js';
@@ -308,7 +308,7 @@ export async function yearPage(y, onYear, onMonth) {
       else { strip.scrollLeft = was; strip.scrollTo({ left: centre, behavior: 'smooth' }); } // the bar stays put and glides to the new month
       const thumb = strip.querySelector('.ythumb'), put = (l) => { thumb.style.transform = `translateX(${l}px)`; };
       thumb.style.width = `${active.offsetWidth}px`;
-      if (pill && !matchMedia('(prefers-reduced-motion:reduce)').matches) { const from = pill.left; put(from); spring({ ...bounce(active.offsetLeft - from), from, to: active.offsetLeft, onUpdate: put }); thumb.animate([{ width: pill.width + 'px' }, { width: active.offsetWidth + 'px' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); } // the same bounce as the top bar and Day/Week/Month
+      if (pill && !still()) { const from = pill.left; put(from); spring({ ...bounce(active.offsetLeft - from), from, to: active.offsetLeft, onUpdate: put }); thumb.animate([{ width: pill.width + 'px' }, { width: active.offsetWidth + 'px' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); } // the same bounce as the top bar and Day/Week/Month
       else put(active.offsetLeft);
       pill = null;
       const light = (box) => { // one light that runs on from month to month or tile to tile, each shows its part of it

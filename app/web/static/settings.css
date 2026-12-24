@@ -152,6 +152,11 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .sset h2.grp{display:none}
 .sset .sgrid{grid-template-columns:minmax(0,1fr)}
 .sset .sgroup:not(:has(.card:not([hidden]))){display:none}
+/* another part: the window stays and changes height (settings.js), the old content lies over it while it fades */
+.sset .spane{position:relative}
+.sset .sec.card.going{position:absolute;inset:0 0 auto;z-index:1;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none}
+.sset .sgroup:not(:has(.card:not([hidden],.going))){position:absolute;inset:0 0 auto}
+.sset .sec.card.coming{overflow:clip}
 .sgl{margin:18px 10px 4px;font:600 12px var(--text-f);letter-spacing:.04em;text-transform:uppercase;color:var(--text-3)} .sgl:first-child{margin-top:0}
 .snav button{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 8px;border:0;border-radius:var(--r-m);background:none;color:var(--quiet);font:500 15px var(--text-f);text-align:left;cursor:pointer;transition:background var(--mid),color var(--mid)}
 .snav button>span:not(.cic){flex:1;display:inline-flex;align-items:center;gap:7px} .snav button>.i:last-child{display:none}
