@@ -50,11 +50,19 @@ export function crate(sc, inner, back, signal) {
   if (open !== SHUT) { at = open * 100; ajar = 100; }
   measure(); addEventListener('resize', measure, { signal });
   // From the place of the hand, not from the sleeve under it: those move, and would then open and close each other.
+  // Beside the sleeves is not in the crate. Under them are the names: there the open one stays open, and nothing opens.
+  const under = (e) => {
+    const b = inner.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+    if (y > w) return open !== SHUT && x >= open * step && x <= open * step + w ? open : SHUT;
+    return y < 0 || x < 0 || x > w + step * (n - 1) ? SHUT : step ? clamp(Math.round((x - w / 2) / step), 0, n - 1) : 0;
+  };
+  const focused = () => inner.contains(document.activeElement?.closest(':focus-visible'));
   sc.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'touch' || sc.classList.contains('drag') || !step || !on()) return;
-    go(clamp(Math.round((e.clientX - sc.getBoundingClientRect().left - 32 + sc.scrollLeft - w / 2) / step), 0, n - 1));
+    if (e.pointerType === 'touch' || sc.classList.contains('drag') || !w || !on()) return;
+    const i = under(e);
+    if (i !== SHUT || !focused()) go(i);
   });
-  const busy = () => sc.matches(':hover') || inner.contains(document.activeElement?.closest(':focus-visible'));
+  const busy = () => inner.matches(':hover') || focused();
   const shut = () => { if (on() && !busy()) go(SHUT); };
   sc.addEventListener('pointerleave', shut); inner.addEventListener('focusout', () => setTimeout(shut));
   if (open !== SHUT) { const t = setTimeout(shut, 700); signal.addEventListener('abort', () => clearTimeout(t)); } // back from an album: its cover lands on the open sleeve first
