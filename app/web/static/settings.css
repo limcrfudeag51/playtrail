@@ -103,7 +103,7 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .fh{margin:0;font:inherit}
 .fh>button{display:flex;align-items:center;gap:10px;width:100%;min-height:66px;padding:12px 0;border:0;background:none;color:var(--text);font:400 14px/1.35 var(--text-f);text-align:left;cursor:pointer}
 .ft{flex:1;min-width:0} .ft>span{display:block;font-size:16px;font-weight:600;letter-spacing:-.01em} .ft small{display:block;margin-top:2px;font-size:14px;color:var(--text-2);overflow-wrap:anywhere;text-wrap:pretty} .ft small.danger-t{color:var(--accent-text)}
-:is(.fh,.chead h3,.srow h4,.sub h4) .badge{position:static;inset:auto;display:inline-block;margin-left:8px;vertical-align:1.5px;line-height:1.25;font:600 11px var(--text-f);padding:3px 8px;border-radius:999px;background:var(--fill);color:var(--text-2);letter-spacing:0}
+:is(.fh,.chead h3,.srow h4,.sub h4) .badge{position:static;inset:auto;-webkit-backdrop-filter:none;backdrop-filter:none;/* on a panel that has blur already: it would jump on at the end of a fade */display:inline-block;margin-left:8px;vertical-align:1.5px;line-height:1.25;font:600 11px var(--text-f);padding:3px 8px;border-radius:999px;background:var(--fill);color:var(--text-2);letter-spacing:0}
 .fs{flex:none;color:var(--text-2);transition:color var(--mid)} .fh>button>.i{flex:none;width:18px;height:18px;color:var(--text-3);transition:transform .3s var(--out),color var(--mid)}
 .fold.open .fh>button>.i{transform:rotate(180deg)}
 @media (hover:hover){.fh>button:hover>:is(.fs,.i){color:var(--text)}}
