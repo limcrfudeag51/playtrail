@@ -42,18 +42,18 @@ html:root[data-theme][data-blur=off]{--k1:7%;--k2:12%;--k3:17%;--base:var(--bg);
 html:root[data-theme=dark][data-blur=off]{--k1:12%;--k2:18%;--k3:25%;--scrim:rgba(0,0,0,.68)}
 html:root[data-theme][data-palette][data-blur=off]{--k1:5%}
 html:root[data-theme=dark][data-palette][data-blur=off]{--k1:9%} /* the colour themes have softer grey texts: a lighter step keeps them readable */
-html:root[data-blur=off] :is(.sec.card,.sheet-card,.confirm-dlg,.pal,.pop,.wcta,.login form){--base:var(--group)}
+html:root[data-blur=off] :is(.sec.card,.sheet-card,.confirm-dlg,.pal,.pop,.wcta){--base:var(--group)}
 html:root[data-blur=off][data-style=shelf] .sec.card{--base:var(--shelf-2)}
 html:root[data-blur=off] .wr[data-edition=signal]{--k1:12%;--k2:18%;--glass:#0d1236;--glass-2:#0d1236} /* dark in every theme */
 html:root[data-theme][data-blur=off],
-html:root[data-theme][data-blur=off] :is(.sec.card,.sheet-card,.confirm-dlg,.pal,.pop,.wcta,.login form,.ybanner,.wr,.wc){--fill:color-mix(in srgb,var(--text) var(--k1),var(--base));--fill-2:color-mix(in srgb,var(--text) var(--k2),var(--base))}
+html:root[data-theme][data-blur=off] :is(.sec.card,.sheet-card,.confirm-dlg,.pal,.pop,.wcta,.ybanner,.wr,.wc){--fill:color-mix(in srgb,var(--text) var(--k1),var(--base));--fill-2:color-mix(in srgb,var(--text) var(--k2),var(--base))}
 html:root[data-theme=dark][data-blur=off],
-html:root[data-theme=dark][data-blur=off] :is(.sec.card,.sheet-card,.confirm-dlg,.pal,.pop,.wcta,.login form,.ybanner,.wc){--raise:color-mix(in srgb,var(--text) 26%,var(--base))}
+html:root[data-theme=dark][data-blur=off] :is(.sec.card,.sheet-card,.confirm-dlg,.pal,.pop,.wcta,.ybanner,.wc){--raise:color-mix(in srgb,var(--text) 26%,var(--base))}
 html:root[data-blur=off] :is(.ybanner,.wr,.wc){--base:var(--bg)} /* these bring their own colours */
 html:root[data-theme][data-blur=off] :is(.find,.yrecords>div,.updnotes,.row.sel)>*{--fill:color-mix(in srgb,var(--text) var(--k2),var(--base));--fill-2:color-mix(in srgb,var(--text) var(--k3),var(--base))} /* a fill on a fill: one step further, or it disappears */
 html:root[data-blur=off] .scrim{--blur-scrim:none;--scrim:inherit}
 html:root[data-blur=off] :is(.sheet-card,.confirm-dlg,.pal,.pop,.pal.split>.in){--lg:none;--lg-solid:var(--group);--lg-edge:transparent}
-html:root[data-blur=off] :is(.pop,.wcta,.login form),html:root[data-blur=off]:not([data-style=shelf]) .sset .sec.card{background:var(--group)}
+html:root[data-blur=off] :is(.pop,.wcta),html:root[data-blur=off]:not([data-style=shelf]) .sset .sec.card{background:var(--group)}
 html:root[data-blur=off]:not([data-style=shelf]) .cppodium{background:var(--fill);&::before{display:none}}
 html:root[data-blur=off] .cic{background:color-mix(in srgb,var(--accent) 14%,var(--base))}
 html:root[data-blur=off] :is(.wcta .w-bg,.cpglow,.ybbg,.ymoglow,.wr-bg img,.wc-bg){display:none}

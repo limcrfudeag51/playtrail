@@ -932,10 +932,10 @@ function showLogin(msg = '') {
   const box = $('#login');
   if (!box.hidden && !msg) return; // several requests failed at once: one login screen is enough
   box.hidden = false;
-  box.classList.remove('split'); // coverWall puts it back when there are covers
+  document.body.classList.remove('tinted'); setAmbient(); // the background of every page, in the colour of the theme
   const canCancel = Boolean(state.me && !state.me.gate);
   const multi = Boolean(state.me?.multi);
-  box.innerHTML = html`<form><img class="lg-mark" src="/icons/mark.svg" alt="" width="88" height="56"><h1>Playtrail</h1><p class="lg-sub">${msg || tr('Log in to see your music.')}</p>
+  box.innerHTML = html`<div class="lg-disc" aria-hidden="true"><div><i></i><i></i><i></i><img class="lg-mark" src="/icons/mark.svg" alt="" width="88" height="56"></div></div><form><h1>Playtrail</h1><p class="lg-sub">${msg || tr('Log in to see your music.')}</p>
     ${multi ? html`<input class="field" name="username" placeholder="${tr('Username')}" autocomplete="username" autocapitalize="off" spellcheck="false" autofocus required aria-label="${tr('Username')}">` : ''}
     <div class="lg-pw"><input class="field" type="password" name="password" placeholder="${tr('Password')}" autocomplete="current-password"${multi ? '' : raw(' autofocus')} required aria-label="${tr('Password')}"><button class="lg-eye" type="button" aria-label="${tr('Show password')}" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="lg-shut" d="M4 4l16 16"/></svg></button></div>
     <div class="lg-code" hidden><input class="field" name="code" inputmode="numeric" maxlength="16" placeholder="${tr('6 digits')}" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" aria-label="${tr('Code from your authenticator app')}"><button class="tbtn" type="button" id="lgrec">${tr('Use a recovery code')}</button><p class="lg-help" hidden>${tr('No codes left? The main user can switch two-step login off for you. Are you the main user? Restart the server with {setting}, log in and remove it again.', { setting: 'PLAYTRAIL_RESET_2FA=true' })}</p></div>
@@ -984,14 +984,18 @@ function showLogin(msg = '') {
   });
 }
 
-// The login screen's slowly drifting wall of covers from everyone on this server (only pictures: see wall.go). None: just the form.
+// The login screen's record: covers from everyone on this server (only pictures: see wall.go) ride its grooves around the logo. None: just the grooves.
 async function coverWall(box) {
   const n = await fetch('/api/v1/wall').then((r) => (r.ok ? r.json() : { n: 0 }), () => ({ n: 0 })).then((d) => d.n | 0);
-  if (!n || box.hidden || box.querySelector('.lg-wall')) return;
-  const tiles = Array.from({ length: 224 }, (_, i) => `<img src="/api/v1/wall/${(i % 112) % n}" alt="" decoding="async">`).join('');
-  box.insertAdjacentHTML('afterbegin', `<div class="lg-wall" aria-hidden="true"><div>${tiles}</div></div>`);
-  box.querySelector('.lg-wall').addEventListener('load', (e) => e.target.classList.add('in'), true); // fade each cover in once it is there
-  box.classList.add('split');
+  const disc = box.querySelector('.lg-disc>div');
+  if (!n || box.hidden || !disc || disc.querySelector('.lg-ring')) return;
+  let at = 0;
+  const rings = [5, 8, 11].map((most) => {
+    const k = Math.min(most, Math.ceil(most * n / 24), n - at), from = at; at += Math.max(0, k); // few covers: fewer places, never the same one twice
+    return `<div class="lg-ring">${Array.from({ length: Math.max(0, k) }, (_, i) => `<span style="--a:${(i * 360 / k).toFixed(1)}deg"><img src="/api/v1/wall/${from + i}" alt="" decoding="async"></span>`).join('')}</div>`;
+  });
+  disc.addEventListener('load', (e) => e.target.classList.add('in'), true); // fade each cover in once it is there
+  disc.insertAdjacentHTML('beforeend', rings.join(''));
 }
 
 // Footer: the version links to its release notes; a build without a version tag says nothing about it.
