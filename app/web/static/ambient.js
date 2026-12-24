@@ -12,9 +12,26 @@ mark();
 ['playtrail-tune', 'playtrail-tune-values'].forEach((k) => ls.set(k, null)); // left behind by the tuning panel of the first betas
 
 export function setAmbientPref(v) {
+  const was = plain();
   ls.set(KEY, v === 'off' ? 'off' : null);
+  if (plain() !== was && !still()) return fade(plain());
   mark();
   setAmbient();
+}
+
+// From one background to the other: they fade across each other. A click halfway turns around from where it is.
+let fading = null;
+function fade(off) {
+  const from = fading || off ? Number(getComputedStyle(layer).opacity) : 0, to = off ? 0 : 1, opts = { duration: 450, easing: 'ease-in-out', fill: 'forwards' };
+  fading?.forEach((a) => a.cancel());
+  root.classList.add('ambient-fade'); delete root.dataset.ambient;
+  if (!layer) setAmbient();
+  const mine = fading = [layer.animate({ opacity: [from, to] }, opts), document.body.animate({ opacity: [1 - from, 1 - to] }, { ...opts, pseudoElement: '::before' })];
+  mine[0].onfinish = () => {
+    if (fading !== mine) return;
+    fading = null; root.classList.remove('ambient-fade'); mark(); setAmbient();
+    mine.forEach((a) => a.cancel());
+  };
 }
 
 let layer, move, grain;
@@ -80,7 +97,7 @@ document.addEventListener('playtrail:style', () => { if (layer && move.offsetWid
 /** Makes the layer once (the background is the same on every page), or takes it away when it is off. */
 export function setAmbient() {
   if (plain()) {
-    if (!layer) return;
+    if (!layer || fading) return; // fade() takes it away at its end
     removeEventListener('scroll', kick); removeEventListener('resize', resize);
     cancelAnimationFrame(raf); raf = 0; last = 0; clearTimeout(rt);
     layer.remove(); layer = null;

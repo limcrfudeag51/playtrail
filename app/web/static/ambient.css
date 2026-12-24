@@ -3,7 +3,7 @@
 @property --mist-a{syntax:'<color>';inherits:true;initial-value:#e61942} /* registered, so the colour can fade */
 @property --mist-deep{syntax:'<color>';inherits:true;initial-value:#7a0a26}
 #mist{display:none}
-:root:not([data-ambient=off]) body::before{display:none}
+:root:not([data-ambient=off],.ambient-fade) body::before{display:none} /* ambient-fade: for a moment both are there (ambient.js) */
 :root:not([data-ambient=off]) #mist{display:block;position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;
   --mist-a:#ff4d68;--mist-deep:#7a0a26;
   --strength:.7;--blobs:.45;--edge:520px;--aurora:.32;--angle:-8deg;--grooves:.22;--gap:14px;--later:.3}
