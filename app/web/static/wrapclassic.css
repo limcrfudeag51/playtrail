@@ -2,7 +2,7 @@
 .wc h2{display:block} /* the app's section-heading h2 is a flex row, which pushed centred story titles to the left */
 html.wc-on{overflow:hidden}
 @media (hover:hover) and (pointer:fine){html.wc-on{overflow-y:scroll}} /* the scrollbar stays put (scrolling is held in wrappill.js), so closing has no flash at the edge */
-.wc{--display:var(--display-old);position:fixed;inset:0;z-index:100;background:var(--bg);color:var(--text);display:flex;align-items:center;justify-content:center;gap:24px;
+.wc{--display:var(--display-old);--text-f:"Inter",system-ui,sans-serif;position:fixed;inset:0;z-index:100;background:var(--bg);color:var(--text);display:flex;align-items:center;justify-content:center;gap:24px;
   animation:wc-in .35s cubic-bezier(.2,.8,.2,1);touch-action:none;user-select:none;-webkit-user-select:none}
 .wc-frame{position:relative;isolation:isolate;width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden;overflow:clip;background:var(--bg);
   padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
