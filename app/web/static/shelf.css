@@ -116,6 +116,9 @@
   @media (hover:hover) and (pointer:fine){
     & #view :is(.hcols .list.rank,.ymain:not(:has(.yposter)) .list.rank:has(>:nth-child(5)))>.row:hover img,& #tiles.tiles>.tile:hover img,& .cphero:hover .cpimage img,& .yposter+section .row:hover img{scale:1.05} & #view :is(.hcols,.ymain:not(:has(.yposter))) .list.rank>.row:hover .r{opacity:1}
     & .ystrip button:not([disabled],[aria-pressed=true]){&::after{display:block;inset:auto 0 0;height:2px;border-radius:0;background:color-mix(in srgb,var(--text) 32%,transparent);opacity:0;scale:.4 1;transition:opacity .2s,scale .35s var(--out)} &:hover{translate:none} &:hover::after{opacity:1;scale:1}} /* a grey line where the red one lands */
+    /* the same line in the top bar and under every other choice; the cog has no line, so it lights up */
+    & .seg :is(button,a):not(.on,:disabled){&::after{content:"";position:absolute;inset:auto 0 0;height:2px;background:color-mix(in srgb,var(--text) 32%,transparent);opacity:0;scale:.4 1;transition:opacity .2s,scale .35s var(--out)} &:hover{color:var(--text)} &:hover::after{opacity:1;scale:1}}
+    & .nav.seg a:not(.on):hover{color:var(--text)} & #cog:not(.on){transition:color var(--mid),transform var(--mid) var(--ease);&:hover{color:var(--text)}}
     & #view .row:not(.sset *){isolation:isolate} /* keeps the grey bar of a hovered line in front of the page background */
     & :is(#tiles.list,#hist .list,#view>.list,.ymain .list,.cpresults) :is(.row,.cpline) :is(.sl,.av) img{transition:opacity var(--mid),scale .5s var(--out)} & :is(#tiles.list,#hist .list,#view>.list,.ymain .list,.cpresults) :is(.row,.cpline):hover :is(.sl,.av) img{scale:1.05}
     & :is(.row,.cpline) :is(.t,strong){transition:color .2s} & .cpline:hover strong,& :is(#tiles.list,#hist .list,#view>.list,.ymain:not(:has(.yposter)) .list:not(:has(>:nth-child(5)))) .row:not(.trk,.static):hover .t{color:var(--accent-text)}
@@ -159,4 +162,4 @@
 ::view-transition-new(wall-shade),::view-transition-new(wall-name),::view-transition-new(wall-by),::view-transition-new(wall-count){animation-duration:.22s;animation-delay:.12s}
 /* the record waits until the sleeve has landed (group(hero) in app.css), then slides out */
 @keyframes shelfdisc{from{opacity:0;transform:translateX(-120px) rotate(-90deg)} 1%{opacity:1}}
-@media (prefers-reduced-motion:reduce){:root[data-style=shelf]{& main:not(.still) .hero:has(>.sl)::before{animation:fade .15s .2s backwards!important;animation-delay:.2s!important} & #view :is(.row,.tile,.cphero,.cpline) img{scale:none!important} & .ystrip button::after{scale:none!important}}}
+@media (prefers-reduced-motion:reduce){:root[data-style=shelf]{& main:not(.still) .hero:has(>.sl)::before{animation:fade .15s .2s backwards!important;animation-delay:.2s!important} & #view :is(.row,.tile,.cphero,.cpline) img{scale:none!important} & :is(.ystrip button,.seg :is(button,a))::after{scale:none!important}}}
