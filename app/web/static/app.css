@@ -389,7 +389,7 @@ body.tinted .chart .b.z{background:var(--line)}
 /* forms, buttons & login */
 .login{position:relative;width:100%;max-width:none;margin:0;overflow:hidden;min-height:100dvh;display:grid;place-items:center;padding:calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom))}
 .login form{position:relative;width:min(352px,100%);text-align:center;display:flex;flex-direction:column;gap:12px;animation:lgIn .6s var(--out) both}
-.login h1{margin:0 auto 10px;line-height:0} .login :is(h1,.lg-mark) img{width:auto;height:50px;max-width:none} .login .lg-l{display:var(--logo-l,block)} .login .lg-d{display:var(--logo-d,none)}
+.login h1{margin:0 auto 10px;line-height:0} .login h1 img{width:auto;height:50px;max-width:none} .login .lg-l{display:var(--logo-l,block)} .login .lg-d{display:var(--logo-d,none)}
 .lg-sub{color:var(--text-2);font-size:15px;margin:0 0 14px}
 .lg-pw{position:relative}
 .login .field{min-height:50px;text-align:left}
@@ -405,29 +405,28 @@ body.tinted .chart .b.z{background:var(--line)}
 @keyframes lgShake{15%{translate:-9px 0}30%{translate:9px 0}45%{translate:-6px 0}60%{translate:6px 0}75%{translate:-3px 0}90%{translate:3px 0}}
 @media (prefers-reduced-motion:reduce){.nav a:active,.find:active,.back:active,.rail-b:active,.del:active,.pop button:active,.seg button:active,.seg a:active,.jump a:active,.pal .clr:active,.lg-eye:active,.ibtn:active,.runbtn:active,.tile:active,.btn:active:not(:disabled),.wcta:active,.sw:active{transform:none}}
 @media (prefers-reduced-motion:reduce){.login form,.login form.bad :is(.lg-pw,.lg-code .field){animation:none}}
-/* The record (see coverWall in app.js): the logo is its label, the covers ride the grooves. Around the form on a wide screen (the first groove clears its corners), above it on a phone. --r1: the first groove */
-.lg-disc{--r1:max(345px,43dvh);--c:max(78px,9.6dvh);position:absolute;inset:0;pointer-events:none}
-.lg-disc>div{position:absolute;left:50%;top:50%}
-.lg-disc>div::before{content:"";position:absolute;inset:calc(var(--r1)*-1.9);border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 34%,transparent),color-mix(in srgb,var(--accent) 11%,transparent) 45%,transparent)}
-.lg-disc i{position:absolute;inset:calc(var(--r)*-1);border-radius:50%;border:1px solid color-mix(in srgb,var(--accent) 30%,transparent)}
-.lg-disc :is(i,.lg-ring):nth-of-type(1){--r:var(--r1);--s:var(--c);--t:150s}
-.lg-disc :is(i,.lg-ring):nth-of-type(2){--r:calc(var(--r1)*var(--g2,1.42));--s:calc(var(--c)*1.27);--t:230s}
-.lg-disc :is(i,.lg-ring):nth-of-type(3){--r:calc(var(--r1)*var(--g3,1.95));--s:calc(var(--c)*1.55);--t:320s}
-.lg-mark{display:none;position:absolute;translate:-50% -50%}
-.lg-ring{position:absolute;animation:lgSpin var(--t) linear infinite}
-.lg-ring span{position:absolute;transform:rotate(var(--a)) translate(var(--r)) rotate(calc(var(--a)*-1))}
-.lg-ring img{display:block;width:var(--s);height:var(--s);max-width:none;margin:calc(var(--s)/-2);object-fit:cover;border-radius:var(--r-s);box-shadow:0 8px 24px #0004;opacity:0;transition:opacity var(--slow) var(--ease);animation:lgSpin var(--t) linear infinite reverse} /* turns back as fast, so a cover stays upright */
-.lg-ring img.in{opacity:1}
-@keyframes lgSpin{to{rotate:360deg}}
-@media (prefers-reduced-motion:reduce){.lg-ring,.lg-ring img{animation:none}}
-body:has(#login:not([hidden])) #mist .gv{display:none} /* the record has its own grooves */
+/* The cover wall (see coverWall in app.js): beside the form on a wide screen, above it on a phone */
+.lg-wall{position:relative;overflow:hidden}
+.lg-wall>div{position:absolute;top:-30%;left:-25%;right:-25%;display:grid;grid-template-columns:repeat(8,1fr);gap:12px;padding-bottom:12px;transform:rotate(-12deg);animation:lgDrift 240s linear infinite}
+.lg-wall img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:var(--r-m);opacity:0;transition:opacity var(--slow) var(--ease)}
+.lg-wall img.in{opacity:1}
+.lg-wall::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 30% 50%,transparent 30%,color-mix(in srgb,var(--bg) 55%,transparent))}
+@keyframes lgDrift{to{transform:rotate(-12deg) translateY(-50%)}} /* half the covers: the second half is the first again */
+@media (prefers-reduced-motion:reduce){.lg-wall>div{animation:none}}
 #login .err:empty{display:none} /* no gap above the button until there is something to say */
-@media (max-width:860px){
-  .login{--u:min(1.3vw,.62dvh);grid-template-rows:minmax(calc(var(--u)*56),1fr) auto;padding:env(safe-area-inset-top) 0 calc(28px + env(safe-area-inset-bottom))}
-  .login h1{position:absolute;clip-path:inset(50%)} .lg-mark{display:block} .login .lg-mark img{height:calc(var(--u)*7)} /* the logo is the label of the record here; the heading stays for screen readers */
-  .lg-disc{--r1:calc(var(--u)*25);--c:calc(var(--u)*8);--g2:1.54;--g3:2.12;position:relative;inset:auto;place-self:stretch;-webkit-mask:linear-gradient(#000 72%,transparent);mask:linear-gradient(#000 72%,transparent)} .lg-disc>div{left:50%;top:48%}
-  .login form{width:min(448px,100%);padding:0 24px}
+@media (min-width:861px){
+  .login.split{grid-template-columns:minmax(0,1.15fr) minmax(400px,1fr);padding:0;place-items:stretch}
+  .login.split form{place-self:center}
+  .lg-wall{-webkit-mask:linear-gradient(90deg,#000 50%,transparent);mask:linear-gradient(90deg,#000 50%,transparent)} /* fades into whatever is behind, so no edge */
 }
+@media (max-width:860px){
+  .login{padding:env(safe-area-inset-top) 0 calc(28px + env(safe-area-inset-bottom))}
+  .login form{width:min(448px,100%);padding:0 24px}
+  .login.split{grid-template-rows:minmax(220px,44dvh) 1fr;place-items:start center;padding-top:0}
+  .login.split .lg-wall{width:100%;height:100%;-webkit-mask:linear-gradient(#000 45%,transparent);mask:linear-gradient(#000 45%,transparent)}
+  .login.split .lg-wall>div{gap:10px;padding-bottom:10px;top:-22vw;transform-origin:50% 0} /* turn around the top (the grid is very tall); the tilt lifts one side, so it starts higher on a wider screen */
+}
+@media (max-width:500px){.login.split .lg-wall>div{grid-template-columns:repeat(4,1fr)}} /* 4 or 8 columns: 112 covers per half stay whole rows */
 .wcta{background:var(--lg);border:0;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 1px 0 var(--lg-edge),inset 0 -1px 0 var(--lg-rim),inset 0 0 0 1px var(--lg-rim),var(--lg-drop)}
 /* The Rewind card in its edition's look. Signaal (2026): the colours of the 2026 block in wrapped.css, in every app theme. */
 .wcta[data-edition="signal"],.wcta[data-edition="signal"]:hover{--wwave:#7ee0ff;--bg:#070a1c;--text:#f3f1ff;--text-2:#b6bbdb;--line:#ffffff24;--accent:#ff5b47;--accent-fill:#ff5b47;--on-accent:#fff;color:var(--text);
