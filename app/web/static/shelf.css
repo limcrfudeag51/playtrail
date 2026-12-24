@@ -132,6 +132,8 @@
     & .rail-b{display:none}
     & .seg{gap:18px} & .seg.libseg,& .cpcontrols .seg,& .libperiod .seg{gap:0}
     & .cppodium{grid-template-columns:repeat(2,minmax(0,1fr));margin-inline:-16px;--gap:2px} & .cppodium .cphero.p1{grid-column:1/-1} & .cphero .cpname{left:14px;right:14px} & .cphero .cpstat{left:14px}
+    /* a long name stays under the medal and the count */
+    & #view :is(.hcols,.ymain:not(:has(.yposter))) .list.rank>.row:first-child:nth-last-child(n+5) .t,& .cphero strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;padding-bottom:.14em;margin-bottom:-.14em} & .cphero small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     & .hero,& .hero:has(>.sl){grid-template-columns:minmax(0,1fr);gap:20px;justify-items:start;text-align:left} & .hero :is(.sl,.av){width:min(250px,62vw)} & .hero:has(>.sl)::before{--d:min(236px,58vw);width:var(--d);height:var(--d);left:min(92px,23vw);top:7px;bottom:auto} & .hero :is(h1.ttl,.sk){margin-inline:0} & .hero :is(.facts,.actions){justify-content:flex-start}
     & #view>.hero~.list:has(>.trk){columns:1} & .ymain.ymain{gap:22px;grid-template-columns:minmax(0,1fr)} & .yposter{min-height:330px} & .ymain .list.rank>.row .r{opacity:1!important}
   }
