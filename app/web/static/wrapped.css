@@ -5,7 +5,7 @@ html.wr-on{overflow:hidden} /* keep the scrollbar space, so the page and its pil
 /* Edition 2026 · "Signaal". Every year gets its own block here; wrapart.js and the share card (wrapcard.js) read these colours too.
    The story keeps this palette in every app theme, so a Rewind looks like its year everywhere. */
 .wr[data-edition="signal"]{color-scheme:dark;
- --ed-display:"Bricolage Grotesque";--ed-text:Inter;--ed-width:75%;--ed-label:#ffac98;
+ --ed-display:"Mattone Story";--ed-text:Ronzino;--ed-width:75%;--ed-label:#ffac98;
  --ed-night:#c0a4ff;--ed-morning:#7ee0ff;--ed-afternoon:#ffc199;--ed-evening:#ff654f;
  --display:var(--ed-display),system-ui,sans-serif;--text-f:var(--ed-text),system-ui,sans-serif;
  --ed-bg:#070a1c;--ed-ink:#f3f1ff;--ed-1:#ff5b47;--ed-2:#7ee0ff;--ed-3:#a58bff;--ed-soft:#ffb3a3;

@@ -1,13 +1,13 @@
-@font-face{font-family:"Inter";src:url(/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
-@font-face{font-family:"Ronzino";src:url(/ronzino-regular.woff2) format("woff2");font-weight:100 499;size-adjust:103%;ascent-override:96.9%;descent-override:24.1%;line-gap-override:0%;unicode-range:U+0-2FF,U+1E80-1E85,U+1E9E,U+1EF2-1EF3,U+2000-2BFF;font-display:swap} /* three weights, spread over all we ask for; as large and with lines as high as Inter, which stays for other scripts */
+@font-face{font-family:"Ronzino";src:url(/ronzino-regular.woff2) format("woff2");font-weight:100 499;size-adjust:103%;ascent-override:96.9%;descent-override:24.1%;line-gap-override:0%;unicode-range:U+0-2FF,U+1E80-1E85,U+1E9E,U+1EF2-1EF3,U+2000-2BFF;font-display:swap} /* three weights, spread over all we ask for; a little enlarged; other scripts use the font of the device */
 @font-face{font-family:"Ronzino";src:url(/ronzino-medium.woff2) format("woff2");font-weight:500 649;size-adjust:103%;ascent-override:96.9%;descent-override:24.1%;line-gap-override:0%;unicode-range:U+0-2FF,U+1E80-1E85,U+1E9E,U+1EF2-1EF3,U+2000-2BFF;font-display:swap}
 @font-face{font-family:"Ronzino";src:url(/ronzino-bold.woff2) format("woff2");font-weight:650 900;size-adjust:103%;ascent-override:96.9%;descent-override:24.1%;line-gap-override:0%;unicode-range:U+0-2FF,U+1E80-1E85,U+1E9E,U+1EF2-1EF3,U+2000-2BFF;font-display:swap}
-@font-face{font-family:"Mattone";src:url(/mattone.woff2) format("woff2");font-weight:100 900;size-adjust:90%;ascent-override:95%;descent-override:25%;line-gap-override:0%;unicode-range:U+0-2FF,U+1E80-1E85,U+1E9E,U+1EF2-1EF3,U+2000-2BFF;font-display:swap} /* Latin only: a name in another script is set in Inter as a whole. Regular is sturdy enough for every heading, so there is one weight */
-@font-face{font-family:"Bricolage Grotesque";src:url(/bricolage.woff2) format("woff2");font-weight:200 800;font-stretch:75% 100%;font-display:swap}
+@font-face{font-family:"Mattone";src:url(/mattone.woff2) format("woff2");font-weight:100 900;size-adjust:90%;ascent-override:95%;descent-override:25%;line-gap-override:0%;unicode-range:U+0-2FF,U+1E80-1E85,U+1E9E,U+1EF2-1EF3,U+2000-2BFF;font-display:swap} /* Latin only: a name in another script uses the font of the device as a whole. Regular is sturdy enough for every heading, so there is one weight */
+@font-face{font-family:"Mattone Story";src:url(/mattone.woff2) format("woff2");font-weight:100 900;font-stretch:100%;size-adjust:72%;ascent-override:95%;descent-override:25%;line-gap-override:0%;unicode-range:U+0-2FF,U+1E80-1E85,U+1E9E,U+1EF2-1EF3,U+2000-2BFF;font-display:swap} /* the same file for the Rewinds, whose sizes were made for a narrower face; their widest words and years ask for 75% */
+@font-face{font-family:"Mattone Story";src:url(/mattone.woff2) format("woff2");font-weight:100 900;font-stretch:75%;size-adjust:60%;ascent-override:95%;descent-override:25%;line-gap-override:0%;unicode-range:U+0-2FF,U+1E80-1E85,U+1E9E,U+1EF2-1EF3,U+2000-2BFF;font-display:swap}
 :root{
   color-scheme:light;
-  --display:"Mattone","Inter",system-ui,sans-serif; --display-old:"Bricolage Grotesque",ui-rounded,system-ui,sans-serif; /* the old one stays for the Rewinds up to 2026, that is their look, and for the name on the login screen, which matches the logo */
-  --text-f:"Ronzino","Inter",-apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",sans-serif;
+  --display:"Mattone",system-ui,sans-serif;
+  --text-f:"Ronzino",-apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",sans-serif;
   --bg:#fff; --group:#f5f5f7; --fill:rgba(120,120,128,.12); --fill-2:rgba(120,120,128,.2);
   --text:#1d1d1f; --text-2:#636366; --text-3:#636366; --line:rgba(60,60,67,.16);
   --live:#e61942; --accent:#e61942; --accent-text:#e61942; --accent-fill:#e61942; /* one red: readable on white and under white text */ --bar:#b4b4bb; --heat0:#efeff1;--heat1:#e1e1e5;--heat2:#cccdd3;--heat3:#b0b1b9;--heat4:#8d8e98;--heat5:#60616b;--heat6:#2d2d32;
@@ -343,7 +343,7 @@ main.enter>.banner{animation:bannerin .7s var(--out) backwards}
 @media (max-width:520px){.wcta .w-ring:nth-child(n+4){display:none} .wcta.lg .w-ring{width:38px;height:38px;margin-left:-11px} .wcta.lg b{font-size:17px}}
 @media (max-width:340px){.wcta .w-ring:nth-child(n+3){display:none} .wcta.lg{gap:10px} .wcta.lg .w-ring{width:34px;height:34px} .wcta.lg b{font-size:15.5px}}
 /* Hover: a ring of light goes out from the arrow, like a signal; older years also light up their artist glow */
-.wcta{overflow:hidden;--display:var(--display-old)}
+.wcta{overflow:hidden}
 .wcta .w-go{position:relative}
 .wcta .w-go::before,.wcta .w-go::after{content:"";position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;box-shadow:0 0 0 1.5px var(--wwave,var(--accent)),0 0 12px color-mix(in srgb,var(--wwave,var(--accent)) 45%,transparent);opacity:0;pointer-events:none}
 @keyframes wwave{0%{opacity:0}8%{opacity:1}100%{opacity:0;width:440px;height:440px;margin:-220px 0 0 -220px}} /* size, not scale: the line stays thin */
@@ -390,7 +390,7 @@ body.tinted .chart .b.z{background:var(--line)}
 .login{min-height:100dvh;display:grid;place-items:center;padding:calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom))}
 .login form{width:min(360px,100%);display:flex;flex-direction:column;gap:12px;text-align:center;animation:lgIn .6s var(--out) both}
 .lg-mark{width:auto;height:56px;margin:0 auto;filter:drop-shadow(0 10px 26px color-mix(in srgb,var(--accent) 40%,transparent))}
-.login h1{font:750 30px/1.1 var(--display-old);letter-spacing:-.03em;margin:14px 0 0}
+.login h1{font:750 30px/1.1 var(--display);letter-spacing:-.03em;margin:14px 0 0}
 .lg-sub{color:var(--text-2);font-size:15px;margin:0 0 14px}
 .lg-pw{position:relative}
 .login .field{min-height:50px;text-align:left}

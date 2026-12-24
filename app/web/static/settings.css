@@ -90,7 +90,7 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 
 /* a window: its name on top, the largest; a small name above settings that belong together */
 .nb{white-space:nowrap} /* Beta stays with the last word */
-.sset .card .chead.win h3,#phone-card.card .chead h3{font:650 20px/1.2 var(--display);letter-spacing:-.02em}
+.sset .card .chead.win h3,#phone-card.card .chead h3{font:650 20px/1.2 var(--text-f);letter-spacing:-.015em}
 .gh{margin:30px 0 0;font:600 12px/1.35 var(--text-f);letter-spacing:.04em;text-transform:uppercase;color:var(--text-3)} /* as in the menu */
 .chead + .gh,.srow + .gh{margin-top:16px}
 .gh + .srow{padding-top:12px} .gh + .avrow{margin-top:12px}
