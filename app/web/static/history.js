@@ -84,7 +84,7 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
     } else {
       body.animate([{ opacity: 0, transform: `scale(${zoom < 0 ? 1.08 : 0.92})` }, { opacity: 1, transform: 'none' }], { duration: 280, easing: ease });
       title.animate([{ opacity: 0, transform: `translateY(${zoom < 0 ? 6 : -6}px)` }, { opacity: 1, transform: 'none' }], { duration: 220, easing: ease });
-      [...body.children].forEach((c, i) => c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: Math.min(i * 12, 160), easing: 'ease-out', fill: 'backwards' })); // the new grid comes in as a quick ripple
+      [...body.children].forEach((c, i) => c.animate([{ opacity: 0, offset: 0 }], { duration: 200, delay: Math.min(i * 12, 160), easing: 'ease-out', fill: 'backwards' })); // the new grid comes in as a quick ripple; no end value, so days you cannot pick stop at their own faded look
     }
   };
   const shut = () => { if (!popIsOpen(pop)) return; const inside = pop.contains(document.activeElement); popShut(pop); btn.setAttribute('aria-expanded', 'false'); if (inside) btn.focus({ preventScroll: true }); };
