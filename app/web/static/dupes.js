@@ -1,5 +1,5 @@
 // Settings → Library → Duplicates: find artists, albums and tracks that are in the library twice, pick, merge.
-import { html, api, AuthError, fmtNum, plural, toast, confirmModal } from './lib.js';
+import { html, api, AuthError, fmtNum, plural, toast, confirmModal, nudge } from './lib.js';
 import { tr } from './i18n.js';
 import { ic } from './app.js';
 
@@ -34,7 +34,7 @@ export function wireDupes(why) {
       const ids = found[k][c.dataset.g].map((it) => it.id), keep = ids[c.closest('.dup').querySelector('[type=radio]:checked').value];
       return [keep, ...ids.filter((id) => id !== keep)]; // the server keeps the first
     });
-    if (!groups.length) { toast(tr('Select something first.')); return; }
+    if (!groups.length) { nudge(btn, tr('Select something first')); return; }
     if (!(await confirmModal(tr('Merge {n} of {kind}? This can\'t be undone. A safety copy of your database stays on the server for up to 30 days.', { n: plural(groups.length, 'group', 'groups'), kind: tr(k) }), { okLabel: tr('Merge'), danger: true }))) return;
     btn.disabled = true;
     try {

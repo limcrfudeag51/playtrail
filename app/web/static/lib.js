@@ -196,6 +196,7 @@ const CHECK = '<svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="m5
  * A file input inside the button (a label) stays in place, with its listeners and focus. Returns what `fn` returns. */
 export async function morph(btn, fn, done) {
   if (!btn) return fn();
+  unnudge(btn);
   const was = label(btn);
   btn.style.minWidth = btn.offsetWidth + 'px'; // the spinner keeps the button's width
   btn.classList.add('busy'); btn.setAttribute('aria-busy', 'true');
@@ -211,12 +212,33 @@ export async function morph(btn, fn, done) {
     if (label(btn) !== was) relabel(btn, was);
   }
 }
+const nudged = new Map(); // button -> what it said before, and the timer that brings that back
+function unnudge(btn) {
+  const n = nudged.get(btn); if (!n) return;
+  clearTimeout(n.timer); nudged.delete(btn); btn.classList.remove('done', 'tight'); btn.style.flex = btn.style.height = '';
+  if (btn.isConnected) relabel(btn, n.was);
+}
+/** What is still missing ("Choose a file first"), said for a moment by the button you pressed. */
+export function nudge(btn, text) {
+  const on = nudged.get(btn), was = on ? on.was : label(btn);
+  clearTimeout(on?.timer);
+  if (on?.text !== text) {
+    const { offsetTop: top, offsetWidth: w, offsetHeight: h } = btn;
+    btn.classList.add('done');
+    relabel(btn, '<span>' + esc(text) + '</span>', () => {
+      if (btn.offsetTop === top) return; // else too wide to stay beside its neighbour (phone): it keeps its size, with the text on two lines, so the page stays still
+      btn.classList.add('tight'); btn.style.flex = `0 0 ${w}px`; btn.style.height = h + 'px';
+    });
+  }
+  say(text);
+  nudged.set(btn, { was, text, timer: setTimeout(unnudge, 2200, btn) });
+}
 /** New label, with the width eased from the old one to the new one. */
 const label = (btn) => [...btn.childNodes].filter((n) => n.nodeName !== 'INPUT').map((n) => n.outerHTML ?? esc(n.textContent)).join('');
-function relabel(btn, html) {
+function relabel(btn, html, fit) { // `fit` may still adjust the button before its new width is measured
   const from = btn.getBoundingClientRect().width;
   [...btn.childNodes].forEach((n) => { if (n.nodeName !== 'INPUT') n.remove(); }); // the input is never moved: it keeps focus and listeners
-  btn.insertAdjacentHTML('beforeend', html);
+  btn.insertAdjacentHTML('beforeend', html); fit?.();
   const to = btn.getBoundingClientRect().width;
   if (Math.abs(from - to) < 1 || still()) return;
   btn.style.whiteSpace = 'nowrap'; btn.style.overflow = 'hidden'; // the label never wraps while the width moves

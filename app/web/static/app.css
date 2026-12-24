@@ -474,6 +474,7 @@ body.tinted .chart .b.z{background:var(--line)}
 .btn.busy::after{content:"";position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:turn .7s linear infinite}
 @media (prefers-reduced-motion:no-preference){.btn.done .i{animation:icswap var(--mid) var(--ease)} .btn.done>span{display:inline-block;animation:lblin var(--mid) var(--ease)}}
 @keyframes lblin{from{opacity:0;filter:var(--blur-in,blur(3px));transform:translateY(3px)}}
+.btn.btn.tight{min-width:0;padding:0 8px;font-size:13px;line-height:16px;text-align:center}
 .btn.done{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 
 /* history: day bar & days as cards */

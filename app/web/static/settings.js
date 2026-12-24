@@ -13,7 +13,7 @@ import { picker, wirePickers } from './ctxmenu.js';
 import { state, userAvatar, profileName, reveal, ls, ymd, betaTitle, foldSays, rewindYear } from './ui.js';
 import { calHook } from './history.js';
 import { timeHook } from './timepick.js';
-import { html, raw, api, apiDownload, dropPictures, AuthError, fmtNum, plural, fmtDate, ago, toast, confirmModal, checkUpdate, morph } from './lib.js';
+import { html, raw, api, apiDownload, dropPictures, AuthError, fmtNum, plural, fmtDate, ago, toast, confirmModal, checkUpdate, morph, nudge } from './lib.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -279,7 +279,7 @@ export async function settingsPage() {
     }
     $('#imp')?.addEventListener('submit', (e) => {
       e.preventDefault(); const f = e.target, out = $('#impout');
-      if (![...f.file.files].some((x) => x.size)) { out.textContent = tr('Choose a file that is not empty first.'); return; }
+      if (![...f.file.files].some((x) => x.size)) { out.textContent = ''; nudge(f.querySelector('[type=submit]'), f.file.files.length ? tr('This file is empty') : tr('Choose a file first')); return; }
       const lock = (on) => f.querySelectorAll('select,input,button').forEach((x) => (x.disabled = on));
       const body = new FormData(f), source = f.source.value; // read before lock(): disabled fields are left out of a form
       lock(true); out.textContent = tr('Importing… keep this page open, this can take a while.');
@@ -308,7 +308,7 @@ export async function settingsPage() {
     $('#restore')?.file.addEventListener('change', (e) => { if (e.target.files[0]) $('#resout').textContent = ''; askPw(/\.age$/i.test(e.target.files[0]?.name || '')); });
     $('#restore')?.addEventListener('submit', async (e) => {
       e.preventDefault(); const f = e.target, out = $('#resout');
-      if (!f.file.files[0]?.size) { out.textContent = tr('Choose a backup file first.'); return; }
+      if (!f.file.files[0]?.size) { out.textContent = ''; nudge(f.querySelector('[type=submit]'), f.file.files.length ? tr('This file is empty') : tr('Choose a file first')); return; }
       if (!(await confirmModal(tr('All current data will be replaced by the backup. Continue?'), { okLabel: tr('Restore'), danger: true }))) return;
       const lock = (on) => f.querySelectorAll('input,button').forEach((x) => (x.disabled = on));
       const body = new FormData(); // the password first: the server needs it before the file

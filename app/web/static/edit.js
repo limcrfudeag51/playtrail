@@ -1,5 +1,5 @@
 // "Edit" on artist and album pages: change the picture, rename, merge or split artists.
-import { html, api, forget, esc, AuthError, plural, toast, confirmModal, sleeve, avatar, morph } from './lib.js';
+import { html, api, forget, esc, AuthError, plural, toast, confirmModal, sleeve, avatar, morph, nudge } from './lib.js';
 import { ic } from './app.js';
 import { seg, place, activate } from './seg.js';
 import { tr } from './i18n.js';
@@ -173,13 +173,13 @@ export function bindEdit(kind, item, { refresh, go }) {
     const f = e.target.closest('.e-name'); if (!f) return;
     e.preventDefault();
     const name = f.elements.name.value.trim();
-    if (!name || name === f.dataset.was) { toast(tr('Enter a new name')); return; }
+    if (!name || name === f.dataset.was) { nudge(e.submitter || f.querySelector('[type=submit]'), tr('Enter a new name')); return; }
     call(() => api(`${f.dataset.kind}s/${f.dataset.id}/rename`, { method: 'POST', body: { name } }), tr('Renamed'), refresh, e.submitter);
   });
   $('#e-split')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const names = e.target.names.value.split('\n').map((s) => s.trim()).filter(Boolean);
-    if (names.length < 2 || names.length > 8) { toast(tr('Put 2 to 8 names on their own lines')); return; } // check first, ask for confirmation after
+    if (names.length < 2 || names.length > 8) { nudge(e.submitter || e.target.querySelector('[type=submit]'), tr('Put 2 to 8 names on their own lines')); return; } // check first, ask for confirmation after
     if (!(await confirmModal(tr('Split "{a}" into: {b}?', { a: item.name, b: names.join(', ') }), { okLabel: tr('Split') }))) return;
     call(() => api(`artists/${item.id}/split`, { method: 'POST', body: { names } }), tr('Split'), () => go('/artists'));
   });
