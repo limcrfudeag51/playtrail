@@ -249,8 +249,8 @@ main.slide>.ybanner.stays{animation:none!important}
 .ymo i{font-style:normal;font-size:12.5px;opacity:.82}
 /* several months: the photo whole on the right, and under it one strip per month */
 .ymo.wide{grid-column:span var(--n);padding:0;align-items:stretch;cursor:default}
-.ymo.wide>.av{inset:0 0 0 auto;width:min(64%,345px);height:100%;-webkit-mask:linear-gradient(90deg,transparent,#0000000f 7%,#0003 15%,#00000080 27%,#000000cc 38%,#000000f2 47%,#000 56%);mask:linear-gradient(90deg,transparent,#0000000f 7%,#0003 15%,#00000080 27%,#000000cc 38%,#000000f2 47%,#000 56%)} /* eased, so no edge shows where the photo begins */
-.ymoglow{position:absolute;inset:-40px;z-index:-2;opacity:.6;-webkit-mask:linear-gradient(90deg,transparent 8%,#000 70%);mask:linear-gradient(90deg,transparent 8%,#000 70%)} /* the photo's own light, blurred, carries the colour over */
+.ymo.wide>.av{inset:0 0 0 auto;width:min(64%,345px);height:calc(100% - 1px);/* its own layer: between two screen pixels it stuck out one under the shade, as a light line */-webkit-mask:linear-gradient(90deg,transparent,#0000000f 7%,#0003 15%,#00000080 27%,#000000cc 38%,#000000f2 47%,#000 56%);mask:linear-gradient(90deg,transparent,#0000000f 7%,#0003 15%,#00000080 27%,#000000cc 38%,#000000f2 47%,#000 56%)} /* eased, so no edge shows where the photo begins */
+.ymoglow{position:absolute;inset:-40px;clip-path:inset(0 0 41px);z-index:-2;opacity:.6;-webkit-mask:linear-gradient(90deg,transparent 8%,#000 70%);mask:linear-gradient(90deg,transparent 8%,#000 70%)} /* the photo's own light, blurred, carries the colour over */
 .ymoglow img{width:100%;height:100%;object-fit:cover;filter:blur(36px)}
 .ymo.wide>.ymot{position:absolute;left:18px;top:18px;max-width:55%;pointer-events:none}
 .ymo.wide small{font-size:clamp(20px,2vw,26px);text-shadow:0 1px 14px var(--mc)}
