@@ -183,7 +183,9 @@ function draw(canvas, d, w, rank, colors, pic, logo, stats) {
   if (logo) x.drawImage(logo, 29, 30, 215, (215 * logo.naturalHeight) / logo.naturalWidth);
   else text('Playtrail Rewind', 28, 53, 24);
   x.textAlign = 'right';
-  text(String(d.year), 508, 54, 30, hi);
+  x.font = `800 32px ${colors.year},${colors.display},sans-serif`;
+  x.fillStyle = hi;
+  x.fillText(String(d.year), 508, 54);
   x.textAlign = 'left';
   text('#' + (rank + 1), 28, 454, 76, foil);
   const name = a.title.trim();
@@ -230,7 +232,7 @@ export function mountDeck(slide, d, w, reduce, pause, initial, remember) {
   const logo = new Image(),
     colors = palette(slide);
   logo.src = '/icons/rewind.svg';
-  const ready = Promise.all([document.fonts.ready, logo.decode().catch(() => {})]);
+  const ready = Promise.all([document.fonts.ready, document.fonts.load(`800 32px ${colors.year}`).catch(() => {}), logo.decode().catch(() => {})]);
   let selected = initial,
     version = 0,
     flight,

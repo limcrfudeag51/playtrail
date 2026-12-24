@@ -14,7 +14,7 @@ export function palette(root) {
   const read = key => css.getPropertyValue('--ed-' + key).trim();
   return {
     bg: read('bg'), ink: read('ink'), coral: read('1'), ice: read('2'), violet: read('3'),
-    soft: read('soft'), label: read('label'), display: read('display'), text: read('text'),
+    soft: read('soft'), label: read('label'), display: read('display'), year: read('year'), text: read('text'),
     periods: ['night', 'morning', 'afternoon', 'evening'].map(k => read(k)),
   };
 }

@@ -5,7 +5,7 @@ html.wr-on{overflow:hidden} /* keep the scrollbar space, so the page and its pil
 /* Edition 2026 · "Signaal". Every year gets its own block here; wrapart.js and the share card (wrapcard.js) read these colours too.
    The story keeps this palette in every app theme, so a Rewind looks like its year everywhere. */
 .wr[data-edition="signal"]{color-scheme:dark;
- --ed-display:"Mattone Story";--ed-text:Ronzino;--ed-width:75%;--ed-label:#ffac98;
+ --ed-display:"Mattone Story";--ed-year:"Year 2026";/* only digits (year.css) */--ed-text:Ronzino;--ed-width:75%;--ed-label:#ffac98;
  --ed-night:#c0a4ff;--ed-morning:#7ee0ff;--ed-afternoon:#ffc199;--ed-evening:#ff654f;
  --display:var(--ed-display),system-ui,sans-serif;--text-f:var(--ed-text),system-ui,sans-serif;
  --ed-bg:#070a1c;--ed-ink:#f3f1ff;--ed-1:#ff5b47;--ed-2:#7ee0ff;--ed-3:#a58bff;--ed-soft:#ffb3a3;
@@ -191,7 +191,7 @@ html.wr-on{overflow:hidden} /* keep the scrollbar space, so the page and its pil
 .wr-slide[data-scene=intro]{gap:0}
 .wr-rewind-title p{display:flex;justify-content:center;margin-bottom:min(1.3cqh,12px)}
 .wr-rewind-title img{display:block;width:min(74cqw,40cqh,420px);height:auto;max-width:100%}
-.wr-rewind-title h2{font:800 min(46cqw,24cqh,240px)/.95 var(--display);letter-spacing:-.065em;padding-right:.065em;font-stretch:var(--ed-width);letter-spacing:-.045em;background:var(--ed-sheen);-webkit-background-clip:text;background-clip:text;color:transparent}
+.wr-rewind-title h2{font:800 min(46cqw,24cqh,240px)/.95 var(--ed-year),var(--display);letter-spacing:-.065em;padding-right:.065em;font-stretch:var(--ed-width);letter-spacing:-.045em;background:var(--ed-sheen);-webkit-background-clip:text;background-clip:text;color:transparent}
 .wr-reel{display:grid;place-items:center;isolation:isolate;width:100cqw;height:min(68cqw,44cqh,460px);mask-image:linear-gradient(to right,transparent,#000 12% 88%,transparent)}
 .wr-reel .sl{grid-area:1/1;width:min(53cqw,34cqh,360px);border-radius:6%;box-shadow:0 12px 26px #0004}
 .wr-reel .sl[hidden]{display:none}
