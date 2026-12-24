@@ -1,4 +1,5 @@
 // The album row in the Platenkast style (shelf.css): a crate you flip through. One spring holds the place of your hand among the sleeves,
+// another how far the crate is open,
 // and every sleeve turns, moves aside and darkens by how far it is from there. The idea of one value for all of them comes from Cover Flow
 // (github.com/ashishgogula/coverflow, MIT). Only variables are set here, so the other styles never notice.
 import { spring, still } from './spring.js';
@@ -11,22 +12,31 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 /** sc: the scrolling row, inner: the layer with the tiles, back: the sleeve that faced you when you left. Without a hand in it the crate is shut: every sleeve is turned the same way (open -1). */
 export function crate(sc, inner, back, signal) {
   const tiles = [...inner.querySelectorAll('.tile')], n = tiles.length;
-  let w = 0, step = 0, at = 0, ctl = null, open = SHUT; // at: hundredths of a sleeve, spring.js stops within 0.05
+  let w = 0, step = 0, open = SHUT;
+  let at = 0, ctl = null, ajar = 0, fold = null; // at: the place of the hand, in hundredths of a sleeve. ajar: how far the crate is open, 0 to 100. spring.js stops within 0.05
   if (!n) return;
   const on = () => document.documentElement.dataset.style === 'shelf' && wide.matches;
-  const paint = (v) => {
-    at = v;
-    const flush = clamp(-v / 100, 0, 1) * EDGE * w; // shut: the first sleeve starts where the title starts, the last one stays
+  const paint = () => {
+    const a = ajar / 100, seen = clamp(a, 0, 1);
     tiles.forEach((t, i) => {
-      const d = i - v / 100, near = clamp(d, -1, 1), far = Math.abs(near), s = t.style;
-      s.setProperty('--x', `${(i * step + near * ASIDE * w - flush * (n > 1 ? 1 - i / (n - 1) : 1)).toFixed(2)}px`); s.setProperty('--z', `${(-far * BACK).toFixed(2)}px`); s.setProperty('--r', `${(-near * TURN).toFixed(2)}deg`);
-      s.setProperty('--dim', (far * 0.2).toFixed(3)); s.setProperty('--name', clamp(1 - Math.abs(d) * 2.4, 0, 1).toFixed(3)); s.setProperty('--on', String(1000 - Math.round(Math.abs(d) * 10)));
+      const d = i - at / 100, side = clamp(d, -1, 1), far = 1 - (1 - Math.abs(side)) * seen, s = t.style;
+      const near = 1 + (side - 1) * a; // shut: all turned the same way
+      const flush = (1 - a) * EDGE * w * (n > 1 ? 1 - i / (n - 1) : 1); // shut: the first sleeve starts where the title starts, the last one stays
+      const swing = 4 * seen * (1 - seen) * clamp(-d, 0, 1) * 0.12 * w; // a sleeve left of the hand turns over and is widest halfway: it may not stick out of the row
+      s.setProperty('--x', `${(i * step + near * ASIDE * w - flush + swing).toFixed(2)}px`); s.setProperty('--z', `${(-far * BACK).toFixed(2)}px`); s.setProperty('--r', `${(-near * TURN).toFixed(2)}deg`);
+      s.setProperty('--dim', (far * 0.2).toFixed(3)); s.setProperty('--name', (clamp(1 - Math.abs(d) * 2.4, 0, 1) * seen).toFixed(3)); s.setProperty('--on', String(1000 - Math.round(Math.abs(d) * 10)));
     });
   };
+  const move = (ctl, from, to, damping, set) => {
+    if (ctl?.live && !still()) { ctl.retarget(to); return ctl; }
+    return spring({ from, to, response: 0.44, damping, onUpdate: (v) => { set(v); paint(); } });
+  };
+  // The sleeve under the hand opens where it is and shuts where it is. Only a hand that moves through the open crate flips from one to the next.
   const go = (i) => {
     if (i === open) return;
     open = i; sc.dataset.open = i;
-    if (ctl?.live && !still()) ctl.retarget(i * 100); else ctl = spring({ from: at, to: i * 100, response: 0.44, damping: 0.8, onUpdate: paint });
+    if (i !== SHUT) { if (ajar < 2) { ctl?.stop(); ctl = null; at = i * 100; } else ctl = move(ctl, at, i * 100, 0.8, (v) => { at = v; }); }
+    fold = move(fold, ajar, i === SHUT ? 0 : 100, 1, (v) => { ajar = v; });
   };
   const measure = () => {
     if (!on()) return;
@@ -34,9 +44,10 @@ export function crate(sc, inner, back, signal) {
     if (room <= 0) return;
     w = clamp(room / (1 + 0.58 * (n - 1)), 170, 250); step = n > 1 ? clamp((room - w) / (n - 1), w * 0.42, w * 0.7) : 0;
     inner.style.setProperty('--w', `${w.toFixed(2)}px`); inner.style.setProperty('--long', `${(w + step * (n - 1)).toFixed(2)}px`);
-    if (!ctl?.live) paint(open * 100);
+    paint();
   };
   open = Number.isInteger(back) ? clamp(back, SHUT, n - 1) : SHUT; sc.dataset.open = open;
+  if (open !== SHUT) { at = open * 100; ajar = 100; }
   measure(); addEventListener('resize', measure, { signal });
   // From the place of the hand, not from the sleeve under it: those move, and would then open and close each other.
   sc.addEventListener('pointermove', (e) => {
