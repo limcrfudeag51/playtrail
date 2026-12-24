@@ -34,15 +34,28 @@ html:root[data-theme=dark]:where(:not([data-glass=off])){
 :where(:root:not([data-glass=off])) .scrim{--blur-scrim:saturate(1.3) blur(9px);--scrim:rgba(0,0,0,.24)}
 [data-theme=dark]:where(:not([data-glass=off])) .scrim{--scrim:rgba(0,0,0,.44)}
 /* ===== end of clear glass ===== */
-/* ===== No blur at all: Settings -> Display (data-blur=off, set by boot.js). See-through without blur is hard to read, so what lies over the page becomes solid;
-   the blurred photos in the background go, their colours stay where there are any. A new blur has to use --blur, --blur-scrim or --blur-in, or be listed here. ===== */
+/* ===== No blur at all: Settings -> Display (data-blur=off, set by boot.js). Every surface then gets one solid colour: nothing shines through, no gloss either.
+   The see-through fills (--fill, --fill-2, --raise) become a step of the text colour on what they lie on (--base): the page, or the panel around them.
+   The blurred photos in the background go. A new blur has to use --blur, --blur-scrim or --blur-in, and a new panel belongs in the list of --base. ===== */
 html:root[data-theme][data-blur=off],html:root[data-blur=off] ::backdrop{--blur:none;--blur-scrim:none;--blur-in:none;--scrim:rgba(0,0,0,.5)}
-html:root[data-theme][data-blur=off]{--glass:var(--bg);--glass-2:color-mix(in srgb,var(--text) 6%,var(--group))}
-html:root[data-theme=dark][data-blur=off]{--scrim:rgba(0,0,0,.68)}
+html:root[data-theme][data-blur=off]{--k1:7%;--k2:12%;--k3:17%;--base:var(--bg);--glass:var(--bg);--glass-2:color-mix(in srgb,var(--text) 6%,var(--group));--lg:none;--lg-edge:transparent;--tag:#1a1a1c;--tag-seen:1} /* --tag: the dark labels on covers and the tooltip */
+html:root[data-theme=dark][data-blur=off]{--k1:12%;--k2:18%;--k3:25%;--scrim:rgba(0,0,0,.68)}
+html:root[data-theme][data-palette][data-blur=off]{--k1:5%}
+html:root[data-theme=dark][data-palette][data-blur=off]{--k1:9%} /* the colour themes have softer grey texts: a lighter step keeps them readable */
+html:root[data-blur=off] :is(.sec.card,.sheet-card,.confirm-dlg,.pal,.pop,.wcta,.login form){--base:var(--group)}
+html:root[data-blur=off][data-style=shelf] .sec.card{--base:var(--shelf-2)}
+html:root[data-blur=off] .wr[data-edition=signal]{--k1:12%;--k2:18%;--glass:#0d1236;--glass-2:#0d1236} /* dark in every theme */
+html:root[data-theme][data-blur=off],
+html:root[data-theme][data-blur=off] :is(.sec.card,.sheet-card,.confirm-dlg,.pal,.pop,.wcta,.login form,.ybanner,.wr,.wc){--fill:color-mix(in srgb,var(--text) var(--k1),var(--base));--fill-2:color-mix(in srgb,var(--text) var(--k2),var(--base))}
+html:root[data-theme=dark][data-blur=off],
+html:root[data-theme=dark][data-blur=off] :is(.sec.card,.sheet-card,.confirm-dlg,.pal,.pop,.wcta,.login form,.ybanner,.wc){--raise:color-mix(in srgb,var(--text) 26%,var(--base))}
+html:root[data-blur=off] :is(.ybanner,.wr,.wc){--base:var(--bg)} /* these bring their own colours */
+html:root[data-theme][data-blur=off] :is(.find,.yrecords>div,.updnotes,.row.sel)>*{--fill:color-mix(in srgb,var(--text) var(--k2),var(--base));--fill-2:color-mix(in srgb,var(--text) var(--k3),var(--base))} /* a fill on a fill: one step further, or it disappears */
 html:root[data-blur=off] .scrim{--blur-scrim:none;--scrim:inherit}
-html:root[data-blur=off] :is(.sheet-card,.confirm-dlg,.pal,.pop,.pal.split>.in){--lg-solid:var(--group)}
-html:root[data-blur=off] .pop{background:var(--lg),var(--group)}
-html:root[data-blur=off] .wr[data-edition=signal]{--glass:#0d1236;--glass-2:#0d1236}
+html:root[data-blur=off] :is(.sheet-card,.confirm-dlg,.pal,.pop,.pal.split>.in){--lg:none;--lg-solid:var(--group);--lg-edge:transparent}
+html:root[data-blur=off] :is(.pop,.wcta,.login form),html:root[data-blur=off]:not([data-style=shelf]) .sset .sec.card{background:var(--group)}
+html:root[data-blur=off]:not([data-style=shelf]) .cppodium{background:var(--fill);&::before{display:none}}
+html:root[data-blur=off] .cic{background:color-mix(in srgb,var(--accent) 14%,var(--base))}
 html:root[data-blur=off] :is(.wcta .w-bg,.cpglow,.ybbg,.ymoglow,.wr-bg img,.wc-bg){display:none}
 html[data-blur=off] .srow:has(#clearglass){display:none} /* nothing left to choose */
 /* ===== end of no blur ===== */

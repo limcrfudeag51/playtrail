@@ -202,7 +202,7 @@ main.still .sl img,main.still .av img{opacity:1;transition:none} /* a cover must
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:26px 20px}
 .tile{cursor:pointer;min-width:0;transition:transform var(--mid) var(--ease)} .tile:active{transform:scale(.97)}
 a.tile{display:block;position:relative}
-.badge{position:absolute;left:8px;top:8px;padding:3px 8px;border-radius:999px;font:600 12px var(--text-f);color:#fff;background:rgba(20,20,22,.72);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:0 0 0 .5px rgba(255,255,255,.18);pointer-events:none;transition:transform var(--mid) var(--ease)} /* how often the album was played */
+.badge{position:absolute;left:8px;top:8px;padding:3px 8px;border-radius:999px;font:600 12px var(--text-f);color:#fff;background:var(--tag,rgba(20,20,22,.72));backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:0 0 0 .5px rgba(255,255,255,.18);pointer-events:none;transition:transform var(--mid) var(--ease)} /* how often the album was played */
 @media (hover:hover){.tile:hover .badge{transform:translateY(-3px)}}
 .tile .sl,.tile .av{width:100%;margin-bottom:9px;transition:transform var(--mid) var(--ease),box-shadow var(--mid)}
 @media (hover:hover){.tile:hover .sl,.tile:hover .av{transform:translateY(-3px)} .tile:hover .sl{box-shadow:0 4px 16px rgba(0,0,0,.16)}}
@@ -284,7 +284,7 @@ main.enter>.banner{animation:bannerin .7s var(--out) backwards}
 .heat button:focus-visible{outline:2px solid var(--text);position:relative;z-index:1}
 @media (hover:hover){.heat button:hover,.heat i:hover{outline-color:var(--text);position:relative;z-index:1}}
 .legend{display:flex;gap:4px;align-items:center;justify-content:flex-end;margin-top:10px;font-size:11.5px;color:var(--text-3)} .legend i{width:11px;height:11px;border-radius:2.5px}
-.tip{position:fixed;pointer-events:none;background:rgba(20,20,22,.72);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);color:#fff;box-shadow:0 0 0 .5px rgba(255,255,255,.14),0 8px 24px rgba(0,0,0,.28);padding:6px 11px;border-radius:var(--r-s);font-size:12px;font-weight:600;opacity:0;transition:opacity var(--fast);z-index:80;white-space:nowrap}
+.tip{position:fixed;pointer-events:none;background:var(--tag,rgba(20,20,22,.72));backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);color:#fff;box-shadow:0 0 0 .5px rgba(255,255,255,.14),0 8px 24px rgba(0,0,0,.28);padding:6px 11px;border-radius:var(--r-s);font-size:12px;font-weight:600;opacity:0;transition:opacity var(--fast);z-index:80;white-space:nowrap}
 
 /* Home: text on the left, now playing and heatmap on the right */
 .top2{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:20px 56px;align-items:start}

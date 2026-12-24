@@ -37,7 +37,7 @@
     &::after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(transparent,#000000c7);pointer-events:none}
     & :is(.rk,.rankchange,.bar2){display:none}
     & .meta{position:absolute;z-index:2;left:10px;right:10px;bottom:8px} & .t{color:#fff;font:600 13px/17px var(--text-f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis} & :is(.s,.by){color:#ffffffd0;font-size:12px;line-height:16px;margin:0} & .s:empty{display:none}
-    & .r{position:absolute;z-index:2;top:8px;right:8px;min-width:0;color:#fff;font:600 12px/16px var(--text-f);padding:3px 7px;border-radius:3px;background:#141416b8;opacity:0;transition:opacity .2s}
+    & .r{position:absolute;z-index:2;top:8px;right:8px;min-width:0;color:#fff;font:600 12px/16px var(--text-f);padding:3px 7px;border-radius:3px;background:var(--tag,#141416b8);opacity:0;transition:opacity .2s}
   }
   & #view :is(.hcols,.ymain:not(:has(.yposter))) .list.rank>.row:first-child:nth-last-child(n+5){& .t{font:700 clamp(20px,2vw,28px)/1.1 var(--display);white-space:normal;letter-spacing:-.02em} & .s{font-size:14px;line-height:20px} & .meta{left:16px;right:16px;bottom:14px} & .r{opacity:1;font-size:13px;top:12px;right:12px}}
   /* the library: the first one is only larger when it is the most played */
@@ -54,10 +54,10 @@
     &>.rl{display:flex;flex-direction:column;align-items:stretch;gap:0}
     & .sl{width:100%;height:auto;aspect-ratio:1;margin:0;transition:filter var(--mid)} & .meta{margin-top:8px;flex:none} & .t{font:600 13px/17px var(--text-f)} & .s{font-size:12px;line-height:16px;margin:0}
     & .r{font-size:12px;line-height:16px;text-align:left;margin-top:2px;min-width:0;max-width:none;overflow:hidden;text-overflow:ellipsis}
-    & .del{position:absolute;top:4px;right:4px;width:30px;height:30px;margin:0;color:#fff;background:#141416b8}
-    & .runbtn{position:absolute;top:6px;left:6px;height:24px;padding:0 4px 0 8px;margin:0;border-radius:3px;color:#fff;background:#141416d9;-webkit-backdrop-filter:none;backdrop-filter:none} & .runbtn b{color:#fff}
+    & .del{position:absolute;top:4px;right:4px;width:30px;height:30px;margin:0;color:#fff;background:var(--tag,#141416b8)}
+    & .runbtn{position:absolute;top:6px;left:6px;height:24px;padding:0 4px 0 8px;margin:0;border-radius:3px;color:#fff;background:var(--tag,#141416d9);-webkit-backdrop-filter:none;backdrop-filter:none} & .runbtn b{color:#fff}
   }
-  & #tiles.list .row .r.num{position:absolute;top:6px;left:6px;margin:0;padding:3px 7px;border-radius:3px;color:#fff;background:#141416b8;font-weight:600}
+  & #tiles.list .row .r.num{position:absolute;top:6px;left:6px;margin:0;padding:3px 7px;border-radius:3px;color:#fff;background:var(--tag,#141416b8);font-weight:600}
   & #hist .row:not(.sub) .rl{& .sl{order:-2} & .meta{order:-1} & .time.rng{display:block} & .time.rng span+span{display:none} & .time{width:auto;font-size:12px;line-height:16px;margin-top:2px} & .r{position:absolute;right:0;top:calc(100% - 17px);max-width:64%;text-align:right}}
   & #hist .row:not(.sub) .r .app>span:not(.sr-only){display:none} & #hist .list.card{overflow:visible}
   /* played several times in a row: the times open under the row of sleeves */
@@ -131,7 +131,7 @@
     & :is(.row,.cpline) :is(.t,strong){transition:color .2s} & .cpline:hover strong,& :is(#tiles.list,#hist .list,#view>.list,.ymain:not(:has(.yposter)) .list:not(:has(>:nth-child(5)))) .row:not(.trk,.static):hover .t{color:var(--accent-text)}
   }
 
-  @media (hover:none){& :is(#hist .list,#view>.list) .row:not(.sub) .del{width:26px;height:26px;opacity:.75;background:#14141680;& .i{width:14px;height:14px} &::after{content:"";position:absolute;inset:-6px -6px -14px -14px}}}
+  @media (hover:none){& :is(#hist .list,#view>.list) .row:not(.sub) .del{width:26px;height:26px;opacity:var(--tag-seen,.75);background:var(--tag,#14141680);& .i{width:14px;height:14px} &::after{content:"";position:absolute;inset:-6px -6px -14px -14px}}}
   @media (max-width:1100px){& .top2{grid-template-columns:minmax(0,1fr) 300px;gap:32px} & .hero{grid-template-columns:260px 1fr} & .hero :is(.sl,.av){width:260px} & .hero:has(>.sl){gap:128px} & .hero:has(>.sl)::before{left:102px;width:248px;height:248px;bottom:6px}}
   @media (max-width:860px){
     & #view{padding-inline:16px} & .top{height:calc(54px + env(safe-area-inset-top));padding-inline:16px}
