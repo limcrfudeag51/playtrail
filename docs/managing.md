@@ -1,6 +1,6 @@
-# Users and backups
+# Users
 
-Each account has its own listening history, pictures, settings and connections. A downloaded backup covers **one account**. If several people use your server, each person needs their own backup.
+Each account has its own listening history, pictures, settings and connections. Everyone also makes <a id="backup-and-restore"></a>[their own backup](updating.md#backup).
 
 ## More users
 
@@ -17,28 +17,3 @@ Once there is more than one account, the sign-in screen also asks for a username
 | Reset another user's password or remove their account | Sign in as the main user and open **Settings → Users**. |
 
 Added users' data lives in `users/<name>` under the data directory. Removing an account keeps its data in a folder whose name starts with `removed.`.
-
-## Backup and restore
-
-### Download a backup
-
-Open **Settings → Backup → Download backup**. Save the ZIP somewhere separate from the server and keep it private.
-
-| Included | Left out |
-| --- | --- |
-| Listening history, settings and pictures | API keys, active sessions and the Navidrome connection |
-
-### Restore an account
-
-**Restoring replaces the current account's data.** Playtrail first saves a copy in `backups/` inside the data directory.
-
-1. Check that you are signed in to the account you want to restore.
-2. Open **Settings → Backup** and select **Choose backup**.
-3. Select the ZIP, then **Restore** and confirm.
-4. Check a familiar date in **History**. On a new server, create fresh API keys and reconnect Navidrome if you use it.
-
-## Docker storage
-
-The example [Compose file](../docker-compose.yml) uses a named volume called `playtrail-data`, mounted at `/data`. Docker manages the files, so they may not appear in your NAS file browser.
-
-`docker compose down` keeps the volume. **Adding `-v` removes the volume and its data.** Follow the [update instructions](../README.md#updates-and-backups) for routine upgrades.

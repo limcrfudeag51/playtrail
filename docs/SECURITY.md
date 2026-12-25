@@ -1,12 +1,6 @@
-# Security
+# Remote access and security
 
-## Reporting a problem
-
-Use [GitHub’s private reporting form](https://github.com/limcrfudeag51/playtrail/security/advisories/new) or open **Security → Report a vulnerability** in the Playtrail repository. Keep security reports out of public issues and discussions.
-
-Include the affected version, what you observed and how to reproduce it with fictional data. Remove passwords, API keys and private listening history from any attachments.
-
-Security fixes are provided for the [latest release](https://github.com/limcrfudeag51/playtrail/releases/latest).
+At home, Playtrail works right away. Read this page before you make it available outside your own network.
 
 ## Running it safely
 
@@ -18,6 +12,27 @@ Security fixes are provided for the [latest release](https://github.com/limcrfud
 
 See [Network and access](configuration.md#network-and-access) for the defaults.
 
+### Set up HTTPS
+
+A reverse proxy gives Playtrail its own address with HTTPS. With [Caddy](https://caddyserver.com), these lines are enough. Caddy requests the certificate itself.
+
+```text
+music.example.com {
+	reverse_proxy 192.168.1.100:4110
+}
+```
+
+Then add these settings under `environment` in the Compose file of Playtrail and run `docker compose up -d`. The second is the address of your proxy, as Playtrail sees it.
+
+```yaml
+PLAYTRAIL_SECURE_COOKIES: "true"
+PLAYTRAIL_TRUSTED_PROXIES: "192.168.1.50"
+```
+
+- With secure cookies on, open Playtrail through its `https://` address. Signing in through plain `http://` no longer works.
+- Without the right proxy address, all visitors count as one. Someone who guesses passwords can then block signing in for everybody. Playtrail allows eight attempts a minute.
+- Another proxy works too. It has to send `X-Forwarded-For` and `X-Forwarded-Proto`. Raise its limit for uploads if you want to import large files or restore a backup.
+
 ### Accounts and connections
 
 Use long, unique passwords. The main account can reset other users’ passwords, and the server operator can read the stored data. Make sure everyone using a shared server understands who has access.
@@ -26,4 +41,12 @@ Create one [API key per connection](connecting.md#create-an-api-key). If you sto
 
 ### Files and backups
 
-Keep the Compose file, server data directory and downloaded backups private. The Compose file may contain the main password. A [backup](managing.md#backup-and-restore) includes the account's listening history even though API keys and active sessions are excluded.
+Keep the Compose file, server data directory and downloaded backups private. The Compose file may contain the main password. A [backup](updating.md#backup) includes the account's listening history even though API keys and active sessions are excluded.
+
+## Reporting a problem
+
+Use [GitHub’s private reporting form](https://github.com/limcrfudeag51/playtrail/security/advisories/new) or open **Security → Report a vulnerability** in the Playtrail repository. Keep security reports out of public issues and discussions.
+
+Include the affected version, what you observed and how to reproduce it with fictional data. Remove passwords, API keys and private listening history from any attachments.
+
+Security fixes are provided for the [latest release](https://github.com/limcrfudeag51/playtrail/releases/latest).

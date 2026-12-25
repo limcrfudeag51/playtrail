@@ -4,12 +4,12 @@ Playtrail collects plays from your music apps. Choose one route for each player 
 
 | I want to… | Start here |
 | --- | --- |
-| Track plays on my Android phone | [Playtrail for Android](../android/README.md#install) |
+| Track plays on my Android phone | [Playtrail for Android](android.md) |
 | Track a Navidrome library | [Navidrome](#navidrome) |
 | Connect Spotify, Tidal, Plex or Jellyfin | [multi-scrobbler](#multi-scrobbler) |
 | Track Apple Music across devices | [Apple Music](#apple-music) |
 | Use Pano Scrobbler or another compatible client | [Other ListenBrainz apps](#other-listenbrainz-apps) |
-| Bring in past plays | [Import files](#import-files) or [move from Koito](#moving-from-koito) |
+| Bring in past plays | [Import your history](importing.md) |
 
 ## Create an API key
 
@@ -76,26 +76,22 @@ Choose **ListenBrainz** in your player and select a custom server. Enter your Pl
 
 ## Check your first play
 
-Play a track through to the end. Open **History** in Playtrail and look under today's date. If the track is missing, check that the player can reach the server and that you created the key in the right account. A player logo identifies the app that reported the listen.
+Play a track through to the end. Open **History** in Playtrail and look under today's date. The logo next to it shows which app reported the listen.
 
-## Import files
+### If nothing arrives
 
-Open **Settings → Import**, select ListenBrainz, Last.fm, Spotify, Maloja or Tidal and read the file instructions for that source. Select **Choose files**, then **Import**. Playtrail skips listens it already has. Check an older date in **History** to confirm the import.
-
-## Moving from Koito
-
-Migrate before editing or merging entries in Playtrail. The migration reads your Koito data and writes to the Playtrail data directory. It moves one person's history: if several Koito users have listens or API keys, delete the others in Koito first. Replace the example path with the folder containing your Koito data. Choose one method.
-
-**Docker Compose** — run from the folder containing your Compose file.
+Test the address and the key on the machine your player runs on. Replace both with your own.
 
 ```bash
-docker compose run --rm -e TMPDIR=/data -v /path/to/koito/data:/koito:ro playtrail migrate-from-koito /koito
+curl -H "Authorization: Token YOUR-KEY" http://192.168.1.100:4110/apis/listenbrainz/1/validate-token
 ```
 
-**Standalone** — use the data directory you use when starting Playtrail.
+| Answer | What it means |
+| --- | --- |
+| `"valid":true` | Address and key are right. Check the settings of the player, and that you made the key in the account you are looking at. |
+| `"valid":false` | The key is wrong or was deleted. [Create a new one](#create-an-api-key). |
+| No answer | The player cannot reach Playtrail. In a container, `localhost` means the container itself, so use the address of your server. |
 
-```bash
-PLAYTRAIL_DATA_DIR=./data ./playtrail migrate-from-koito /path/to/koito/data
-```
+## <a id="moving-from-koito"></a><a id="import-files"></a>Bring in past plays
 
-Compare the two sets of counts in the output. A successful migration ends with **Everything matches**. Keep the original data until you have checked your history.
+Connecting an app only collects plays from now on. To add what you played before, [import your history](importing.md).

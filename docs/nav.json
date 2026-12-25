@@ -1,0 +1,19 @@
+[
+  { "title": "Get started", "pages": [
+    { "file": "index.md", "nav": "What is Playtrail" },
+    { "file": "install.md", "nav": "Install" },
+    { "file": "first-listen.md", "nav": "Your first listen" }
+  ] },
+  { "title": "Your music", "pages": [
+    { "file": "connecting.md", "nav": "Connect your music" },
+    { "file": "importing.md", "nav": "Import your history" },
+    { "file": "android.md", "nav": "Android app" }
+  ] },
+  { "title": "Your server", "pages": [
+    { "file": "configuration.md", "nav": "Settings" },
+    { "file": "managing.md", "nav": "Users" },
+    { "file": "updating.md", "nav": "Updates and backups" },
+    { "file": "SECURITY.md", "nav": "Remote access and security" },
+    { "file": "troubleshooting.md", "nav": "Troubleshooting" }
+  ] }
+]

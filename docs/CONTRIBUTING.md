@@ -35,6 +35,20 @@ Open [localhost on port 4110](http://localhost:4110). Use fictional listening da
 | Artwork | Register providers in `Sources()` in [sources.go](../app/internal/artwork/sources.go). |
 | Android | See [Build it yourself](../android/README.md#build-it-yourself). |
 
+## Change the documentation
+
+The pages are the Markdown files in this folder, and [nav.json](nav.json) sets their order in the menu. Pages for the stable release live on `main`, pages for the beta on `beta`. The website is built from both by the script in [site](../site/) on `main`.
+
+To preview it, install Node.js 24 or newer and run this from the `site` directory. The preview opens at [localhost on port 4198](http://localhost:4198/playtrail/) and shows the stable pages. The build stops when a link or image does not exist.
+
+```bash
+npm ci --ignore-scripts
+```
+
+```bash
+node build.mjs && node serve.mjs
+```
+
 ## Check your change
 
 Add a test for a new feature or bug fix. For frontend changes, bump `SHELL` in [sw.js](../app/web/static/sw.js) so installed clients pick up the updated files.
