@@ -1,0 +1,11 @@
+{
+  "origin": "https://limcrfudeag51.github.io",
+  "base": "/playtrail/",
+  "github": "https://github.com/limcrfudeag51/playtrail",
+  "demo": "https://playtrail-demo.netlify.app",
+  "out": "out",
+  "versions": [
+    { "id": "stable", "label": "0.5", "path": "", "branch": "main", "docs": "../docs", "repo": ".." },
+    { "id": "beta", "label": "0.6 beta", "path": "beta", "branch": "beta", "docs": "../beta/docs", "repo": "../beta" }
+  ]
+}
