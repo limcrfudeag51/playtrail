@@ -19,7 +19,7 @@ Find the song you played on repeat last summer, see which artists you keep comin
   <a href="#playtrail-rewind">Rewind</a> ·
   <a href="#music-sources">Connect your music</a> ·
   <a href="#faq">FAQ</a> ·
-  <a href="#documentation">Documentation</a>
+  <a href="https://limcrfudeag51.github.io/playtrail/"><b>Documentation</b></a>
 </p>
 
 </div>
@@ -180,6 +180,8 @@ Yes. Open your server in Safari and use **Share → Add to Home Screen**. To col
 </details>
 
 ## Documentation
+
+Read and search everything on the [documentation website](https://limcrfudeag51.github.io/playtrail/), or open a page here:
 
 - [Install](docs/install.md) and [your first listen](docs/first-listen.md)
 - [Connect your music](docs/connecting.md): Navidrome, multi-scrobbler, Apple Music and other apps
