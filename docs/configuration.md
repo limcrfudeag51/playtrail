@@ -1,6 +1,8 @@
-# Server configuration
+# Settings
 
-Start with the [Docker Compose example](../README.md#docker-compose). Choose a password and set your local time zone so plays appear on the right day. The other settings are optional.
+You only need a password and a time zone, and the [Docker Compose example](install.md#docker-compose) has both. Everything else on this page is optional.
+
+These are settings of the server. How Playtrail looks and works for you is under **Settings** in Playtrail itself.
 
 For Docker Compose, put these variables under the Playtrail service's `environment` section. Apply changes from the directory containing your Compose file.
 
@@ -71,7 +73,7 @@ Online lookups can send artist and album names to a provider. You can switch eac
 | `PLAYTRAIL_DISABLE_COVER_ART_ARCHIVE` | `false` | Cover Art Archive artwork |
 | `PLAYTRAIL_DISABLE_MUSICBRAINZ` | `false` | MusicBrainz metadata and release years |
 
-Spotify artwork is optional. Set both `PLAYTRAIL_SPOTIFY_CLIENT_ID` and `PLAYTRAIL_SPOTIFY_CLIENT_SECRET` to enable it. Both are unset by default. To track Spotify plays, see [Music sources](../README.md#music-sources).
+Spotify artwork is optional. Set both `PLAYTRAIL_SPOTIFY_CLIENT_ID` and `PLAYTRAIL_SPOTIFY_CLIENT_SECRET` to enable it. Both are unset by default. To track Spotify plays, see [Music sources](connecting.md).
 
 ## Privacy
 

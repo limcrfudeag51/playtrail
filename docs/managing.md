@@ -1,6 +1,6 @@
-# Users and backups
+# Users and login
 
-Each account has its own listening history, pictures, settings and connections. A downloaded backup covers **one account**. If several people use your server, each person needs their own backup.
+Each account has its own listening history, pictures, settings and connections. Everyone also makes <a id="backup-and-restore"></a>[their own backup](updating.md#backup).
 
 ## More users
 
@@ -66,45 +66,3 @@ Beta. If the server has a [login service set up](configuration.md#single-sign-on
 - A new password removes the link, so an old login cannot get back in. Link again afterwards.
 - Removing someone from the login service does not end the logins they already have. Remove their account or give it a new password under **Settings → Users**.
 - The Playtrail app for Android cannot log in this way yet. Use your password there.
-
-## Export your listens
-
-Open **Settings → Import and backup → Export** and choose a format.
-
-| Format | Good for |
-| --- | --- |
-| Table (CSV) | Spreadsheets and your own analysis |
-| ListenBrainz (JSON) | Moving to another app, or importing into Playtrail again |
-
-An export contains your listens only. Use a backup to move a whole account.
-
-## Backup and restore
-
-### Download a backup
-
-Open **Settings → Import and backup → Download backup**. Save the file somewhere separate from the server and keep it private.
-
-Switch on **Protect with a password** if you store it in the cloud or on a shared disk. Keep that password safe: without it nobody can restore the backup. The file uses the open [age](https://age-encryption.org) format, so you can also open it without Playtrail:
-
-```bash
-age -d -o playtrail-backup.zip playtrail-backup-2026-01-01.zip.age
-```
-
-| Included | Left out |
-| --- | --- |
-| Listening history, settings and pictures | API keys, active sessions, two-step login and the Navidrome connection |
-
-### Restore an account
-
-**Restoring replaces the current account's data.** Playtrail first saves a copy in `backups/` inside the data directory. It keeps the three newest copies and deletes them after 30 days.
-
-1. Check that you are signed in to the account you want to restore.
-2. Open **Settings → Import and backup** and select **Choose backup**.
-3. Select the file and enter its password if it has one. Then select **Restore** and confirm.
-4. Check a familiar date in **History**. On a new server, create fresh API keys and reconnect Navidrome if you use it.
-
-## Docker storage
-
-The example [Compose file](../docker-compose.yml) uses a named volume called `playtrail-data`, mounted at `/data`. Docker manages the files, so they may not appear in your NAS file browser.
-
-`docker compose down` keeps the volume. **Adding `-v` removes the volume and its data.** Follow the [update instructions](../README.md#updates-and-backups) for routine upgrades.

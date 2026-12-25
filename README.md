@@ -64,9 +64,9 @@ Open **Year overview**, pick a year and select **Playtrail Rewind**. From 15 Dec
 | Where you want to run Playtrail | Get started |
 | --- | --- |
 | Server or NAS, Intel/AMD or 64-bit ARM | [Docker Compose](#docker-compose) · recommended |
-| Umbrel | [Community store](https://appstore.subke.cloud/) · instructions below |
-| Android phone, standalone or connected to your server | [Download the APK from the latest release](https://github.com/limcrfudeag51/playtrail/releases/latest) |
-| From source | Go 1.27.5 or newer · instructions below |
+| Umbrel | [Install from the community store](docs/install.md#umbrel) |
+| Android phone, standalone or connected to your server | [Android guide](docs/android.md) and the APK from the [beta release](https://github.com/limcrfudeag51/playtrail/releases/tag/v0.6.0-beta.5) |
+| From source | [Build it with Go](docs/install.md#build-from-source) |
 
 ### Docker Compose
 
@@ -103,80 +103,9 @@ docker compose up -d
 
 Open `http://YOUR-SERVER:4110` in a browser and sign in with the password you chose. For example, a server at `192.168.1.100` would use `http://192.168.1.100:4110`.
 
-<details>
-<summary><b>Umbrel</b></summary>
+Then follow [your first listen](docs/first-listen.md). If Playtrail does not start, see [what the logs tell you](docs/install.md#if-it-does-not-start). Read [Running it safely](docs/SECURITY.md#running-it-safely) before you open it to the internet.
 
-Available in [dennysubke's community store](https://appstore.subke.cloud/) (packaged by [dennysubke](https://github.com/dennysubke)):
-
-1. Open [the community store](https://appstore.subke.cloud/) and select **Add to Umbrel**.
-2. Search for **Playtrail** on your Umbrel and install it.
-3. Find your initial password under **Default credentials**.
-
-</details>
-
-<details>
-<summary><b>Android app</b></summary>
-
-The Android app sends what you play on your phone (Spotify, YouTube Music, Tidal and more) to your Playtrail, or runs Playtrail on the phone itself. It follows your phone's language, English, Dutch or French. Download `playtrail.apk` from the [latest release](https://github.com/limcrfudeag51/playtrail/releases/latest) or see [android/README.md](android/README.md) for how it works.
-
-![The Android app: the start menu, Home and the charts](docs/screenshots/android.png)
-
-![Settings in the app: the menu with This phone under Connect, the part itself, and the app switches with Change server](docs/screenshots/android-settings.png)
-
-</details>
-
-<details>
-<summary><b>Troubleshooting</b></summary>
-
-Look at the logs of the app first.
-
-- `PLAYTRAIL_PASSWORD is missing...`: choose your own password of at least 8 characters. Write `$$` for each `$` in it.
-- The port is taken: change the first number in `"4110:4110"`, for example to 4111.
-- If you serve Playtrail over HTTPS, set `PLAYTRAIL_SECURE_COOKIES` to `"true"`. See [Running it safely](docs/SECURITY.md#running-it-safely) for remote access.
-- You want the data in a folder of your own: use `/your/folder:/data` and give user 10001 the right to write there (`chown 10001 /your/folder`).
-
-</details>
-
-<details>
-<summary><b>Build from source</b></summary>
-
-Build it yourself with Go 1.27.5 or newer. Download or clone this repository, open a terminal in its folder `app` and run:
-
-```bash
-go build -o playtrail ./cmd/playtrail
-```
-
-Start it with a password of your own:
-
-```bash
-PLAYTRAIL_DATA_DIR=./data PLAYTRAIL_PASSWORD='CHANGE-THIS-PASSWORD' ./playtrail serve
-```
-
-</details>
-
-### Your first listen
-
-For Navidrome and other ListenBrainz clients, start here. The [Android app](android/README.md#install) sets up its own connection.
-
-1. Open **Settings → Connections**. Name your key, select **Create key** and copy it while it is visible.
-2. Follow the [instructions for your music app](docs/connecting.md) to connect it to your Playtrail server.
-3. Play a track through to the end. Open **History** in Playtrail and look for the track under today’s date.
-
-Already have a listening history? Open **Settings → Import and backup**, choose your source and select **Choose files**. Select **Import** to start.
-
-### Updates and backups
-
-Each user can download their own backup from **Settings → Import and backup → Download backup**. The archive includes listening history, settings and pictures, and you can lock it with a password. After restoring to a new server, reconnect Navidrome and create fresh API keys. [Backup and restore guide](docs/managing.md#backup-and-restore)
-
-To update, back up your data first. On a NAS, pull the latest image and restart the stack. With Docker Compose, run these commands from the project folder.
-
-```bash
-docker compose pull
-```
-
-```bash
-docker compose up -d
-```
+[Updates and backups](docs/updating.md) explains how to update, make a backup and restore one.
 
 ## Music sources
 
@@ -188,9 +117,9 @@ Choose how new plays reach Playtrail. You can also import older listens separate
 | <img src="app/web/static/logos/pano-scrobbler.png" width="18" alt=""> Pano Scrobbler and other ListenBrainz clients | [Set a custom server address](docs/connecting.md#other-listenbrainz-apps). |
 | <img src="app/web/static/logos/spotify.svg" width="18" alt=""> Spotify, Tidal, Jellyfin and Plex | [Use multi-scrobbler](docs/connecting.md#multi-scrobbler) to forward plays. |
 | <img src="app/web/static/logos/apple-music.svg" width="18" alt=""> Apple Music | [Connect through multi-scrobbler](docs/connecting.md#apple-music). |
-| <img src="app/web/static/logos/youtube-music.svg" width="18" alt=""> Android music apps | [Use the Android app](android/README.md) to track plays on your phone. |
-| ListenBrainz, Last.fm, Spotify, Apple Music, Maloja and Tidal | Import history files in **Settings → Import and backup**. |
-| Koito | Import `koito_export.json` in **Settings → Import and backup**, or [migrate the whole database](docs/connecting.md#moving-from-koito). |
+| <img src="app/web/static/logos/youtube-music.svg" width="18" alt=""> Android music apps | [Use the Android app](docs/android.md) to track plays on your phone. |
+| ListenBrainz, Last.fm, Spotify, Apple Music, Maloja and Tidal | [Import history files](docs/importing.md) in **Settings → Import and backup**. |
+| Koito | Import `koito_export.json` in **Settings → Import and backup**, or [migrate the whole database](docs/importing.md#move-from-koito). |
 
 <details>
 <summary>Which app logos does Playtrail recognise?</summary>
@@ -261,13 +190,17 @@ Yes. Open your server in Safari and use **Share → Add to Home Screen**. To col
 
 ## Documentation
 
-- [Android](android/README.md) for phone setup, supported players and troubleshooting
-- [Connect your music](docs/connecting.md): Navidrome, multi-scrobbler, Apple Music, other apps, and moving from Koito
-- [Configuration](docs/configuration.md): every setting
-- [Users and backups](docs/managing.md): adding people, making and restoring a backup
+- [Install](docs/install.md) and [your first listen](docs/first-listen.md)
+- [Connect your music](docs/connecting.md): Navidrome, multi-scrobbler, Apple Music and other apps
+- [Import your history](docs/importing.md): what to download from each service, and moving from Koito
+- [Android app](docs/android.md): phone setup, supported players and troubleshooting
+- [Settings](docs/configuration.md): every setting of the server
+- [Users and login](docs/managing.md): adding people, two-step login and single sign-on
+- [Updates and backups](docs/updating.md)
+- [Remote access and security](docs/SECURITY.md): HTTPS, running it safely and reporting a problem
+- [Troubleshooting](docs/troubleshooting.md)
 - [Contributing](docs/CONTRIBUTING.md)
 - [Code of conduct](docs/CODE_OF_CONDUCT.md)
-- [Security](docs/SECURITY.md): running it safely and reporting a problem
 
 ## Translations
 
