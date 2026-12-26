@@ -106,3 +106,20 @@ func TestTidalCSV(t *testing.T) {
 		t.Fatalf("%+v", sum)
 	}
 }
+
+func TestListenBrainzImportSplitsByIDs(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	imp, _ := Get("listenbrainz")
+	if _, err := Run(st, imp, strings.NewReader(`[{"listened_at":1700000000,"track_metadata":{"artist_name":"North & South","track_name":"Tune","release_name":"Record","additional_info":{"artist_mbids":["n","s"]}}}]`)); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	st.DB.QueryRow(`SELECT count(*) FROM artists WHERE name IN ('North','South')`).Scan(&n)
+	if n != 2 {
+		t.Fatalf("%d of the 2 artists stored apart", n)
+	}
+}

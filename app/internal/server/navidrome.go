@@ -264,7 +264,11 @@ func (s *Server) clearNavidrome(w http.ResponseWriter, r *http.Request) {
 func (s *Server) recordPlay(p players.Play) {
 	s.RestoreMu.RLock()
 	defer s.RestoreMu.RUnlock()
-	l := store.Listen{Artists: textnorm.SplitArtists(p.Artist), Track: p.Title, Album: p.Album, Client: p.Player, Duration: p.Duration, TS: p.Start.Unix()}
+	artists := p.Artists
+	if len(artists) < 2 { // an older server, or a file tagged with one name
+		artists = textnorm.SplitArtists(p.Artist)
+	}
+	l := store.Listen{Artists: artists, Exact: len(p.Artists) > 1, Track: p.Title, Album: p.Album, Client: p.Player, Duration: p.Duration, TS: p.Start.Unix()}
 	if l.Client == "" {
 		l.Client = "Navidrome"
 	}

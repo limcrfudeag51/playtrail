@@ -253,3 +253,13 @@ func TestRestoreBringsReleaseYearsAlong(t *testing.T) {
 		t.Fatalf("after restore: year %d, rows %d (want the back-up's years only)", y, n)
 	}
 }
+
+func TestPollSplitsListedArtists(t *testing.T) {
+	e := newEnv(t)
+	e.srv.recordPlay(players.Play{Artist: "North, South", Artists: []string{"North", "South"}, Title: "Tune", Album: "Record", Start: time.Now().Add(-time.Hour), Duration: 200})
+	var n, whole int
+	e.st.DB.QueryRow(`SELECT count(*), coalesce(sum(name LIKE '%,%'),0) FROM artists`).Scan(&n, &whole)
+	if n != 2 || whole != 0 {
+		t.Fatalf("%d artists, %d with a comma; want North and South", n, whole)
+	}
+}

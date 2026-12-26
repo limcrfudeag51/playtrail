@@ -45,3 +45,14 @@ func TestFirstJoinedAndLeadArtist(t *testing.T) {
 		t.Errorf("LeadArtist(\"Solo\") = %q, want Solo", got)
 	}
 }
+
+func TestCreditParts(t *testing.T) {
+	for in, want := range map[string]int{
+		"North": 1, "North, South": 2, "North & South": 2, "North, South, and West": 3, "North feat. South": 2, "North x South": 2,
+		"Earth, Wind & Fire": 3, "Tyler, The Creator x North": 3, "Maxx": 1, "Alexander": 1,
+	} {
+		if got := CreditParts(in); len(got) != want {
+			t.Errorf("%q: got %q, want %d parts", in, got, want)
+		}
+	}
+}

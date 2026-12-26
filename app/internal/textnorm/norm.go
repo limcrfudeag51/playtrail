@@ -61,6 +61,20 @@ func SplitArtists(s string) []string {
 	return out
 }
 
+var creditJoiner = regexp.MustCompile(`(?i),\s+(?:and|&)\s+|,\s+|\s*[;/·•]\s*|\s+(?:&|\+|x|×|vs\.?|and|with|feat\.?|ft\.?|featuring|presents|pres\.?|meets)\s+`)
+
+// CreditParts splits a credit at everything that can join two artists, also inside a band name: use it only
+// to compare the number of parts with a known number of artists.
+func CreditParts(s string) []string {
+	var out []string
+	for _, p := range creditJoiner.Split(s, -1) {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 // FirstJoinedArtist returns the primary artist before ", ", " & ", " feat. ", etc., or "" if s is a single artist name.
 func FirstJoinedArtist(s string) string {
 	if loc := leadJoiner.FindStringIndex(s); loc != nil && loc[0] > 0 {

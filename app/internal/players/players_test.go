@@ -139,3 +139,21 @@ func TestWatchingOnlyAfterRecentPoll(t *testing.T) {
 		t.Fatal("old poll or no resolver: not watching")
 	}
 }
+
+func TestPlayKeepsTheArtistsApart(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"subsonic-response":{"nowPlaying":{"entry":[{"title":"Tune","artist":"North, South","artists":[{"id":"1","name":"North"},{"id":"2","name":"South"}],"duration":60}]}}}`)
+	}))
+	defer srv.Close()
+	r := New(func() (string, string) { return srv.URL, "u=demo" })
+	clock := time.Unix(1000, 0)
+	r.now = func() time.Time { return clock }
+	var got []Play
+	r.OnPlay = func(p Play) { got = append(got, p) }
+	r.poll(context.Background())
+	clock = time.Unix(1040, 0)
+	r.poll(context.Background())
+	if len(got) != 1 || got[0].Artist != "North, South" || len(got[0].Artists) != 2 || got[0].Artists[1] != "South" {
+		t.Fatalf("got %+v, want one play by North and South", got)
+	}
+}

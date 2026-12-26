@@ -30,6 +30,7 @@ type sighting struct {
 // Play is a track that has played long enough on the server to count as a listen.
 type Play struct {
 	Artist, Title, Album, Player string
+	Artists                      []string // the artists apart, when the server lists them
 	Start                        time.Time
 	Duration                     int    // seconds, 0 if unknown
 	CoverArt                     string // Navidrome's cover id for the album
@@ -62,8 +63,11 @@ func (r *Resolver) SetHTTPClient(hc *http.Client) {
 }
 
 type entry struct {
-	Title      string `json:"title"`
-	Artist     string `json:"artist"`
+	Title   string `json:"title"`
+	Artist  string `json:"artist"`
+	Artists []struct {
+		Name string `json:"name"`
+	} `json:"artists"` // OpenSubsonic
 	Album      string `json:"album"`
 	Duration   int    `json:"duration"`
 	Username   string `json:"username"`
@@ -279,7 +283,13 @@ func (r *Resolver) observe(entries []entry, params string, t time.Time) []Play {
 		a.last = t
 		if !a.done && a.played >= threshold(e.Duration) {
 			a.done = true
-			out = append(out, Play{Artist: e.Artist, Title: e.Title, Album: e.Album, Player: e.PlayerName, Start: a.start, Duration: e.Duration, CoverArt: e.CoverArt})
+			var artists []string
+			for _, a := range e.Artists {
+				if a.Name != "" {
+					artists = append(artists, a.Name)
+				}
+			}
+			out = append(out, Play{Artist: e.Artist, Artists: artists, Title: e.Title, Album: e.Album, Player: e.PlayerName, Start: a.start, Duration: e.Duration, CoverArt: e.CoverArt})
 		}
 	}
 	for k := range r.act {

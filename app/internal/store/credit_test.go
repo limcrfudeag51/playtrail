@@ -1,0 +1,146 @@
+package store
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func creditStore(t *testing.T) *Store {
+	t.Helper()
+	st, err := Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	return st
+}
+
+// play stores a listen and returns the artists of its track, in the order they were made.
+func play(t *testing.T, st *Store, ts int64, l Listen) string {
+	t.Helper()
+	l.TS = ts * 10000
+	if l.Track == "" {
+		l.Track = "Tune"
+	}
+	if l.Album == "" {
+		l.Album = "Record"
+	}
+	_, id, err := st.AddListen(l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names, err := column[string](st.DB.Query(`SELECT a.name FROM track_artists x JOIN artists a ON a.id=x.artist_id WHERE x.track_id=? ORDER BY a.id`, id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Join(names, " | ")
+}
+
+func by(names ...string) Listen { return Listen{Artists: names} }
+
+func TestCreditSplitByIDs(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		ids  []string
+		want string
+	}{
+		{"North, South", []string{"n", "s"}, "North | South"},
+		{"North & South", []string{"n", "s"}, "North | South"},
+		{"Tyler, The Creator", []string{"t"}, "Tyler, The Creator"},
+		{"Earth, Wind & Fire", []string{"e"}, "Earth, Wind & Fire"},
+		{"Simon & Garfunkel", []string{"s"}, "Simon & Garfunkel"},
+		{"Tyler, The Creator & North", []string{"t", "n"}, "Tyler, The Creator & North"}, // three parts, two ids: do not guess
+		{"Tyler, The Creator x North", []string{"t", "n"}, "Tyler, The Creator x North"},
+		{"North, South", []string{"n", "n"}, "North, South"},
+		{"North, South", []string{"n", ""}, "North, South"},
+		{"North, South", nil, "North, South"},
+	} {
+		st := creditStore(t)
+		if got := play(t, st, 1, Listen{Artists: []string{c.name}, ArtistMBIDs: c.ids}); got != c.want {
+			t.Errorf("%q with ids %q: got %q, want %q", c.name, c.ids, got, c.want)
+		}
+	}
+}
+
+func TestCreditSplitByLibrary(t *testing.T) {
+	st := creditStore(t)
+	for i, n := range []string{"North", "South", "Simon", "Garfunkel", "Tyler", "The Creator", "Earth"} {
+		play(t, st, int64(i+1), Listen{Artists: []string{n}, Album: n})
+	}
+	for i, c := range [][2]string{
+		{"North, South", "North | South"},
+		{"North, Unknown", "North, Unknown"},
+		{"Simon & Garfunkel", "Simon & Garfunkel"},
+		{"Tyler, The Creator", "Tyler, The Creator"},
+		{"Earth, Wind & Fire", "Earth, Wind & Fire"},
+	} {
+		if got := play(t, st, int64(i+20), Listen{Artists: []string{c[0]}, Album: "Joint " + c[0]}); got != c[1] {
+			t.Errorf("%q: got %q, want %q", c[0], got, c[1])
+		}
+	}
+	// a source that names each artist apart is right about a comma, and so is a single id
+	st = creditStore(t)
+	play(t, st, 1, by("North"))
+	play(t, st, 2, by("South"))
+	if got := play(t, st, 3, Listen{Artists: []string{"North, South"}, Exact: true, Album: "X"}); got != "North, South" {
+		t.Errorf("exact name: got %q", got)
+	}
+	st = creditStore(t)
+	play(t, st, 1, by("North"))
+	play(t, st, 2, by("South"))
+	if got := play(t, st, 3, Listen{Artists: []string{"North, South"}, ArtistMBIDs: []string{"ns"}, Album: "X"}); got != "North, South" {
+		t.Errorf("one id: got %q", got)
+	}
+}
+
+// The credit was stored as one artist before; the two are known as a pair. New listens go to the two,
+// without a second copy of the album, and what was stored stays.
+func TestCreditStoredEarlierAsOne(t *testing.T) {
+	st := creditStore(t)
+	play(t, st, 1, Listen{Artists: []string{"North, South"}, ArtistMBIDs: []string{"n"}, Track: "Old", Album: "Joint"})
+	play(t, st, 2, Listen{Artists: []string{"North", "South"}, Track: "Other", Album: "Other"})
+	if got := play(t, st, 3, Listen{Artists: []string{"North, South"}, Track: "New", Album: "Joint"}); got != "North | South" {
+		t.Errorf("new track: got %q", got)
+	}
+	if got := play(t, st, 4, Listen{Artists: []string{"North, South"}, ArtistMBIDs: []string{"n", "s"}, Track: "Newer", Album: "Joint"}); got != "North | South" {
+		t.Errorf("with ids: got %q", got)
+	}
+	if got := play(t, st, 5, Listen{Artists: []string{"North"}, ArtistMBIDs: []string{"n"}, Track: "Solo", Album: "Solo"}); got != "North" {
+		t.Errorf("North alone: got %q", got)
+	}
+	var albums, whole int
+	st.DB.QueryRow(`SELECT count(*) FROM albums WHERE title='Joint'`).Scan(&albums)
+	st.DB.QueryRow(`SELECT count(*) FROM artists WHERE name='North, South'`).Scan(&whole)
+	if albums != 1 || whole != 1 {
+		t.Errorf("%d albums called Joint and %d stored credits, want 1 and 1", albums, whole)
+	}
+}
+
+func TestCreditKeepsWhatTheUserChose(t *testing.T) {
+	ids := []string{"n", "s"}
+	st := creditStore(t)
+	play(t, st, 1, by("North, South"))
+	play(t, st, 2, by("Duo"))
+	from, _ := findAlias(st.DB, "artist", "North, South")
+	into, _ := findAlias(st.DB, "artist", "Duo")
+	if err := st.MergeArtists(from, into); err != nil {
+		t.Fatal(err)
+	}
+	play(t, st, 3, Listen{Artists: []string{"North", "South"}, Album: "Pair"})
+	for i, m := range [][]string{nil, ids} {
+		if got := play(t, st, int64(4+i), Listen{Artists: []string{"North, South"}, ArtistMBIDs: m, Album: "New"}); got != "Duo" {
+			t.Errorf("merged by the user, ids %q: got %q", m, got)
+		}
+	}
+
+	st = creditStore(t)
+	play(t, st, 1, by("One, Two & Three"))
+	id, _ := findAlias(st.DB, "artist", "One, Two & Three")
+	if _, err := st.SplitArtist(id, []string{"One", "Two & Three"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := play(t, st, 2, Listen{Artists: []string{"One, Two & Three"}, ArtistMBIDs: []string{"1", "2", "3"}, Album: "New"}); got != "One | Two & Three" {
+		t.Errorf("split by the user: got %q", got)
+	}
+}

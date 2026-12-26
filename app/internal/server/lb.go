@@ -102,7 +102,8 @@ func (it lbItem) toListen(client string) store.Listen {
 	if c == "" {
 		c = client
 	}
-	l := store.Listen{Artists: lbArtists(m.ArtistName, a), ArtistMBIDs: a.ArtistMBIDs, Track: m.TrackName, Album: m.ReleaseName,
+	l := store.Listen{Artists: lbArtists(m.ArtistName, a), ArtistMBIDs: a.ArtistMBIDs,
+		Exact: len(a.ArtistNames) > 1 || len(a.SpotifyArtistIDs) > 0, Track: m.TrackName, Album: m.ReleaseName,
 		TrackMBID: a.RecordingMBID, AlbumMBID: a.ReleaseMBID, Client: c, Duration: dur}
 	if it.ListenedAt != nil {
 		l.TS = int64(*it.ListenedAt)

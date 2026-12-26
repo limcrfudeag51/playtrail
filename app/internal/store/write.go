@@ -2,7 +2,6 @@ package store
 
 import (
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"strings"
 
@@ -13,6 +12,7 @@ import (
 type Listen struct {
 	Artists     []string // first = primary
 	ArtistMBIDs []string
+	Exact       bool // the source named every artist apart, so a comma in a name belongs to that name
 	Track       string
 	Album       string
 	TrackMBID   string
@@ -50,13 +50,14 @@ func addAlias(q execer, kind string, id int64, alias, source string, primary boo
 }
 
 func findArtist(q execer, name, mbid string) (int64, bool) {
-	if mbid != "" {
-		var id int64
-		if q.QueryRow(`SELECT id FROM artists WHERE mbid=?`, mbid).Scan(&id) == nil {
-			return id, true
+	named, known := findAlias(q, "artist", name)
+	if id, ok := artistByMBID(q, mbid); ok {
+		if known && named != id && isCreditWith(q, id, name) {
+			return named, true // "A, B" was once stored with the id of A
 		}
+		return id, true
 	}
-	return findAlias(q, "artist", name)
+	return named, known
 }
 
 func findOrCreateArtist(q execer, name, mbid string) (int64, error) {
@@ -75,10 +76,11 @@ func findOrCreateArtist(q execer, name, mbid string) (int64, error) {
 }
 
 // FirstArtist finds the artist that the first name of a stored listen belongs to, the way a scrobble does.
-// name is the name it was found by: the first part when the user split that artist.
+// name is the name it was found by: the first part when the credit was split.
 func (s *Store) FirstArtist(l Listen) (id int64, name string, ok bool) {
 	names, mbids := cleanArtists(l.Artists, l.ArtistMBIDs)
-	names, mbids = expandSplits(s.DB, names, mbids)
+	l.Artists, l.ArtistMBIDs = names, mbids
+	names, mbids, _ = splitCredit(s.DB, l)
 	if len(names) == 0 {
 		return 0, "", false
 	}
@@ -139,6 +141,16 @@ func findOrCreateTrack(q execer, title, mbid string, albumID int64, dur int) (in
 	return id, addAlias(q, "track", id, title, "scrobble", true)
 }
 
+// hasAlbum: the artist has this album, or this track when no album was sent.
+func hasAlbum(q execer, album, track string, artistID int64) (ok bool) {
+	if album == "" {
+		_ = q.QueryRow(`SELECT EXISTS (SELECT 1 FROM tracks t JOIN track_artists ta ON ta.track_id=t.id WHERE t.title COLLATE LGFOLD = ? AND ta.artist_id=?)`, track, artistID).Scan(&ok)
+		return ok
+	}
+	_ = q.QueryRow(`SELECT EXISTS (SELECT 1 FROM aliases a JOIN album_artists aa ON aa.album_id=a.item_id WHERE a.kind='album' AND a.key=? AND aa.artist_id=?)`, Key(album), artistID).Scan(&ok)
+	return ok
+}
+
 // ErrInvalid is returned for scrobbles missing mandatory fields.
 var ErrInvalid = errors.New("listen needs artist, track and timestamp")
 
@@ -148,7 +160,8 @@ var ErrInvalid = errors.New("listen needs artist, track and timestamp")
 const bestVersion = `(SELECT coalesce(image,'')='' FROM albums WHERE id=t.album_id), coalesce((SELECT plays FROM track_stats WHERE track_id=t.id),0) DESC, t.id`
 
 func resolve(tx *sql.Tx, l Listen) (int64, error) {
-	l.Artists, l.ArtistMBIDs = expandSplits(tx, l.Artists, l.ArtistMBIDs)
+	var whole int64
+	l.Artists, l.ArtistMBIDs, whole = splitCredit(tx, l)
 	ids := make([]int64, 0, len(l.Artists))
 	for i, name := range l.Artists {
 		mbid := ""
@@ -161,18 +174,22 @@ func resolve(tx *sql.Tx, l Listen) (int64, error) {
 		}
 		ids = append(ids, id)
 	}
+	owner := ids[0]
 	album := strings.TrimSpace(l.Album)
+	if whole > 0 && !hasAlbum(tx, album, l.Track, owner) && hasAlbum(tx, album, l.Track, whole) {
+		owner = whole // stored earlier under "A, B" as one artist: use that album instead of making a second one
+	}
 	if album == "" {
 		// no release sent (some apps): reuse the album this track already has instead of inventing one named after it
 		var known string
 		if tx.QueryRow(`SELECT al.title FROM tracks t JOIN albums al ON al.id=t.album_id JOIN track_artists ta ON ta.track_id=t.id
-			WHERE t.title COLLATE LGFOLD = ? AND ta.artist_id=? ORDER BY `+bestVersion+` LIMIT 1`, l.Track, ids[0]).Scan(&known) == nil {
+			WHERE t.title COLLATE LGFOLD = ? AND ta.artist_id=? ORDER BY `+bestVersion+` LIMIT 1`, l.Track, owner).Scan(&known) == nil {
 			album = known
 		} else {
 			album = l.Track
 		}
 	}
-	albumID, err := findOrCreateAlbum(tx, album, l.AlbumMBID, ids[0])
+	albumID, err := findOrCreateAlbum(tx, album, l.AlbumMBID, owner)
 	if err != nil {
 		return 0, err
 	}
@@ -310,29 +327,6 @@ func (s *Store) FindNowPlaying(l Listen) (trackID, albumID int64, sub, img strin
 	return trackID, albumID, artistSub.String, albImg.String, true
 }
 
-// expandSplits replaces an artist name the user split earlier ("A, B") by its parts.
-func expandSplits(q execer, names, mbids []string) ([]string, []string) {
-	var outN, outM []string
-	for i, n := range names {
-		var raw string
-		if q.QueryRow(`SELECT names FROM artist_splits WHERE key=?`, Key(n)).Scan(&raw) == nil {
-			var parts []string
-			if json.Unmarshal([]byte(raw), &parts) == nil && len(parts) > 0 {
-				for _, p := range parts {
-					outN, outM = append(outN, p), append(outM, "")
-				}
-				continue
-			}
-		}
-		m := ""
-		if i < len(mbids) {
-			m = mbids[i]
-		}
-		outN, outM = append(outN, n), append(outM, m)
-	}
-	return outN, outM
-}
-
 // cleanArtists drops blank names (and their MBIDs) so "   " never becomes an artist.
 func cleanArtists(names, mbids []string) ([]string, []string) {
 	var outN, outM []string
@@ -345,6 +339,9 @@ func cleanArtists(names, mbids []string) ([]string, []string) {
 			m = mbids[i]
 		}
 		outN, outM = append(outN, n), append(outM, m)
+	}
+	if len(outN) == len(names) && len(mbids) > len(names) {
+		outM = append(outM, mbids[len(names):]...) // more ids than names: splitCredit reads the count
 	}
 	return outN, outM
 }

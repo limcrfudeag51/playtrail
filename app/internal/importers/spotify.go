@@ -45,7 +45,7 @@ func (spotify) Parse(r io.Reader, emit func(store.Listen) error) error {
 		if err != nil {
 			continue
 		}
-		if err := emit(store.Listen{Artists: []string{row.Artist}, Track: row.Track, Album: row.Album, TS: t.Unix(),
+		if err := emit(store.Listen{Artists: []string{row.Artist}, Exact: true, Track: row.Track, Album: row.Album, TS: t.Unix(),
 			Client: "spotify", Duration: int(row.MsPlayed / 1000)}); err != nil {
 			return err
 		}

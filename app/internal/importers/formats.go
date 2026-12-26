@@ -338,7 +338,7 @@ func (maloja) Parse(r io.Reader, emit func(store.Listen) error) error {
 				if s.Track.Album != nil {
 					album = s.Track.Album.Title
 				}
-				if err := emit(store.Listen{Artists: s.Track.Artists, Track: s.Track.Title, Album: album, TS: s.Time, Client: "maloja", Duration: s.Duration}); err != nil {
+				if err := emit(store.Listen{Artists: s.Track.Artists, Exact: len(s.Track.Artists) > 1, Track: s.Track.Title, Album: album, TS: s.Time, Client: "maloja", Duration: s.Duration}); err != nil {
 					return err
 				}
 			}

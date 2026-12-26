@@ -35,3 +35,18 @@ func TestListenedAtMayBeFloat(t *testing.T) {
 		t.Fatalf("TS = %d", got)
 	}
 }
+
+func TestExactArtists(t *testing.T) {
+	for want, infos := range map[bool][]lbInfo{
+		true:  {{ArtistNames: []string{"A", "B"}}, {SpotifyArtistIDs: []string{"a"}}},
+		false: {{}, {ArtistNames: []string{"A, B"}}, {ArtistMBIDs: []string{"a", "b"}}}, // one name can be a badly tagged file
+	} {
+		for _, in := range infos {
+			var it lbItem
+			it.TrackMetadata.ArtistName, it.TrackMetadata.AdditionalInfo = "A, B", in
+			if got := it.toListen("x").Exact; got != want {
+				t.Errorf("%+v: exact = %v, want %v", in, got, want)
+			}
+		}
+	}
+}
