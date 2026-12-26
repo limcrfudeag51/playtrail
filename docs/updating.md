@@ -25,7 +25,7 @@ Your history is in a separate volume, so it stays when the container is replaced
 Do you want to choose when you get a new version? Use its number instead of `latest`.
 
 ```yaml
-image: ghcr.io/limcrfudeag51/playtrail:v0.5.4
+image: ghcr.io/limcrfudeag51/playtrail:v0.5.5
 ```
 
 ## Try the beta
