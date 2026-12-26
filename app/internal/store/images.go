@@ -23,19 +23,22 @@ type Missing struct {
 // retryAfter is how long we leave an item alone after a failed lookup.
 const retryAfter = 7 * 24 * time.Hour
 
-// MissingImages lists items without a picture that were not tried recently.
+// MissingImages lists items without a picture that were not tried recently: the ones never tried first (newest first),
+// then the retries, longest waiting first. That way items that keep failing do not hold up the rest.
 func (s *Store) MissingImages(kind string, limit int) ([]Missing, error) {
 	cutoff := time.Now().Add(-retryAfter).Unix()
 	var q string
 	switch kind {
 	case "artist":
 		q = `SELECT a.id, a.name, '', COALESCE(a.mbid,'') FROM artists a
-		     WHERE (a.image IS NULL OR a.image='') AND NOT EXISTS (SELECT 1 FROM image_tries t WHERE t.kind='artist' AND t.item_id=a.id AND t.at>?)
-		     ORDER BY a.id DESC LIMIT ?`
+		     LEFT JOIN image_tries t ON t.kind='artist' AND t.item_id=a.id
+		     WHERE (a.image IS NULL OR a.image='') AND (t.at IS NULL OR t.at<=?)
+		     ORDER BY t.at NULLS FIRST, a.id DESC LIMIT ?`
 	case "album":
 		q = `SELECT b.id, b.title, ` + albumArtist + `, COALESCE(b.mbid,'') FROM albums b
-		     WHERE (b.image IS NULL OR b.image='') AND NOT EXISTS (SELECT 1 FROM image_tries t WHERE t.kind='album' AND t.item_id=b.id AND t.at>?)
-		     ORDER BY b.id DESC LIMIT ?`
+		     LEFT JOIN image_tries t ON t.kind='album' AND t.item_id=b.id
+		     WHERE (b.image IS NULL OR b.image='') AND (t.at IS NULL OR t.at<=?)
+		     ORDER BY t.at NULLS FIRST, b.id DESC LIMIT ?`
 	default:
 		return nil, fmt.Errorf("unknown kind: %s", kind)
 	}
@@ -203,8 +206,13 @@ func (s *Store) ClearImage(kind string, id int64) error {
 
 // MarkTriedSoon remembers a lookup that failed on an error (network, rate limit): try again in an hour, not in a week.
 func (s *Store) MarkTriedSoon(kind string, id int64) error {
+	return s.MarkTriedUntil(kind, id, time.Now().Add(time.Hour))
+}
+
+// MarkTriedUntil leaves an item alone until the given time, e.g. when a source that was paused may be asked again.
+func (s *Store) MarkTriedUntil(kind string, id int64, until time.Time) error {
 	_, err := s.DB.Exec(`INSERT INTO image_tries(kind,item_id,at) VALUES(?,?,?)
-		ON CONFLICT(kind,item_id) DO UPDATE SET at=excluded.at`, kind, id, time.Now().Add(-retryAfter+time.Hour).Unix())
+		ON CONFLICT(kind,item_id) DO UPDATE SET at=excluded.at`, kind, id, until.Add(-retryAfter).Unix())
 	return err
 }
 

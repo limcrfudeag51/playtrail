@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -193,8 +194,9 @@ func (c *caa) Find(ctx context.Context, kind string, m store.Missing) (string, e
 // errPaused: MusicBrainz answered 503 (just now or not long ago), so it is left alone for a while.
 var errPaused = errors.New("MusicBrainz paused: it just returned a 503")
 
-// mbGap and itunesGap space out requests: MusicBrainz allows 1 per second (or answers 503), Apple about 20 a minute.
-var mbGap, itunesGap = 1100 * time.Millisecond, 3 * time.Second
+// These gaps space out requests: MusicBrainz allows 1 per second (or answers 503), Apple about 20 a minute.
+// Spotify does not publish its limits, but asks to avoid bursts.
+var mbGap, itunesGap, spotifyGap = 1100 * time.Millisecond, 3 * time.Second, time.Second
 
 // mbPause: how long MusicBrainz is left alone after a 503 (it answers that while it is too busy).
 const mbPause = 5 * time.Minute
@@ -250,6 +252,57 @@ type spotify struct {
 	mu  sync.Mutex
 	tok string
 	exp time.Time
+
+	gate    gate
+	pauseMu sync.Mutex
+	pause   time.Time // after a 429: no requests before this time
+}
+
+// pausedError: the source is left alone until a given time because it got too many requests.
+type pausedError struct {
+	until time.Time
+	fresh bool // the source said so just now, as opposed to a pause that was already running
+}
+
+func (p *pausedError) Error() string {
+	return "too many requests, paused until " + p.until.Format(time.RFC3339)
+}
+
+// Without a usable Retry-After a pause lasts spotifyPause; maxPause keeps an absurd value from switching the source off.
+const spotifyPause, maxPause = 5 * time.Minute, 7 * 24 * time.Hour
+
+// retryAfter reads a Retry-After header: a number of seconds or a date.
+func retryAfter(h string, now time.Time) time.Duration {
+	h = strings.TrimSpace(h)
+	d := spotifyPause
+	if n, err := strconv.ParseInt(h, 10, 64); err == nil && n > 0 {
+		d = time.Duration(min(n, int64(maxPause/time.Second))) * time.Second
+	} else if at, err := http.ParseTime(h); err == nil && at.After(now) {
+		d = at.Sub(now)
+	}
+	return min(d, maxPause)
+}
+
+// paused returns an error while Spotify has to be left alone.
+func (sp *spotify) paused() error {
+	sp.pauseMu.Lock()
+	defer sp.pauseMu.Unlock()
+	if time.Now().Before(sp.pause) {
+		return &pausedError{until: sp.pause}
+	}
+	return nil
+}
+
+// tooMany starts a pause for as long as Spotify asks in its 429 response.
+func (sp *spotify) tooMany(resp *http.Response) error {
+	now := time.Now()
+	until := now.Add(retryAfter(resp.Header.Get("Retry-After"), now))
+	sp.pauseMu.Lock()
+	defer sp.pauseMu.Unlock()
+	if until.After(sp.pause) {
+		sp.pause = until
+	}
+	return &pausedError{until: sp.pause, fresh: true}
 }
 
 func (sp *spotify) ID() string { return "spotify" }
@@ -274,6 +327,9 @@ func (sp *spotify) token(ctx context.Context) (string, error) {
 	var t struct {
 		Access string `json:"access_token"`
 		Expiry int    `json:"expires_in"`
+	}
+	if resp.StatusCode == http.StatusTooManyRequests {
+		return "", sp.tooMany(resp)
 	}
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("spotify login: status %d (is the Client ID/Secret correct?)", resp.StatusCode)
@@ -306,6 +362,15 @@ func spArtistOK(want string, it spItem) bool {
 }
 
 func (sp *spotify) Find(ctx context.Context, kind string, m store.Missing) (string, error) {
+	if err := sp.paused(); err != nil {
+		return "", err
+	}
+	if !sp.gate.wait(ctx, spotifyGap) {
+		return "", ctx.Err()
+	}
+	if err := sp.paused(); err != nil { // another user's lookup may have hit the limit while this one waited
+		return "", err
+	}
 	tok, err := sp.token(ctx)
 	if err != nil {
 		return "", err
@@ -324,6 +389,9 @@ func (sp *spotify) Find(ctx context.Context, kind string, m store.Missing) (stri
 		return "", err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusTooManyRequests {
+		return "", sp.tooMany(resp)
+	}
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("spotify search: status %d", resp.StatusCode)
 	}
