@@ -33,7 +33,7 @@ Use a separate key for each connection. In the examples below, replace `http://1
 2. Restart Navidrome.
 3. In your personal Navidrome settings, enable **Scrobble to ListenBrainz** and paste your Playtrail key.
 
-To show player names, album covers and artist pictures from your library, you can also connect Playtrail to Navidrome. Existing connections keep working.
+To show player names, album covers and artist pictures from your library, you can also connect Playtrail to Navidrome. Albums that have no cover yet, such as those from an import, then get the one from your library. Existing connections keep working.
 
 1. In Navidrome, open your user menu and create a dedicated key under **Players & API keys**.
 2. In Playtrail, open **Settings → Navidrome** and enter the server address.

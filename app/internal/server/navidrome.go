@@ -242,6 +242,8 @@ func (s *Server) setNavidrome(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 500, "Saving failed")
 		return
 	}
+	s.St.ClearTries() // Navidrome may have the pictures that were not found before
+	s.kickArt()
 	jsonOK(w, map[string]any{"ok": true})
 }
 

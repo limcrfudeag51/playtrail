@@ -8,9 +8,11 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
+	"playtrail/internal/artwork"
 	"playtrail/internal/store"
 	"playtrail/internal/subsonic"
 	"playtrail/internal/textnorm"
@@ -71,7 +73,7 @@ func (s *Server) navidromeCover(ctx context.Context, l store.Listen, coverID str
 	if coverID == "" || (s.St.Setting(key, "") == coverID && s.St.Image("album", album) != "") {
 		return
 	}
-	raw, err := subsonicGet(ctx, hc, base+"/rest/getCoverArt", params+"&id="+url.QueryEscape(coverID)+"&size=600&v=1.13.0&c=playtrail")
+	raw, err := coverArt(ctx, hc, base, params, coverID, "&size=600")
 	if err == nil {
 		var id string
 		if id, err = s.Art.FromBytes(raw); err == nil {
@@ -93,28 +95,72 @@ func (s *Server) navidromeCover(ctx context.Context, l store.Listen, coverID str
 
 // findCoverID searches Navidrome for the song and returns the cover id of the hit with the same title and artist.
 func findCoverID(ctx context.Context, hc *http.Client, base, params string, l store.Listen) string {
-	q := url.Values{"query": {l.Track}, "songCount": {"10"}, "albumCount": {"0"}, "artistCount": {"0"}}
-	raw, err := subsonicGet(ctx, hc, base+"/rest/search3", params+"&"+q.Encode()+"&f=json&v=1.13.0&c=playtrail")
+	found, err := navSearch(ctx, hc, base, params, l.Track, 0, 0, 10)
 	if err != nil {
 		return ""
 	}
-	var out struct {
-		R struct {
-			S struct {
-				Song []struct{ Title, Artist, Album, CoverArt string } `json:"song"`
-			} `json:"searchResult3"`
-		} `json:"subsonic-response"`
-	}
-	if json.Unmarshal(raw, &out) != nil {
-		return ""
-	}
 	lead := store.Key(textnorm.LeadArtist(l.Artists[0]))
-	for _, sg := range out.R.S.Song {
+	for _, sg := range found.Song {
 		if store.Key(sg.Title) == store.Key(l.Track) && store.Key(textnorm.LeadArtist(sg.Artist)) == lead && (l.Album == "" || store.Key(sg.Album) == store.Key(l.Album) || sg.Album == "") {
 			return sg.CoverArt
 		}
 	}
 	return ""
+}
+
+// navLibrary lets the picture fetcher ask Navidrome for albums that are not playing now, such as an imported history.
+type navLibrary struct{ s *Server }
+
+// Library is the user's own music library, for artwork.Fetcher.
+func (s *Server) Library() artwork.Library { return navLibrary{s} }
+
+func (n navLibrary) Connected() bool {
+	base, _ := n.s.subsonic()
+	return base != ""
+}
+
+func (n navLibrary) Cover(ctx context.Context, m store.Missing) (raw []byte, id string, err error) {
+	base, params := n.s.subsonic()
+	if base == "" {
+		return nil, "", nil
+	}
+	base = strings.TrimRight(base, "/")
+	found, err := navSearch(ctx, n.s.nd, base, params, m.Name, 0, 10, 50)
+	if err != nil {
+		return nil, "", err
+	}
+	if id = albumCoverID(m, found); id == "" {
+		return nil, "", nil
+	}
+	if raw, err = coverArt(ctx, n.s.nd, base, params, id, "&size=600"); err == errNoArt {
+		return nil, "", nil
+	}
+	return raw, id, err
+}
+
+// albumCoverID picks the cover of album m: the album itself, or else the one its songs are on (a compilation has another artist).
+func albumCoverID(m store.Missing, found navFound) string {
+	for _, i := range artwork.Match(m, len(found.Album), func(i int) (string, string) { return found.Album[i].Name, found.Album[i].Artist }) {
+		if id := found.Album[i].CoverArt; id != "" {
+			return id
+		}
+	}
+	id, album := "", ""
+	for n, i := range artwork.Match(m, len(found.Song), func(i int) (string, string) {
+		if m.Loose {
+			return found.Song[i].Title, found.Song[i].Artist
+		}
+		return found.Song[i].Album, found.Song[i].Artist
+	}) {
+		sg := found.Song[i]
+		if n > 0 && sg.AlbumID != album && !m.Loose { // different albums with this title
+			return ""
+		}
+		if id == "" {
+			id, album = sg.CoverArt, sg.AlbumID
+		}
+	}
+	return id
 }
 
 // navidromeArtistPicture gives the first artist of a listen the picture Navidrome has, when there is none yet.
@@ -144,7 +190,7 @@ func (s *Server) navidromeArtistPicture(ctx context.Context, l store.Listen) {
 	// can come as PNG when it is made square. Its placeholder is always a WebP.
 	for _, as := range []string{"&size=600", "", "&size=600&square=true"} {
 		var raw []byte
-		if raw, err = subsonicGet(ctx, s.nd, base+"/rest/getCoverArt", params+"&id="+url.QueryEscape(coverID)+"&v=1.13.0&c=playtrail"+as); err != nil {
+		if raw, err = coverArt(ctx, s.nd, base, params, coverID, as); err != nil {
 			break
 		}
 		if id, err = s.Art.FromBytes(raw); err == nil {
@@ -165,28 +211,51 @@ func (s *Server) navidromeArtistPicture(ctx context.Context, l store.Listen) {
 // findArtistCoverID searches Navidrome for the artist and returns the cover id of the hit with the same name.
 // found is also true when that artist has no picture, or when Navidrome did not answer.
 func findArtistCoverID(ctx context.Context, hc *http.Client, base, params, name string) (coverID string, found bool) {
-	q := url.Values{"query": {name}, "songCount": {"0"}, "albumCount": {"0"}, "artistCount": {"10"}}
-	raw, err := subsonicGet(ctx, hc, base+"/rest/search3", params+"&"+q.Encode()+"&f=json&v=1.13.0&c=playtrail")
+	hits, err := navSearch(ctx, hc, base, params, name, 10, 0, 0)
 	if err != nil {
 		return "", true
 	}
-	var out struct {
-		R struct {
-			S struct {
-				Artist []struct{ Name, CoverArt string } `json:"artist"`
-			} `json:"searchResult3"`
-		} `json:"subsonic-response"`
-	}
-	if json.Unmarshal(raw, &out) != nil {
-		return "", true
-	}
-	for _, ar := range out.R.S.Artist {
+	for _, ar := range hits.Artist {
 		if store.Key(ar.Name) == store.Key(name) {
 			return ar.CoverArt, true
 		}
 	}
 	return "", false
 }
+
+// navFound is what a search in Navidrome returns.
+type navFound struct {
+	Artist []struct{ Name, CoverArt string }
+	Album  []struct{ Name, Artist, CoverArt string }
+	Song   []struct{ Title, Artist, Album, AlbumID, CoverArt string }
+}
+
+func navSearch(ctx context.Context, hc *http.Client, base, params, query string, artists, albums, songs int) (navFound, error) {
+	q := url.Values{"query": {query}, "artistCount": {strconv.Itoa(artists)}, "albumCount": {strconv.Itoa(albums)}, "songCount": {strconv.Itoa(songs)}}
+	raw, err := subsonicGet(ctx, hc, base+"/rest/search3", params+"&"+q.Encode()+"&f=json&v=1.13.0&c=playtrail")
+	if err != nil {
+		return navFound{}, err
+	}
+	var out struct {
+		R struct {
+			Status string
+			Found  navFound `json:"searchResult3"`
+		} `json:"subsonic-response"`
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return navFound{}, err
+	}
+	if out.R.Status == "failed" { // e.g. a wrong login, sent with status 200
+		return navFound{}, errors.New("Navidrome refused the search")
+	}
+	return out.R.Found, nil
+}
+
+func coverArt(ctx context.Context, hc *http.Client, base, params, id, as string) ([]byte, error) {
+	return subsonicGet(ctx, hc, base+"/rest/getCoverArt", params+"&id="+url.QueryEscape(id)+"&v=1.13.0&c=playtrail"+as)
+}
+
+var errNoArt = errors.New("status 404")
 
 func subsonicGet(ctx context.Context, hc *http.Client, u, params string) ([]byte, error) {
 	req, err := subsonic.NewRequest(ctx, u, params)
@@ -202,6 +271,9 @@ func subsonicGet(ctx context.Context, hc *http.Client, u, params string) ([]byte
 		return nil, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, errNoArt
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("status %d", resp.StatusCode)
 	}
