@@ -391,6 +391,9 @@ func (s *Server) RunRelay(stop <-chan struct{}) {
 	}
 }
 
+// isWebPage: ListenBrainz now and then answers an API request with status 200 and a "Verifying your browser" page.
+func isWebPage(body []byte) bool { return bytes.HasPrefix(bytes.TrimSpace(body), []byte("<")) }
+
 func (s *Server) relayOnce() {
 	rows, err := s.St.DB.Query(`SELECT id,body,tries FROM relay_queue WHERE next_try<=? ORDER BY id LIMIT 20`, time.Now().Unix())
 	if err != nil {
@@ -419,11 +422,16 @@ func (s *Server) relayOnce() {
 		req.Header.Set("Authorization", "Token "+s.Cfg.RelayToken)
 		req.Header.Set("Content-Type", "application/json")
 		resp, err := s.HTTP.Do(req)
+		page := false
 		if err == nil {
+			head, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+			page = isWebPage(head) && (resp.StatusCode == 200 || resp.StatusCode == 403) // a bot check, not the API: not delivered
 			io.Copy(io.Discard, resp.Body)
 			resp.Body.Close()
 		}
-		if err == nil && resp.StatusCode < 300 || err == nil && resp.StatusCode >= 400 && resp.StatusCode < 500 && resp.StatusCode != 429 {
+		if page {
+			// try again below
+		} else if err == nil && resp.StatusCode < 300 || err == nil && resp.StatusCode >= 400 && resp.StatusCode < 500 && resp.StatusCode != 429 {
 			// delivered, or rejected for good (retrying a 4xx never helps)
 			s.St.DB.Exec(`DELETE FROM relay_queue WHERE id=?`, j.id)
 			continue
