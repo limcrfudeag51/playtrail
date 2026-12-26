@@ -44,7 +44,10 @@ In Maloja, open **Admin → Export scrobbles** and import the JSON file.
 
 ## Move from Koito
 
-Migrate before editing or merging entries in Playtrail. The migration reads your Koito data and writes to the Playtrail data directory. It moves one person's history: if several Koito users have listens or API keys, delete the others in Koito first. Replace the example path with the folder containing your Koito data. Choose one method.
+> [!WARNING]
+> Move from Koito first, before you import files or connect a player. The migration does not recognise listens that are already in Playtrail, so the same listens would be added a second time. The check at the end reports the differences, but by then the listens have been saved. Do you already have a history in Playtrail? [Make a backup](updating.md#backup) first, so you can go back.
+
+Also migrate before editing or merging entries in Playtrail. The migration reads your Koito data and writes to the Playtrail data directory. It moves one person's history: if several Koito users have listens or API keys, delete the others in Koito first. Replace the example path with the folder containing your Koito data. Choose one method.
 
 **Docker Compose** — run from the folder containing your Compose file.
 
