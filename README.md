@@ -130,7 +130,7 @@ Amperfy, Apple Music, Arpeggi, Bandcamp, Deezer, Feishin, Finamp, foobar2000, Je
 
 ## On your phone
 
-Browse your history, compare charts and open an artist to see how your listening changed month by month. Playtrail is available in English, Dutch and French.
+Browse your history, compare charts and open an artist to see how your listening changed month by month. Playtrail is available in English, Dutch, French and Traditional Chinese (Taiwan).
 
 ![A wall of phones showing History, Charts, an artist profile, Home and Rewind, in light and dark](docs/screenshots/screens.webp)
 
@@ -196,7 +196,7 @@ Read and search everything on the [documentation website](https://limcrfudeag51.
 
 ## Translations
 
-Playtrail is available in English, Dutch and French. Adding another language takes a single JavaScript file (use [nl.js](app/web/static/nl.js) as a starting point and run `node app/web/nl-check.mjs` to check for missing texts). Pull requests with new languages are very welcome.
+Playtrail is available in English, Dutch, French and Traditional Chinese (Taiwan). Adding another language takes a single JavaScript file (use [nl.js](app/web/static/nl.js) as a starting point and run `node app/web/nl-check.mjs` to check for missing texts). Pull requests with new languages are very welcome.
 
 ## AI use
 

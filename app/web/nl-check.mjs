@@ -1,8 +1,8 @@
 //   node app/web/nl-check.mjs [language]
-// Lists every tr('…') key in static/*.js that nl.js (or fr.js, with fr) does not translate.
+// Lists every tr('…') key in static/*.js that nl.js (or fr.js with fr, zh-TW.js with zh-TW) does not translate.
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-const NAMES = { nl: 'Dutch', fr: 'French' }, lang = process.argv[2] || 'nl';
+const NAMES = { nl: 'Dutch', fr: 'French', 'zh-TW': 'Traditional Chinese' }, lang = process.argv[2] || 'nl';
 if (!Object.hasOwn(NAMES, lang)) { console.error('Unknown language, choose from:', Object.keys(NAMES).join(', ')); process.exit(2); }
 const dir = fileURLToPath(new URL('static', import.meta.url)), DICT = (await import(`${dir}/${lang}.js`)).default, keys = new Set();
 for (const f of readdirSync(dir).filter((f) => f.endsWith('.js') && !Object.hasOwn(NAMES, f.slice(0, -3))))
