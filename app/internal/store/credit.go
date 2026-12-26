@@ -112,11 +112,49 @@ func splitByLibrary(q execer, name string) (parts []string, whole int64) {
 	return nil, 0
 }
 
-// chosenName: the user merged or renamed the artist with this name, so it leads to a name of their choice.
+// chosenName: the user merged or renamed the artist with this name, or gave an artist this name.
 func chosenName(q execer, name string) bool {
 	id, ok := findAlias(q, "artist", name)
 	var now string
-	return ok && q.QueryRow(`SELECT name FROM artists WHERE id=?`, id).Scan(&now) == nil && Key(now) != Key(name)
+	var typed bool
+	return ok && q.QueryRow(`SELECT name, EXISTS (SELECT 1 FROM aliases WHERE kind='artist' AND item_id=?1 AND key=?2 AND source='manual') FROM artists WHERE id=?1`,
+		id, Key(name)).Scan(&now, &typed) == nil && (typed || Key(now) != Key(name))
+}
+
+// StoredCredit is an artist "A, B" that is really the artists in Names.
+type StoredCredit struct {
+	ID    int64
+	Name  string
+	Names []string
+}
+
+// StoredCredits finds artists stored as "A, B" while A and B are credited together elsewhere. An artist that
+// also has other spellings was put together by the user, and is left out.
+func (s *Store) StoredCredits() ([]StoredCredit, error) {
+	rows, err := s.DB.Query(`SELECT a.id,a.name FROM artists a WHERE a.name LIKE '%, %'
+		AND (SELECT count(DISTINCT key) FROM aliases WHERE kind='artist' AND item_id=a.id)=1 ORDER BY a.id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var all, out []StoredCredit
+	for rows.Next() {
+		var c StoredCredit
+		if err := rows.Scan(&c.ID, &c.Name); err != nil {
+			return nil, err
+		}
+		all = append(all, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for _, c := range all {
+		if parts, id := splitByLibrary(s.DB, c.Name); parts != nil && id == c.ID {
+			c.Names = parts
+			out = append(out, c)
+		}
+	}
+	return out, nil
 }
 
 func artistByMBID(q execer, mbid string) (id int64, ok bool) {

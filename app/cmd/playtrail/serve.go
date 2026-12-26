@@ -31,6 +31,7 @@ func startUser(parent context.Context, cfg server.Config, sources []artwork.Sour
 	ctx, cancel := context.WithCancel(parent) // also aborts image checks that are still running
 	srv.SetContext(ctx)
 	srv.SplitFeatArtists()
+	srv.SplitStoredCredits()
 	fetcher := &artwork.Fetcher{Store: st, Dir: filepath.Join(cfg.DataDir, "images"), Log: log, Sources: sources, OnSaved: srv.Changed, Library: srv.Library()}
 	// New sources or new search rules: retry everything once, not on every restart.
 	if sig := fetcher.Signature(); st.Setting("image_sources", "") != sig {

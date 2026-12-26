@@ -139,10 +139,10 @@ func (s *Store) SplitArtist(id int64, names []string) ([]int64, error) {
 	}
 	for i, nid := range ids {
 		// the first part keeps the primary role the combined artist had
-		if _, err := tx.Exec(`INSERT OR IGNORE INTO track_artists(track_id,artist_id,is_primary) SELECT track_id,?,CASE WHEN ?=0 THEN is_primary ELSE 0 END FROM track_artists WHERE artist_id=?`, nid, i, id); err != nil {
+		if _, err := tx.Exec(`INSERT INTO track_artists(track_id,artist_id,is_primary) SELECT track_id,?,CASE WHEN ?=0 THEN is_primary ELSE 0 END FROM track_artists WHERE artist_id=? ON CONFLICT(track_id,artist_id) DO UPDATE SET is_primary=MAX(is_primary,excluded.is_primary)`, nid, i, id); err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(`INSERT OR IGNORE INTO album_artists(album_id,artist_id,is_primary) SELECT album_id,?,CASE WHEN ?=0 THEN is_primary ELSE 0 END FROM album_artists WHERE artist_id=?`, nid, i, id); err != nil {
+		if _, err := tx.Exec(`INSERT INTO album_artists(album_id,artist_id,is_primary) SELECT album_id,?,CASE WHEN ?=0 THEN is_primary ELSE 0 END FROM album_artists WHERE artist_id=? ON CONFLICT(album_id,artist_id) DO UPDATE SET is_primary=MAX(is_primary,excluded.is_primary)`, nid, i, id); err != nil {
 			return nil, err
 		}
 	}
