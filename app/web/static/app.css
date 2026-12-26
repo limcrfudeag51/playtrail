@@ -504,7 +504,7 @@ main.slide{overflow-x:clip}
   main.enter>:nth-child(4){animation-delay:120ms} main.enter>:nth-child(5){animation-delay:160ms}
   main.enter>:nth-child(n+6){animation-delay:200ms}
   main.enter>.list{animation:none} /* its rows stagger themselves below; the block must not also fade in */
-  main.enter>.list>:is(.row,.run)[style*="--i"],main.enter .st :is(.dayh,.row,.run)[style*="--i"]{animation:enter .36s var(--out) backwards;animation-delay:calc(var(--i)*30ms)}
+  main.enter>.list>:is(.row,.run)[style*="--i"],main.enter>.list>#nowslot>.row[style*="--i"],main.enter .st :is(.dayh,.row,.run)[style*="--i"]{animation:enter .36s var(--out) backwards;animation-delay:calc(var(--i)*30ms)}
   main.enter>.st{animation:none}
   main.enter.m>.hero{animation:none} /* the cover flies in from the list (view transition) */
   main.slide>*:not(.seg):not(.sheet){animation:slidein .5s var(--out) backwards}

@@ -450,10 +450,10 @@ addEventListener('scroll', hideTip, { passive: true });
   }, { passive: true });
 }
 document.documentElement.addEventListener('mouseleave', hideTip);
-/** Gives every row a running index; the CSS turns it into a 30 ms stagger (the "Now" slot does not count).
+/** Gives every row a running index; the CSS turns it into a 30 ms stagger, on Home starting with what plays now.
  *  Rows past the tenth share the last delay, so a long list does not keep trickling in but none pops in early. */
 function stagger(root) {
-  root.querySelectorAll('.list').forEach((list) => list.querySelectorAll(':scope > .row').forEach((r, i) => r.style.setProperty('--i', Math.min(i, 10))));
+  root.querySelectorAll('.list').forEach((list) => list.querySelectorAll(':scope > .row, :scope > .run, :scope > #nowslot > .row').forEach((r, i) => r.style.setProperty('--i', Math.min(i, 10))));
   // .st blocks (history, charts) count on through day headings and lists, so they come in as one wave like Tracks
   root.querySelectorAll('.st').forEach((box) => box.querySelectorAll('.dayh, .list > .row, .list > .run').forEach((r, i) => r.style.setProperty('--i', Math.min(i, 10))));
 }
