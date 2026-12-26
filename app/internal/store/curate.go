@@ -13,22 +13,6 @@ type UserError string
 
 func (e UserError) Error() string { return string(e) }
 
-// MissingFor returns what the picture fetcher needs to look an item up again.
-func (s *Store) MissingFor(kind string, id int64) (Missing, error) {
-	m := Missing{ID: id}
-	var err error
-	switch kind {
-	case "artist":
-		err = s.DB.QueryRow(`SELECT name, coalesce(mbid,'') FROM artists WHERE id=?`, id).Scan(&m.Name, &m.MBID)
-	case "album":
-		err = s.DB.QueryRow(`SELECT b.title, coalesce((SELECT ar.name FROM album_artists x JOIN artists ar ON ar.id=x.artist_id
-			WHERE x.album_id=b.id ORDER BY x.is_primary DESC LIMIT 1),''), coalesce(b.mbid,'') FROM albums b WHERE b.id=?`, id).Scan(&m.Name, &m.Artist, &m.MBID)
-	default:
-		return m, fmt.Errorf("unknown kind: %s", kind)
-	}
-	return m, err
-}
-
 // MergeArtists moves everything of artist `from` to `into` and removes `from`.
 // Later scrobbles with the old name end up at `into` too (the alias moves along).
 func (s *Store) MergeArtists(from, into int64) error {

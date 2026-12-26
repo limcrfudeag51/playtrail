@@ -36,8 +36,7 @@ func (b brokenAlbums) Find(_ context.Context, kind string, m store.Missing) (str
 
 func limitEnv(t *testing.T, albums int, src ...Source) (*store.Store, *Fetcher) {
 	t.Helper()
-	spotifyGap = 0
-	t.Cleanup(func() { spotifyGap = time.Second })
+	noGaps(t)
 	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -92,7 +91,7 @@ func TestSpotifyPausesAfterTooManyRequests(t *testing.T) {
 		wait(t, st, -121*time.Minute)
 	}
 
-	sp.pause = time.Now().Add(-time.Second)
+	sp.lane.until = time.Now().Add(-time.Second)
 	if _, err := sp.Find(t.Context(), "artist", store.Missing{Name: "Band"}); err == nil || searches != 2 {
 		t.Fatalf("Spotify must be asked again after the pause, searches: %d", searches)
 	}
@@ -101,9 +100,9 @@ func TestSpotifyPausesAfterTooManyRequests(t *testing.T) {
 func TestRetryAfter(t *testing.T) {
 	now := time.Date(2026, 12, 23, 20, 0, 0, 0, time.UTC)
 	for h, want := range map[string]time.Duration{
-		"7131": 7131 * time.Second, "": spotifyPause, "0": spotifyPause, "-5": spotifyPause, "soon": spotifyPause,
-		"Wed, 23 Dec 2026 21:00:00 GMT": time.Hour, "Wed, 23 Dec 2026 19:00:00 GMT": spotifyPause,
-		"9223372036854775807": maxPause,
+		"7131": 7131 * time.Second, "": busy, "0": busy, "-5": busy, "soon": busy,
+		"Wed, 23 Dec 2026 21:00:00 GMT": time.Hour, "Wed, 23 Dec 2026 19:00:00 GMT": busy,
+		"9223372036854775807": maxBusy,
 	} {
 		if got := retryAfter(h, now); got != want {
 			t.Errorf("retryAfter(%q) = %v, want %v", h, got, want)
@@ -129,7 +128,7 @@ func TestFailingAlbumsDoNotBlockTheRest(t *testing.T) {
 }
 
 func TestMissingCoverIsNoFailure(t *testing.T) {
-	st, f := limitEnv(t, 7, &caa{ep: Endpoints{CAA: "https://caa.example"}})
+	st, f := limitEnv(t, 7, &caa{ep: Endpoints{CAA: "https://caa.example"}, hc: &http.Client{Transport: status404{}}})
 	if _, err := st.DB.Exec(`UPDATE albums SET mbid='release-'||id`); err != nil {
 		t.Fatal(err)
 	}

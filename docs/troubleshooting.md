@@ -42,6 +42,8 @@ http://YOUR-SERVER:4110/healthz
 
 Check that the [sources for artwork](configuration.md#artwork-and-release-years) are not switched off on your server. Your server also needs to reach the internet. **Settings → Pictures** shows how many albums and artists are still without a picture.
 
+After a large import, finding every cover can take a day, because the sources only allow a few questions per minute. When no source has the right cover, Playtrail draws one itself and looks again a week later. You can also choose a picture on the page of the album.
+
 ## Still stuck?
 
 [Report the problem](https://github.com/limcrfudeag51/playtrail/issues/new/choose) or [ask in the discussions](https://github.com/limcrfudeag51/playtrail/discussions). Mention your version, which you find under **Settings → Updates**, and the lines from the log around the problem.

@@ -178,13 +178,14 @@ func TestDeezerFallsBackToPlainQuery(t *testing.T) {
 		fmt.Fprint(w, `{"data":[]}`)
 	}))
 	defer srv.Close()
-	u, err := (&deezer{srv.URL, srv.Client()}).Find(t.Context(), "album", store.Missing{Name: "Hot N Cold", Artist: "Katy Perry"})
+	u, err := (&deezer{base: srv.URL, hc: srv.Client()}).Find(t.Context(), "album", store.Missing{Name: "Hot N Cold", Artist: "Katy Perry"})
 	if err != nil || u != "https://c/1" {
 		t.Fatalf("%q %v", u, err)
 	}
 }
 
 func TestMusicBrainzBlockedPausesLookups(t *testing.T) {
+	noGaps(t)
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls++; http.Error(w, "nee", 503) }))
 	defer srv.Close()
@@ -192,8 +193,8 @@ func TestMusicBrainzBlockedPausesLookups(t *testing.T) {
 	m := store.Missing{Name: "X", Artist: "Y"}
 	c.Find(t.Context(), "album", m)
 	c.Find(t.Context(), "album", m)
-	if calls != 1 {
-		t.Fatalf("MusicBrainz must not be queried again after a 503, requests: %d", calls)
+	if calls != asks {
+		t.Fatalf("MusicBrainz must be left alone after it answered 503 %d times, requests: %d", asks, calls)
 	}
 }
 
@@ -263,7 +264,7 @@ func TestNothingIsSavedAfterARestore(t *testing.T) {
 	f := &Fetcher{Dir: t.TempDir()}
 	ctx := f.pin(context.Background())
 	f.Replacing()()
-	if done, ok, err := f.link(ctx, nil, "album", store.Missing{ID: 1}, testJPEG(t)); !done || ok || err != nil {
+	if done, ok, err := f.link(ctx, question{}, "album", store.Missing{ID: 1}, testJPEG(t)); !done || ok || err != nil {
 		t.Fatalf("done=%v ok=%v err=%v", done, ok, err)
 	}
 }

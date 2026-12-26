@@ -7,10 +7,10 @@ import "time"
 // Compilations are left out: their year says little about when their songs came out.
 func (s *Store) MissingYears(limit int) ([]Missing, error) {
 	jan1 := time.Date(time.Now().Year(), 1, 1, 0, 0, 0, 0, time.UTC).Unix()
-	return scanMissing(s.DB.Query(`SELECT b.id, b.title, `+albumArtist+`, COALESCE(b.mbid,'') FROM albums b
-		WHERE b.various=0 AND NOT EXISTS (SELECT 1 FROM album_years y WHERE y.album_id=b.id)
-		ORDER BY (SELECT count(*) FROM tracks t JOIN listens l ON l.track_id=t.id WHERE t.album_id=b.id AND l.ts>=?) DESC,
-		  (SELECT COALESCE(sum(x.plays),0) FROM tracks t JOIN track_stats x ON x.track_id=t.id WHERE t.album_id=b.id) DESC, b.id
+	from, _ := missingFrom("album")
+	return scanMissing(s.DB.Query(from+` WHERE x.various=0 AND NOT EXISTS (SELECT 1 FROM album_years y WHERE y.album_id=x.id)
+		ORDER BY (SELECT count(*) FROM tracks t JOIN listens l ON l.track_id=t.id WHERE t.album_id=x.id AND l.ts>=?) DESC,
+		  (SELECT COALESCE(sum(ts.plays),0) FROM tracks t JOIN track_stats ts ON ts.track_id=t.id WHERE t.album_id=x.id) DESC, x.id
 		LIMIT ?`, jan1, limit))
 }
 

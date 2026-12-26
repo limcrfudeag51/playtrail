@@ -3,10 +3,7 @@ package artwork
 import (
 	"context"
 	"errors"
-	"net/url"
 	"strconv"
-	"strings"
-	"sync"
 	"time"
 
 	"playtrail/internal/store"
@@ -23,29 +20,25 @@ func (c *caa) Year(ctx context.Context, m store.Missing) (int, error) {
 		return 0, nil
 	}
 	if m.MBID != "" {
-		var r struct {
-			Date string `json:"date"`
-			RG   struct {
-				Date string `json:"first-release-date"`
-			} `json:"release-group"`
-		}
-		err := c.mb(ctx, "/release/"+url.PathEscape(m.MBID)+"?inc=release-groups&fmt=json", &r)
-		if err == nil {
-			if y := yearOf(r.RG.Date); y > 0 {
-				return y, nil
-			}
-			if y := yearOf(r.Date); y > 0 {
-				return y, nil
-			}
-		} else if !strings.Contains(err.Error(), "status 404") { // an unknown mbid: search by name instead
+		g, date, err := c.release(ctx, m.MBID)
+		if err != nil {
 			return 0, err
 		}
+		if y := yearOf(g.Date); y > 0 {
+			return y, nil
+		}
+		if y := yearOf(date); y > 0 {
+			return y, nil
+		}
 	}
-	if m.Artist == "" {
+	if m.Artist == "" { // otherwise, or with an unknown mbid: search by name
 		return 0, nil
 	}
-	_, date, err := c.releaseGroup(ctx, bare(m.Name), m.Artist)
-	return yearOf(date), err
+	found, err := c.search(ctx, bare(m.Name), m.Artist)
+	if err != nil || len(found) == 0 {
+		return 0, err
+	}
+	return yearOf(found[0].Date), nil
 }
 
 // Year: the release date Apple lists for the album.
@@ -55,14 +48,6 @@ func (i *itunes) Year(ctx context.Context, m store.Missing) (int, error) {
 		return 0, err
 	}
 	return yearOf(h.Released), nil
-}
-
-// bare drops "(Deluxe Edition)", " - Single" and the like, so a search finds the album itself.
-func bare(title string) string {
-	if b := strings.TrimSpace(noise.ReplaceAllString(title, "")); b != "" {
-		return b
-	}
-	return title
 }
 
 // yearOf reads the year from a date like "1977-02-04" or "2021-05-07T07:00:00Z"; 0 when there is none.
@@ -75,21 +60,6 @@ func yearOf(date string) int {
 		return 0
 	}
 	return y
-}
-
-// gate spaces out the calls to one service.
-type gate struct {
-	mu   sync.Mutex
-	next time.Time
-}
-
-// wait blocks until the next call may go out (false when ctx ends first), and books the slot after it.
-func (g *gate) wait(ctx context.Context, gap time.Duration) bool {
-	g.mu.Lock()
-	d := time.Until(g.next)
-	g.next = time.Now().Add(max(d, 0) + gap)
-	g.mu.Unlock()
-	return sleepCtx(ctx, d)
 }
 
 // yearRound looks up the release year of up to limit albums. It reports whether the batch was full
@@ -133,7 +103,7 @@ func (f *Fetcher) yearRound(ctx context.Context, limit int) (full bool, found in
 			return false, found
 		}
 		if year == 0 && paused { // without MusicBrainz no album can be settled as unknown: wait for the pause to end
-			f.Log.Info("MusicBrainz is busy, release years continue in a few minutes")
+			f.Log.Info("a source is busy, release years continue in a few minutes")
 			return false, found
 		}
 		if year == 0 && failed {
@@ -168,9 +138,11 @@ func (f *Fetcher) yearRound(ctx context.Context, limit int) (full bool, found in
 func (f *Fetcher) findYear(ctx context.Context, srcs []yearSource, m store.Missing) (year int, failed, paused bool) {
 	for _, s := range srcs {
 		y, err := s.Year(ctx, m)
+		var l *later
+		paused = errors.As(err, &l) // counts for the last one asked: MusicBrainz
 		if err != nil {
-			failed, paused = true, paused || errors.Is(err, errPaused)
-			if !errors.Is(err, errPaused) && ctx.Err() == nil {
+			failed = true
+			if !paused && ctx.Err() == nil {
 				f.Log.Warn("release year lookup failed", "album", m.Name, "artist", m.Artist, "err", err)
 			}
 			continue

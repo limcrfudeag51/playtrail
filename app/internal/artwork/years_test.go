@@ -14,9 +14,17 @@ import (
 	"playtrail/internal/store"
 )
 
+// noGaps takes away the waiting between requests.
+func noGaps(t *testing.T) {
+	was := []time.Duration{mbGap, itunesGap, spotifyGap, deezerGap, again, itemGap}
+	mbGap, itunesGap, spotifyGap, deezerGap, again, itemGap = 0, 0, 0, 0, 0, 0
+	t.Cleanup(func() {
+		mbGap, itunesGap, spotifyGap, deezerGap, again, itemGap = was[0], was[1], was[2], was[3], was[4], was[5]
+	})
+}
+
 func TestYearRoundFindsReleaseYears(t *testing.T) {
-	mbGap, itunesGap = 0, 0 // no waiting between requests in tests
-	t.Cleanup(func() { mbGap, itunesGap = 1100*time.Millisecond, 3*time.Second })
+	noGaps(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		switch {
@@ -83,8 +91,7 @@ func TestYearOf(t *testing.T) {
 }
 
 func TestYearRoundWaitsWhileMusicBrainzPauses(t *testing.T) {
-	mbGap, itunesGap = 0, 0
-	t.Cleanup(func() { mbGap, itunesGap = 1100*time.Millisecond, 3*time.Second })
+	noGaps(t)
 	var mb, it int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/search" {
@@ -107,8 +114,8 @@ func TestYearRoundWaitsWhileMusicBrainzPauses(t *testing.T) {
 	hc := srv.Client()
 	f := &Fetcher{Store: st, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Sources: Sources(map[string]bool{"caa": true, "musicbrainz": true, "itunes": true}, Endpoints{MusicBrainz: srv.URL, CAA: srv.URL, ITunes: srv.URL}, hc)}
-	if full, _ := f.yearRound(t.Context(), 10); full || mb != 1 || it != 1 {
-		t.Fatalf("full %v, MusicBrainz asked %d×, iTunes %d×: want one try each, then wait for the pause", full, mb, it)
+	if full, _ := f.yearRound(t.Context(), 10); full || mb != asks || it != 1 {
+		t.Fatalf("full %v, MusicBrainz asked %d×, iTunes %d×: want iTunes once and MusicBrainz until it gets a pause, then wait for the pause", full, mb, it)
 	}
 	if m, _ := st.MissingYears(10); len(m) != 3 {
 		t.Fatalf("a pause must not settle albums as unknown, still missing %d", len(m))

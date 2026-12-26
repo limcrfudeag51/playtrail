@@ -30,7 +30,8 @@ type Fetcher struct {
 	Sources        []Source
 	ImageTransport http.RoundTripper // nil uses the shared public-only transport
 	Log            *slog.Logger
-	OnSaved        func() // called after new pictures were stored (to drop cached pages)
+	OnSaved        func()  // called after new pictures were stored (to drop cached pages)
+	Library        Library // the user's own music library, asked first in the background; nil = none
 
 	mu    sync.RWMutex // held while a restore replaces the database and pictures
 	epoch atomic.Int64 // goes up with every restore: item ids from before it mean nothing any more
@@ -38,6 +39,14 @@ type Fetcher struct {
 	rechecking atomic.Bool // one Recheck at a time
 	kickOnce   sync.Once
 	kick       chan struct{}
+	own        lane // of the library
+}
+
+// Library is the user's own music library (Navidrome).
+type Library interface {
+	Connected() bool
+	// Cover returns the cover of an album and the id the library gives it, or nothing when it does not have the album.
+	Cover(ctx context.Context, m store.Missing) (raw []byte, id string, err error)
 }
 
 // Replacing keeps the fetcher from saving anything until the returned func is called (during a restore).
@@ -78,7 +87,7 @@ func (f *Fetcher) Kick() {
 func (f *Fetcher) kicked() bool { return len(f.kicks()) > 0 }
 
 // rulesVersion goes up whenever the matching rules change, so earlier misses are tried again once.
-const rulesVersion = 4
+const rulesVersion = 5
 
 // Signature describes the active sources and rules; it changes when a retry of all misses makes sense.
 func (f *Fetcher) Signature() string {
@@ -91,7 +100,7 @@ func (f *Fetcher) Signature() string {
 
 // Run checks for missing pictures every interval until stop is closed.
 func (f *Fetcher) Run(stop <-chan struct{}, interval time.Duration) {
-	if len(f.Sources) == 0 {
+	if len(f.Sources) == 0 && f.Library == nil {
 		return
 	}
 	ids := make([]string, len(f.Sources))
@@ -119,7 +128,7 @@ func (f *Fetcher) Run(stop <-chan struct{}, interval time.Duration) {
 			case <-f.kicks():
 			default:
 			}
-			more = f.once(ctx, 50)
+			more, _ = f.round(ctx, 50)
 		}
 		for ctx.Err() == nil && !f.kicked() { // then release years, one after the other: together they would query MusicBrainz too often
 			if full, _ := f.yearRound(ctx, 50); !full {
@@ -165,12 +174,6 @@ func (f *Fetcher) RepairBroken() int {
 	return n
 }
 
-// once reports whether a full batch was handled (so there is probably more to do right away).
-func (f *Fetcher) once(ctx context.Context, limit int) bool {
-	full, _ := f.round(ctx, limit)
-	return full
-}
-
 func sleepCtx(ctx context.Context, d time.Duration) bool {
 	t := time.NewTimer(d)
 	defer t.Stop()
@@ -182,6 +185,10 @@ func sleepCtx(ctx context.Context, d time.Duration) bool {
 	}
 }
 
+// itemGap is the rest between two items, on top of the gaps per service.
+var itemGap = 250 * time.Millisecond
+
+// round looks for up to limit albums and as many artists. full: there is probably more to do right away.
 func (f *Fetcher) round(ctx context.Context, limit int) (full bool, saved int) {
 	ctx = f.pin(ctx)
 	unseen := 0 // saved, but the pages do not know yet
@@ -193,12 +200,15 @@ func (f *Fetcher) round(ctx context.Context, limit int) (full bool, saved int) {
 	}
 	defer show()
 	for _, kind := range []string{"album", "artist"} {
+		if len(f.Sources) == 0 && !f.hasLibrary(kind) {
+			continue // nobody to ask
+		}
 		items, err := f.Store.MissingImages(kind, limit)
 		if err != nil {
 			f.Log.Error("listing missing pictures failed", "err", err)
 			continue
 		}
-		found, errStreak := 0, 0
+		found, errStreak := 0, 0 // errors in a row that had nothing to do with a paused source
 		for i, m := range items {
 			if ctx.Err() != nil {
 				return false, saved
@@ -206,7 +216,7 @@ func (f *Fetcher) round(ctx context.Context, limit int) (full bool, saved int) {
 			if i > 0 && f.kicked() { // the newest items come first, so a new round starts with what plays now
 				return true, saved
 			}
-			ok, miss := f.one(ctx, kind, m)
+			ok, miss := f.one(ctx, kind, m, true)
 			if f.stale(ctx) || (!ok && ctx.Err() != nil) { // restore or shutdown: do not record a failed attempt
 				return false, saved
 			}
@@ -222,22 +232,22 @@ func (f *Fetcher) round(ctx context.Context, limit int) (full bool, saved int) {
 					show()
 				}
 				errStreak = 0
-			case miss.failed: // source error (e.g. network): retry in an hour instead of a week
-				f.Store.MarkTriedSoon(kind, m.ID)
+			case miss.failed: // e.g. the network
 				errStreak++
-			case !miss.retry.IsZero(): // a source was paused, so not everything was searched: try again after the pause
-				f.Store.MarkTriedUntil(kind, m.ID, miss.retry)
-				errStreak = 0
 			default:
-				f.Store.MarkTried(kind, m.ID)
 				errStreak = 0
-				f.Log.Info("no picture found", "kind", kind, "name", m.Name, "artist", m.Artist)
+			}
+			if !ok {
+				f.Store.MarkTried(kind, m.ID, miss.retry)
+				if miss.retry.IsZero() {
+					f.Log.Info("no picture found", "kind", kind, "name", m.Name, "artist", m.Artist)
+				}
 			}
 			if errStreak >= 5 {
 				f.Log.Warn("sources return errors, stopping this round", "kind", kind)
 				break // the other kind still gets its turn
 			}
-			if !sleepCtx(ctx, 250*time.Millisecond) { // be kind to the sources
+			if !sleepCtx(ctx, itemGap) { // be kind to the sources
 				return false, saved
 			}
 		}
@@ -252,13 +262,13 @@ func (f *Fetcher) round(ctx context.Context, limit int) (full bool, saved int) {
 	return full, saved
 }
 
-// miss tells why no picture was found; the zero value means that every source answered and had nothing.
-type miss struct {
-	failed bool      // a source failed on an error
-	retry  time.Time // a source was paused until then
+// outcome tells why no picture was found; without a retry every source answered and had nothing.
+type outcome struct {
+	retry  time.Time // when it makes sense to ask again
+	failed bool      // a source failed on an error, as opposed to being paused
 }
 
-func (a miss) and(b miss) miss {
+func (a outcome) and(b outcome) outcome {
 	if b.retry.After(a.retry) {
 		a.retry = b.retry
 	}
@@ -266,20 +276,97 @@ func (a miss) and(b miss) miss {
 	return a
 }
 
-// one reports whether a picture was saved, and if not, why.
-func (f *Fetcher) one(ctx context.Context, kind string, m store.Missing) (bool, miss) {
-	ok, why := f.try(ctx, kind, m, m)
-	if ok {
-		return true, miss{}
+// why turns an error of a source into an outcome. This is the one place that decides when an item is tried again.
+// An item waits at least an hour, also after a short pause: a new try asks all other sources again too.
+func (f *Fetcher) why(err error, source, kind, name string) outcome {
+	soon := time.Now().Add(time.Hour)
+	var l *later
+	switch {
+	case err == nil || err == errNone:
+		return outcome{}
+	case errors.As(err, &l):
+		if l.cause != nil {
+			f.Log.Warn("source is too busy or keeps failing, pausing it", "source", source, "until", l.until, "err", l.cause)
+		}
+		if l.until.After(soon) {
+			soon = l.until
+		}
+		return outcome{retry: soon}
 	}
-	// Combined artist ("A, B"): use the picture of the first name.
-	if first := textnorm.FirstJoinedArtist(m.Name); kind == "artist" && first != "" {
-		alt := m
-		alt.Name = first
-		ok2, why2 := f.try(ctx, kind, alt, m)
-		return ok2, why.and(why2)
+	f.Log.Warn("picture lookup failed", "source", source, "kind", kind, "name", name, "err", err)
+	return outcome{retry: soon, failed: true}
+}
+
+func (f *Fetcher) hasLibrary(kind string) bool {
+	return kind == "album" && f.Library != nil && f.Library.Connected()
+}
+
+// question is one way to look for the picture of an item. No picture and no error means: not there.
+type question struct {
+	source string
+	ask    func(context.Context) ([]byte, error)
+	saved  func() // called when its picture is in use; may be nil
+}
+
+// questions lists all ways to look for a picture, in order: the user's own library, then every source by name,
+// and for an album every source by song.
+func (f *Fetcher) questions(kind string, m store.Missing, library bool) (out []question) {
+	if library && f.hasLibrary(kind) {
+		id := ""
+		out = append(out, question{"library", func(ctx context.Context) (raw []byte, err error) {
+			if err = f.own.paused(); err == nil {
+				raw, id, err = f.Library.Cover(ctx, m)
+				err = f.own.result(err)
+			}
+			return raw, err
+		}, func() { f.Store.SetSetting(store.NavidromeCoverKey(m.ID), id) }})
 	}
-	return false, why
+	online := func(src Source, find func(context.Context) (string, error)) {
+		out = append(out, question{src.ID(), func(ctx context.Context) ([]byte, error) {
+			u, err := find(ctx)
+			if err != nil || u == "" {
+				return nil, err
+			}
+			return f.download(ctx, u)
+		}, nil})
+	}
+	names := []store.Missing{m}
+	if first := textnorm.FirstJoinedArtist(m.Name); kind == "artist" && first != "" { // "A, B": the picture of the first name will do
+		names = append(names, store.Missing{Name: first, MBID: m.MBID})
+	}
+	for _, n := range names {
+		for _, src := range f.Sources {
+			online(src, func(ctx context.Context) (string, error) { return src.Find(ctx, kind, n) })
+		}
+	}
+	for _, src := range f.Sources {
+		if s, ok := src.(songSource); ok && kind == "album" {
+			online(src, func(ctx context.Context) (string, error) { return s.FindBySong(ctx, m) })
+		}
+	}
+	return out
+}
+
+// one looks for the picture of an item, saves the first one found, and otherwise tells why there is none.
+func (f *Fetcher) one(ctx context.Context, kind string, m store.Missing, library bool) (bool, outcome) {
+	var miss outcome
+	for _, q := range f.questions(kind, m, library) {
+		raw, err := q.ask(ctx)
+		if ctx.Err() != nil {
+			return false, miss
+		}
+		if err != nil {
+			miss = miss.and(f.why(err, q.source, kind, m.Name))
+			continue
+		}
+		if raw == nil {
+			continue
+		}
+		if done, ok, err := f.link(ctx, q, kind, m, raw); done {
+			return ok, f.why(err, q.source, kind, m.Name)
+		}
+	}
+	return false, miss
 }
 
 // same reports whether the id still belongs to the item that was looked up (ids are used again).
@@ -288,49 +375,8 @@ func (f *Fetcher) same(kind string, m store.Missing) bool {
 	return err == nil && now.Name == m.Name && now.Artist == m.Artist
 }
 
-// try searches for m and gives the picture to item: the same one, unless only the first of several artists is searched for.
-func (f *Fetcher) try(ctx context.Context, kind string, m, item store.Missing) (saved bool, why miss) {
-	for _, src := range f.Sources {
-		u, err := src.Find(ctx, kind, m)
-		if err != nil {
-			var nm *noMatch
-			var pe *pausedError
-			if errors.As(err, &pe) { // not an error of this item: the other sources go on without it
-				why = why.and(miss{retry: pe.until})
-				if pe.fresh {
-					f.Log.Warn("source gets too many requests, pausing it", "source", src.ID(), "until", pe.until)
-				}
-			} else if errors.As(err, &nm) {
-				f.Log.Info("source without a match", "source", src.ID(), "kind", kind, "name", m.Name, "found", nm.got)
-			} else {
-				why.failed = true
-				f.Log.Warn("picture lookup failed", "source", src.ID(), "kind", kind, "name", m.Name, "err", err)
-			}
-			continue
-		}
-		if u == "" {
-			continue
-		}
-		raw, err := f.download(ctx, u)
-		if errors.Is(err, errNoPicture) { // e.g. a release without a cover in the Cover Art Archive
-			f.Log.Info("source has no picture", "source", src.ID(), "kind", kind, "name", m.Name)
-			continue
-		}
-		if err != nil {
-			why.failed = true
-			f.Log.Warn("picture download failed", "source", src.ID(), "name", m.Name, "err", err)
-			continue
-		}
-		done, ok, err := f.link(ctx, src, kind, item, raw)
-		if done {
-			return ok, miss{failed: err != nil}
-		}
-	}
-	return false, why
-}
-
 // link saves a downloaded picture and gives it to the item. done is false when another source may still do better.
-func (f *Fetcher) link(ctx context.Context, src Source, kind string, m store.Missing, raw []byte) (done, ok bool, err error) {
+func (f *Fetcher) link(ctx context.Context, q question, kind string, m store.Missing, raw []byte) (done, ok bool, err error) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	if f.stale(ctx) {
@@ -338,7 +384,7 @@ func (f *Fetcher) link(ctx context.Context, src Source, kind string, m store.Mis
 	}
 	id, err := f.save(raw)
 	if err != nil {
-		f.Log.Warn("processing picture failed", "source", src.ID(), "name", m.Name, "err", err)
+		f.Log.Warn("processing picture failed", "source", q.source, "name", m.Name, "err", err)
 		return false, false, nil
 	}
 	set, err := f.Store.SetFoundImage(kind, m, id)
@@ -349,10 +395,13 @@ func (f *Fetcher) link(ctx context.Context, src Source, kind string, m store.Mis
 		} // else it got another picture meanwhile, or is gone
 		return true, false, err
 	}
+	if q.saved != nil {
+		q.saved()
+	}
 	if m.Image != "" {
 		f.Store.DeleteUnreferencedImage(f.Dir, m.Image)
 	}
-	f.Log.Info("picture saved", "source", src.ID(), "kind", kind, "name", m.Name)
+	f.Log.Info("picture saved", "source", q.source, "kind", kind, "name", m.Name)
 	return true, true, nil
 }
 
@@ -459,9 +508,6 @@ var publicImageTransport = &http.Transport{
 	ResponseHeaderTimeout: 10 * time.Second,
 }
 
-// errNoPicture: the link leads nowhere, and trying again soon will not change that.
-var errNoPicture = errors.New("status 404")
-
 // Both provider results and pasted links follow this policy. Navidrome uses
 // its authenticated client and supplies image bytes separately.
 func (f *Fetcher) download(ctx context.Context, raw string) ([]byte, error) {
@@ -489,7 +535,7 @@ func (f *Fetcher) download(ctx context.Context, raw string) ([]byte, error) {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {
-		return nil, errNoPicture
+		return nil, errNone
 	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("status %d", resp.StatusCode)
@@ -540,7 +586,7 @@ func (f *Fetcher) Refresh(ctx context.Context, kind string, id int64) (bool, err
 		return false, err
 	}
 	m.Image = f.Store.Image(kind, id)
-	ok, _ := f.one(ctx, kind, m)
+	ok, _ := f.one(ctx, kind, m, false) // asked for online, so not the library
 	return ok, nil
 }
 
@@ -571,7 +617,7 @@ func (f *Fetcher) Recheck(ctx context.Context) (checked, replaced int) {
 		if ok, _ := f.Refresh(ctx, "album", id); ok {
 			replaced++
 		}
-		if !sleepCtx(ctx, 250*time.Millisecond) { // friendly to the sources, like the normal rounds
+		if !sleepCtx(ctx, itemGap) { // friendly to the sources, like the normal rounds
 			break
 		}
 	}

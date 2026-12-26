@@ -18,6 +18,7 @@ type Missing struct {
 	Artist string // album only: first artist
 	MBID   string
 	Image  string // the picture it has now, when a better one is looked for
+	Loose  bool   // album only: a song that was played without an album, so Name is the title of that song
 }
 
 // retryAfter is how long we leave an item alone after a failed lookup.
@@ -27,29 +28,47 @@ const retryAfter = 7 * 24 * time.Hour
 // then the retries, longest waiting first. That way items that keep failing do not hold up the rest.
 func (s *Store) MissingImages(kind string, limit int) ([]Missing, error) {
 	cutoff := time.Now().Add(-retryAfter).Unix()
-	var q string
-	switch kind {
-	case "artist":
-		q = `SELECT a.id, a.name, '', COALESCE(a.mbid,'') FROM artists a
-		     LEFT JOIN image_tries t ON t.kind='artist' AND t.item_id=a.id
-		     WHERE (a.image IS NULL OR a.image='') AND (t.at IS NULL OR t.at<=?)
-		     ORDER BY t.at NULLS FIRST, a.id DESC LIMIT ?`
-	case "album":
-		q = `SELECT b.id, b.title, ` + albumArtist + `, COALESCE(b.mbid,'') FROM albums b
-		     LEFT JOIN image_tries t ON t.kind='album' AND t.item_id=b.id
-		     WHERE (b.image IS NULL OR b.image='') AND (t.at IS NULL OR t.at<=?)
-		     ORDER BY t.at NULLS FIRST, b.id DESC LIMIT ?`
-	default:
-		return nil, fmt.Errorf("unknown kind: %s", kind)
+	from, err := missingFrom(kind)
+	if err != nil {
+		return nil, err
 	}
-	return scanMissing(s.DB.Query(q, cutoff, limit))
+	return scanMissing(s.DB.Query(from+` LEFT JOIN image_tries t ON t.kind=? AND t.item_id=x.id
+		WHERE (x.image IS NULL OR x.image='') AND (t.at IS NULL OR t.at<=?)
+		ORDER BY t.at NULLS FIRST, x.id DESC LIMIT ?`, kind, cutoff, limit))
 }
 
-// albumArtist is the SQL for the first artist of album b.
-const albumArtist = `COALESCE((SELECT ar.name FROM album_artists x JOIN artists ar ON ar.id=x.artist_id
-	WHERE x.album_id=b.id ORDER BY x.is_primary DESC LIMIT 1),'')`
+// MissingFor returns what the picture fetcher needs to look an item up again.
+func (s *Store) MissingFor(kind string, id int64) (Missing, error) {
+	from, err := missingFrom(kind)
+	if err != nil {
+		return Missing{ID: id}, err
+	}
+	m, err := scanMissing(s.DB.Query(from+` WHERE x.id=?`, id))
+	if err == nil && len(m) == 0 {
+		err = sql.ErrNoRows
+	}
+	if err != nil {
+		return Missing{ID: id}, err
+	}
+	return m[0], nil
+}
 
-// scanMissing reads rows of (id, name, artist, mbid).
+// missingFrom starts a query for scanMissing; the item itself is x.
+func missingFrom(kind string) (string, error) {
+	switch kind {
+	case "artist":
+		return `SELECT x.id, x.name, '', COALESCE(x.mbid,''), 0 FROM artists x`, nil
+	case "album":
+		return `SELECT x.id, x.title, ` + albumArtist + `, COALESCE(x.mbid,''),
+			COALESCE((SELECT count(*)=1 AND max(t.title COLLATE LGFOLD = x.title) FROM tracks t WHERE t.album_id=x.id),0) FROM albums x`, nil
+	}
+	return "", fmt.Errorf("unknown kind: %s", kind)
+}
+
+// albumArtist is the SQL for the first artist of album x.
+const albumArtist = `COALESCE((SELECT ar.name FROM album_artists aa JOIN artists ar ON ar.id=aa.artist_id
+	WHERE aa.album_id=x.id ORDER BY aa.is_primary DESC LIMIT 1),'')`
+
 func scanMissing(rows *sql.Rows, err error) ([]Missing, error) {
 	if err != nil {
 		return nil, err
@@ -58,7 +77,7 @@ func scanMissing(rows *sql.Rows, err error) ([]Missing, error) {
 	var out []Missing
 	for rows.Next() {
 		var m Missing
-		if err := rows.Scan(&m.ID, &m.Name, &m.Artist, &m.MBID); err != nil {
+		if err := rows.Scan(&m.ID, &m.Name, &m.Artist, &m.MBID, &m.Loose); err != nil {
 			return nil, err
 		}
 		out = append(out, m)
@@ -75,7 +94,7 @@ func NavidromeCoverKey(albumID int64) string { return fmt.Sprintf("navidrome_cov
 func (s *Store) SetFoundImage(kind string, m Missing, image string) (set bool, err error) {
 	q := `UPDATE artists SET image=? WHERE id=? AND coalesce(image,'')=? AND name=? AND ?=''`
 	if kind == "album" {
-		q = `UPDATE albums AS b SET image=? WHERE b.id=? AND coalesce(b.image,'')=? AND b.title=? AND ` + albumArtist + `=?`
+		q = `UPDATE albums AS x SET image=? WHERE x.id=? AND coalesce(x.image,'')=? AND x.title=? AND ` + albumArtist + `=?`
 	}
 	r, err := s.DB.Exec(q, image, m.ID, m.Image, m.Name, m.Artist)
 	if err != nil {
@@ -124,9 +143,13 @@ func (s *Store) DeleteUnreferencedImage(dir string, ids ...string) {
 	}
 }
 
-func (s *Store) MarkTried(kind string, id int64) error {
+// MarkTried leaves an item without a picture alone until next; the zero time means that nobody has it, so for a week.
+func (s *Store) MarkTried(kind string, id int64, next time.Time) error {
+	if next.IsZero() {
+		next = time.Now().Add(retryAfter)
+	}
 	_, err := s.DB.Exec(`INSERT INTO image_tries(kind,item_id,at) VALUES(?,?,?)
-		ON CONFLICT(kind,item_id) DO UPDATE SET at=excluded.at`, kind, id, time.Now().Unix())
+		ON CONFLICT(kind,item_id) DO UPDATE SET at=excluded.at`, kind, id, next.Add(-retryAfter).Unix())
 	return err
 }
 
@@ -192,18 +215,6 @@ func (s *Store) ClearImage(kind string, id int64) error {
 		return err
 	}
 	_, err = s.DB.Exec(`DELETE FROM image_tries WHERE kind=? AND item_id=?`, kind, id)
-	return err
-}
-
-// MarkTriedSoon remembers a lookup that failed on an error (network, rate limit): try again in an hour, not in a week.
-func (s *Store) MarkTriedSoon(kind string, id int64) error {
-	return s.MarkTriedUntil(kind, id, time.Now().Add(time.Hour))
-}
-
-// MarkTriedUntil leaves an item alone until the given time, e.g. when a source that was paused may be asked again.
-func (s *Store) MarkTriedUntil(kind string, id int64, until time.Time) error {
-	_, err := s.DB.Exec(`INSERT INTO image_tries(kind,item_id,at) VALUES(?,?,?)
-		ON CONFLICT(kind,item_id) DO UPDATE SET at=excluded.at`, kind, id, until.Add(-retryAfter).Unix())
 	return err
 }
 

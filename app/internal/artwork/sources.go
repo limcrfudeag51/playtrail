@@ -1,5 +1,5 @@
 // Package artwork fetches pictures for artists and albums from pluggable sources.
-// To add a source: implement Source and add it to Sources().
+// To add a source: implement Source, ask through a lane (lane.go), compare with Match (match.go) and add it to Sources().
 package artwork
 
 import (
@@ -7,26 +7,32 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
-	"regexp"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"playtrail/internal/store"
-	"playtrail/internal/textnorm"
 )
 
 const maxDownload = 12 << 20
 
-// Source returns the URL of a picture for an item, or "" when it has none.
+// Source returns the URL of a picture for an item, or "" when it has none. An error means: ask again later.
 type Source interface {
 	ID() string
 	Find(ctx context.Context, kind string, m store.Missing) (string, error)
 }
+
+// songSource can also find an album through its songs. That works for a compilation, mix or soundtrack, where the album
+// has another artist than the song that was played, and for a loose song (store.Missing.Loose), of which the album is unknown.
+type songSource interface {
+	FindBySong(ctx context.Context, m store.Missing) (string, error)
+}
+
+// The gaps between two questions to a service. MusicBrainz allows 1 per second (or answers 503), Apple about 20 a minute,
+// Deezer 50 per 5 seconds. Spotify does not publish its limits, but asks to avoid bursts.
+var mbGap, itunesGap, spotifyGap, deezerGap = 1100 * time.Millisecond, 3 * time.Second, time.Second, 120 * time.Millisecond
 
 // Endpoints can be overridden in tests.
 type Endpoints struct {
@@ -49,7 +55,7 @@ func Sources(enabled map[string]bool, ep Endpoints, hc *http.Client) []Source {
 		out = append(out, &caa{ep: ep, hc: hc, mbs: enabled["musicbrainz"]})
 	}
 	if enabled["deezer"] {
-		out = append(out, &deezer{ep.Deezer, hc})
+		out = append(out, &deezer{base: ep.Deezer, hc: hc})
 	}
 	if enabled["itunes"] {
 		out = append(out, &itunes{base: ep.ITunes, hc: hc})
@@ -57,114 +63,116 @@ func Sources(enabled map[string]bool, ep Endpoints, hc *http.Client) []Source {
 	return out
 }
 
-func getJSON(ctx context.Context, hc *http.Client, u string, v any) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("User-Agent", "Playtrail/1.0 (self-hosted scrobbler)")
-	resp, err := hc.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
-		return fmt.Errorf("%s: status %d", u, resp.StatusCode)
-	}
-	return json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(v)
-}
-
+// deezer: open search (no key) for albums, songs and artist pictures.
 type deezer struct {
 	base string
 	hc   *http.Client
+	lane lane
 }
 
 func (d *deezer) ID() string { return "deezer" }
 
-func (d *deezer) Find(ctx context.Context, kind string, m store.Missing) (string, error) {
-	var seen []string
-	qs := []string{m.Name}
-	path := "/search/artist"
-	if kind == "album" {
-		path = "/search/album"
-		// search strictly first, then loosely (titles with ":" or "(" break the strict query)
-		qs = []string{fmt.Sprintf(`artist:"%s" album:"%s"`, m.Artist, m.Name), m.Artist + " " + m.Name}
+type dzHit struct {
+	Name, Title string
+	Artist      struct{ Name string }
+	Album       struct{ ID int64 }
+	PictureXL   string `json:"picture_xl"`
+	CoverXL     string `json:"cover_xl"`
+}
+
+func (d *deezer) get(ctx context.Context, path string, v any) error {
+	var raw json.RawMessage
+	if err := d.lane.get(ctx, d.hc, deezerGap, d.base+path, &raw); err != nil {
+		return err
 	}
-	for _, q := range qs {
-		var r struct {
-			Error *struct {
-				Message string `json:"message"`
-			} `json:"error"`
-			Data []struct {
-				Name      string                `json:"name"`
-				Title     string                `json:"title"`
-				Artist    struct{ Name string } `json:"artist"`
-				PictureXL string                `json:"picture_xl"`
-				CoverXL   string                `json:"cover_xl"`
-			} `json:"data"`
+	var e struct {
+		Error struct {
+			Code    int
+			Message string
 		}
-		if err := getJSON(ctx, d.hc, d.base+path+"?limit=5&q="+url.QueryEscape(q), &r); err != nil {
+	}
+	if json.Unmarshal(raw, &e); e.Error.Message != "" { // Deezer reports errors with status 200
+		err := fmt.Errorf("deezer: %s", e.Error.Message)
+		if e.Error.Code == 4 || e.Error.Code == 700 { // too many requests, too busy
+			return d.lane.pause(time.Minute, err)
+		}
+		return err
+	}
+	return json.Unmarshal(raw, v)
+}
+
+func (d *deezer) search(ctx context.Context, what, q string) ([]dzHit, error) {
+	var r struct{ Data []dzHit }
+	err := d.get(ctx, "/search/"+what+"?limit=10&q="+url.QueryEscape(q), &r)
+	return r.Data, err
+}
+
+// dzPic drops Deezer's address of a picture it does not have: that leads to a grey square.
+func dzPic(u string) string {
+	if strings.Contains(u, "/cover//") || strings.Contains(u, "/artist//") {
+		return ""
+	}
+	return u
+}
+
+func (d *deezer) Find(ctx context.Context, kind string, m store.Missing) (string, error) {
+	if kind == "artist" {
+		hits, err := d.search(ctx, "artist", m.Name)
+		for _, h := range hits {
+			if same(m.Name, h.Name) {
+				return dzPic(h.PictureXL), err
+			}
+		}
+		return "", err
+	}
+	// search strictly first, then loosely (titles with ":" or "(" break the strict query)
+	for _, q := range []string{fmt.Sprintf(`artist:"%s" album:"%s"`, m.Artist, m.Name), m.Artist + " " + bare(m.Name)} {
+		hits, err := d.search(ctx, "album", q)
+		if err != nil {
 			return "", err
 		}
-		if r.Error != nil { // Deezer reports errors (e.g. too many requests) with status 200
-			return "", fmt.Errorf("deezer: %s", r.Error.Message)
-		}
-		for _, h := range r.Data {
-			seen = append(seen, h.Name+h.Title)
-		}
-		// Only a match with the same name counts, otherwise you get random pictures.
-		for _, hit := range r.Data {
-			if kind == "artist" && same(m.Name, hit.Name) {
-				return hit.PictureXL, nil
-			}
-			if kind == "album" && same(m.Name, hit.Title) && artistOK(m.Artist, hit.Artist.Name) {
-				return hit.CoverXL, nil
+		for _, i := range Match(m, len(hits), func(i int) (string, string) { return hits[i].Title, hits[i].Artist.Name }) {
+			if u := dzPic(hits[i].CoverXL); u != "" {
+				return u, nil
 			}
 		}
 	}
-	return "", &noMatch{seen}
+	return "", nil
 }
 
-// noMatch is not a failure: the source answered, but nothing matched the name.
-type noMatch struct{ got []string }
-
-func (n *noMatch) Error() string { return fmt.Sprintf("no match, source returned: %q", n.got) }
-
-var (
-	// Only harmless additions; "(Remix)" or "(Live)" is a different album and stays.
-	noise = regexp.MustCompile(`(?i)\s*[(\[][^)\]]*(deluxe|edition|remaster|version|expanded|bonus)[^)\]]*[)\]]|\s+-\s+(single|ep)$`)
-	punct = regexp.MustCompile(`[^\p{L}\p{N}]+`)
-)
-
-var prefix = regexp.MustCompile(`^(the|dj)\s+`)
-
-// same compares names ignoring case, accents, punctuation, a leading "The"/"DJ",
-// "(Deluxe Edition)" and " - Single/EP".
-func same(a, b string) bool {
-	n := func(x string) string {
-		x = textnorm.FoldAccents(store.Key(x))
-		x = prefix.ReplaceAllString(noise.ReplaceAllString(x, ""), "")
-		return punct.ReplaceAllString(x, "")
+// FindBySong only looks for loose songs: Deezer's songs did not lead to other albums than its albums do.
+func (d *deezer) FindBySong(ctx context.Context, m store.Missing) (string, error) {
+	if !m.Loose {
+		return "", nil
 	}
-	return n(a) != "" && n(a) == n(b)
+	hits, err := d.search(ctx, "track", m.Artist+" "+bare(m.Name))
+	if err != nil {
+		return "", err
+	}
+	seen := map[int64]bool{}
+	for _, i := range Match(m, len(hits), func(i int) (string, string) { return hits[i].Title, hits[i].Artist.Name }) {
+		id := hits[i].Album.ID
+		if seen[id] || len(seen) == 3 {
+			continue
+		}
+		seen[id] = true
+		var a dzHit
+		if err := d.get(ctx, fmt.Sprintf("/album/%d", id), &a); err != nil {
+			return "", err
+		}
+		if u := dzPic(a.CoverXL); u != "" && a.Artist.Name != "" && artistOK(m.Artist, a.Artist.Name) { // the artist's own album, not a hits collection
+			return u, nil
+		}
+	}
+	return "", nil
 }
 
-// artistOK: an album hit only counts when its artist matches (or contains) the wanted one, so a different
-// artist's album with the same title is not used. Unknown wanted/found artist = no objection.
-func artistOK(want, got string) bool {
-	w, g := store.Key(want), store.Key(got)
-	return w == "" || g == "" || strings.Contains(g, w) || strings.Contains(w, g)
-}
-
+// caa is the Cover Art Archive. It only knows MusicBrainz ids, so without one MusicBrainz is searched first.
 type caa struct {
-	ep  Endpoints
-	hc  *http.Client
-	mbs bool // whether MusicBrainz may be searched when the mbid is missing
-	// MusicBrainz sometimes blocks (503); then stop searching for a while (mbPause) instead of getting a 503 on every request.
-	mbMu    sync.Mutex
-	mbPause time.Time
-	mbGate  gate
+	ep           Endpoints
+	hc           *http.Client
+	mbs          bool // whether MusicBrainz may be asked
+	covers, lane lane // of the archive and of MusicBrainz
 }
 
 func (c *caa) ID() string { return "caa" }
@@ -174,71 +182,129 @@ func (c *caa) Find(ctx context.Context, kind string, m store.Missing) (string, e
 	if kind != "album" {
 		return "", nil
 	}
+	var g mbGroup
 	if m.MBID != "" {
-		return c.ep.CAA + "/release/" + url.PathEscape(m.MBID) + "/front-500", nil
+		if u, err := c.front(ctx, "release", m.MBID); u != "" || err != nil || !c.mbs {
+			return u, err
+		}
+		var err error // this edition has no cover: another edition of the same album may
+		if g, _, err = c.release(ctx, m.MBID); err != nil {
+			return "", err
+		}
 	}
-	if !c.mbs || m.Artist == "" {
+	if g.ID == "" && c.mbs && m.Artist != "" {
+		found, err := c.search(ctx, bare(m.Name), m.Artist)
+		if err != nil {
+			return "", err
+		}
+		if hits := Match(m, len(found), func(i int) (string, string) { return found[i].Title, found[i].Credit.String() }); len(hits) > 0 {
+			g = found[hits[0]]
+		}
+	}
+	return c.front(ctx, "release-group", g.ID)
+}
+
+// FindBySong asks MusicBrainz for recordings by this artist on an album with this title. When they are on different
+// albums with that title (two mixes named "DJ-Kicks") it is unclear which one was played, so none is used.
+func (c *caa) FindBySong(ctx context.Context, m store.Missing) (string, error) {
+	if !c.mbs || m.Artist == "" || m.Loose {
 		return "", nil
 	}
-	id, _, err := c.releaseGroup(ctx, m.Name, m.Artist)
-	if err == errPaused { // paused earlier: quietly nothing; a fresh 503 counts as a failure, so the album is tried again soon
-		return "", nil
+	var r struct {
+		Recordings []struct {
+			Credit   mbCredit `json:"artist-credit"`
+			Releases []struct {
+				Title string
+				Group mbGroup `json:"release-group"`
+			}
+		}
 	}
-	if err != nil || id == "" {
+	q := fmt.Sprintf(`artist:"%s" AND release:"%s"`, lucene(m.Artist), lucene(bare(m.Name)))
+	if err := c.mb(ctx, "/recording?fmt=json&limit=25&query="+url.QueryEscape(q), &r); err != nil {
 		return "", err
 	}
-	return c.ep.CAA + "/release-group/" + id + "/front-500", nil
+	type hit struct{ title, artist, group string }
+	var hits []hit
+	for _, rec := range r.Recordings {
+		for _, rel := range rec.Releases {
+			hits = append(hits, hit{rel.Title, rec.Credit.String(), rel.Group.ID})
+		}
+	}
+	group := ""
+	for _, i := range Match(m, len(hits), func(i int) (string, string) { return hits[i].title, hits[i].artist }) {
+		if group != "" && group != hits[i].group {
+			return "", nil
+		}
+		group = hits[i].group
+	}
+	return c.front(ctx, "release-group", group)
 }
 
-// errPaused: MusicBrainz answered 503 (just now or not long ago), so it is left alone for a while.
-var errPaused = errors.New("MusicBrainz paused: it just returned a 503")
+// front is the address of the front cover, or "" when the archive does not have it.
+func (c *caa) front(ctx context.Context, what, id string) (string, error) {
+	if id == "" {
+		return "", nil
+	}
+	u := c.ep.CAA + "/" + what + "/" + url.PathEscape(id) + "/front-500"
+	req, err := http.NewRequest(http.MethodHead, u, nil)
+	if err != nil {
+		return "", err
+	}
+	if err := c.covers.ask(ctx, c.hc, 0, req, nil); err == errNone {
+		return "", nil
+	} else if err != nil {
+		return "", err
+	}
+	return u, nil
+}
 
-// These gaps space out requests: MusicBrainz allows 1 per second (or answers 503), Apple about 20 a minute.
-// Spotify does not publish its limits, but asks to avoid bursts.
-var mbGap, itunesGap, spotifyGap = 1100 * time.Millisecond, 3 * time.Second, time.Second
+// mbGroup is a MusicBrainz release group: all editions of one album.
+type mbGroup struct {
+	ID, Title string
+	Score     int
+	Date      string   `json:"first-release-date"`
+	Credit    mbCredit `json:"artist-credit"`
+}
 
-// mbPause: how long MusicBrainz is left alone after a 503 (it answers that while it is too busy).
-const mbPause = 5 * time.Minute
+type mbCredit []struct{ Name, JoinPhrase string }
 
-// mb asks MusicBrainz for path (after its base URL) into v; after a 503 it pauses an hour.
+func (c mbCredit) String() (s string) {
+	for _, a := range c {
+		s += a.Name + a.JoinPhrase
+	}
+	return s
+}
+
+// mb asks MusicBrainz for path (after its base URL) into v.
 func (c *caa) mb(ctx context.Context, path string, v any) error {
-	c.mbMu.Lock()
-	paused := time.Now().Before(c.mbPause)
-	c.mbMu.Unlock()
-	if paused {
-		return errPaused
-	}
-	if !c.mbGate.wait(ctx, mbGap) {
-		return ctx.Err()
-	}
-	err := getJSON(ctx, c.hc, c.ep.MusicBrainz+path, v)
-	if err != nil && strings.Contains(err.Error(), "status 503") {
-		c.mbMu.Lock()
-		c.mbPause = time.Now().Add(mbPause)
-		c.mbMu.Unlock()
-		return fmt.Errorf("%w (%v)", errPaused, err)
-	}
-	return err
+	return c.lane.get(ctx, c.hc, mbGap, c.ep.MusicBrainz+path, v)
 }
 
-// releaseGroup searches MusicBrainz for an album; only a near-certain hit (score 95+) counts.
-// It returns the release group's id and the date of its first release ("" when unknown).
-func (c *caa) releaseGroup(ctx context.Context, name, artist string) (id, date string, err error) {
-	q := fmt.Sprintf(`releasegroup:"%s" AND artist:"%s"`, lucene(name), lucene(artist))
+// release returns the group a release belongs to and the date of the release itself; both empty for an unknown id.
+func (c *caa) release(ctx context.Context, mbid string) (g mbGroup, date string, err error) {
 	var r struct {
-		RG []struct {
-			ID    string `json:"id"`
-			Score int    `json:"score"`
-			Date  string `json:"first-release-date"`
-		} `json:"release-groups"`
+		Date  string
+		Group mbGroup `json:"release-group"`
 	}
-	if err := c.mb(ctx, "/release-group?fmt=json&limit=1&query="+url.QueryEscape(q), &r); err != nil {
-		return "", "", err
+	if err = c.mb(ctx, "/release/"+url.PathEscape(mbid)+"?inc=release-groups&fmt=json", &r); err == errNone {
+		err = nil
 	}
-	if len(r.RG) == 0 || r.RG[0].Score < 95 {
-		return "", "", nil
+	return r.Group, r.Date, err
+}
+
+// search returns the albums MusicBrainz finds, best first; only near-certain hits (score 95+) count.
+func (c *caa) search(ctx context.Context, name, artist string) (out []mbGroup, err error) {
+	var r struct {
+		Groups []mbGroup `json:"release-groups"`
 	}
-	return r.RG[0].ID, r.RG[0].Date, nil
+	q := fmt.Sprintf(`releasegroup:"%s" AND artist:"%s"`, lucene(name), lucene(artist))
+	err = c.mb(ctx, "/release-group?fmt=json&limit=10&query="+url.QueryEscape(q), &r)
+	for _, g := range r.Groups {
+		if g.Score >= 95 {
+			out = append(out, g)
+		}
+	}
+	return out, err
 }
 
 // lucene escapes a value for a quoted MusicBrainz search term.
@@ -246,62 +312,12 @@ func lucene(s string) string { return strings.NewReplacer(`\`, `\\`, `"`, `\"`).
 
 // spotify uses the client-credentials flow (no user login): only public search.
 type spotify struct {
-	ep  Endpoints
-	hc  *http.Client
-	mu  sync.Mutex
-	tok string
-	exp time.Time
-
-	gate    gate
-	pauseMu sync.Mutex
-	pause   time.Time // after a 429: no requests before this time
-}
-
-// pausedError: the source is left alone until a given time because it got too many requests.
-type pausedError struct {
-	until time.Time
-	fresh bool // the source said so just now, as opposed to a pause that was already running
-}
-
-func (p *pausedError) Error() string {
-	return "too many requests, paused until " + p.until.Format(time.RFC3339)
-}
-
-// Without a usable Retry-After a pause lasts spotifyPause; maxPause keeps an absurd value from switching the source off.
-const spotifyPause, maxPause = 5 * time.Minute, 7 * 24 * time.Hour
-
-// retryAfter reads a Retry-After header: a number of seconds or a date.
-func retryAfter(h string, now time.Time) time.Duration {
-	h = strings.TrimSpace(h)
-	d := spotifyPause
-	if n, err := strconv.ParseInt(h, 10, 64); err == nil && n > 0 {
-		d = time.Duration(min(n, int64(maxPause/time.Second))) * time.Second
-	} else if at, err := http.ParseTime(h); err == nil && at.After(now) {
-		d = at.Sub(now)
-	}
-	return min(d, maxPause)
-}
-
-// paused returns an error while Spotify has to be left alone.
-func (sp *spotify) paused() error {
-	sp.pauseMu.Lock()
-	defer sp.pauseMu.Unlock()
-	if time.Now().Before(sp.pause) {
-		return &pausedError{until: sp.pause}
-	}
-	return nil
-}
-
-// tooMany starts a pause for as long as Spotify asks in its 429 response.
-func (sp *spotify) tooMany(resp *http.Response) error {
-	now := time.Now()
-	until := now.Add(retryAfter(resp.Header.Get("Retry-After"), now))
-	sp.pauseMu.Lock()
-	defer sp.pauseMu.Unlock()
-	if until.After(sp.pause) {
-		sp.pause = until
-	}
-	return &pausedError{until: sp.pause, fresh: true}
+	ep   Endpoints
+	hc   *http.Client
+	lane lane
+	mu   sync.Mutex
+	tok  string
+	exp  time.Time
 }
 
 func (sp *spotify) ID() string { return "spotify" }
@@ -312,102 +328,71 @@ func (sp *spotify) token(ctx context.Context) (string, error) {
 	if sp.tok != "" && time.Now().Before(sp.exp) {
 		return sp.tok, nil
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, sp.ep.SpotifyAuth, strings.NewReader("grant_type=client_credentials"))
+	req, err := http.NewRequest(http.MethodPost, sp.ep.SpotifyAuth, strings.NewReader("grant_type=client_credentials"))
 	if err != nil {
 		return "", err
 	}
 	req.SetBasicAuth(sp.ep.SpotifyID, sp.ep.SpotifySecret)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, err := sp.hc.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
 	var t struct {
 		Access string `json:"access_token"`
 		Expiry int    `json:"expires_in"`
 	}
-	if resp.StatusCode == http.StatusTooManyRequests {
-		return "", sp.tooMany(resp)
+	if err := sp.lane.ask(ctx, sp.hc, 0, req, &t); err != nil {
+		return "", fmt.Errorf("spotify login (is the Client ID/Secret correct?): %w", err)
 	}
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("spotify login: status %d (is the Client ID/Secret correct?)", resp.StatusCode)
-	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&t); err != nil || t.Access == "" {
-		return "", fmt.Errorf("spotify login: unusable response")
+	if t.Access == "" {
+		return "", errors.New("spotify login: unusable response")
 	}
 	sp.tok, sp.exp = t.Access, time.Now().Add(time.Duration(t.Expiry-60)*time.Second)
 	return sp.tok, nil
 }
 
-type spImg struct {
-	URL string `json:"url"`
-}
 type spItem struct {
-	Name    string  `json:"name"`
-	Images  []spImg `json:"images"`
-	Artists []struct {
-		Name string `json:"name"`
-	} `json:"artists"`
+	Name    string
+	Images  []struct{ URL string }
+	Artists []struct{ Name string }
 }
 
-func spArtistOK(want string, it spItem) bool {
-	for _, a := range it.Artists {
-		if artistOK(want, a.Name) {
-			return true
-		}
+func (it spItem) artist() string {
+	names := make([]string, len(it.Artists))
+	for i, a := range it.Artists {
+		names[i] = a.Name
 	}
-	return len(it.Artists) == 0
+	return strings.Join(names, ", ")
 }
 
 func (sp *spotify) Find(ctx context.Context, kind string, m store.Missing) (string, error) {
-	if err := sp.paused(); err != nil {
-		return "", err
-	}
-	if !sp.gate.wait(ctx, spotifyGap) {
-		return "", ctx.Err()
-	}
-	if err := sp.paused(); err != nil { // another user's lookup may have hit the limit while this one waited
-		return "", err
-	}
 	tok, err := sp.token(ctx)
 	if err != nil {
 		return "", err
 	}
-	q, typ := m.Name, "artist"
+	q := m.Name
 	if kind == "album" {
-		q, typ = fmt.Sprintf(`album:%q artist:%q`, m.Name, m.Artist), "album"
+		q = fmt.Sprintf(`album:%q artist:%q`, m.Name, m.Artist)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, sp.ep.SpotifyAPI+"/search?limit=5&type="+typ+"&q="+url.QueryEscape(q), nil)
+	req, err := http.NewRequest(http.MethodGet, sp.ep.SpotifyAPI+"/search?limit=5&type="+kind+"&q="+url.QueryEscape(q), nil)
 	if err != nil {
 		return "", err
 	}
 	req.Header.Set("Authorization", "Bearer "+tok)
-	resp, err := sp.hc.Do(req)
-	if err != nil {
+	var r struct{ Artists, Albums struct{ Items []spItem } }
+	if err := sp.lane.ask(ctx, sp.hc, spotifyGap, req, &r); err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusTooManyRequests {
-		return "", sp.tooMany(resp)
+	items := r.Albums.Items
+	hits := Match(m, len(items), func(i int) (string, string) { return items[i].Name, items[i].artist() })
+	if kind == "artist" {
+		items = r.Artists.Items
+		for i, it := range items {
+			if same(m.Name, it.Name) {
+				hits = append(hits, i)
+			}
+		}
 	}
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("spotify search: status %d", resp.StatusCode)
-	}
-	var r struct {
-		Artists struct{ Items []spItem } `json:"artists"`
-		Albums  struct{ Items []spItem } `json:"albums"`
-	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&r); err != nil {
-		return "", err
-	}
-	items := r.Artists.Items
-	if kind == "album" {
-		items = r.Albums.Items
-	}
-	for _, it := range items {
-		if same(m.Name, it.Name) && len(it.Images) > 0 && (kind != "album" || spArtistOK(m.Artist, it)) {
-			return it.Images[0].URL, nil // Spotify returns the largest first
+	for _, i := range hits {
+		if len(items[i].Images) > 0 {
+			return items[i].Images[0].URL, nil // Spotify returns the largest first
 		}
 	}
 	return "", nil
@@ -417,48 +402,75 @@ func (sp *spotify) Find(ctx context.Context, kind string, m store.Missing) (stri
 type itunes struct {
 	base string
 	hc   *http.Client
-	gate gate
+	lane lane
 }
 
 func (i *itunes) ID() string { return "itunes" }
+
+type itHit struct {
+	Track       string `json:"trackName"`
+	Collection  string `json:"collectionName"`
+	Artist      string `json:"artistName"`
+	AlbumArtist string `json:"collectionArtistName"` // only when it is not Artist
+	Art         string `json:"artworkUrl100"`
+	Released    string `json:"releaseDate"`
+}
+
+func (h itHit) cover() string { return strings.Replace(h.Art, "100x100bb", "1000x1000bb", 1) }
+
+func (i *itunes) search(ctx context.Context, entity string, limit int, term string) ([]itHit, error) {
+	var r struct{ Results []itHit }
+	u := fmt.Sprintf("%s/search?media=music&entity=%s&limit=%d&term=%s", i.base, entity, limit, url.QueryEscape(term))
+	err := i.lane.get(ctx, i.hc, itunesGap, u, &r)
+	return r.Results, err
+}
+
+// album finds the album in Apple's catalogue; nil without one.
+func (i *itunes) album(ctx context.Context, m store.Missing) (*itHit, error) {
+	if m.Artist == "" {
+		return nil, nil
+	}
+	found, err := i.search(ctx, "album", 10, m.Artist+" "+m.Name)
+	if hits := Match(m, len(found), func(k int) (string, string) { return found[k].Collection, found[k].Artist }); len(hits) > 0 {
+		return &found[hits[0]], err
+	}
+	return nil, err
+}
 
 func (i *itunes) Find(ctx context.Context, kind string, m store.Missing) (string, error) {
 	if kind != "album" {
 		return "", nil
 	}
 	h, err := i.album(ctx, m)
-	if err != nil || h == nil || h.Art == "" {
+	if err != nil || h == nil {
 		return "", err
 	}
-	return strings.Replace(h.Art, "100x100bb", "1000x1000bb", 1), nil
+	return h.cover(), nil
 }
 
-type itHit struct {
-	Collection string `json:"collectionName"`
-	Artist     string `json:"artistName"`
-	Art        string `json:"artworkUrl100"`
-	Released   string `json:"releaseDate"`
-}
-
-// album finds the album in Apple's catalogue: the first hit with the same title and artist, nil without one.
-func (i *itunes) album(ctx context.Context, m store.Missing) (*itHit, error) {
+func (i *itunes) FindBySong(ctx context.Context, m store.Missing) (string, error) {
 	if m.Artist == "" {
-		return nil, nil
+		return "", nil
 	}
-	if !i.gate.wait(ctx, itunesGap) {
-		return nil, ctx.Err()
+	songs, err := i.search(ctx, "song", 25, m.Artist+" "+bare(m.Name))
+	if err != nil {
+		return "", err
 	}
-	var r struct {
-		Results []itHit `json:"results"`
+	if m.Loose {
+		for _, k := range Match(m, len(songs), func(k int) (string, string) { return songs[k].Track, songs[k].Artist }) {
+			if s := songs[k]; s.Art != "" && (s.AlbumArtist == "" || artistOK(m.Artist, s.AlbumArtist)) { // the artist's own album, not a hits collection
+				return s.cover(), nil
+			}
+		}
+		return "", nil
 	}
-	u := i.base + "/search?media=music&entity=album&limit=5&term=" + url.QueryEscape(m.Artist+" "+m.Name)
-	if err := getJSON(ctx, i.hc, u, &r); err != nil {
-		return nil, err
-	}
-	for k, h := range r.Results {
-		if same(m.Name, h.Collection) && artistOK(m.Artist, h.Artist) {
-			return &r.Results[k], nil
+	cover, by := "", ""
+	for n, k := range Match(m, len(songs), func(k int) (string, string) { return songs[k].Collection, songs[k].Artist }) {
+		if n == 0 {
+			cover, by = songs[k].cover(), plain(songs[k].AlbumArtist)
+		} else if plain(songs[k].AlbumArtist) != by { // different albums with this title
+			return "", nil
 		}
 	}
-	return nil, nil
+	return cover, nil
 }
