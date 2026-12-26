@@ -181,6 +181,8 @@ dialog.swin.out{animation:swout .17s ease-in forwards} dialog.swin.out::backdrop
 @media (max-width:860px){
   #view-card .srow:not(:has(> .tgl)){flex-direction:column;align-items:stretch;gap:10px} /* choices always sit under their name, full width */
   #view-card .srow .seg{display:flex} #view-card .srow .seg button{flex:1;justify-content:center}
+  /* the languages do not fit side by side: two per row. The page reloads on a choice, so the thumb has nothing to slide to */
+  #view-card #lang .seg{display:grid;grid-template-columns:1fr 1fr;gap:2px} #lang .thumb{display:none} #lang button{white-space:nowrap} #lang button.on{background:var(--raise);box-shadow:0 .5px 1px rgba(0,0,0,.12),0 1px 4px rgba(0,0,0,.08)}
   .srow:has(> .tgl){flex-wrap:nowrap} /* a switch always stays beside its text */
 }
 @media (prefers-reduced-motion:reduce){
