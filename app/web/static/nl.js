@@ -435,6 +435,7 @@ export default {
   'Merged earlier': 'Eerder samengevoegd',
   'Split artists': 'Artiesten splitsen', 'Find joined artists': 'Zoek artiesten', 'Split selected': 'Selectie splitsen', 'Is one artist': 'Is één artiest',
   'Finds artists that are stored as one name, such as "A & B" or "A, B", but are probably several. Nothing is split until you choose.': 'Vindt artiesten die als één naam zijn opgeslagen, zoals "A & B" of "A, B", maar waarschijnlijk los horen. Er wordt niets gesplitst tot jij kiest.',
+  'Some of your library is now there twice, because it was also stored under the separate artists.': 'Er staat nu iets dubbel in je bibliotheek, omdat het ook al bij de losse artiesten stond.',
   'Almost certain': 'Vrijwel zeker', 'Another track names them as separate artists.': 'Een ander nummer noemt ze als losse artiesten.',
   'Maybe': 'Misschien', 'No track proves these, so they are not selected. A duo or band can look the same.': 'Hier is geen bewijs voor, dus ze zijn niet aangevinkt. Een duo of band kan er net zo uitzien.',
   'Becomes: {x}': 'Wordt: {x}', 'No joined artists found.': 'Geen artiesten gevonden om te splitsen.', '"{x}" stays one artist': '"{x}" blijft één artiest',

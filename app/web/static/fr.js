@@ -856,6 +856,7 @@ export default {
   'Merged earlier': 'Fusions précédentes',
   'Split artists': 'Séparer des artistes', 'Find joined artists': 'Rechercher des artistes', 'Split selected': 'Séparer la sélection', 'Is one artist': 'C’est un seul artiste',
   'Finds artists that are stored as one name, such as "A & B" or "A, B", but are probably several. Nothing is split until you choose.': 'Trouve les artistes enregistrés sous un seul nom, comme « A & B » ou « A, B », mais qui sont sans doute plusieurs. Rien n’est séparé tant que tu n’as pas choisi.',
+  'Some of your library is now there twice, because it was also stored under the separate artists.': 'Une partie de ta bibliothèque y figure maintenant en double, car elle existait déjà sous les artistes séparés.',
   'Almost certain': 'Presque sûr', 'Another track names them as separate artists.': 'Un autre titre les cite comme des artistes distincts.',
   'Maybe': 'Peut-être', 'No track proves these, so they are not selected. A duo or band can look the same.': 'Aucun titre ne le prouve, ils ne sont donc pas sélectionnés. Un duo ou un groupe peut s’écrire de la même façon.',
   'Becomes: {x}': 'Devient : {x}', 'No joined artists found.': 'Aucun artiste à séparer.', '"{x}" stays one artist': '« {x} » reste un seul artiste',

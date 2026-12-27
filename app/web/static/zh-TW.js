@@ -238,6 +238,7 @@ export default {
   'Download failed': '下載失敗',
   'Split artists': '拆分藝人', 'Find joined artists': '尋找合併的藝人', 'Split selected': '拆分所選項目', 'Is one artist': '是同一位藝人',
   'Finds artists that are stored as one name, such as "A & B" or "A, B", but are probably several. Nothing is split until you choose.': '尋找以單一名稱儲存（例如「A & B」或「A, B」），但很可能是多位藝人的項目。在你選擇之前，不會拆分任何項目。',
+  'Some of your library is now there twice, because it was also stored under the separate artists.': '音樂庫中現在有部分內容重複，因為它們先前也已儲存在各別藝人之下。',
   'Almost certain': '幾乎確定', 'Another track names them as separate artists.': '另一首歌曲將他們列為不同的藝人。',
   'Maybe': '可能', 'No track proves these, so they are not selected. A duo or band can look the same.': '沒有歌曲能證明，因此未選取。雙人組合或樂團的名稱也可能是這種寫法。',
   'Becomes: {x}': '將變成：{x}', 'No joined artists found.': '找不到需要拆分的藝人。', '"{x}" stays one artist': '「{x}」維持為同一位藝人',

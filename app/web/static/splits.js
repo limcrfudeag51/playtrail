@@ -17,7 +17,7 @@ export const splitsCard = html`<p>${tr('Finds artists that are stored as one nam
 export function wireSplits(why) {
   const out = document.querySelector('#splitout'), find = document.querySelector('#splitfind');
   if (!out || !find) return;
-  let items = [], asking = false; // a double click must not ask twice
+  let items = [], doubles = false, asking = false; // doubles: after a split, something is in the library twice. a double click must not ask twice
   const fail = (e) => { if (!(e instanceof AuthError)) out.textContent = why(e); };
   /** Looks again. quiet: the list stays where it is, with what was ticked in it. */
   async function show(quiet) {
@@ -28,11 +28,12 @@ export function wireSplits(why) {
       out.querySelectorAll('.duplist').forEach((l) => tops.set(items[l.querySelector('[data-s]').dataset.s].sure, l.scrollTop));
     }
     items = next;
-    out.innerHTML = (items.length ? html`${groups(items)}<button class="btn" type="button" data-split>${tr('Split selected')}</button>` : html`<p style="margin-top:12px">${tr('No joined artists found.')}</p>`).__raw;
+    out.innerHTML = (items.length ? html`${groups(items)}<button class="btn" type="button" data-split>${tr('Split selected')}</button>` : html`<p style="margin-top:12px">${tr('No joined artists found.')}</p>`).__raw
+      + (doubles ? html`<div class="splitdup" role="status"><p>${tr('Some of your library is now there twice, because it was also stored under the separate artists.')}</p><button class="btn ghost" type="button" data-doubles>${ic('search')}${tr('Find duplicates')}</button></div>`.__raw : '');
     items.forEach((it, i) => { if (ticked.has(it.id)) out.querySelector(`[data-s="${i}"]`).checked = ticked.get(it.id); });
     out.querySelectorAll('.duplist').forEach((l) => { l.scrollTop = tops.get(items[l.querySelector('[data-s]').dataset.s].sure) || 0; });
   }
-  find.addEventListener('click', () => { find.disabled = true; show().catch(fail).finally(() => { find.disabled = false; }); });
+  find.addEventListener('click', () => { find.disabled = true; doubles = false; show().catch(fail).finally(() => { find.disabled = false; }); });
   out.addEventListener('click', async (e) => {
     const no = e.target.closest('[data-whole]'), btn = e.target.closest('[data-split]');
     if (no && !no.disabled) {
@@ -47,6 +48,16 @@ export function wireSplits(why) {
       } catch (err) { no.disabled = false; fail(err); }
       return;
     }
+    if (e.target.closest('[data-doubles]')) { // on to the card that merges them
+      const card = document.querySelector('#dup-card');
+      doubles = false;
+      e.target.closest('.splitdup').remove();
+      card.querySelector('#dupfind').click();
+      card.tabIndex = -1; // the button is off while it looks
+      card.focus({ preventScroll: true });
+      card.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      return;
+    }
     if (!btn || btn.disabled || asking) return;
     const chosen = [...out.querySelectorAll('[data-s]:checked')].map((c) => items[c.dataset.s]);
     if (!chosen.length) { nudge(btn, tr('Select something first')); return; }
@@ -59,6 +70,7 @@ export function wireSplits(why) {
       const r = await api('splits', { method: 'POST', body: { items: chosen.map(({ id, name }) => ({ id, name })) } });
       for (const [old, now] of Object.entries(r.moved)) movedPages.set(`/artist/${old}`, `/artist/${now}`);
       toast(r.skipped ? tr('{a} split, {b} skipped.', { a: fmtNum(r.split), b: fmtNum(r.skipped) }) : tr('{a} split.', { a: fmtNum(r.split) }));
+      if (r.split) doubles = await api('duplicates').then((d) => d.albums.length + d.tracks.length > 0, () => false); // only a hint: the split itself is done
       await show(true); // what was left out stays left out
     } catch (err) { fail(err); btn.disabled = false; }
   });
