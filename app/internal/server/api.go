@@ -12,9 +12,9 @@ import (
 	"playtrail/internal/store"
 )
 
-var periodDays = map[string]int{"day": 1, "week": 7, "month": 30, "year": 365, "all": 0}
+var periodDays = map[string]int{"day": 1, "week": 7, "month": 30, "quarter": 90, "year": 365, "all": 0}
 
-// since returns the start of a period in PLAYTRAIL_TZ: today, the last 7 or 30 days (including today, so
+// since returns the start of a period in PLAYTRAIL_TZ: today, the last 7, 30 or 90 days (including today, so
 // Monday is never empty), or this year since 1 January.
 func (s *Server) since(period string) int64 {
 	day := s.startOfDay(time.Now())
@@ -25,6 +25,8 @@ func (s *Server) since(period string) int64 {
 		return day.AddDate(0, 0, -6).Unix()
 	case "month":
 		return day.AddDate(0, 0, -29).Unix()
+	case "quarter":
+		return day.AddDate(0, 0, -89).Unix()
 	case "year":
 		return day.AddDate(0, 0, 1-day.YearDay()).Unix()
 	}
@@ -62,11 +64,14 @@ func (s *Server) routesAPI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/me", func(w http.ResponseWriter, req *http.Request) {
 		authed := s.authed(req)
 		name, display, avatar := "", "", ""
+		var grids *homeGrids
 		if authed || !s.Cfg.LoginGate {
 			name = s.username()
 			display, avatar = s.St.Setting("profile_name", ""), s.St.Setting("avatar", "")
+			g := s.homeGrids()
+			grids = &g
 		}
-		jsonOK(w, map[string]any{"authed": authed, "gate": s.Cfg.LoginGate, "username": name, "name": display, "avatar": avatar,
+		jsonOK(w, map[string]any{"authed": authed, "gate": s.Cfg.LoginGate, "username": name, "name": display, "avatar": avatar, "grids": grids,
 			"admin": authed && s.isAdmin(), "multi": s.hub != nil && s.hub.multi(), "sso": s.oidcName(), "updates": !s.Cfg.DisableUpdates && !s.Cfg.Offline, "checks": authed && s.isAdmin() && s.May("github"), "version": Version})
 	})
 	mux.HandleFunc("POST /api/v1/login", s.handleLogin)
