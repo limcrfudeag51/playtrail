@@ -236,4 +236,11 @@ export default {
   'the picture is too large (at most 25 megapixels)': '圖片太大（上限 2500 萬像素）',
   'WebP pictures are not supported; upload JPEG, PNG or GIF': '不支援 WebP 圖片；請上傳 JPEG、PNG 或 GIF',
   'Download failed': '下載失敗',
+  'Split artists': '拆分藝人', 'Find joined artists': '尋找合併的藝人', 'Split selected': '拆分所選項目', 'Is one artist': '是同一位藝人',
+  'Finds artists that are stored as one name, such as "A & B" or "A, B", but are probably several. Nothing is split until you choose.': '尋找以單一名稱儲存（例如「A & B」或「A, B」），但很可能是多位藝人的項目。在你選擇之前，不會拆分任何項目。',
+  'Almost certain': '幾乎確定', 'Another track names them as separate artists.': '另一首歌曲將他們列為不同的藝人。',
+  'Maybe': '可能', 'No track proves these, so they are not selected. A duo or band can look the same.': '沒有歌曲能證明，因此未選取。雙人組合或樂團的名稱也可能是這種寫法。',
+  'Becomes: {x}': '將變成：{x}', 'No joined artists found.': '找不到需要拆分的藝人。', '"{x}" stays one artist': '「{x}」維持為同一位藝人',
+  'Split {n}? There is no undo button for this. Playtrail first saves a copy of your library in the folder "backups".': '要拆分 {n} 嗎？此操作沒有復原按鈕。Playtrail 會先在「backups」資料夾中儲存一份音樂庫副本。',
+  '{a} split, {b} skipped.': '已拆分 {a} 個，略過 {b} 個。', '{a} split.': '已拆分 {a} 個。', 'Select something first': '請先選擇項目',
 };

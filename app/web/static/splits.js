@@ -1,12 +1,17 @@
-// Settings → Library → Split artists: names like "A, B" that look like two artists. Someone picks, then they are split.
+// Settings → Library → Split artists: names like "A, B" or "A & B" that look like several artists. Someone picks, then they are split.
 import { html, api, AuthError, fmtNum, plural, toast, confirmModal, nudge, avatar, movedPages } from './lib.js';
 import { tr } from './i18n.js';
 import { ic } from './app.js';
 
-const row = (it, i) => html`<div class="dup"><label class="dupon"><input type="checkbox" checked data-s="${i}" aria-label="${tr('Split')}: ${it.name}"></label>
+const row = (it, i) => html`<div class="dup"><label class="dupon"><input type="checkbox" ${it.sure ? 'checked' : ''} data-s="${i}" aria-label="${tr('Split')}: ${it.name}"></label>
   <div class="splitrow">${avatar(it.id, it.name, it.image)}<div><b>${it.name}</b> <span class="muted">(${fmtNum(it.plays)}×)</span><small class="muted">${tr('Becomes: {x}', { x: it.names.join(' · ') })}</small></div></div><button class="dupno" type="button" data-whole="${i}">${tr('Is one artist')}</button></div>`;
 
-export const splitsCard = html`<p>${tr('Finds artists that are stored as one, such as "A, B", while another track names A and B as two artists. Nothing is split until you choose.')}</p>
+/** The ones with proof are ticked, the guesses are not. The server sends them in this order. */
+const group = (items, sure, title, why) => items.some((it) => it.sure === sure) ? html`<div class="sub"><h4>${title} <span class="muted">${fmtNum(items.filter((it) => it.sure === sure).length)}</span></h4>
+  <p class="muted">${why}</p><div class="duplist">${items.map((it, i) => it.sure === sure ? row(it, i) : '')}</div></div>` : '';
+const groups = (items) => html`${group(items, true, tr('Almost certain'), tr('Another track names them as separate artists.'))}${group(items, false, tr('Maybe'), tr('No track proves these, so they are not selected. A duo or band can look the same.'))}`;
+
+export const splitsCard = html`<p>${tr('Finds artists that are stored as one name, such as "A & B" or "A, B", but are probably several. Nothing is split until you choose.')}</p>
   <div class="inline"><button class="btn ghost" id="splitfind" type="button">${ic('search')}${tr('Find joined artists')}</button></div><div id="splitout" aria-live="polite"></div>`;
 
 export function wireSplits(why) {
@@ -17,12 +22,15 @@ export function wireSplits(why) {
   /** Looks again. quiet: the list stays where it is, with what was ticked in it. */
   async function show(quiet) {
     if (!quiet) out.textContent = tr('Searching…');
-    const next = (await api('splits')).items, off = new Set(), top = out.querySelector('.duplist')?.scrollTop || 0;
-    if (quiet) out.querySelectorAll('[data-s]:not(:checked)').forEach((c) => off.add(items[c.dataset.s].id));
+    const next = (await api('splits')).items, ticked = new Map(), tops = new Map();
+    if (quiet) {
+      out.querySelectorAll('[data-s]').forEach((c) => ticked.set(items[c.dataset.s].id, c.checked));
+      out.querySelectorAll('.duplist').forEach((l) => tops.set(items[l.querySelector('[data-s]').dataset.s].sure, l.scrollTop));
+    }
     items = next;
-    out.innerHTML = (items.length ? html`<div class="duplist">${items.map(row)}</div><button class="btn" type="button" data-split>${tr('Split selected')}</button>` : html`<p style="margin-top:12px">${tr('No joined artists found.')}</p>`).__raw;
-    items.forEach((it, i) => { if (off.has(it.id)) out.querySelector(`[data-s="${i}"]`).checked = false; });
-    if (quiet && items.length) out.querySelector('.duplist').scrollTop = top;
+    out.innerHTML = (items.length ? html`${groups(items)}<button class="btn" type="button" data-split>${tr('Split selected')}</button>` : html`<p style="margin-top:12px">${tr('No joined artists found.')}</p>`).__raw;
+    items.forEach((it, i) => { if (ticked.has(it.id)) out.querySelector(`[data-s="${i}"]`).checked = ticked.get(it.id); });
+    out.querySelectorAll('.duplist').forEach((l) => { l.scrollTop = tops.get(items[l.querySelector('[data-s]').dataset.s].sure) || 0; });
   }
   find.addEventListener('click', () => { find.disabled = true; show().catch(fail).finally(() => { find.disabled = false; }); });
   out.addEventListener('click', async (e) => {

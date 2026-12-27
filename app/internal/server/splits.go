@@ -6,7 +6,7 @@ import (
 	"playtrail/internal/store"
 )
 
-// listSplits shows the artists stored as "A, B" that look like two. Nothing is split until someone chooses to.
+// listSplits shows the artists stored as one name that look like several, sure or not. Nothing is split until someone chooses to.
 func (s *Server) listSplits(w http.ResponseWriter, r *http.Request) {
 	found, err := s.St.StoredCredits()
 	if err != nil {
