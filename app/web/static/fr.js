@@ -558,7 +558,7 @@ export default {
   'JSON export from Maloja (Admin → Export scrobbles)': 'Export JSON de Maloja (Admin → Export scrobbles)',
   'streaming.csv from your Tidal data download': 'streaming.csv de ton téléchargement de données Tidal', 'Request a copy of your data at privacy.apple.com, unpack it and choose "Apple Music - Play History Daily Tracks.csv". Apple only gives the hour, so times are approximate.': 'Demande une copie de tes données sur privacy.apple.com, décompresse-la et choisis "Apple Music - Play History Daily Tracks.csv". Apple ne donne que l’heure, donc les horaires sont approximatifs.',
   // More settings, updates
-  'Count week and month as': 'Compter la semaine et le mois',
+  'Display week and month as': 'Afficher la semaine et le mois',
   'Last 7 and 30 days': '7 et 30 derniers jours',
   'Calendar': 'Calendrier',
   'For Home, your library and the charts. Calendar counts from the first day of the week and the month.': 'Pour l’accueil, ta bibliothèque et les classements. Calendrier compte à partir du premier jour de la semaine et du mois.',
