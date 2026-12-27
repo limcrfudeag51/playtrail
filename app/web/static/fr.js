@@ -688,4 +688,5 @@ export default {
   '{v} is available': '{v} est disponible',
   'Artist not found': 'Artiste introuvable',
   'Profile picture updated': 'Photo de profil mise à jour',
+  'This library has too many pictures for one backup file. Copy the data folder instead': 'Cette bibliothèque contient trop d’images pour un seul fichier de sauvegarde. Copie plutôt le dossier de données',
 };

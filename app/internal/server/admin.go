@@ -158,10 +158,37 @@ func (s *Server) runImport(w http.ResponseWriter, r *http.Request) {
 
 const (
 	backupVersion = 1
-	maxBackupZip  = 2 << 30
-	maxZipTotal   = 4 << 30
-	maxZipFiles   = 50000
+	maxBackupZip  = 8 << 30
+	maxZipTotal   = 16 << 30
 )
+
+// maxZipFiles: every picture is four files, so this is room for some 125,000 pictures.
+var maxZipFiles = 500_000
+
+// pictureFiles calls each for every picture file, and stops when a backup with them could not be restored any more.
+func (s *Server) pictureFiles(each func(path string, d os.DirEntry) error) error {
+	n, size := 2, int64(0) // the manifest and the database
+	return filepath.WalkDir(filepath.Join(s.Cfg.DataDir, "images"), func(p string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			if os.IsNotExist(err) {
+				return nil
+			}
+			return err
+		}
+		info, err := d.Info()
+		if os.IsNotExist(err) {
+			return nil // replaced just now
+		} else if err != nil {
+			return err
+		}
+		if n, size = n+1, size+info.Size(); n > maxZipFiles || size > maxBackupZip-1<<30 { // leaves 1 GB for the database
+			return errTooLarge
+		}
+		return each(p, d)
+	})
+}
+
+var errTooLarge = errors.New("this library has too many pictures for one backup file. Copy the data folder instead")
 
 var tableCols = map[string]string{
 	"artists":       "id,name,mbid,image,koito_id",
@@ -225,6 +252,16 @@ func (s *Server) exportAll(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 500, "Creating the backup failed")
 		return
 	}
+	// a file that cannot be restored is worse than none: look before anything is sent
+	if err := s.pictureFiles(func(string, os.DirEntry) error { return nil }); err != nil {
+		if errors.Is(err, errTooLarge) {
+			jsonErr(w, 422, "This library has too many pictures for one backup file. Copy the data folder instead")
+			return
+		}
+		s.Log.Error("export images", "err", err)
+		jsonErr(w, 500, "Creating the backup failed")
+		return
+	}
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Disposition", `attachment; filename="playtrail-backup-`+time.Now().Format("2006-01-02")+`.zip"`)
@@ -256,17 +293,7 @@ func (s *Server) exportAll(w http.ResponseWriter, r *http.Request) {
 		s.Log.Error("export db", "err", err)
 		return
 	}
-	root := filepath.Join(s.Cfg.DataDir, "images")
-	if err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
-		if err != nil {
-			if os.IsNotExist(err) {
-				return nil
-			}
-			return err
-		}
-		if d.IsDir() {
-			return nil
-		}
+	if err := s.pictureFiles(func(p string, _ os.DirEntry) error {
 		rel, err := filepath.Rel(s.Cfg.DataDir, p)
 		if err != nil {
 			return err
@@ -317,6 +344,12 @@ func (s *Server) restore(w http.ResponseWriter, r *http.Request) {
 	defer s.RestoreMu.Unlock()
 	if s.Art != nil {
 		defer s.Art.Replacing()()
+	}
+	err = s.FinishRestore()
+	if left, _ := filepath.Glob(filepath.Join(s.Cfg.DataDir, swapPrefix+"*")); err != nil || len(left) > 0 {
+		s.Log.Error("pictures of an earlier restore are still waiting", "err", err, "left", left)
+		jsonErr(w, 500, "Restoring failed")
+		return
 	}
 	n, err := s.applyBackup(r.Context(), zpath, tmp)
 	if err != nil {
@@ -387,9 +420,8 @@ func (s *Server) applyBackup(ctx context.Context, zpath, tmp string) (int, error
 		}
 	}
 	// safety copy of the current state, kept in the data folder
-	bdir := filepath.Join(s.Cfg.DataDir, "backups")
-	os.MkdirAll(bdir, 0o755)
-	if _, err := s.St.DB.Exec(`VACUUM INTO ?`, filepath.Join(bdir, "before-restore-"+time.Now().Format("20060102-150405.000")+".db")); err != nil {
+	saved, err := s.safetyCopy("restore")
+	if err != nil {
 		return 0, fmt.Errorf("creating the safety copy failed: %w", err)
 	}
 	conn, err := s.St.DB.Conn(ctx)
@@ -411,30 +443,31 @@ func (s *Server) applyBackup(ctx context.Context, zpath, tmp string) (int, error
 	if conn.QueryRowContext(ctx, `SELECT count(*) FROM r.sqlite_master WHERE type='view' OR sql LIKE 'CREATE VIRTUAL%'`).Scan(&views) != nil || views > 0 {
 		return 0, errBackup
 	}
-	n, err := replaceAll(ctx, conn)
+	// a restore is the database and the pictures together: when one fails, both stay as they were
+	stamp := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(saved), "before-restore-"), ".db")
+	swap := &pictureSwap{images: filepath.Join(s.Cfg.DataDir, "images"), old: filepath.Join(s.Cfg.DataDir, swapPrefix+stamp), fresh: staging}
+	n, err := replaceAll(ctx, conn, swap)
 	if err != nil {
 		return 0, err
 	}
-	imagesDir := filepath.Join(s.Cfg.DataDir, "images")
-	prevImages := filepath.Join(s.Cfg.DataDir, "images.prev-"+randToken(4))
-	hadImages := os.Rename(imagesDir, prevImages) == nil
-	if err := os.Rename(staging, imagesDir); err != nil {
-		if hadImages {
-			_ = os.Rename(prevImages, imagesDir)
+	if swap.had {
+		if err := s.keepOldPictures(swap.old); err != nil {
+			s.Log.Error("keeping the pictures of the safety copy failed", "err", err)
 		}
-		return n, err
-	}
-	if hadImages {
-		_ = os.RemoveAll(prevImages)
 	}
 	return n, nil
 }
 
-func replaceAll(ctx context.Context, conn *sql.Conn) (int, error) {
+func replaceAll(ctx context.Context, conn *sql.Conn, swap *pictureSwap) (int, error) {
 	if _, err := conn.ExecContext(ctx, `PRAGMA foreign_keys=OFF`); err != nil {
 		return 0, err
 	}
 	defer conn.ExecContext(context.WithoutCancel(ctx), `PRAGMA foreign_keys=ON`)
+	// on disk for sure before the old pictures move away, also when the power fails
+	if _, err := conn.ExecContext(ctx, `PRAGMA synchronous=FULL`); err != nil {
+		return 0, err
+	}
+	defer conn.ExecContext(context.WithoutCancel(ctx), `PRAGMA synchronous=NORMAL`)
 	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
@@ -505,7 +538,20 @@ func replaceAll(ctx context.Context, conn *sql.Conn) (int, error) {
 	}
 	var n int
 	tx.QueryRowContext(ctx, `SELECT count(*) FROM main.listens`).Scan(&n)
-	return n, tx.Commit()
+	name := filepath.Base(swap.old)
+	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO main.settings(k,v) VALUES(?,?)`, swapDone, name); err != nil {
+		return 0, err
+	}
+	if err := swap.do(); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		tx.Rollback()
+		if !swapSaved(context.WithoutCancel(ctx), conn, name) {
+			return 0, errors.Join(err, swap.undo())
+		}
+	}
+	return n, nil
 }
 
 func extract(f *zip.File, dst string, budget *int64) error {

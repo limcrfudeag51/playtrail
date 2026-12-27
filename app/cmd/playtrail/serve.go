@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -30,6 +31,11 @@ func startUser(parent context.Context, cfg server.Config, sources []artwork.Sour
 	srv := server.New(st, cfg, web.FS(), log)
 	ctx, cancel := context.WithCancel(parent) // also aborts image checks that are still running
 	srv.SetContext(ctx)
+	if err := srv.FinishRestore(); err != nil {
+		st.Close()
+		cancel()
+		return nil, nil, fmt.Errorf("finishing an interrupted restore: %w", err)
+	}
 	srv.SplitFeatArtists()
 	srv.SplitStoredCredits()
 	fetcher := &artwork.Fetcher{Store: st, Dir: filepath.Join(cfg.DataDir, "images"), Log: log, Sources: sources, OnSaved: srv.Changed, Library: srv.Library()}

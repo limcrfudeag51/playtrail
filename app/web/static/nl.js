@@ -235,4 +235,5 @@ export default {
   'the picture is too large (at most 25 megapixels)': 'De afbeelding is te groot (maximaal 25 megapixels)',
   'WebP pictures are not supported; upload JPEG, PNG or GIF': 'WebP wordt niet ondersteund; upload JPEG, PNG of GIF',
   'Download failed': 'Downloaden mislukt',
+  'This library has too many pictures for one backup file. Copy the data folder instead': 'Deze bibliotheek heeft te veel afbeeldingen voor één back-upbestand. Kopieer in plaats daarvan de gegevensmap',
 };

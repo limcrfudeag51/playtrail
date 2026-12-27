@@ -235,4 +235,5 @@ export default {
   'the picture is too large (at most 25 megapixels)': '圖片太大（上限 2500 萬像素）',
   'WebP pictures are not supported; upload JPEG, PNG or GIF': '不支援 WebP 圖片；請上傳 JPEG、PNG 或 GIF',
   'Download failed': '下載失敗',
+  'This library has too many pictures for one backup file. Copy the data folder instead': '這個音樂庫的圖片太多，無法放進一個備份檔。請改為複製資料資料夾',
 };

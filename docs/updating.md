@@ -55,7 +55,7 @@ Open **Settings → Backup → Download backup**. Save the ZIP somewhere separat
 
 ## Restore
 
-**Restoring replaces the current account's data.** Playtrail first saves a copy in `backups/` inside the data directory.
+**Restoring replaces the current account's data.** Playtrail first saves a copy in `backups/` inside the data directory. The pictures from before the restore are next to the copy, in a folder with the same name that ends in `.images`. Only the three newest of those folders are kept.
 
 1. Check that you are signed in to the account you want to restore.
 2. Open **Settings → Backup** and select **Choose backup**.
