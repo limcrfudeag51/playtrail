@@ -85,7 +85,7 @@ func splitByIDs(q execer, names, mbids []string) ([]string, bool) {
 }
 
 // splitByLibrary takes "A, B" apart when A and B are already credited together on a track, or when both were
-// played on their own and "A, B" is new. "A & B" and "A, The B" are left alone: too often that is one act.
+// played on their own and "A, B" is new. "A & B", "A, B & C" and "A, The B" are left alone: too often that is one act.
 func splitByLibrary(q execer, name string) (parts []string, whole int64) {
 	parts = strings.Split(name, ", ")
 	if len(parts) < 2 || len(parts) > 8 || chosenName(q, name) {
@@ -95,7 +95,7 @@ func splitByLibrary(q execer, name string) (parts []string, whole int64) {
 	for i, p := range parts {
 		p = strings.TrimSpace(p)
 		id, ok := findAlias(q, "artist", p)
-		if !ok || slices.Contains(ids[:i], any(id)) || strings.HasPrefix(Key(p), "the ") {
+		if !ok || slices.Contains(ids[:i], any(id)) || strings.HasPrefix(Key(p), "the ") || len(textnorm.CreditParts(p)) > 1 {
 			return nil, 0
 		}
 		parts[i], ids[i] = p, id

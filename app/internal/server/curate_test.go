@@ -264,7 +264,8 @@ func TestPollSplitsListedArtists(t *testing.T) {
 	}
 }
 
-func TestSplitStoredCredits(t *testing.T) {
+// Only what the library proves is offered; nothing changes until someone splits it.
+func TestStoredCreditsAndSplittingThem(t *testing.T) {
 	e := newEnv(t)
 	ts := int64(1000)
 	add := func(track, album string, artists ...string) {
@@ -282,9 +283,9 @@ func TestSplitStoredCredits(t *testing.T) {
 	add("One", "Joint", "North, South") // stored as one, then the two apart on the same album
 	add("Two", "Joint", "North", "South")
 	add("One", "Joint", "North", "South")
-	add("Yonkers", "Solo", "Tyler, The Creator")
-	add("Pair", "Pair", "Tyler", "The Creator") // even so, "A, The B" stays one act
-	add("Loose", "Loose", "East, West")         // only known on their own: no proof for what is stored
+	add("Pair", "Pair", "Tyler, The Creator") // even so, "A, The B" stays one act
+	add("Pair", "Pair", "Tyler", "The Creator")
+	add("Loose", "Loose", "East, West") // only known on their own: no proof for what is stored
 	add("E", "E", "East")
 	add("W", "W", "West")
 	add("Mine", "Mine", "Red, Blue") // the user merged another spelling into this one
@@ -299,26 +300,13 @@ func TestSplitStoredCredits(t *testing.T) {
 	}
 	add("UD", "UD", "Up", "Down")
 
-	copies := func() []string {
-		m, _ := filepath.Glob(filepath.Join(e.dir, "backups", "before-artist-split-*.db"))
-		return m
-	}
-	os.WriteFile(filepath.Join(e.dir, "backups"), nil, 0o644) // no copy possible: nothing may change
-	e.srv.SplitStoredCredits()
-	if id("North, South") == 0 {
-		t.Fatal("split without a copy")
-	}
-	os.Remove(filepath.Join(e.dir, "backups"))
-
 	before, _ := e.st.Count(0)
-	e.srv.SplitStoredCredits()
-	if id("North, South") != 0 {
-		t.Error("North, South is still one artist")
+	found, err := e.st.StoredCredits()
+	if err != nil || len(found) != 1 || found[0].ID != id("North, South") || id("North, South") == 0 {
+		t.Fatalf("%+v %v, want only North, South, and that one untouched", found, err)
 	}
-	for _, n := range []string{"Tyler, The Creator", "East, West", "Red, Blue", "Up, Down"} {
-		if id(n) == 0 {
-			t.Errorf("%s must stay whole", n)
-		}
+	if _, err := e.st.SplitArtist(found[0].ID, found[0].Names); err != nil {
+		t.Fatal(err)
 	}
 	if after, _ := e.st.Count(0); after != before {
 		t.Errorf("%d listens, was %d", after, before)
@@ -333,28 +321,5 @@ func TestSplitStoredCredits(t *testing.T) {
 	e.st.DB.QueryRow(`SELECT count(*) FROM track_artists x JOIN tracks t ON t.id=x.track_id WHERE t.title='One' AND x.is_primary=1 AND x.artist_id=?`, id("North")).Scan(&primary)
 	if primary != 1 {
 		t.Error("North must be the main artist of One")
-	}
-
-	// the copy holds the old state, and does not split again when it is put back
-	if len(copies()) != 1 {
-		t.Fatalf("copies: %q", copies())
-	}
-	old, err := store.Open(copies()[0])
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer old.Close()
-	srv := New(old, Config{DataDir: t.TempDir()}, nil, e.srv.Log)
-	srv.SplitStoredCredits()
-	var kept int
-	old.DB.QueryRow(`SELECT count(*) FROM artists WHERE name='North, South'`).Scan(&kept)
-	if kept != 1 {
-		t.Error("the copy must keep North, South, also after a start")
-	}
-	add("Late", "Late", "Later, Than")
-	add("Late 2", "Late", "Later", "Than")
-	e.srv.SplitStoredCredits()
-	if len(copies()) != 1 || id("Later, Than") == 0 {
-		t.Error("it must run only once")
 	}
 }

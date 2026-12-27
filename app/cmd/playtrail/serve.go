@@ -37,7 +37,6 @@ func startUser(parent context.Context, cfg server.Config, sources []artwork.Sour
 		return nil, nil, fmt.Errorf("finishing an interrupted restore: %w", err)
 	}
 	srv.SplitFeatArtists()
-	srv.SplitStoredCredits()
 	fetcher := &artwork.Fetcher{Store: st, Dir: filepath.Join(cfg.DataDir, "images"), Log: log, Sources: sources, OnSaved: srv.Changed, Library: srv.Library()}
 	// New sources or new search rules: retry everything once, not on every restart.
 	if sig := fetcher.Signature(); st.Setting("image_sources", "") != sig {
