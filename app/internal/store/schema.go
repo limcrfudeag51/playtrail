@@ -85,7 +85,8 @@ type Store struct{ DB *sql.DB }
 
 // Open opens (and migrates) the database at path. WAL + a single writer keep it simple and fast.
 func Open(path string) (*Store, error) {
-	dsn := fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=busy_timeout(10000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)&_pragma=cache_size(-32000)&_pragma=temp_store(MEMORY)", path)
+	// _txlock: a transaction that reads first and writes later fails at once when another one wrote in between; waiting its turn does not
+	dsn := fmt.Sprintf("file:%s?_txlock=immediate&_pragma=journal_mode(WAL)&_pragma=busy_timeout(10000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)&_pragma=cache_size(-32000)&_pragma=temp_store(MEMORY)", path)
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err
