@@ -1,11 +1,20 @@
 import { html, raw, esc, plural, hm, ago, dayLabel, sleeve, avatar, imgTag } from './lib.js';
 import { still } from './spring.js';
 import { appTag, shownApp } from './apps.js';
-import { tr, LOC, WEEK } from './i18n.js';
+import { tr, LOC, WEEK, CALENDAR } from './i18n.js';
 
 export const $ = (s) => document.querySelector(s);
 export const PERIODS = [['day', tr('Day')], ['week', tr('Week')], ['month', tr('Month')], ['year', tr('Year')], ['all', tr('All')]];
-export const WHEN = { day: 'Today', week: 'This week', month: 'This month', year: 'This year', all: 'In total' };
+/** Per period: the start of the sentence on Home, and what it says when there is nothing. */
+export const WHEN = {
+  day: ['Today you listened', 'Nothing played yet today.'],
+  week: CALENDAR ? ['This week you listened', 'Nothing played yet this week.'] : ['In the last 7 days you listened', 'Nothing played in the last 7 days.'],
+  month: CALENDAR ? ['This month you listened', 'Nothing played yet this month.'] : ['In the last 30 days you listened', 'Nothing played in the last 30 days.'],
+  year: ['This year you listened', 'Nothing played yet this year.'],
+  all: ['In total you listened', 'Nothing played yet.'],
+};
+/** A period as the server wants it, with the way to count a week and a month from Settings. */
+export const periodQuery = (p) => 'period=' + p + (CALENDAR ? '&calendar=' + WEEK : '');
 export const anim = { charts: true, still: false }; // chart bars only grow on a page change, not on Day/Week/Month
 export const ls = { // storage can be blocked (private window): then nothing is remembered
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
