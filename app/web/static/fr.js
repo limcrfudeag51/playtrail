@@ -689,4 +689,9 @@ export default {
   'Artist not found': 'Artiste introuvable',
   'Profile picture updated': 'Photo de profil mise à jour',
   'This library has too many pictures for one backup file. Copy the data folder instead': 'Cette bibliothèque contient trop d’images pour un seul fichier de sauvegarde. Copie plutôt le dossier de données',
+  'Split artists': 'Séparer des artistes', 'Find joined artists': 'Rechercher des artistes', 'Split selected': 'Séparer la sélection', 'Is one artist': 'C’est un seul artiste',
+  'Finds artists that are stored as one, such as "A, B", while your library also knows them apart. Nothing is split until you choose.': 'Trouve les artistes enregistrés sous un seul nom, comme « A, B », alors que ta bibliothèque les connaît aussi séparément. Rien n’est séparé tant que tu n’as pas choisi.',
+  'Becomes: {x}': 'Devient : {x}', 'No joined artists found.': 'Aucun artiste à séparer.', '"{x}" stays one artist': '« {x} » reste un seul artiste',
+  'Split {n}? There is no undo button for this. Playtrail first saves a copy of your library in the folder "backups".': 'Séparer {n} ? Aucun bouton ne permet d’annuler. Playtrail enregistre d’abord une copie de ta bibliothèque dans le dossier « backups ».',
+  '{a} split, {b} skipped.': 'Séparés : {a}, ignorés : {b}.', '{a} split.': 'Séparés : {a}.', 'Creating the safety copy failed, nothing was split': 'La copie de sécurité a échoué, rien n’a été séparé',
 };

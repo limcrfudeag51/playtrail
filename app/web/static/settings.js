@@ -2,6 +2,7 @@ import { seg, activate, segs, place, bounce } from './seg.js';
 import { MODES, appMode, setAppMode, LOGOS, logoMode, setLogoMode, logo, KNOWN, shownApp, setAppName, spell } from './apps.js';
 import { SCHEMES, PALETTES, scheme, palette, setScheme, setPalette, banner, setBanner, layout } from './theme.js';
 import { dupesCard, wireDupes } from './dupes.js';
+import { splitsCard, wireSplits } from './splits.js';
 import { usersCard, wireUsers } from './users.js';
 import { tr, LANG, LANGS, setLang, WEEK, CLOCK, NUMS, setPref } from './i18n.js';
 import { ic, navigate, syncAvatar } from './app.js';
@@ -29,10 +30,10 @@ async function act(btn, fn, done) {
 
 const bad = (what, msg) => html`<div class="warn" role="alert"><div><b>${tr('{what} failed to load.', { what: tr(what) })}</b><div>${msg}</div></div><button class="btn ghost" type="button" data-reload>${tr('Try again')}</button></div>`;
 
-const CARD_IC = { 'tokens-card': 'key', 'nd-card': 'navidrome', 'img-card': 'image', 'imp-card': 'inbox', 'dup-card': 'copy', 'bk-card': 'box', 'view-card': 'palette', 'upd-card': 'refresh', 'apps-card': 'music', 'users-card': 'users', 'acc-card': 'user' };
+const CARD_IC = { 'tokens-card': 'key', 'nd-card': 'navidrome', 'img-card': 'image', 'imp-card': 'inbox', 'dup-card': 'copy', 'split-card': 'split', 'bk-card': 'box', 'view-card': 'palette', 'upd-card': 'refresh', 'apps-card': 'music', 'users-card': 'users', 'acc-card': 'user' };
 /** The parts of the page: [section, card id, title], per group. */
 const GROUPS = [['app', 'General', [['display', 'view-card', 'Display'], ['apps', 'apps-card', 'Apps'], ['updates', 'upd-card', 'Updates']]], ['connect', 'Connect', [['keys', 'tokens-card', 'API keys'], ['navidrome', 'nd-card', 'Navidrome']]],
-  ['data', 'Data', [['pictures', 'img-card', 'Pictures'], ['import', 'imp-card', 'Import'], ['duplicates', 'dup-card', 'Duplicates'], ['backup', 'bk-card', 'Backup']]],
+  ['data', 'Data', [['pictures', 'img-card', 'Pictures'], ['import', 'imp-card', 'Import'], ['duplicates', 'dup-card', 'Duplicates'], ['splits', 'split-card', 'Split artists'], ['backup', 'bk-card', 'Backup']]],
   ['access', 'Access', [['account', 'acc-card', 'Account'], ['users', 'users-card', 'Users']]]];
 const SEC_OF = Object.fromEntries(GROUPS.flatMap(([, , xs]) => xs.map(([s, c]) => [c, s])));
 let cur = 'display', lay = 'side'; // the open part survives a refresh of the page
@@ -110,6 +111,7 @@ export async function settingsPage(win = false) {
         ${filePick('multiple', 'Choose files')}<button class="btn" type="submit">${ic('inbox')}${tr('Import')}</button></div>
         <p id="hint" class="note">${tr(imp[0].hint)}</p><div id="impout" class="muted" aria-live="polite"></div></form>` : bad('Import sources', importers.failed || tr('No sources found.')))}
     ${card('dup-card', 'Duplicates', '', dupesCard)}
+    ${card('split-card', 'Split artists', '', splitsCard)}
     ${card('bk-card', 'Backup', 'One file with your listens, settings and pictures. Navidrome and API keys are left out.', html`
       <div class="inline"><button class="btn ghost" id="expbtn" type="button">${ic('download')}${tr('Download backup')}</button></div>
       <form id="restore" class="sub risky">${srow('Restore', html`<div class="inline">${filePick('accept=".zip,application/zip"', 'Choose backup')}<button class="btn ghost danger-t" type="submit">${ic('upload')}${tr('Restore')}</button></div>`, 'Replaces your current data. A copy is saved first.')}<div id="resout" class="muted" aria-live="polite"></div></form>`)}`)}
@@ -139,6 +141,7 @@ export async function settingsPage(win = false) {
     reveal(root);
     const glide = wireLayout(root);
     wireDupes(why);
+    wireSplits(why);
     wireUsers(act, refresh);
     document.querySelectorAll('[data-jump]').forEach((a) => a.addEventListener('click', (e) => {
       e.preventDefault(); document.getElementById(a.dataset.jump)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });

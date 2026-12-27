@@ -236,4 +236,9 @@ export default {
   'WebP pictures are not supported; upload JPEG, PNG or GIF': '不支援 WebP 圖片；請上傳 JPEG、PNG 或 GIF',
   'Download failed': '下載失敗',
   'This library has too many pictures for one backup file. Copy the data folder instead': '這個音樂庫的圖片太多，無法放進一個備份檔。請改為複製資料資料夾',
+  'Split artists': '拆分藝人', 'Find joined artists': '尋找合在一起的藝人', 'Split selected': '拆分所選項目', 'Is one artist': '這是同一位藝人',
+  'Finds artists that are stored as one, such as "A, B", while your library also knows them apart. Nothing is split until you choose.': '尋找被儲存為同一位的藝人，例如「A, B」，而你的音樂庫中也有各自獨立的藝人。在你選擇之前不會拆分任何項目。',
+  'Becomes: {x}': '將變成：{x}', 'No joined artists found.': '找不到需要拆分的藝人。', '"{x}" stays one artist': '「{x}」維持為同一位藝人',
+  'Split {n}? There is no undo button for this. Playtrail first saves a copy of your library in the folder "backups".': '要拆分 {n} 嗎？此操作沒有復原按鈕。Playtrail 會先將音樂庫的副本儲存到「backups」資料夾。',
+  '{a} split, {b} skipped.': '已拆分 {a} 個，略過 {b} 個。', '{a} split.': '已拆分 {a} 個。', 'Creating the safety copy failed, nothing was split': '建立安全副本失敗，未拆分任何項目',
 };

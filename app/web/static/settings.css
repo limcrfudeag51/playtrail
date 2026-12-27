@@ -21,6 +21,11 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .dup{display:flex;gap:12px;align-items:flex-start;padding:10px 2px;border-bottom:.5px solid var(--line);font-size:14.5px;line-height:1.35;cursor:pointer}
 .dup input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:var(--accent)}
 .dup small{display:block;margin-top:2px;font-size:12.5px}
+#splitout .duplist{margin-top:18px} #splitout .dup{gap:4px;cursor:auto}
+.dupon{flex:none;display:grid;place-items:center;width:36px;height:36px;margin-left:-8px;cursor:pointer} .dupon input{margin:0;cursor:inherit}
+.dup .splitrow{flex:1;min-width:0;display:flex;align-items:flex-start;gap:12px;overflow-wrap:anywhere} .splitrow .av{width:40px;flex:none} .splitrow b{font-weight:600} .splitrow>div{min-width:0}
+.dupno{flex:none;min-height:36px;padding:0 4px;border:0;background:none;font:500 13.5px var(--text-f);color:var(--text-2);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line);cursor:pointer} .dupno:focus-visible{outline-offset:-2px}
+@media (hover:hover){.dupno:hover{color:var(--text)}} @media (max-width:600px){#splitout .dup{flex-wrap:wrap}.dup .splitrow{flex:1 1 calc(100% - 44px)}.dupno{margin-left:32px}}
 .sws{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:18px 14px;margin-top:14px;max-width:560px}
 .sw{display:flex;flex-direction:column;gap:8px;border:0;background:none;padding:0;color:var(--text);font:500 13.5px var(--text-f);text-align:left;cursor:pointer;transition:transform var(--mid) var(--ease)}
 .sw:active{transform:scale(.97)}
@@ -60,7 +65,7 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .sset .inline select.field{flex:0 1 200px}
 .sset h2.grp{font:650 24px var(--display);letter-spacing:-.02em;margin:40px 0 14px}
 .sgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.sset #view-card,.sset #tokens-card,.sset #dup-card:has(.duplist),.sset #acc-card:only-child{grid-column:1/-1}
+.sset #view-card,.sset #tokens-card,.sset :is(#dup-card,#split-card):has(.duplist),.sset #acc-card:only-child{grid-column:1/-1}
 @media (max-width:760px){.sgrid{grid-template-columns:1fr}}
 .sset{padding-bottom:72px}
 .sset .card .list > .empty{padding:0;text-align:left;font-size:14px;color:var(--text-2)}

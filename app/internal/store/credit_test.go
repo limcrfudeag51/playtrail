@@ -184,3 +184,31 @@ func TestStoredCreditsOnlyLooks(t *testing.T) {
 		}
 	}
 }
+
+// Links or a MusicBrainz id of its own say that a name with a comma is one artist.
+func TestStoredCreditsLeaveOwnArtists(t *testing.T) {
+	st := creditStore(t)
+	for i, l := range []Listen{{Artists: []string{"North, South"}}, {Artists: []string{"East, West"}, ArtistMBIDs: []string{"ew"}}, {Artists: []string{"East"}, ArtistMBIDs: []string{"e"}}, {Artists: []string{"North", "South"}}, {Artists: []string{"East", "West"}}} {
+		l.Exact, l.Album = true, "Album "+string(rune('A'+i))
+		play(t, st, int64(i+1), l)
+	}
+	names := func() (out []string) {
+		found, err := st.StoredCredits()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range found {
+			out = append(out, c.Name)
+		}
+		return out
+	}
+	if got := strings.Join(names(), " | "); got != "North, South" {
+		t.Fatalf("suggested %q, want only North, South", got)
+	}
+	if _, err := st.DB.Exec(`INSERT INTO links(kind,item_id,tidal) SELECT 'artist',id,'x' FROM artists WHERE name='North, South'`); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(); len(got) != 0 {
+		t.Fatalf("suggested %q, though it has links", got)
+	}
+}

@@ -36,6 +36,7 @@ http://YOUR-SERVER:4110/healthz
 | Every song appears twice | The same player probably reaches Playtrail in two ways, for example directly and through multi-scrobbler. Switch one off. |
 | Plays are on the wrong day | Set [`PLAYTRAIL_TZ`](configuration.md#login-and-storage) to your own time zone. |
 | An artist or song is listed under two names | Merge them under **Settings → Duplicates**. |
+| Two artists are stored as one, such as "A, B" | Find them under **Settings → Split artists** and choose which ones to split. |
 | An import fails | See [If an import fails](importing.md#if-an-import-fails). |
 
 ## Pictures are missing

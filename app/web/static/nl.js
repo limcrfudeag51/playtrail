@@ -236,4 +236,9 @@ export default {
   'WebP pictures are not supported; upload JPEG, PNG or GIF': 'WebP wordt niet ondersteund; upload JPEG, PNG of GIF',
   'Download failed': 'Downloaden mislukt',
   'This library has too many pictures for one backup file. Copy the data folder instead': 'Deze bibliotheek heeft te veel afbeeldingen voor één back-upbestand. Kopieer in plaats daarvan de gegevensmap',
+  'Split artists': 'Artiesten splitsen', 'Find joined artists': 'Zoek artiesten', 'Split selected': 'Selectie splitsen', 'Is one artist': 'Is één artiest',
+  'Finds artists that are stored as one, such as "A, B", while your library also knows them apart. Nothing is split until you choose.': 'Vindt artiesten die als één naam zijn opgeslagen, zoals "A, B", terwijl je bibliotheek ze ook los kent. Er wordt niets gesplitst tot jij kiest.',
+  'Becomes: {x}': 'Wordt: {x}', 'No joined artists found.': 'Geen artiesten gevonden om te splitsen.', '"{x}" stays one artist': '"{x}" blijft één artiest',
+  'Split {n}? There is no undo button for this. Playtrail first saves a copy of your library in the folder "backups".': '{n} splitsen? Dit kun je niet met een knop terugdraaien. Playtrail bewaart eerst een kopie van je bibliotheek in de map "backups".',
+  '{a} split, {b} skipped.': '{a} gesplitst, {b} overgeslagen.', '{a} split.': '{a} gesplitst.', 'Creating the safety copy failed, nothing was split': 'De veiligheidskopie maken mislukte, er is niets gesplitst',
 };

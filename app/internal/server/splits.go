@@ -1,0 +1,94 @@
+package server
+
+import (
+	"net/http"
+
+	"playtrail/internal/store"
+)
+
+// listSplits shows the artists stored as "A, B" that look like two. Nothing is split until someone chooses to.
+func (s *Server) listSplits(w http.ResponseWriter, r *http.Request) {
+	found, err := s.St.StoredCredits()
+	if err != nil {
+		s.Log.Error("finding joined artists", "err", err)
+		jsonErr(w, 500, "Something went wrong")
+		return
+	}
+	jsonOK(w, map[string]any{"items": found})
+}
+
+// splitChosen splits the artists someone ticked, after a copy of the database went into backups/. Each is a change of
+// its own: when the server stops halfway, the rest is simply still in the list.
+func (s *Server) splitChosen(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Items []struct {
+			ID   int64
+			Name string
+		}
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if len(in.Items) == 0 || len(in.Items) > 5000 {
+		jsonErr(w, 400, "This is not possible")
+		return
+	}
+	s.RestoreMu.RLock()
+	defer s.RestoreMu.RUnlock()
+	found, err := s.St.StoredCredits() // the list on the screen can be old
+	if err != nil {
+		s.Log.Error("finding joined artists", "err", err)
+		jsonErr(w, 500, "Something went wrong")
+		return
+	}
+	now := map[int64]store.StoredCredit{}
+	for _, c := range found {
+		now[c.ID] = c
+	}
+	var todo []store.StoredCredit
+	for _, it := range in.Items {
+		if c, ok := now[it.ID]; ok && c.Name == it.Name {
+			todo = append(todo, c)
+			delete(now, it.ID)
+		}
+	}
+	split, moved := 0, map[int64]int64{}
+	if len(todo) > 0 {
+		if _, err := s.safetyCopy("artist-split"); err != nil {
+			s.Log.Error("safety copy before splitting", "err", err)
+			jsonErr(w, 500, "Creating the safety copy failed, nothing was split")
+			return
+		}
+	}
+	for _, c := range todo {
+		ids, err := s.St.SplitArtist(c.ID, c.Names)
+		if err != nil {
+			s.Log.Warn("splitting artist failed", "name", c.Name, "err", err)
+			continue
+		}
+		split++
+		moved[c.ID] = ids[0] // so that going back to its page still works
+		if c.Image != "" && s.Art != nil {
+			s.St.DeleteUnreferencedImage(s.Art.Dir, c.Image)
+		}
+	}
+	if split > 0 {
+		s.Changed()
+	}
+	jsonOK(w, map[string]any{"split": split, "skipped": len(in.Items) - split, "moved": moved})
+}
+
+// keepWhole remembers that such a name is one artist, or with undo forgets it again.
+func (s *Server) keepWhole(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Undo bool }
+	if !decode(w, r, &in) {
+		return
+	}
+	s.RestoreMu.RLock()
+	defer s.RestoreMu.RUnlock()
+	if err := s.St.KeepWhole(pathID(r), in.Undo); err != nil {
+		s.curateErr(w, "keeping an artist whole", err)
+		return
+	}
+	jsonOK(w, map[string]any{"ok": true})
+}
