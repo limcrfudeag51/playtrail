@@ -174,7 +174,7 @@ export function toast(msg, { action, onDrop } = {}) {
   box.append(el);
   live(box).slice(0, -TOAST_MAX).forEach((t) => drop(t, box)); // no hidden pile under the stack
   restack(box);
-  arm(el, box, 4000);
+  arm(el, box, action ? 8000 : 4000); // time to read it and still reach the button
 }
 const live = (box) => [...box.children].filter((t) => !t.classList.contains('out'));
 function arm(t, box, ms) { clearTimeout(t.timer); t.left = ms; t.since = Date.now(); if (!box.matches(':hover')) t.timer = setTimeout(() => drop(t, box), ms); }

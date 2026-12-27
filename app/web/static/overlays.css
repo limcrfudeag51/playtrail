@@ -135,7 +135,7 @@ dialog.confirm-dlg::backdrop{background:var(--scrim);-webkit-backdrop-filter:blu
 /* toasts */
 .toasts{position:fixed;bottom:calc(24px + env(safe-area-inset-bottom));left:50%;translate:-50% 0;z-index:90;display:grid;width:max-content;max-width:90vw}
 .toast{grid-area:1/1;justify-self:center;align-self:end;position:relative;background:var(--text);color:var(--bg);padding:10px 16px;border-radius:var(--r-card);font-weight:500;box-shadow:0 6px 24px rgb(0 0 0 / .22);transform-origin:bottom center;z-index:calc(10 - var(--i,0));transform:translateY(calc(var(--i,0) * -9px)) scale(calc(1 - var(--i,0) * .05));transition:transform var(--slow) var(--ease),opacity var(--mid);animation:toastin var(--slow) var(--out)}
-.toast::after{content:'';position:absolute;inset:0 0 -8px} /* bridges the gap so hovering stays on while moving between toasts */
+.toast::after{content:'';position:absolute;inset:0 0 -8px;z-index:-1} /* bridges the gap so hovering stays on while moving between toasts; under the button, or that can't be clicked */
 .toasts:hover .toast{transform:translateY(calc(var(--y,0px) * -1)) scale(1)}
 .toast.out{opacity:0;pointer-events:none}
 @keyframes toastin{from{opacity:0;translate:0 24px}}
