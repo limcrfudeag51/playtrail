@@ -1,13 +1,13 @@
-import {tr,LOC} from './i18n.js'
+import {tr,LOC,CALENDAR} from './i18n.js'
 import { plural, html, raw, get, avatar, sleeve, fmtNum, imgTag } from './lib.js'
 import {seg} from './seg.js'
 import {calHook,step,weekOf,weekNo,weekDates} from './history.js'
-import {filterMenu,bindFilterMenu,rankChange,state,ls,PERIODS,empty,by,ic,ymd} from './ui.js'
+import {filterMenu,bindFilterMenu,rankChange,state,ls,PERIODS,periodQuery,empty,by,ic,ymd} from './ui.js'
 
 const categories=[['artist',tr('Artists')],['album',tr('Albums')],['track',tr('Tracks')]]
 export const libraryTabs=kind=>seg([...categories.map(([k,t])=>[k,t,'/'+k+'s']),['charts',tr('Charts'),'/charts']],kind,{cls:'libseg',label:tr('Library')})
 export function comparisonLabel(period){
- const label={day:'Compared with yesterday so far',week:'Compared with the previous 7 days',month:'Compared with the previous 30 days',year:'Compared with the same period last year',all:'All listens'}
+ const label={day:'Compared with yesterday so far',week:CALENDAR?'Compared with last week so far':'Compared with the previous 7 days',month:CALENDAR?'Compared with last month so far':'Compared with the previous 30 days',year:'Compared with the same period last year',all:'All listens'}
  return tr(label[period])
 }
 const key='playtrail-ranking'
@@ -58,7 +58,7 @@ export async function chartsPage(changeLimit,change){
  const period=units.some(([k])=>k===state.period)?state.period:'month',today=ymd(new Date())
  if(rise&&!state.vs[period]){const a=startOf(period,today);state.vs[period]={a,b:before(period,a)}}
  const vs=rise?{...state.vs[period]}:null,running=rise&&[vs.a,vs.b].some(x=>last(period,x)>=today)
- const items=await get(rise?`climbers?kind=${tab}&unit=${period}&from=${vs.a}&than=${vs.b}&limit=${limit}`:`top?compare=1&kind=${tab}&period=${period}&limit=${limit}`)
+ const items=await get(rise?`climbers?kind=${tab}&unit=${period}&from=${vs.a}&than=${vs.b}&limit=${limit}`:`top?compare=1&kind=${tab}&${periodQuery(period)}&limit=${limit}`)
  const was=x=>html`<span class="cpwas">${fmtNum(x.count-x.up)}× → ${fmtNum(x.count)}×</span>`
  function row(x,i,hero){
   const href=artist?'/artist/'+x.id:'/album/'+x.albumId
