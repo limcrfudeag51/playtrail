@@ -1,4 +1,4 @@
-import { html, raw, esc, plural, hm, ago, dayLabel, sleeve, avatar, imgTag } from './lib.js';
+import { html, raw, esc, plural, hm, ago, dayLabel, dur, sleeve, avatar, imgTag } from './lib.js';
 import { still } from './spring.js';
 import { appTag, shownApp } from './apps.js';
 import { tr, LOC, WEEK } from './i18n.js';
@@ -163,9 +163,24 @@ export const tile = (it, kind, extra = '', plays = false, rank = '') => kind ===
 
 export const nowCard = (now) => {
   if (!now) return html``;
-  const inner = html`${sleeve(now.albumId, now.title, now.image, 128)}<div class="meta"><div class="t">${now.title}</div><div class="s">${by(now)}</div></div><div class="r"><span class="eq"><i></i><i></i><i></i></span>${tr('Now')}</div>`;
+  const inner = html`${sleeve(now.albumId, now.title, now.image, 128)}<div class="meta"><div class="t">${now.title}</div><div class="s">${by(now)}</div></div><div class="r"><span class="eq"><i></i><i></i><i></i></span>${tr('Now')}<span class="nowt num" hidden></span></div>${raw('<progress class="nowp" max="1" aria-hidden="true" hidden></progress>')}`;
   return now.albumId ? html`<a class="row" href="/album/${now.albumId}">${inner}</a>` : html`<div class="row static">${inner}</div>`; // a track not yet in the library has no album page
 };
+
+/** What /now answered: the track, and for a known length how far it is. The time runs on in the browser between two answers. */
+export function setNow(r) {
+  state.now = r.now;
+  state.nowFrom = r.elapsed == null ? null : performance.now() - r.elapsed * 1000;
+  tickNow();
+}
+function tickNow() {
+  const text = document.querySelector('#nowslot .nowt'), bar = document.querySelector('#nowslot .nowp');
+  if (!text) return;
+  const len = state.now?.length || 0, at = len && state.nowFrom != null ? Math.min(len, Math.max(0, Math.floor((performance.now() - state.nowFrom) / 1000))) : null;
+  text.hidden = !len; text.textContent = !len ? '' : at == null ? dur(len) : `${dur(at) || '0:00'} / ${dur(len)}`;
+  bar.hidden = at == null; if (at != null) bar.value = at / len;
+}
+setInterval(tickNow, 1000);
 
 /** A listen of the track that plays right now is already shown as "Now": the list leaves it out until it stops. */
 export const notNow = (items, now) => (now ? items.filter((p) => !(p.ts >= now.ts - 30 && (now.trackId ? p.trackId === now.trackId : p.title === now.title && p.albumId === now.albumId))) : items);

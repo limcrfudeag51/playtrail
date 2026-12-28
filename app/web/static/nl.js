@@ -473,4 +473,6 @@ export default {
   'This merge was already undone': 'Deze samenvoeging was al teruggedraaid',
   'Loading failed': 'Laden mislukt',
   'Track': 'Nummer',
+  'Show what plays now': 'Toon wat er nu speelt',
+  'With how far the track is. Asks Last.fm every 10 seconds while a page is open.': 'Met hoe ver het nummer is. Vraagt het Last.fm elke 10 seconden zolang er een pagina open is.',
 };

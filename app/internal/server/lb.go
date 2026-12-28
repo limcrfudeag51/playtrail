@@ -8,7 +8,6 @@ import (
 	"math"
 	"net/http"
 	"net/url"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -236,24 +235,7 @@ func (s *Server) lbSubmit(w http.ResponseWriter, r *http.Request) {
 	for i, l := range prepared {
 		if b.ListenType == "playing_now" {
 			s.Log.Info("now playing", "client", l.Client, "track", l.Track)
-			tid, aid, sub, img, ok := s.St.FindNowPlaying(l)
-			if !ok { // new here: make it now, so it has a page and a cover while it plays
-				if err := s.St.AddUnplayed(l); err != nil {
-					s.Log.Error("add now playing", "err", err)
-				} else {
-					added++ // the pages must refresh as well
-					tid, aid, sub, img, ok = s.St.FindNowPlaying(l)
-				}
-			}
-			if !ok || sub == "" {
-				sub = strings.Join(l.Artists, ", ")
-			}
-			_ = s.St.SetNowPlay(tid, aid, l.Track, sub, img, l.Client, nowTTL(l.Duration))
-			if n, err := s.St.DropUnplayed(filepath.Join(s.Cfg.DataDir, "images")); err != nil {
-				s.Log.Error("drop skipped tracks", "err", err)
-			} else {
-				added += n
-			}
+			added += s.nowPlaying(l)
 			s.coverLater(l, viaND[i])
 			continue
 		}

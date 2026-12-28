@@ -32,6 +32,7 @@ func (s *Server) routesAdmin(mux *http.ServeMux) {
 		w("POST /api/v1/follow/"+f.path+"/now", s.followNow(f))
 		w("DELETE /api/v1/follow/"+f.path, s.clearFollow(f))
 	}
+	w("POST /api/v1/follow/lastfm/playing", s.setFMNow)
 	mux.HandleFunc("GET /api/v1/privacy", s.requireLogin(s.getPrivacy, false))
 	w("POST /api/v1/privacy", s.setPrivacy)
 	mux.HandleFunc("GET /api/v1/images", s.requireLogin(s.imageStatus, false))

@@ -36,6 +36,7 @@ type Play struct {
 	Ar      []Ref  `json:"ar,omitempty"`
 	AlbumID int64  `json:"albumId"`
 	Image   string `json:"image,omitempty"`
+	Length  int    `json:"length,omitempty"` // seconds, only from Now
 }
 
 const artistNames = `(SELECT group_concat(name, ', ') FROM (SELECT a.name FROM track_artists ta JOIN artists a ON a.id=ta.artist_id WHERE ta.track_id=t.id ORDER BY ta.is_primary DESC, a.id))`
@@ -448,10 +449,10 @@ func (s *Store) Now() (*Play, error) {
 	var trackID sql.NullInt64
 	var title, sub, img, client sql.NullString
 	err := s.DB.QueryRow(`SELECT p.started,coalesce(p.client,''),t.id,coalesce(t.title,p.title),
-		coalesce(`+artistRefs+`,p.sub),coalesce(al.id,p.album_id),coalesce(al.image,p.image)
+		coalesce(`+artistRefs+`,p.sub),coalesce(al.id,p.album_id),coalesce(al.image,p.image),coalesce(t.duration,0)
 		FROM playing p LEFT JOIN tracks t ON t.id=p.track_id LEFT JOIN albums al ON al.id=t.album_id
 		WHERE p.id=1 AND p.expires>?`, time.Now().Unix()).
-		Scan(&p.TS, &client, &trackID, &title, &sub, &p.AlbumID, &img)
+		Scan(&p.TS, &client, &trackID, &title, &sub, &p.AlbumID, &img, &p.Length)
 	if err != nil {
 		return nil, nil
 	}
@@ -476,6 +477,30 @@ func (s *Store) SetNowPlay(trackID, albumID int64, title, sub, img, client strin
 	_, err := s.DB.Exec(`INSERT INTO playing(id,track_id,title,sub,album_id,image,client,started,expires) VALUES(1,?,?,?,?,?,?,?,?)
 		ON CONFLICT(id) DO UPDATE SET track_id=excluded.track_id,title=excluded.title,sub=excluded.sub,album_id=excluded.album_id,image=excluded.image,client=excluded.client,started=excluded.started,expires=excluded.expires`,
 		tid, title, sub, albumID, img, client, now, now+int64(ttl))
+	return err
+}
+
+// KeepNow corrects when the playing track began and keeps it up for ttl more seconds.
+func (s *Store) KeepNow(started int64, ttl int) error {
+	_, err := s.DB.Exec(`UPDATE playing SET started=?,expires=? WHERE id=1`, started, time.Now().Unix()+int64(ttl))
+	return err
+}
+
+// ClearNow ends what plays when client reported it.
+func (s *Store) ClearNow(client string) error {
+	_, err := s.DB.Exec(`DELETE FROM playing WHERE client=?`, client)
+	return err
+}
+
+// Length is how long a track is in seconds, 0 when unknown.
+func (s *Store) Length(trackID int64) (sec int) {
+	_ = s.DB.QueryRow(`SELECT duration FROM tracks WHERE id=?`, trackID).Scan(&sec)
+	return sec
+}
+
+// SetLength fills in the length of a track that has none yet.
+func (s *Store) SetLength(trackID int64, sec int) error {
+	_, err := s.DB.Exec(`UPDATE tracks SET duration=? WHERE id=? AND duration=0`, sec, trackID)
 	return err
 }
 

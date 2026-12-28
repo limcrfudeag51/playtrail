@@ -894,4 +894,6 @@ export default {
   'This merge was already undone': 'Cette fusion a déjà été annulée',
   'Loading failed': 'Échec du chargement',
   'Track': 'Titre',
+  'Show what plays now': 'Afficher le morceau en cours',
+  'With how far the track is. Asks Last.fm every 10 seconds while a page is open.': 'Avec sa progression. Interroge Last.fm toutes les 10 secondes tant qu’une page est ouverte.',
 };

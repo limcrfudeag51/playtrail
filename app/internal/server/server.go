@@ -57,6 +57,7 @@ type Server struct {
 	ctx        context.Context
 	nd         *http.Client   // Navidrome client (blocked addresses checked on every dial)
 	jobs       sync.WaitGroup // short background jobs (Navidrome covers); Wait before closing the store
+	fmNow      fmPlaying      // what plays now according to Last.fm (lastfmnow.go)
 	following  sync.Map       // services being fetched right now, one run each (follow.go)
 	outMu      sync.Mutex
 	outAt      map[string]int64 // when each service was last contacted (privacy.go)
