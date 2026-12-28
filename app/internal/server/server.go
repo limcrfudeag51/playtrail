@@ -32,6 +32,8 @@ type flightCall struct {
 
 // Server wires the store, config and routes together.
 type Server struct {
+	share shareCard
+
 	St         *store.Store
 	Cfg        Config
 	Web        fs.FS
@@ -192,11 +194,8 @@ func (s *Server) Handler() http.Handler {
 		}
 		io.WriteString(w, "ok")
 	})
-	mux.HandleFunc("GET /robots.txt", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		w.Header().Set("Cache-Control", "public, max-age=86400")
-		io.WriteString(w, "User-agent: *\nDisallow: /\n")
-	})
+	mux.HandleFunc("GET /robots.txt", s.robots)
+	mux.HandleFunc("GET "+sharePicture, s.serveShare)
 	mux.Handle("GET /", s.static())
 	return s.secureHeaders(logRequests(s.Log, gzipMiddleware(mux)))
 }
@@ -206,7 +205,9 @@ func (s *Server) secureHeaders(h http.Handler) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "same-origin")
 		w.Header().Set("X-Frame-Options", "DENY")
-		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+		if s.Cfg.LoginGate || !previewBot(r.UserAgent()) {
+			w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+		}
 		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
 		if s.cookieSecure(r) {
@@ -402,11 +403,6 @@ func (s *Server) static() http.Handler {
 				return
 			}
 		}
-		w.Header().Set("Cache-Control", "no-cache")
-		if t := etag("index.html"); t != "" {
-			w.Header().Set("ETag", t)
-		}
-		r.URL.Path = "/"
-		files.ServeHTTP(w, r)
+		s.servePage(w, r)
 	})
 }
