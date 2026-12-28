@@ -259,6 +259,28 @@ func TestLovedGoesToLastfm(t *testing.T) {
 	}
 }
 
+// Loved here and taken back on Last.fm a moment later, before the next look at the list there.
+func TestUnlovedOnLastfmRightAfterSending(t *testing.T) {
+	f := &lovedFM{}
+	s := f.start(t)
+	id := play(t, s, "Paper Harbour", "Low Water", "Tides", 100)
+	f.love(1000, "Other|Song")
+	s.St.SetSetting(fmSecret, strings.Repeat("5", 32))
+	s.St.SetSetting(fmSession, "session")
+	s.syncLoved(context.Background())
+
+	press(s.setLoved, id, `{"love":true}`)
+	s.Wait()
+	if got := hearts(t, s); got != "Other|Song, Paper Harbour|Low Water" || len(f.writes) != 1 {
+		t.Fatalf("loved: %s, sent %v", got, f.writes)
+	}
+	f.unlove("Paper Harbour|Low Water")
+	s.syncLoved(context.Background())
+	if got := hearts(t, s); got != "Other|Song" {
+		t.Errorf("the heart stayed: %s", got)
+	}
+}
+
 func TestLovedSurvivesDisconnect(t *testing.T) {
 	f := &lovedFM{}
 	s := f.start(t)

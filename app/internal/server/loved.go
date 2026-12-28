@@ -107,9 +107,11 @@ func (s *Server) syncLoved(ctx context.Context) {
 		return
 	}
 	defer s.following.Delete(lovedSwitch)
-	err := s.pullLoved(ctx, user, key, still)
-	if err == nil {
-		err = s.sendLoved(ctx, key, still)
+	var err error
+	for sent := 1; err == nil && sent > 0 && sent < lovedBatch; { // once more after sending: only a song seen there can be unloved there
+		if err = s.pullLoved(ctx, user, key, still); err == nil {
+			sent, err = s.sendLoved(ctx, key, still)
+		}
 	}
 	if !still() {
 		return
@@ -166,19 +168,19 @@ func (s *Server) pullLoved(ctx context.Context, user, key string, still func() b
 	return s.St.SetSetting(lovedSeen, seen)
 }
 
-// sendLoved tells Last.fm what was loved and unloved here, when it may.
-func (s *Server) sendLoved(ctx context.Context, key string, still func() bool) error {
+// sendLoved tells Last.fm what was loved and unloved here, when it may, and how many songs that were.
+func (s *Server) sendLoved(ctx context.Context, key string, still func() bool) (int, error) {
 	secret, session := s.fmSharedSecret(), s.St.Setting(fmSession, "")
 	if secret == "" || session == "" {
-		return nil
+		return 0, nil
 	}
 	changes, err := s.St.LovedUnsent(lovedBatch)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	for i, c := range changes {
 		if !still() || i > 0 && !sleepCtx(ctx, 250*time.Millisecond) {
-			return nil
+			return i, nil
 		}
 		method := map[bool]string{true: "track.love", false: "track.unlove"}[c.Love]
 		err := s.fmSigned(ctx, secret, url.Values{"method": {method}, "artist": {c.Artist}, "track": {c.Title}, "api_key": {key}, "sk": {session}}, nil)
@@ -186,13 +188,13 @@ func (s *Server) sendLoved(ctx context.Context, key string, still func() bool) e
 			_ = s.St.DeleteSetting(fmSession)
 		}
 		if err != nil && !errors.Is(err, errFMSong) { // a song it does not know stays loved here only
-			return err
+			return i, err
 		}
 		if err := s.St.LovedSent(c); err != nil {
-			return err
+			return i, err
 		}
 	}
-	return nil
+	return len(changes), nil
 }
 
 // fetchLoved fetches one page of loved songs, newest first, and how many there are in all.
