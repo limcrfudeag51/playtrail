@@ -473,4 +473,13 @@ export default {
   'This merge was already undone': 'Deze samenvoeging was al teruggedraaid',
   'Loading failed': 'Laden mislukt',
   'Track': 'Nummer',
+  "Show artist bios": "Biografieën van artiesten tonen",
+  "Sends the name of an artist to Last.fm when you open its page.": "Stuurt de naam van een artiest naar Last.fm als je de pagina opent.",
+  "Fetches your listens, and artist bios if you switch that on. Gets your user name and API key there, and for bios the names of the artists you open.": "Haalt je luisterbeurten op, en biografieën van artiesten als je dat aanzet. Krijgt je gebruikersnaam en API-sleutel daar, en voor biografieën de namen van de artiesten die je opent.",
+  "Show more": "Meer tonen",
+  "Write your own text about this artist. It is shown in every language, and Last.fm does not change it.": "Schrijf je eigen tekst over deze artiest. Die staat er in elke taal, en Last.fm verandert hem niet.",
+  "Bio": "Bio",
+  "Use the one of Last.fm": "Die van Last.fm gebruiken",
+  "Bio saved": "Bio opgeslagen",
+  "This bio is too long": "Deze bio is te lang",
 };

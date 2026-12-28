@@ -289,6 +289,12 @@ export async function settingsPage() {
         act(f.querySelector('button[type=submit]'), () => api('follow/' + v.path, { method: 'POST', body }), tr('Connected'))
           .then((ok) => { if (ok) setTimeout(refresh, 1500); }); // the first fetch runs meanwhile, so the status line has news
       });
+      $(`#${v.id}bios`)?.addEventListener('click', async (e) => {
+        const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
+        b.setAttribute('aria-checked', String(on));
+        try { await api(`follow/${v.path}/bios`, { method: 'POST', body: { on } }); }
+        catch (err) { b.setAttribute('aria-checked', String(!on)); if (!(err instanceof AuthError)) toast(why(err)); }
+      });
       $(`#${v.id}off`)?.addEventListener('click', (e) => act(e.currentTarget, async () => { await api('follow/' + v.path, { method: 'DELETE' }); refresh(); }));
     }
     wireImport(why);
@@ -668,7 +674,7 @@ const followCard = (v, d) => card(v.card, v.name, d.user ? '' : v.intro, d.faile
         <div class="sfrom" id="${v.id}from" ${d.history ? '' : 'hidden'}>${srow('From', html`<div class="inline"><button class="btn ghost sq" type="button" id="${v.id}clr" aria-label="${tr('Everything')}" hidden>${ic('close')}</button><div class="menu" id="${v.id}cal"><button class="btn ghost" type="button" aria-haspopup="dialog" aria-expanded="false"><span>${tr('Everything')}</span>${ic('down')}</button><div class="pop cal" role="dialog" aria-label="${tr('Fetch listens from')}" hidden></div></div></div>`)}
           <div id="${v.id}at" hidden>${srow('Time', html`<div class="menu" id="${v.id}clk"><input type="hidden" name="at" value="${followFrom(d)[1]}"><button class="btn ghost" type="button" aria-haspopup="dialog" aria-expanded="false"><span></span>${ic('down')}</button><div class="pop clk" role="dialog" aria-label="${tr('Fetch listens from')}: ${tr('Time')}" hidden></div></div>`)}</div></div>
         <p class="note">${v.note()}</p>
-        <div class="inline"><button class="btn" type="submit" ${d.user && d.off ? 'disabled' : ''}>${ic('plug')}${tr(d.user ? 'Reconnect' : 'Connect')}</button>${d.user ? html`<button class="btn ghost" type="button" id="${v.id}off">${tr('Disconnect')}</button>` : ''}</div></form>`)}`, ...followHead(v, d));
+        <div class="inline"><button class="btn" type="submit" ${d.user && d.off ? 'disabled' : ''}>${ic('plug')}${tr(d.user ? 'Reconnect' : 'Connect')}</button>${d.user ? html`<button class="btn ghost" type="button" id="${v.id}off">${tr('Disconnect')}</button>` : ''}</div></form>`)}${v.key && d.user ? srow('Show artist bios', html`<button type="button" role="switch" class="tgl" id="${v.id}bios" aria-checked="${String(Boolean(d.bios))}" aria-label="${tr('Show artist bios')}"><i></i></button>`, 'Sends the name of an artist to Last.fm when you open its page.') : ''}`, ...followHead(v, d));
 // shortcut: username and password still work in 0.6.0; remove them, this notice and the password code in navidrome.go in 0.6.1
 const PW_GOES = 'Username and password stop working in Playtrail 0.6.1, because Playtrail moves to API keys, which are safer. Create a key in Navidrome under Players & API keys.';
 const ndHead = (nd) => [nd.failed ? 'Not working' : !nd.on && !nd.env ? 'Not connected' : nd.off ? 'Paused' : nd.env ? 'Set on the server' : 'Connected',

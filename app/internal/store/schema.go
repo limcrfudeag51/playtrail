@@ -81,6 +81,9 @@ CREATE TABLE IF NOT EXISTS heard_too (
 CREATE TABLE IF NOT EXISTS later_credits (kind TEXT NOT NULL, item_id INTEGER NOT NULL, artist_id INTEGER NOT NULL, PRIMARY KEY (kind, item_id, artist_id)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS not_dupes (kind TEXT NOT NULL, a INTEGER NOT NULL, b INTEGER NOT NULL, PRIMARY KEY (kind, a, b)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS album_years (album_id INTEGER PRIMARY KEY REFERENCES albums(id) ON DELETE CASCADE, year INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS artist_bios (
+  artist_id INTEGER NOT NULL REFERENCES artists(id) ON DELETE CASCADE, lang TEXT NOT NULL, name TEXT NOT NULL,
+  text TEXT NOT NULL, url TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (artist_id, lang));
 -- left by a test build: a back-up holding a view is refused on restore
 DROP VIEW IF EXISTS credits; DROP VIEW IF EXISTS performers; DROP VIEW IF EXISTS album_credits;
 CREATE INDEX IF NOT EXISTS i_listens_ts ON listens(ts);

@@ -43,6 +43,7 @@ var rowCols = map[string]string{
 	"listens":       "track_id,ts,client,duration",
 	"heard_as":      "track_id,ts,sent",
 	"heard_too":     "track_id,ts,name,at,near,client,sent",
+	"artist_bios":   "artist_id,lang,name,text,url,at",
 }
 
 type tableRows map[string][][]any
@@ -407,6 +408,7 @@ func mergeArtist(tx *sql.Tx, r *mergeRecord, picture bool, item func(string, int
 	if err := errors.Join(readSide(tx, r.Gone, "artist", from), readSide(tx, r.Kept, "artist", into),
 		r.Gone.read(tx, "track_artists", `artist_id=?`, from),
 		r.Gone.read(tx, "album_artists", `artist_id=?`, from),
+		r.Gone.read(tx, "artist_bios", `artist_id=?`, from),
 		r.Kept.read(tx, "track_artists", `artist_id=? AND track_id IN (SELECT track_id FROM track_artists WHERE artist_id=?)`, into, from),
 		r.Kept.read(tx, "album_artists", `artist_id=? AND album_id IN (SELECT album_id FROM album_artists WHERE artist_id=?)`, into, from)); err != nil {
 		return err
@@ -970,6 +972,11 @@ func undoArtist(tx *sql.Tx, r *mergeRecord) error {
 	}
 	if err := errors.Join(putItem(tx, r), undoSide(tx, r)); err != nil {
 		return err
+	}
+	for _, row := range r.Gone["artist_bios"] {
+		if err := putRow(tx, "artist_bios", row); err != nil {
+			return err
+		}
 	}
 	for _, kind := range []string{"track", "album"} {
 		table := kind + "_artists"

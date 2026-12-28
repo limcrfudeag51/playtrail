@@ -121,7 +121,8 @@ func TestUndoMergePutsEverythingBack(t *testing.T) {
 		// pictures, ids, years and links on some of them
 		for _, q := range []string{`UPDATE artists SET image='aaaaaaaa'||id WHERE id%2=0`, `UPDATE artists SET mbid='m'||id WHERE id%3=0`, `UPDATE albums SET image='bbbbbbbb'||id WHERE id%2=1`,
 			`UPDATE albums SET mbid='r'||id WHERE id%3=1`, `INSERT INTO album_years SELECT id,CASE id%3 WHEN 0 THEN 0 ELSE 1990+id END FROM albums WHERE id%4!=0`,
-			`INSERT INTO links(kind,item_id,spotify) SELECT 'artist',id,'s'||id FROM artists WHERE id%2=1`, `INSERT INTO settings SELECT 'own_picture:album:'||id,'chosen' FROM albums WHERE id%3=1`} {
+			`INSERT INTO links(kind,item_id,spotify) SELECT 'artist',id,'s'||id FROM artists WHERE id%2=1`, `INSERT INTO settings SELECT 'own_picture:album:'||id,'chosen' FROM albums WHERE id%3=1`,
+			`INSERT INTO artist_bios SELECT id,'',name,'Bio '||id,'',id FROM artists WHERE id%2=0`} {
 			if _, err := st.DB.Exec(q); err != nil {
 				t.Fatal(err)
 			}
