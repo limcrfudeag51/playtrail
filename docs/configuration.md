@@ -90,3 +90,4 @@ Spotify artwork is optional. Set both `PLAYTRAIL_SPOTIFY_CLIENT_ID` and `PLAYTRA
 | `PLAYTRAIL_LBZ_RELAY_URL` | Unset | Forward the main user's listens to another ListenBrainz server, for example `https://api.listenbrainz.org/1`. |
 | `PLAYTRAIL_LBZ_RELAY_TOKEN` | Unset | Token for that destination. Set both relay variables together or leave both unset. |
 | `PLAYTRAIL_LASTFM_API_KEY` | Unset | A Last.fm API key for everyone on this server, so they only enter a user name under Settings → Connections. Reading scrobbles needs Last.fm Pro on the account that made the key. |
+| `PLAYTRAIL_LASTFM_API_SECRET` | Unset | The shared secret of that key, so people only have to press **Allow on Last.fm** to send their [loved songs](connecting.md#loved-songs) there. |

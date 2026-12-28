@@ -1,0 +1,36 @@
+/* The heart on a song (loved.js) */
+:root{--love:#e0245e} :root[data-theme=dark]{--love:#f91880}
+.love{position:relative;flex:none;display:grid;place-items:center;width:36px;height:36px;margin:0 -8.5px;padding:0;border:0;background:none;color:var(--text-3)}
+button.love{cursor:pointer;border-radius:50%;transition:color var(--mid)}
+@media (pointer:coarse){button.love{width:44px;height:44px;margin:0 -12.5px}}
+@media (hover:hover){button.love:hover{color:var(--love)}}
+.lovemark{color:var(--text-3)} .love.on,.lovemark.on{color:var(--love)}
+.hrt{grid-area:1/1;width:19px;height:19px;fill:currentColor}
+button.love .hrt+.hrt,button.love.on .hrt:first-child{opacity:0} button.love.on .hrt+.hrt{opacity:1}
+.love:empty,.lovemark:empty{display:none}
+/* visitors: the other songs only make room when this list has a heart */
+.cpresults:has(.lovemark.on) .lovemark:empty{display:inline-block;width:.95em}
+/* It stands between the cover and the title. A button cannot be inside the link, so the title makes room; --at is where the cover ends. */
+.row{--at:44px;--gap:14px} .row:has(>.rl>.rk){--at:78px} .row:has(>.rl>.time){--at:104px}
+@media (max-width:520px){.row:has(>.rl>.time){--at:100px} .card .row{--gap:10px} .card .row:has(>.rl>.time){--at:96px}}
+.row:not(.trk)>.love{position:absolute;top:0;bottom:0;left:calc(var(--at) + var(--gap));margin-block:auto}
+.list:has(.love:is(button,.on)) .row:has(>.love)>.rl>.meta{margin-left:calc(19px + var(--gap))}
+.lovemark{display:inline-block;margin-right:.35em;vertical-align:-.1em} .lovemark .hrt{display:block;width:.95em;height:.95em}
+
+.burst{position:absolute;inset:0;margin:auto;width:19px;height:19px;overflow:visible;pointer-events:none}
+.burst .ring{fill:none;stroke:currentColor;transform-origin:128px 136px;animation:love-ring .52s ease-out both}
+.burst g{transform-origin:128px 136px;animation:love-dots .5s ease-out .15s both} .burst .w1{animation-delay:.24s}
+.love:has(.burst) .hrt+.hrt{animation:love-pop .85s cubic-bezier(.17,.89,.32,1.28)}
+@keyframes love-pop{0%,18%{transform:scale(1)}28%{transform:scale(0)}55%{transform:scale(1.2)}72%{transform:scale(.92)}100%{transform:scale(1)}}
+@keyframes love-ring{0%{transform:scale(.3);stroke-width:277}24%{transform:scale(1);stroke-width:256}33%{transform:scale(1.06);stroke-width:21}100%{transform:scale(1.45);stroke-width:0;opacity:0}}
+@keyframes love-dots{0%{transform:scale(0);opacity:0}10%{opacity:1}65%{opacity:1}100%{transform:scale(1.05);opacity:0}}
+
+/* Record shelf: the heart stands on the sleeve */
+:root[data-style=shelf]{
+  & :is(.hcols .list.rank:has(>:nth-child(5)),.ymain:not(:has(.yposter)) .list.rank:has(>:nth-child(5)))>.row>.rl{position:absolute;inset:0;display:block}
+  & :is(.hcols .list.rank:has(>:nth-child(5)),.ymain:not(:has(.yposter)) .list.rank:has(>:nth-child(5)),#tiles.list,#hist .list,#view:has(>.top2)>.list) .row>.love{position:absolute;z-index:3;inset:4px 4px auto auto;width:30px;height:30px;margin:0;border-radius:50%;color:#fff;background:var(--tag,#141416b8);&.on{color:#ff5fa8}}
+  & :is(.hcols .list.rank:has(>:nth-child(5)),.ymain:not(:has(.yposter)) .list.rank:has(>:nth-child(5)),#tiles.list,#hist .list,#view:has(>.top2)>.list) .row>.rl>.meta{margin-left:0}
+  & #hist .list .row>.love~.del{right:38px}
+  & #view :is(.hcols .list.rank:has(>:nth-child(5)),.ymain:not(:has(.yposter)) .list.rank:has(>:nth-child(5)))>.row:nth-child(n)>.rl>.r{right:auto;left:8px}
+}
+.lvok{display:flex;align-items:center;gap:6px;color:var(--text)} .lvok .i{width:18px;height:18px;color:var(--accent-text)}

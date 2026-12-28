@@ -5,6 +5,7 @@ import { appTag, mergeApps } from './apps.js';
 import { tr, LOC, WEEK } from './i18n.js';
 import { editionOf } from './wrapedition.js';
 import { $, MONTHS, ic, state, empty, by, topList, albumRail, heatLevel, heatmap, filterMenu, bindFilterMenu } from './ui.js';
+import { heart } from './loved.js';
 
 /** The Rewind button in the look of its year: the logo, and for an edition from 2026 on the wave on hover. */
 const rewindInner = (ed) => html`${raw(REWIND_LOGO)}${ed === 'classic' ? '' : html`<span class="ywave" aria-hidden="true"></span>`}`;
@@ -189,7 +190,7 @@ const yearHeat = (d) => d.days?.length ? html`<section class="yheat"><h2>${tr('L
 
 /** The whole year: what it was about, its records and discoveries; only the charts are folded away. */
 function yearStory(d, w, p) {
-  const play = (x) => x ? html`<a class="row" href="/album/${x.albumId}">${sleeve(x.albumId, x.title, x.image, 128)}<div class="meta"><div class="t">${x.title}</div><div class="s">${by(x)}</div></div><div class="r">${fmtDate(x.ts)}</div></a>` : '';
+  const play = (x) => x ? html`<div class="row"><a class="rl" href="/album/${x.albumId}">${sleeve(x.albumId, x.title, x.image, 128)}<div class="meta"><div class="t">${x.title}</div><div class="s">${by(x)}</div></div><div class="r">${fmtDate(x.ts)}</div></a>${heart(x.trackId, x.loved)}</div>` : '';
   const summer = d.summer[0] ? html`<h2>${tr('Summer hit')}</h2>${topList(d.summer, 'track')}` : '';
   const ends = html`<h2>${tr('First and last listen')}</h2><div class="list">${play(d.firstPlay?.[0])}${d.lastPlay?.[0] && d.lastPlay[0].ts !== d.firstPlay?.[0]?.ts ? play(d.lastPlay[0]) : ''}</div>`;
   const found = d.discoveries.length && d.years.at(-1) !== d.year; // in the first year with listens every artist is new: the top five again

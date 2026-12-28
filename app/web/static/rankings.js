@@ -3,6 +3,7 @@ import { plural, html, raw, get, avatar, sleeve, fmtNum, imgTag } from './lib.js
 import {seg} from './seg.js'
 import {calHook,step,weekOf,weekNo,weekDates} from './history.js'
 import {filterMenu,bindFilterMenu,rankChange,state,ls,PERIODS,empty,by,ic,ymd} from './ui.js'
+import {loveMark} from './loved.js';
 
 const categories=[['artist',tr('Artists')],['album',tr('Albums')],['track',tr('Tracks')]]
 export const libraryTabs=kind=>seg([...categories.map(([k,t])=>[k,t,'/'+k+'s']),['charts',tr('Charts'),'/charts']],kind,{cls:'libseg',label:tr('Library')})
@@ -63,7 +64,7 @@ export async function chartsPage(changeLimit,change){
  function row(x,i,hero){
   const href=artist?'/artist/'+x.id:'/album/'+x.albumId
   const art=artist?avatar(x.id,x.title,x.image,hero?500:128):sleeve(x.albumId,x.title,x.image,hero?500:128)
-  const info=html`<div class="cpname"><strong>${x.title}</strong>${x.sub?html`<small>${by(x)}</small>`:''}</div>`
+  const info=html`<div class="cpname"><strong>${tab==='track'?loveMark(x.loved):''}${x.title}</strong>${x.sub?html`<small>${by(x)}</small>`:''}</div>`
   return hero?html`<a href="${href}" class="cphero p${i+1}"><div class="cpimage">${art}<b>${i+1}</b></div>${info}<div class="cpstat">${rise?html`<span class="rankchange up">+${fmtNum(x.up)}×</span> ${was(x)}`:html`${fmtNum(x.count)}× ${rankChange(x)}`}</div><i class="cpstep" aria-hidden="true"></i></a>`:
   html`<a href="${href}" class="cpline"><span class="cpno">${i+1}</span>${art}${info}${rise?html`${was(x)}<b class="rankchange up">+${fmtNum(x.up)}×</b>`:html`${rankChange(x)}<b>${fmtNum(x.count)}×</b>`}</a>`
  }

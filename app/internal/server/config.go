@@ -25,6 +25,7 @@ type Config struct {
 	ImageSrc                    map[string]bool           // enabled image sources
 	SpotifyID, SpotifySecret    string                    // optional: Spotify as picture source
 	LastfmKey                   string                    // optional: a Last.fm API key (Pro) for everyone on this server
+	LastfmSecret                string                    // optional: the shared secret of that key, to love songs on Last.fm
 	OIDC                        OIDCConfig                // optional: log in through the owner's own login service
 	Secure                      bool                      // set the Secure flag on cookies (behind https)
 	TrustedProxies              []*net.IPNet              // CIDRs whose X-Forwarded-For / X-Forwarded-Proto headers are trusted
@@ -116,7 +117,7 @@ func LoadConfig() (Config, error) {
 		RelayURL: strings.TrimRight(env("PLAYTRAIL_LBZ_RELAY_URL", ""), "/"), RelayToken: env("PLAYTRAIL_LBZ_RELAY_TOKEN", ""),
 		SubsonicURL: strings.TrimRight(env("PLAYTRAIL_SUBSONIC_URL", ""), "/"), SubsonicParams: env("PLAYTRAIL_SUBSONIC_PARAMS", ""),
 		SpotifyID: env("PLAYTRAIL_SPOTIFY_CLIENT_ID", ""), SpotifySecret: env("PLAYTRAIL_SPOTIFY_CLIENT_SECRET", ""),
-		LastfmKey: strings.TrimSpace(env("PLAYTRAIL_LASTFM_API_KEY", "")),
+		LastfmKey: strings.TrimSpace(env("PLAYTRAIL_LASTFM_API_KEY", "")), LastfmSecret: strings.TrimSpace(env("PLAYTRAIL_LASTFM_API_SECRET", "")),
 		OIDC: OIDCConfig{Issuer: strings.TrimSpace(env("PLAYTRAIL_OIDC_ISSUER", "")), // as it is: a slash at the end counts
 			ClientID: strings.TrimSpace(env("PLAYTRAIL_OIDC_CLIENT_ID", "")), ClientSecret: strings.TrimSpace(env("PLAYTRAIL_OIDC_CLIENT_SECRET", "")),
 			Name: cut(strings.TrimSpace(env("PLAYTRAIL_OIDC_NAME", "SSO")), 40)},

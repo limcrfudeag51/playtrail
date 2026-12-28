@@ -118,6 +118,7 @@ func (s *Server) routesAPI(mux *http.ServeMux) {
 	r("album/{id}", s.apiAlbum)
 	mux.HandleFunc("GET /img/{id}/{size}", s.readable(s.serveImage))
 	s.routesAdmin(mux)
+	s.routesLoved(mux)
 }
 
 type homeGlobal struct {

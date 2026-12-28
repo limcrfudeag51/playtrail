@@ -201,18 +201,19 @@ var tableCols = map[string]string{
 	"heard_too":     "track_id,ts,name,at,near,client,sent",
 	"later_credits": "kind,item_id,artist_id",
 	"not_dupes":     "kind,a,b",
+	"loved":         "artist_key,title_key,artist,title,at,want,sent,fm",
 }
 
 var restoreTables = []string{"artists", "albums", "tracks", "track_artists", "album_artists", "aliases", "listens", "settings", "links"}
 
 // optionalTables may be missing in older back-ups; they are emptied and refilled only when present.
-var optionalTables = []string{"artist_splits", "album_years", "merges", "merge_items", "heard_as", "heard_too", "later_credits", "not_dupes"}
+var optionalTables = []string{"artist_splits", "album_years", "merges", "merge_items", "heard_as", "heard_too", "later_credits", "not_dupes", "loved"}
 
 // resetTables hold state that points at the old data and must not survive a restore.
 var resetTables = []string{"playing", "image_tries", "relay_queue", "unplayed"}
 
 // Private settings stay on this server: a backup leaves them out, and a restore keeps the ones that are here.
-const privateSettings = `(k LIKE 'subsonic\_%' ESCAPE '\' OR k='follow_fm_key' OR k LIKE 'out\_last:%' ESCAPE '\')`
+const privateSettings = `(k LIKE 'subsonic\_%' ESCAPE '\' OR k IN ('follow_fm_key','follow_fm_secret','follow_fm_session') OR k LIKE 'out\_last:%' ESCAPE '\')`
 
 func scrubBackupDB(path string) error {
 	db, err := sql.Open("sqlite", "file:"+path)
@@ -638,6 +639,9 @@ func replaceAll(ctx context.Context, conn *sql.Conn, last func(*sql.Tx) error) (
 		return 0, err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO main.settings(k,v) SELECT k,v FROM temp.keep_settings`); err != nil {
+		return 0, err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM main.settings WHERE k=?`, fmSession); err != nil { // hearts of the back-up go to Last.fm only after you allow it again
 		return 0, err
 	}
 	lCols := tableCols["listens"]

@@ -423,6 +423,7 @@ func (s *Server) RunFollow(stop <-chan struct{}) {
 		for _, f := range followers {
 			s.followOnce(ctx, f)
 		}
+		s.syncLoved(ctx)
 		select {
 		case <-ctx.Done():
 			return
@@ -470,6 +471,7 @@ func (s *Server) getFollow(f follower) http.HandlerFunc {
 		}
 		if f.pre == fmFollow.pre { // only whether there is a key, never the key
 			out["hasKey"], out["serverKey"] = s.St.Setting(f.k("key"), "") != "", s.Cfg.LastfmKey != ""
+			out["loved"] = s.lovedState()
 		}
 		jsonOK(w, out)
 	}
@@ -517,6 +519,12 @@ func (s *Server) setFollow(f follower) http.HandlerFunc {
 			jsonErr(w, 400, err.Error())
 			return
 		}
+		if old := s.St.Setting(f.k("user"), ""); f.pre == fmFollow.pre && (old != user || in.APIKey != "") {
+			if err := s.forgetLovedSync(); err != nil {
+				jsonErr(w, 500, "Saving failed")
+				return
+			}
+		}
 		// reconnecting the same name carries on where it was, so nothing in between goes missing
 		set[f.k("history")] = "0"
 		if in.History {
@@ -534,7 +542,12 @@ func (s *Server) setFollow(f follower) http.HandlerFunc {
 			}
 		}
 		_ = s.St.DeleteSetting(f.k("status"))
-		s.jobs.Go(func() { s.followOnce(s.Ctx(), f) })
+		s.jobs.Go(func() {
+			s.followOnce(s.Ctx(), f)
+			if f.pre == fmFollow.pre {
+				s.syncLoved(s.Ctx())
+			}
+		})
 		jsonOK(w, map[string]any{"ok": true, "user": user})
 	}
 }
@@ -543,6 +556,12 @@ func (s *Server) clearFollow(f follower) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		for _, k := range []string{"user", "since", "floor", "history", "status", "key"} {
 			if err := s.St.DeleteSetting(f.k(k)); err != nil {
+				jsonErr(w, 500, "Saving failed")
+				return
+			}
+		}
+		if f.pre == fmFollow.pre {
+			if err := s.forgetLovedSync(); err != nil {
 				jsonErr(w, 500, "Saving failed")
 				return
 			}
