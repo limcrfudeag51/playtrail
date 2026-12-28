@@ -48,7 +48,7 @@ func TestShareCard(t *testing.T) {
 	if _, err := e.srv.shareJPEG("other.example"); err != nil || e.srv.share.drawn != drawn {
 		t.Errorf("another address draws the picture again at once: %v", err)
 	}
-	if _, body := get("/robots.txt"); !strings.Contains(body, "User-agent: Twitterbot\n") || !strings.HasSuffix(body, "User-agent: *\nDisallow: /\n") {
+	if _, body := get("/robots.txt"); !strings.HasPrefix(body, "User-agent: facebookexternalhit\nAllow: /\n\nUser-agent: Twitterbot\nAllow: /\n\n") || !strings.HasSuffix(body, "User-agent: *\nDisallow: /\n") {
 		t.Errorf("robots: %s", body)
 	}
 }

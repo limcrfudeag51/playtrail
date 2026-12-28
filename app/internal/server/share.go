@@ -39,7 +39,7 @@ const (
 )
 
 // previewBots read robots.txt before they show a card.
-var previewBots = []string{"Twitterbot", "facebookexternalhit", "LinkedInBot", "Slackbot-LinkExpanding", "Discordbot", "TelegramBot", "WhatsApp"}
+var previewBots = []string{"facebookexternalhit", "Twitterbot", "LinkedInBot", "Slackbot-LinkExpanding", "Discordbot", "TelegramBot", "WhatsApp"}
 
 func previewBot(agent string) bool {
 	return slices.ContainsFunc(previewBots, func(b string) bool { return strings.Contains(agent, b) })
@@ -59,9 +59,11 @@ type shareInfo struct {
 
 func (s *Server) robots(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=86400")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
 	if !s.Cfg.LoginGate {
-		fmt.Fprintf(w, "User-agent: %s\nAllow: /\n\n", strings.Join(previewBots, "\nUser-agent: "))
+		for _, b := range previewBots { // a group each, in case a bot does not read a shared one
+			fmt.Fprintf(w, "User-agent: %s\nAllow: /\n\n", b)
+		}
 	}
 	fmt.Fprint(w, "User-agent: *\nDisallow: /\n")
 }
