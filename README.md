@@ -152,7 +152,7 @@ Your listening history lives on your server. Playtrail needs no cloud account or
 
 - Artwork and release year lookups can send artist and album names to external services. Spotify credentials are optional and only add artwork.
 - Playtrail checks GitHub for updates. That request contains nothing about you or your music.
-- Following a ListenBrainz or Last.fm account and forwarding plays are optional.
+- Following a ListenBrainz or Last.fm account and forwarding plays are optional. Last.fm and Deezer get the names of your artists only if you switch on **Look up similar artists**.
 - **For you** is worked out on your server. Last.fm gets the names of the artists you play most only if you switch on [**Suggest new music**](docs/connecting.md#new-music). An [AI service](docs/connecting.md#ai-suggestions) for new music is optional, and gets the names of your most played artists when you ask it.
 - Your own Navidrome, and a [login service](docs/configuration.md#single-sign-on) you set up yourself, stay connected even then. Navidrome has its own switch.
 - Song titles and artist names stay out of the server log.

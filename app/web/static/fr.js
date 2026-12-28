@@ -903,7 +903,6 @@ export default {
   'By artists you play a lot now.': 'D’artistes que tu écoutes beaucoup en ce moment.',
   'Like {artist}': 'Proche de {artist}',
   'Shows artists and albums on For you that you do not know yet. Last.fm gets the names of the artists you play most.': 'Affiche dans Pour toi des artistes et des albums que tu ne connais pas encore. Last.fm reçoit les noms des artistes que tu écoutes le plus.',
-  'Fetches your listens, and new music for For you if you switch that on. Gets your user name and API key there, and for new music the names of the artists you play most.': 'Récupère tes écoutes, et de la nouvelle musique pour Pour toi si tu l’actives. Reçoit ton nom d’utilisateur et ta clé API de ce service, et pour la nouvelle musique les noms des artistes que tu écoutes le plus.',
   'Suggested by your AI service {when}.': 'Suggéré par ton service d’IA, {when}.',
   'Your AI service suggests albums you do not have yet. It gets the names of your most played artists.': 'Ton service d’IA suggère des albums que tu n’as pas encore. Il reçoit les noms de tes artistes les plus écoutés.',
   'Ask again': 'Redemander',
@@ -939,4 +938,9 @@ export default {
   'The AI service cannot be reached': 'Le service d’IA est injoignable',
   'The AI service gave no usable answer. Try again': 'Le service d’IA n’a pas donné de réponse utilisable. Réessaie',
   'Already asking': 'Une demande est déjà en cours',
+  'Fetches your listens, and new music and similar artists if you switch those on. Gets your user name and API key there, and for the rest the names of your artists.': 'Récupère tes écoutes, et la nouvelle musique et les artistes similaires si tu les actives. Reçoit ton nom d’utilisateur et ta clé API sur ce service, et pour le reste les noms de tes artistes.',
+  'Similar artists': 'Artistes similaires',
+  'Look up similar artists': 'Rechercher des artistes similaires',
+  'Shows them at the bottom of an artist page. Sends the names of your artists to Last.fm and Deezer, one a second.': 'Les affiche en bas de la page d’un artiste. Envoie les noms de tes artistes à Last.fm et Deezer, un par seconde.',
+  'Covers and artist photos, and similar artists if you switch those on. Gets the names of artists and albums.': 'Pochettes et photos d’artistes, et artistes similaires si tu les actives. Reçoit les noms des artistes et des albums.',
 };

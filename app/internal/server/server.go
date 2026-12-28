@@ -64,6 +64,7 @@ type Server struct {
 	pickMu     sync.Mutex
 	picked     *store.Picks // the recommendations (foryou.go), worked out on pickDay
 	pickDay    string
+	similarMu  sync.Mutex // one page at a time that waits for its similar artists (similar.go)
 	outMu      sync.Mutex
 	outAt      map[string]int64 // when each service was last contacted (privacy.go)
 }

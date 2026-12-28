@@ -116,6 +116,7 @@ func (s *Server) routesAPI(mux *http.ServeMux) {
 	r("tracks", s.apiList("track"))
 	r("search", s.apiSearch)
 	r("artist/{id}", s.apiArtist)
+	r("artist/{id}/similar", s.apiSimilar)
 	r("album/{id}", s.apiAlbum)
 	mux.HandleFunc("GET /img/{id}/{size}", s.readable(s.serveImage))
 	s.routesAdmin(mux)

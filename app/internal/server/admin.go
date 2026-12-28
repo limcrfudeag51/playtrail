@@ -37,6 +37,7 @@ func (s *Server) routesAdmin(mux *http.ServeMux) {
 	w("DELETE /api/v1/ai", s.clearAI)
 	w("POST /api/v1/foryou/ai", s.askAI)
 	w("POST /api/v1/follow/lastfm/new", s.setNew)
+	w("POST /api/v1/follow/lastfm/similar", s.setSimilar)
 	mux.HandleFunc("GET /api/v1/privacy", s.requireLogin(s.getPrivacy, false))
 	w("POST /api/v1/privacy", s.setPrivacy)
 	mux.HandleFunc("GET /api/v1/images", s.requireLogin(s.imageStatus, false))
@@ -189,29 +190,31 @@ func (s *Server) pictureFiles(each func(path string, d os.DirEntry) error) error
 var errTooLarge = errors.New("this library has too many pictures for one backup file. Copy the data folder instead")
 
 var tableCols = map[string]string{
-	"artists":       "id,name,mbid,image,koito_id",
-	"albums":        "id,title,mbid,image,various,koito_id",
-	"tracks":        "id,title,album_id,mbid,duration,koito_id",
-	"track_artists": "track_id,artist_id,is_primary",
-	"album_artists": "album_id,artist_id,is_primary",
-	"aliases":       "kind,key,item_id,alias,source,is_primary",
-	"listens":       "track_id,ts,client,duration",
-	"settings":      "k,v",
-	"links":         "kind,item_id,spotify,tidal,apple_music",
-	"artist_splits": "key,names",
-	"album_years":   "album_id,year",
-	"merges":        "id,grp,at,kind,from_id,into_id,from_name,into_name,sub,plays,from_image,into_image,data",
-	"merge_items":   "merge_id,kind,item_id,kept",
-	"heard_as":      "track_id,ts,sent",
-	"heard_too":     "track_id,ts,name,at,near,client,sent",
-	"later_credits": "kind,item_id,artist_id",
-	"not_dupes":     "kind,a,b",
+	"artists":         "id,name,mbid,image,koito_id",
+	"albums":          "id,title,mbid,image,various,koito_id",
+	"tracks":          "id,title,album_id,mbid,duration,koito_id",
+	"track_artists":   "track_id,artist_id,is_primary",
+	"album_artists":   "album_id,artist_id,is_primary",
+	"aliases":         "kind,key,item_id,alias,source,is_primary",
+	"listens":         "track_id,ts,client,duration",
+	"settings":        "k,v",
+	"links":           "kind,item_id,spotify,tidal,apple_music",
+	"artist_splits":   "key,names",
+	"album_years":     "album_id,year",
+	"merges":          "id,grp,at,kind,from_id,into_id,from_name,into_name,sub,plays,from_image,into_image,data",
+	"merge_items":     "merge_id,kind,item_id,kept",
+	"heard_as":        "track_id,ts,sent",
+	"heard_too":       "track_id,ts,name,at,near,client,sent",
+	"later_credits":   "kind,item_id,artist_id",
+	"not_dupes":       "kind,a,b",
+	"artist_similar":  "artist_id,name,at,items",
+	"stranger_images": "key,image",
 }
 
 var restoreTables = []string{"artists", "albums", "tracks", "track_artists", "album_artists", "aliases", "listens", "settings", "links"}
 
 // optionalTables may be missing in older back-ups; they are emptied and refilled only when present.
-var optionalTables = []string{"artist_splits", "album_years", "merges", "merge_items", "heard_as", "heard_too", "later_credits", "not_dupes"}
+var optionalTables = []string{"artist_splits", "album_years", "merges", "merge_items", "heard_as", "heard_too", "later_credits", "not_dupes", "artist_similar", "stranger_images"}
 
 // resetTables hold state that points at the old data and must not survive a restore.
 var resetTables = []string{"playing", "image_tries", "relay_queue", "unplayed"}

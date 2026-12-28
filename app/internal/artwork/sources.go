@@ -74,6 +74,7 @@ type deezer struct {
 func (d *deezer) ID() string { return "deezer" }
 
 type dzHit struct {
+	ID          int64
 	Name, Title string
 	Artist      struct{ Name string }
 	Album       struct {

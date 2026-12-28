@@ -82,6 +82,12 @@ The page **For you** can also show artists and albums that you do not know yet. 
 
 Open **Settings → Connections → Last.fm** and switch on **Suggest new music**. Once a week Playtrail then asks Last.fm which artists are similar to the 30 you play most now, and which of their albums are known best. It leaves out what is in your history already. Last.fm gets the names of those 30 artists. The list stays on your server, so the page itself loads nothing from outside.
 
+## Similar artists
+
+With a connected Last.fm account and an API key, artist pages can end with similar artists. Open **Settings → Connections → Last.fm** and switch on **Look up similar artists**.
+
+Playtrail asks Last.fm and Deezer about one artist a second, your most played artists first, and keeps the answers on your server. Looking up 5 000 artists takes about 2 hours. New artists follow within minutes. An artist that both services name comes first. Switch off Deezer in **Settings → Privacy** to ask Last.fm only.
+
 ## AI suggestions
 
 The page **For you** works without the internet: it only uses your own history. To see albums there that you do not have yet, connect an AI service with your own key.

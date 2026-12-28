@@ -17,7 +17,7 @@ const SHELVES = {
 let turn = 0; // goes up with "Show others"; a new visit starts with the choice of today
 
 const track = (it) => html`<div class="row"><a class="rl" href="/album/${it.albumId}">${sleeve(it.albumId, it.title, it.image, 128)}<div class="meta"><div class="t">${it.title}</div><div class="s">${by(it)} · ${ago(it.last)}</div></div><div class="r num">${it.count}×</div></a></div>`;
-const lastfm = (...names) => 'https://www.last.fm/music/' + names.map((x) => encodeURIComponent(x).replace(/%20/g, '+')).join('/');
+export const lastfm = (...names) => 'https://www.last.fm/music/' + names.map((x) => encodeURIComponent(x).replace(/%20/g, '+')).join('/');
 /** Not in the library, so there is no page of our own: these open on Last.fm. */
 const newArtist = (it, i) => html`<a class="tile c" href="${lastfm(it.title)}" target="_blank" rel="noopener">${avatar(i, it.title, it.image, 300)}<div class="t">${it.title}</div><div class="s">${tr('Like {artist}', { artist: it.why })}</div></a>`;
 const newAlbum = (it, i) => html`<a class="tile" href="${lastfm(it.sub, it.title)}" target="_blank" rel="noopener">${sleeve(i, it.title, it.image, 300)}<div class="t">${it.title}</div><div class="s">${it.sub}</div></a>`;

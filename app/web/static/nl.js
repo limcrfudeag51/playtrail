@@ -482,7 +482,6 @@ export default {
   'By artists you play a lot now.': 'Van artiesten die je nu veel draait.',
   'Like {artist}': 'Lijkt op {artist}',
   'Shows artists and albums on For you that you do not know yet. Last.fm gets the names of the artists you play most.': 'Toont op Voor jou artiesten en albums die je nog niet kent. Last.fm krijgt de namen van de artiesten die je het meest draait.',
-  'Fetches your listens, and new music for For you if you switch that on. Gets your user name and API key there, and for new music the names of the artists you play most.': 'Haalt je luisterbeurten op, en nieuwe muziek voor Voor jou als je dat aanzet. Krijgt je gebruikersnaam en API-sleutel daar, en voor nieuwe muziek de namen van de artiesten die je het meest draait.',
   'Suggested by your AI service {when}.': 'Voorgesteld door je AI-dienst, {when}.',
   'Your AI service suggests albums you do not have yet. It gets the names of your most played artists.': 'Je AI-dienst stelt albums voor die je nog niet hebt. Die krijgt de namen van je meest gespeelde artiesten.',
   'Ask again': 'Opnieuw vragen',
@@ -518,4 +517,9 @@ export default {
   'The AI service cannot be reached': 'De AI-dienst is niet bereikbaar',
   'The AI service gave no usable answer. Try again': 'De AI-dienst gaf geen bruikbaar antwoord. Probeer het opnieuw',
   'Already asking': 'Er loopt al een vraag',
+  'Fetches your listens, and new music and similar artists if you switch those on. Gets your user name and API key there, and for the rest the names of your artists.': 'Haalt je luisterbeurten op, en nieuwe muziek en vergelijkbare artiesten als je die aanzet. Krijgt je gebruikersnaam en API-sleutel daar, en voor de rest de namen van je artiesten.',
+  'Similar artists': 'Vergelijkbare artiesten',
+  'Look up similar artists': 'Vergelijkbare artiesten opzoeken',
+  'Shows them at the bottom of an artist page. Sends the names of your artists to Last.fm and Deezer, one a second.': 'Toont ze onderaan de pagina van een artiest. Stuurt de namen van je artiesten naar Last.fm en Deezer, één per seconde.',
+  'Covers and artist photos, and similar artists if you switch those on. Gets the names of artists and albums.': 'Hoezen en artiestfoto’s, en vergelijkbare artiesten als je die aanzet. Krijgt de namen van artiesten en albums.',
 };
