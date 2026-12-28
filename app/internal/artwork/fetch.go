@@ -44,6 +44,8 @@ type Fetcher struct {
 	kick       chan struct{}
 	own        lane // of the library
 	offers     offerBox
+	wantMu     sync.Mutex
+	wanted     map[string][]int64 // per kind, see Want
 }
 
 // Library is the user's own music library (Navidrome).
@@ -52,6 +54,8 @@ type Library interface {
 	// Cover returns the cover of an album and the id the library gives it, or nothing when it does not have the album.
 	Cover(ctx context.Context, m store.Missing) (raw []byte, id string, err error)
 }
+
+const maxWanted = 500
 
 // Replacing keeps the fetcher from saving anything until the returned func is called (during a restore).
 func (f *Fetcher) Replacing() func() {
@@ -98,6 +102,29 @@ func (f *Fetcher) Kick() {
 	case f.kicks() <- struct{}{}:
 	default: // a kick is already waiting
 	}
+}
+
+// Want puts items first in line, as someone looks at them now. Asking for the same ones again changes nothing.
+func (f *Fetcher) Want(kind string, ids ...int64) {
+	f.wantMu.Lock()
+	fresh := slices.DeleteFunc(slices.Clone(ids), func(id int64) bool { return slices.Contains(f.wanted[kind], id) })
+	if len(fresh) > 0 {
+		all := append(fresh, f.wanted[kind]...)
+		if f.wanted == nil {
+			f.wanted = map[string][]int64{}
+		}
+		f.wanted[kind] = all[:min(len(all), maxWanted)]
+	}
+	f.wantMu.Unlock()
+	if len(fresh) > 0 {
+		f.Kick()
+	}
+}
+
+func (f *Fetcher) wants(kind string) []int64 {
+	f.wantMu.Lock()
+	defer f.wantMu.Unlock()
+	return slices.Clone(f.wanted[kind])
 }
 
 // kicked reports whether a kick is waiting: something new plays, and its picture goes before a long backlog.
@@ -218,11 +245,22 @@ func (f *Fetcher) round(ctx context.Context, limit int) (full bool, saved int) {
 		unseen = 0
 	}
 	defer show()
-	for _, kind := range []string{"album", "artist"} {
+	type batch struct {
+		kind string
+		only []int64
+	}
+	batches := []batch{{"album", nil}, {"artist", nil}}
+	for _, kind := range []string{"artist", "album"} {
+		if ids := f.wants(kind); len(ids) > 0 {
+			batches = slices.Insert(batches, 0, batch{kind, ids})
+		}
+	}
+	for _, b := range batches {
+		kind := b.kind
 		if !f.Searching() && !f.hasLibrary(kind) {
 			continue // nobody to ask, or everything is switched off: a miss now says nothing, so do not record one
 		}
-		items, err := f.Store.MissingImages(kind, limit)
+		items, err := f.Store.MissingImages(kind, limit, b.only...)
 		if err != nil {
 			f.Log.Error("listing missing pictures failed", "err", err)
 			continue
@@ -396,6 +434,47 @@ func (f *Fetcher) one(ctx context.Context, kind string, m store.Missing, library
 func (f *Fetcher) same(kind string, m store.Missing) bool {
 	now, err := f.Store.MissingFor(kind, m.ID)
 	return err == nil && now.Name == m.Name && now.Artist == m.Artist
+}
+
+// Lookup searches a picture for something that is not in the library, and returns its id. It is "" when no source has one.
+func (f *Fetcher) Lookup(ctx context.Context, kind, artist, album string) (string, error) {
+	ctx = f.pin(ctx)
+	m := store.Missing{Name: artist}
+	if kind == "album" {
+		m = store.Missing{Name: album, Artist: artist}
+	}
+	var miss outcome
+	for _, q := range f.questions(kind, m, false) {
+		raw, err := q.ask(ctx)
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		if err != nil {
+			miss = miss.and(f.why(err, q.source, kind, m.Name))
+			continue
+		}
+		if raw == nil {
+			continue
+		}
+		if id, err := f.keep(ctx, raw); err == nil {
+			return id, nil
+		}
+	}
+	if !miss.retry.IsZero() {
+		return "", errNotAnswered
+	}
+	return "", nil
+}
+
+var errNotAnswered = errors.New("not every source answered")
+
+func (f *Fetcher) keep(ctx context.Context, raw []byte) (string, error) {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	if f.stale(ctx) {
+		return "", errNotAnswered
+	}
+	return f.save(raw)
 }
 
 // link saves a downloaded picture and gives it to the item. done is false when another source may still do better.

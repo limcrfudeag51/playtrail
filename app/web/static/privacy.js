@@ -18,8 +18,9 @@ const LOOKUPS = {
 };
 const CONNECTIONS = {
   listenbrainz: ['ListenBrainz', 'Fetches your listens. Gets your user name there.'],
-  lastfm: ['Last.fm', 'Fetches your listens. Gets your user name and API key there.'],
+  lastfm: ['Last.fm', 'Fetches your listens, and new music for For you if you switch that on. Gets your user name and API key there, and for new music the names of the artists you play most.'],
   relay: ['Forwarding', 'Passes on every listen: artist, track, album and time. What you play while it is off is not sent later.'],
+  ai: ['AI suggestions', 'Suggests new music when you ask for it on For you. Gets the names of your most played artists.'],
 };
 
 const locked = (p, s) => !s.own && Boolean(p.offline || p.by || s.by);

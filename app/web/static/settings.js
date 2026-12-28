@@ -40,11 +40,11 @@ async function act(btn, fn, done) {
 
 const bad = (what, msg) => html`<div class="warn" role="alert"><div><b>${tr('{what} failed to load.', { what: tr(what) })}</b><div>${msg}</div></div><button class="btn ghost" type="button" data-reload>${tr('Try again')}</button></div>`;
 
-const CARD_IC = { 'tokens-card': 'key', 'nd-card': 'navidrome', 'img-card': 'image', 'imp-card': 'inbox', 'dup-card': 'copy', 'split-card': 'split', 'merged-card': 'clock', 'bk-card': 'box', 'view-card': 'palette', 'lang-card': 'globe', 'upd-card': 'refresh', 'apps-card': 'music', 'users-card': 'users', 'acc-card': 'user', 'priv-card': 'shield', 'look-card': 'search', 'conn-card': 'plug', 'tfa-card': 'lock', 'sso-card': 'link', 'dev-card': 'devices', 'exp-card': 'table', 'res-card': 'upload', 'pw-card': 'key', 'idp-card': 'link' };
+const CARD_IC = { 'tokens-card': 'key', 'nd-card': 'navidrome', 'img-card': 'image', 'imp-card': 'inbox', 'dup-card': 'copy', 'split-card': 'split', 'merged-card': 'clock', 'bk-card': 'box', 'view-card': 'palette', 'lang-card': 'globe', 'upd-card': 'refresh', 'apps-card': 'music', 'users-card': 'users', 'acc-card': 'user', 'priv-card': 'shield', 'look-card': 'search', 'conn-card': 'plug', 'ai-card': 'spark', 'tfa-card': 'lock', 'sso-card': 'link', 'dev-card': 'devices', 'exp-card': 'table', 'res-card': 'upload', 'pw-card': 'key', 'idp-card': 'link' };
 /** The menu: per group its parts as [section, title, icon, the cards it shows]. The Android app adds "This phone" to the group 'connect'. */
 const GROUPS = [
   ['you', 'You', [['account', 'Account', 'user', ['acc-card', 'pw-card', 'tfa-card', 'sso-card', 'dev-card']], ['privacy', 'Privacy', 'shield', ['priv-card', 'look-card', 'conn-card', 'idp-card']], ['display', 'Display', 'palette', ['view-card']], ['language', 'Language and format', 'globe', ['lang-card']]]],
-  ['connect', 'Music', [['connections', 'Connections', 'plug', ['tokens-card', 'nd-card', 'lb-card', 'fm-card']], ['library', 'Library', 'disc', ['dup-card', 'split-card', 'merged-card', 'img-card', 'apps-card']], ['import', 'Import and backup', 'inbox', ['imp-card', 'exp-card', 'bk-card', 'res-card']]]],
+  ['connect', 'Music', [['connections', 'Connections', 'plug', ['tokens-card', 'nd-card', 'lb-card', 'fm-card', 'ai-card']], ['library', 'Library', 'disc', ['dup-card', 'split-card', 'merged-card', 'img-card', 'apps-card']], ['import', 'Import and backup', 'inbox', ['imp-card', 'exp-card', 'bk-card', 'res-card']]]],
   ['server', 'Server', [['users', 'Users', 'users', ['users-card']], ['updates', 'Updates', 'refresh', ['upd-card']]]]];
 const SEC_OF = Object.fromEntries(GROUPS.flatMap(([, , xs]) => xs.flatMap(([sec, , , cards]) => cards.map((c) => [c, sec]))));
 const BETA = ['priv-card', 'tfa-card', 'sso-card', 'dev-card', 'lb-card', 'fm-card', 'exp-card']; // these cards say Beta behind their name
@@ -90,7 +90,7 @@ function appRow(a) {
 const group = (id, title, cards) => html`<section class="sgroup" id="${id}" aria-labelledby="${id}-h"><h2 class="grp" id="${id}-h">${tr(title)}</h2><div class="sgrid">${cards}</div></section>`;
 
 export async function settingsPage() {
-  const [privacy, twoStep, sso, sessions, tokens, importers, nd, img, me, appList, lb, fm] = await Promise.all([load('privacy'), load('2fa'), load('oidc'), load('sessions'), load('tokens'), load('importers'), load('navidrome'), load('images'), load('me'), load('apps'), load('follow/listenbrainz'), load('follow/lastfm')]);
+  const [privacy, twoStep, sso, sessions, tokens, importers, nd, img, me, appList, lb, fm, ai] = await Promise.all([load('privacy'), load('2fa'), load('oidc'), load('sessions'), load('tokens'), load('importers'), load('navidrome'), load('images'), load('me'), load('apps'), load('follow/listenbrainz'), load('follow/lastfm'), load('ai')]);
   const apps = Array.isArray(appList) ? oneEach(appList) : appList;
   for (const [id, d] of [['listenbrainz', lb], ['lastfm', fm]]) d.locked = connLocked(privacy, id);
   if (!me.failed) { state.me = me; syncAvatar(); }
@@ -154,6 +154,7 @@ export async function settingsPage() {
         <div class="inline"><button class="btn" type="submit" ${nd.on && nd.off ? 'disabled' : ''}>${ic('plug')}${tr(nd.on ? 'Reconnect' : 'Connect')}</button>${nd.on ? html`<button class="btn ghost" type="button" id="ndoff">${tr('Disconnect')}</button>` : ''}</div></form>`)}`, ...ndHead(nd))}
       ${followCard(FOLLOW[0], lb)}
       ${followCard(FOLLOW[1], fm)}
+      ${aiCard(ai)}
       ${card('tokens-card', 'API keys', html`${tr('Use a key to send what you listen to to Playtrail (for example with multi-scrobbler). Address:')} <span class="code">${url}</span>`, Array.isArray(tokens) ? html`
       <div class="list" id="tokens">${tokenRows(tokens)}</div>
       <form class="inline" id="newtoken"><input class="field" name="label" placeholder="${tr('Name, e.g. multi-scrobbler')}" required maxlength="60" aria-label="${tr('Name of the key')}" autocomplete="off"><button class="btn" type="submit">${ic('plus')}${tr('Create key')}</button></form>
@@ -289,8 +290,23 @@ export async function settingsPage() {
         act(f.querySelector('button[type=submit]'), () => api('follow/' + v.path, { method: 'POST', body }), tr('Connected'))
           .then((ok) => { if (ok) setTimeout(refresh, 1500); }); // the first fetch runs meanwhile, so the status line has news
       });
+      $(`#${v.id}new`)?.addEventListener('click', async (e) => {
+        const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
+        b.setAttribute('aria-checked', String(on));
+        try { await api(`follow/${v.path}/new`, { method: 'POST', body: { on } }); }
+        catch (err) { b.setAttribute('aria-checked', String(!on)); if (!(err instanceof AuthError)) toast(why(err)); }
+      });
       $(`#${v.id}off`)?.addEventListener('click', (e) => act(e.currentTarget, async () => { await api('follow/' + v.path, { method: 'DELETE' }); refresh(); }));
     }
+    $('#aif')?.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-ai]');
+      if (b && !b.classList.contains('on')) { activate(b.closest('.seg'), b); $('#aifields').innerHTML = aiFields(b.dataset.ai, ai).__raw; }
+    });
+    $('#aif')?.addEventListener('submit', (e) => {
+      e.preventDefault(); const f = e.target;
+      act(f.querySelector('[type=submit]'), () => api('ai', { method: 'POST', body: { url: f.url.value.trim(), key: f.key.value.trim(), model: f.model.value.trim() } }), tr('Saved')).then((ok) => { if (ok) refresh(); });
+    });
+    $('#aioff')?.addEventListener('click', (e) => act(e.currentTarget, async () => { await api('ai', { method: 'DELETE' }); refresh(); }));
     wireImport(why);
     $('#exp')?.addEventListener('submit', (e) => {
       e.preventDefault(); const format = e.target.format.value;
@@ -668,7 +684,27 @@ const followCard = (v, d) => card(v.card, v.name, d.user ? '' : v.intro, d.faile
         <div class="sfrom" id="${v.id}from" ${d.history ? '' : 'hidden'}>${srow('From', html`<div class="inline"><button class="btn ghost sq" type="button" id="${v.id}clr" aria-label="${tr('Everything')}" hidden>${ic('close')}</button><div class="menu" id="${v.id}cal"><button class="btn ghost" type="button" aria-haspopup="dialog" aria-expanded="false"><span>${tr('Everything')}</span>${ic('down')}</button><div class="pop cal" role="dialog" aria-label="${tr('Fetch listens from')}" hidden></div></div></div>`)}
           <div id="${v.id}at" hidden>${srow('Time', html`<div class="menu" id="${v.id}clk"><input type="hidden" name="at" value="${followFrom(d)[1]}"><button class="btn ghost" type="button" aria-haspopup="dialog" aria-expanded="false"><span></span>${ic('down')}</button><div class="pop clk" role="dialog" aria-label="${tr('Fetch listens from')}: ${tr('Time')}" hidden></div></div>`)}</div></div>
         <p class="note">${v.note()}</p>
-        <div class="inline"><button class="btn" type="submit" ${d.user && d.off ? 'disabled' : ''}>${ic('plug')}${tr(d.user ? 'Reconnect' : 'Connect')}</button>${d.user ? html`<button class="btn ghost" type="button" id="${v.id}off">${tr('Disconnect')}</button>` : ''}</div></form>`)}`, ...followHead(v, d));
+        <div class="inline"><button class="btn" type="submit" ${d.user && d.off ? 'disabled' : ''}>${ic('plug')}${tr(d.user ? 'Reconnect' : 'Connect')}</button>${d.user ? html`<button class="btn ghost" type="button" id="${v.id}off">${tr('Disconnect')}</button>` : ''}</div></form>`)}${v.key && d.user ? srow('Suggest new music', html`<button type="button" role="switch" class="tgl" id="${v.id}new" aria-checked="${String(Boolean(d.new))}" aria-label="${tr('Suggest new music')}"><i></i></button>`, 'Shows artists and albums on For you that you do not know yet. Last.fm gets the names of the artists you play most.') : ''}`, ...followHead(v, d));
+/** An AI service for new music on For you: the address of any service with the chat completions API of OpenAI. */
+// Ready-made AI services: only a key to fill in. The first one is chosen when nothing is connected.
+const AI_READY = [
+  { id: 'openrouter', name: 'OpenRouter', url: 'https://openrouter.ai/api/v1', model: '~openai/gpt-luna-latest', keys: 'https://openrouter.ai/settings/keys' },
+  { id: 'gemini', name: 'Google Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-flash-latest', keys: 'https://aistudio.google.com/apikey' },
+];
+const aiId = (d) => (d.url ? AI_READY.find((a) => a.url === d.url)?.id || 'custom' : AI_READY[0].id);
+const aiFields = (id, d) => {
+  const a = AI_READY.find((x) => x.id === id), saved = id === aiId(d) && d.url; // a saved key stays with its own address
+  return html`<div class="sfields">${a ? html`<input type="hidden" name="url" value="${a.url}">` : html`<input class="field" name="url" type="url" value="${saved ? d.url : ''}" placeholder="https://api.openai.com/v1" required maxlength="500" list="aiurls" aria-label="${tr('Address of the service')}" autocomplete="off" spellcheck="false">
+        <datalist id="aiurls"><option value="https://api.openai.com/v1">OpenAI</option><option value="https://api.anthropic.com/v1">Claude</option></datalist>`}
+        <input class="field" name="key" type="password" maxlength="500" ${raw(a && !(saved && d.hasKey) ? 'required' : '')} placeholder="${tr(saved && d.hasKey ? 'Key saved; leave empty to keep it' : 'API key')}" aria-label="${tr('API key')}" autocomplete="off" spellcheck="false">
+        <input class="field" name="model" value="${saved ? d.model : a?.model || ''}" placeholder="${tr('Model')}" required maxlength="200" aria-label="${tr('Model')}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+        <p class="note">${a ? html`<a href="${a.keys}" target="_blank" rel="noopener">${tr('Get a key from {service}', { service: a.name })}</a>. ${tr('The key stays on your server and is never sent back to the browser.')}` : tr('A service at home, such as Ollama, works too and needs no key. Leave the key empty then.')}</p>`;
+};
+const aiCard = (d) => card('ai-card', 'AI suggestions', 'New music on the page For you, from an AI service of your choice with your own key. It is asked only when you press the button there, and gets the names of your most played artists.', d.failed ? bad('AI suggestions', d.failed) : html`
+      <form id="aif">${seg([...AI_READY.map((x) => [x.id, x.name]), ['custom', tr('Other service')]], aiId(d), { attr: 'data-ai', label: tr('AI service') })}
+        <div id="aifields">${aiFields(aiId(d), d)}</div>
+        <div class="inline"><button class="btn" type="submit">${ic('plug')}${tr('Save')}</button>${d.url ? html`<button class="btn ghost" type="button" id="aioff">${tr('Disconnect')}</button>` : ''}</div></form>`,
+  d.failed ? 'Not working' : !d.url ? 'Not connected' : d.off ? 'Paused' : 'Connected', { note: d.url ? (d.off ? tr('Switched off in Privacy') : d.model) : tr('Suggests new music, with your own key') });
 // shortcut: username and password still work in 0.6.0; remove them, this notice and the password code in navidrome.go in 0.6.1
 const PW_GOES = 'Username and password stop working in Playtrail 0.6.1, because Playtrail moves to API keys, which are safer. Create a key in Navidrome under Players & API keys.';
 const ndHead = (nd) => [nd.failed ? 'Not working' : !nd.on && !nd.env ? 'Not connected' : nd.off ? 'Paused' : nd.env ? 'Set on the server' : 'Connected',

@@ -58,6 +58,12 @@ type Server struct {
 	nd         *http.Client   // Navidrome client (blocked addresses checked on every dial)
 	jobs       sync.WaitGroup // short background jobs (Navidrome covers); Wait before closing the store
 	following  sync.Map       // services being fetched right now, one run each (follow.go)
+	ai         *http.Client   // the AI service of your choice (ai.go), with the same checks as Navidrome
+	aiMu       sync.Mutex     // one question at a time
+	newMu      sync.Mutex     // held while a list of new music is changed (newmusic.go)
+	pickMu     sync.Mutex
+	picked     *store.Picks // the recommendations (foryou.go), worked out on pickDay
+	pickDay    string
 	outMu      sync.Mutex
 	outAt      map[string]int64 // when each service was last contacted (privacy.go)
 }
@@ -88,6 +94,7 @@ func New(st *store.Store, cfg Config, web fs.FS, log *slog.Logger) *Server {
 	s.HTTP = &http.Client{Timeout: 20 * time.Second, Transport: egress.Transport{Gate: s}}
 	s.Players = players.New(s.subsonic)
 	s.nd = s.subsonicClient()
+	s.ai = &http.Client{Timeout: aiWait, Transport: egress.Transport{Gate: s, Next: s.checkedDial(aiWait)}, CheckRedirect: noRedirect}
 	s.Players.SetHTTPClient(s.nd)
 	s.Players.OnPlay = s.recordPlay
 	return s
@@ -318,7 +325,7 @@ func isKnownSPARoute(p string) bool {
 	}
 	p = strings.TrimSuffix(p, "/")
 	switch p {
-	case "artists", "albums", "tracks", "history", "charts", "settings", "year":
+	case "artists", "albums", "tracks", "history", "charts", "foryou", "settings", "year":
 		return true
 	}
 	parts := strings.Split(p, "/")

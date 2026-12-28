@@ -47,6 +47,7 @@ func onlineEnv(t *testing.T) (*tenv, *outside) {
 	t.Helper()
 	e, o := newEnv(t), &outside{}
 	e.srv.HTTP.Transport = egress.Transport{Gate: e.srv, Next: o}
+	e.srv.ai.Transport = e.srv.HTTP.Transport
 	ep := artwork.DefaultEndpoints()
 	ep.SpotifyID, ep.SpotifySecret = "id", "secret"
 	all := map[string]bool{"caa": true, "musicbrainz": true, "deezer": true, "itunes": true}
@@ -81,6 +82,8 @@ func everythingThatGoesOut(t *testing.T, e *tenv, tok string) {
 	latestRel.at, latestRel.tag = time.Time{}, "" // another test may have asked
 	latestRel.Unlock()
 	e.srv.handleUpdate(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/v1/update", nil)) // the route is for the main user of a hub
+	e.st.SetSetting(aiURL, "https://ai.example/v1")
+	e.do("POST", "/api/v1/foryou/ai", strings.NewReader(`{}`), w)
 	e.do("POST", "/api/v1/images/retry", strings.NewReader(`{}`), w)
 	e.do("POST", "/api/v1/images/recheck", strings.NewReader(`{}`), w)
 	e.do("POST", "/api/v1/image/album/1", strings.NewReader(`{"url":"https://pictures.example/a.jpg"}`), w)
@@ -116,7 +119,7 @@ func TestNothingGoesOut(t *testing.T) {
 	everythingThatGoesOut(t, e, tok)
 	hosts := o.reset()
 	for _, want := range []string{"api.deezer.com", "itunes.apple.com", "coverartarchive.org", "musicbrainz.org", "accounts.spotify.com",
-		"api.listenbrainz.org", "ws.audioscrobbler.com", "relay.example", "api.github.com", "pictures.example"} {
+		"api.listenbrainz.org", "ws.audioscrobbler.com", "relay.example", "api.github.com", "pictures.example", "ai.example"} {
 		if !slices.Contains(hosts, want) {
 			t.Errorf("switched on again, but %s was not contacted (%v)", want, slices.Compact(slices.Sorted(slices.Values(hosts))))
 		}

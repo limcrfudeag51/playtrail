@@ -52,6 +52,7 @@ Open **Year overview**, pick a year and select **Playtrail Rewind**. From 15 Dec
 | --- | --- |
 | **History** | Jump to a date and see what you played, when and in which app. |
 | **Charts** | Compare your top artists, albums and tracks by day, week, month, year or all time. |
+| **For you** | Forgotten albums and artists that go with what you play now, worked out on your own server, and artists you do not know yet through Last.fm. |
 | **Listening habits** | See when you listen most and how long your longest streak lasted. |
 | **Year overview** | Compare this year with the last, from your busiest day to the artists you discovered. |
 | **Playtrail Rewind** | Watch your year back as a story and save your Rewind card. |
@@ -152,6 +153,7 @@ Your listening history lives on your server. Playtrail needs no cloud account or
 - Artwork and release year lookups can send artist and album names to external services. Spotify credentials are optional and only add artwork.
 - Playtrail checks GitHub for updates. That request contains nothing about you or your music.
 - Following a ListenBrainz or Last.fm account and forwarding plays are optional.
+- **For you** is worked out on your server. Last.fm gets the names of the artists you play most only if you switch on [**Suggest new music**](docs/connecting.md#new-music). An [AI service](docs/connecting.md#ai-suggestions) for new music is optional, and gets the names of your most played artists when you ask it.
 - Your own Navidrome, and a [login service](docs/configuration.md#single-sign-on) you set up yourself, stay connected even then. Navidrome has its own switch.
 - Song titles and artist names stay out of the server log.
 - Take your listens with you as CSV or ListenBrainz JSON whenever you like.

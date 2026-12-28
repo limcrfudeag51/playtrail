@@ -83,6 +83,7 @@ func (s *Server) routesAPI(mux *http.ServeMux) {
 		jsonOK(w, map[string]any{"now": n, "ver": s.ver.Load()}) // ver goes up on every change, so the page knows when to reload the list
 	})
 	r("home", s.apiHome)
+	mux.HandleFunc("GET /api/v1/foryou", s.requireLogin(s.apiForYou, false)) // also on a public profile
 	r("counts", func(w http.ResponseWriter, r *http.Request) {
 		if period := r.URL.Query().Get("period"); period != "" {
 			if _, ok := periodDays[period]; !ok {
@@ -170,7 +171,7 @@ func (s *Server) apiHome(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		tal, err := s.St.Top("album", from, 8, 0)
+		tal, err := s.shown("album")(s.St.Top("album", from, 8, 0))
 		if err != nil {
 			return nil, err
 		}
@@ -207,7 +208,7 @@ func (s *Server) ranked(kind, p string, limit int) ([]store.Item, error) {
 		prev = start.AddDate(-1, 0, 0)
 		end = now.AddDate(-1, 0, 0)
 	}
-	return s.St.Rankings(kind, from, prev.Unix(), end.Unix(), limit)
+	return s.shown(kind)(s.St.Rankings(kind, from, prev.Unix(), end.Unix(), limit))
 }
 
 func (s *Server) apiTop(w http.ResponseWriter, r *http.Request) {
@@ -227,7 +228,7 @@ func (s *Server) apiTop(w http.ResponseWriter, r *http.Request) {
 		s.cachedJSON(w, "ranking:"+kind+":"+p+":"+strconv.Itoa(lim), func() (any, error) { return s.ranked(kind, p, lim) })
 		return
 	}
-	s.cachedJSON(w, "top:"+kind+":"+p+":"+strconv.Itoa(lim), func() (any, error) { return s.St.Top(kind, s.since(p), lim, 0) })
+	s.cachedJSON(w, "top:"+kind+":"+p+":"+strconv.Itoa(lim), func() (any, error) { return s.shown(kind)(s.St.Top(kind, s.since(p), lim, 0)) })
 }
 
 // apiClimbers compares two days, weeks or months that the visitor picked: ?unit=month&from=2026-12-01&than=2026-11-01.
@@ -311,7 +312,7 @@ func (s *Server) apiList(kind string) http.HandlerFunc {
 				return s.St.PeriodList(k, q, sort, s.since(p), limit, offset)
 			}
 		}
-		rows, err := list(kind, q, r.URL.Query().Get("sort"), qInt(r, "limit", 60), qInt(r, "offset", 0))
+		rows, err := s.shown(kind)(list(kind, q, r.URL.Query().Get("sort"), qInt(r, "limit", 60), qInt(r, "offset", 0)))
 		if err != nil {
 			jsonErr(w, 500, "Something went wrong")
 			return

@@ -61,7 +61,7 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .sset .sfrom .inline{flex:none;flex-wrap:nowrap} /* beside its name, like a switch */
 .sset .sfrom [id$=at]{margin-top:10px} .sset .sfrom .srow{flex-wrap:nowrap} .sset .sfrom .menu .btn span{font-variant-numeric:tabular-nums}
 .sset .sec .field{max-width:none}
-.sfields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:10px}
+.sfields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:10px} .sset #aifields + .inline{margin-top:14px}
 .srow{display:flex;align-items:center;justify-content:space-between;gap:10px 18px;flex-wrap:wrap;padding:16px 0}
 .srow + .srow{border-top:.5px solid var(--line)}
 .srow:has(> :is(.tgl,.stat)){flex-wrap:nowrap} /* a switch always stays beside its text */

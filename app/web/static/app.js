@@ -11,6 +11,7 @@ import { tr, LOC, TIME, translateStatic, softIn } from './i18n.js';
 import { albumRail, $, PERIODS, WHEN, anim, ls, state, reduced, ic, userAvatar, profileName, empty, runs, recentRow, bindRuns, topList, tile, nowCard, notNow, heatmap, clearObs, menuClear, reveal, riseIn, rewindYear } from './ui.js';
 import { chartsPage, chartsFromUrl, setRanking, comparisonLabel } from './rankings.js';
 import { libraryPage } from './library.js';
+import { forYouPage } from './foryou.js';
 import { historyPage, bindDelete } from './history.js';
 import { artistPage, albumPage, earlyPage, loadEdit } from './detail.js';
 import { yearPage, wrapCta, holdStrip, holdBanner } from './year.js';
@@ -19,7 +20,9 @@ import { followPointer, growFrom } from './wrappill.js';
 
 const view = $('#view');
 const scrollAt = new Map();
-const NAV = [['home', tr('Home'), '/'], ['mic', tr('Artists'), '/artists'], ['disc', tr('Albums'), '/albums'], ['music', tr('Tracks'), '/tracks'], ['clock', tr('History'), '/history'], ['annual', tr('Year overview'), '/year']];
+const NAV = [['home', tr('Home'), '/'], ['mic', tr('Artists'), '/artists'], ['disc', tr('Albums'), '/albums'], ['music', tr('Tracks'), '/tracks'], ['spark', tr('For you'), '/foryou'], ['clock', tr('History'), '/history'], ['annual', tr('Year overview'), '/year']];
+/** The menu; For you is not for visitors. */
+const menu = () => NAV.filter(([, , h]) => h !== '/foryou' || state.me?.authed);
 const TABS = [['home', tr('Home'), '/'], ['disc', tr('Library'), '/artists'], ['clock', tr('History'), '/history'], ['annual', tr('Year overview'), '/year'], ['search', tr('Search'), '#search']];
 
 const skeleton = (path) => /^\/(artists|albums)$/.test(path)
@@ -145,7 +148,7 @@ function switchYear(to, from) {
 
 const ROUTES = [
   [/^\/$/, home], [/^\/artists$/, () => libraryPage('artist', tr('Artists'))], [/^\/albums$/, () => libraryPage('album', tr('Albums'))],
-  [/^\/tracks$/, () => libraryPage('track', tr('Tracks'))], [/^\/history(?:\/(\d{4}-\d{2}-\d{2}))?$/, (m) => historyPage(m[1], navigate)], [/^\/charts$/, () => chartsPage(changeChartLimit, changeSpan)],
+  [/^\/tracks$/, () => libraryPage('track', tr('Tracks'))], [/^\/history(?:\/(\d{4}-\d{2}-\d{2}))?$/, (m) => historyPage(m[1], navigate)], [/^\/charts$/, () => chartsPage(changeChartLimit, changeSpan)], [/^\/foryou$/, forYouPage],
   [/^\/settings$/, async () => (await import('./settings.js')).settingsPage()], [/^\/year(?:\/(\d{4}))?$/, (m) => yearPage(m[1], switchYear, switchMonth)],
   [/^\/artist\/(\d+)$/, (m) => artistPage(m[1], editHooks)], [/^\/album\/(\d+)$/, (m) => albumPage(m[1], editHooks)],
 ];
@@ -154,7 +157,7 @@ document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG') e.tar
 document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') { e.target.closest('.sl,.av')?.classList.remove('has-img'); e.target.remove(); } }, true); // keep the generated artwork
 
 const menuItem = (path) => (path.startsWith('/artist/') ? '/artists' : path.startsWith('/album/') ? '/albums' : path.startsWith('/history') ? '/history' : path.startsWith('/year') ? '/year' : path === '/charts' ? `/${state.tab}s` : path); // Charts sits in the library: light up the category it shows
-const tabItem = (path) => { const cur = menuItem(path); return ['/charts', '/albums', '/tracks'].includes(cur) ? '/artists' : cur; }; // Library = artists, albums and tracks
+const tabItem = (path) => { const cur = menuItem(path); return ['/charts', '/albums', '/tracks', '/foryou'].includes(cur) ? '/artists' : cur; }; // Library = artists, albums, tracks and For you
 /** The tab lights up on the tap itself, also when the page still has to come from the server. */
 function lightTab(path) {
   $('#tabbar').querySelectorAll('a').forEach((a) => { const on = a.getAttribute('href') === tabItem(path); a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
@@ -164,7 +167,7 @@ function chrome(path, title) {
   const cur = menuItem(path);
   const nav = $('#nav'), from = measure(nav), cog = $('#cog'), wasCog = cog.classList.contains('on'); // the thumb glides from the old page to the new one, like Day/Week/Month
   const fromBox = nav.querySelector('.thumb')?.getBoundingClientRect();
-  nav.innerHTML = '<i class="thumb" aria-hidden="true"></i>' + NAV.map(([, l, h]) => `<a href="${h}" class="${h === cur ? 'on' : ''}"${h === cur ? ' aria-current="page"' : ''}>${l}</a>`).join('');
+  nav.innerHTML = '<i class="thumb" aria-hidden="true"></i>' + menu().map(([, l, h]) => `<a href="${h}" class="${h === cur ? 'on' : ''}"${h === cur ? ' aria-current="page"' : ''}>${l}</a>`).join('');
   const moves = nav.offsetParent && !reduced(), toCog = path === '/settings', target = nav.querySelector('.on');
   if (moves && document.documentElement.dataset.style === 'shelf' && (toCog || wasCog)) { // here the choice is a thin line: it fades out and in, a flying line would become a disc over the cog
     place(nav, 'nav', null);
@@ -1088,7 +1091,7 @@ $('#avatarbtn').onclick = (e) => openMenu(e.currentTarget, [
   [tr('Log out'), logout, true, 'logout'],
 ], e.detail === 0); // opened with the keyboard: focus goes into the menu
 $('#openPal').onclick = () => openPalette();
-initPalette({ ic, navigate, NAV });
+initPalette({ ic, navigate, menu });
 initContextMenu({ remove: async (key, title) => { // right-click on Home: the newest listen of that row goes
   if (!(await confirmModal(tr('Remove "{title}" from your history? This can\'t be undone.', { title }), { okLabel: tr('Delete'), danger: true }))) return;
   try { await api('listens/' + key, { method: 'DELETE' }); toast(tr('Listen deleted')); await render(location.pathname, scrollY, false, 0, { quiet: true }); }
