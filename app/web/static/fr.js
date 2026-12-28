@@ -894,4 +894,11 @@ export default {
   'This merge was already undone': 'Cette fusion a déjà été annulée',
   'Loading failed': 'Échec du chargement',
   'Track': 'Titre',
+  'Play on Spotify': 'Écouter sur Spotify',
+  'Play {title} on Spotify': 'Écouter {title} sur Spotify',
+  'Could not open Spotify': 'Impossible d’ouvrir Spotify',
+  'What the play button opens on this device.': 'Ce que le bouton de lecture ouvre sur cet appareil.',
+  'Website': 'Site web',
+  'App': 'Application',
+  'Only when you press play. ListenBrainz and Spotify get the track, album and artist.': 'Seulement quand tu appuies sur lecture. ListenBrainz et Spotify reçoivent le titre, l’album et l’artiste.',
 };

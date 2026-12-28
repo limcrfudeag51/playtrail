@@ -473,4 +473,11 @@ export default {
   'This merge was already undone': 'Deze samenvoeging was al teruggedraaid',
   'Loading failed': 'Laden mislukt',
   'Track': 'Nummer',
+  'Play on Spotify': 'Afspelen in Spotify',
+  'Play {title} on Spotify': '{title} afspelen in Spotify',
+  'Could not open Spotify': 'Spotify openen is mislukt',
+  'What the play button opens on this device.': 'Wat de afspeelknop op dit apparaat opent.',
+  'Website': 'Website',
+  'App': 'App',
+  'Only when you press play. ListenBrainz and Spotify get the track, album and artist.': 'Alleen als je op afspelen drukt. ListenBrainz en Spotify krijgen het nummer, het album en de artiest.',
 };

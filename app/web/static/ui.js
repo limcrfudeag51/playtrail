@@ -40,6 +40,7 @@ const IC = {
   music: '<path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
   clock: '<circle cx="12" cy="12" r="9.5"/><path d="M12 6.5V12l3.5 2"/>',
   annual: '<rect x="3" y="5" width="18" height="16" rx="4"/><path d="M7 3v4m10-4v4M3 10h18m-13 7v-2m4 2v-4m4 4v-3"/>',
+  play: '<path d="M8 5.5v13l11-6.5z"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.2-4.2"/>',
   gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
@@ -106,9 +107,9 @@ export const by = (it) => (it.ar?.length ? it.ar.map((r, i) => html`${i ? ', ' :
 const delBtn = (p) => (state.me?.authed ? html`<button class="del" type="button" data-del="${p.trackId}/${p.ts}" title="${tr('Delete this listen')}" aria-label="${tr('Delete this listen')}">${ic('trash')}</button>` : '');
 /** A row that has buttons is a div with a link inside (a button inside a link is invalid HTML); other rows are plain links. */
 export const trackRow = (p, withTime, n = 1) => withTime
-  ? html`<div class="row"><a class="rl" href="/album/${p.albumId}"><span class="time num">${hm(p.ts)}</span>${sleeve(p.albumId, p.title, p.image, 128)}
+  ? html`<div class="row"><a class="rl" href="/album/${p.albumId}" data-track="${p.trackId}"><span class="time num">${hm(p.ts)}</span>${sleeve(p.albumId, p.title, p.image, 128)}
   <div class="meta"><div class="t">${p.title}</div><div class="s">${by(p)}</div></div><div class="r" title="${shownApp(p.client) || ''}">${appTag(p.client)}</div></a>${delBtn(p)}</div>`
-  : html`<a class="row" href="/album/${p.albumId}" ${raw(state.me?.authed ? `data-listen="${p.trackId}/${p.ts}"` : '')}>${sleeve(p.albumId, p.title, p.image, 128)}
+  : html`<a class="row" href="/album/${p.albumId}" data-track="${p.trackId}" ${raw(state.me?.authed ? `data-listen="${p.trackId}/${p.ts}"` : '')}>${sleeve(p.albumId, p.title, p.image, 128)}
   <div class="meta"><div class="t">${p.title}</div><div class="s">${by(p)}</div></div><div class="r">${n > 1 ? html`<b>${n}×</b> · ` : ''}${ago(p.ts)}</div></a>`;
 
 /** Same track several times in a row (a loop, a repeat) becomes one group; items are newest first. */
@@ -121,7 +122,7 @@ const oneApp = (g) => (g.every((p) => shownApp(p.client) === shownApp(g[0].clien
 const runRow = (g, home = false) => {
   g.forEach((p) => inRun.set(p.trackId + '/' + p.ts, p));
   const app = oneApp(g);
-  return html`<div class="run${home ? ' home' : ''}"><div class="row head" ${raw(home && state.me?.authed ? `data-listen="${g[0].trackId}/${g[0].ts}"` : '')}><a class="rl" href="/album/${g[0].albumId}">${home ? '' : html`<span class="time num rng">${rng(g)}</span>`}${sleeve(g[0].albumId, g[0].title, g[0].image, 128)}
+  return html`<div class="run${home ? ' home' : ''}"><div class="row head" ${raw(home && state.me?.authed ? `data-listen="${g[0].trackId}/${g[0].ts}"` : '')}><a class="rl" href="/album/${g[0].albumId}" data-track="${g[0].trackId}">${home ? '' : html`<span class="time num rng">${rng(g)}</span>`}${sleeve(g[0].albumId, g[0].title, g[0].image, 128)}
   <div class="meta"><div class="t">${g[0].title}</div><div class="s">${by(g[0])}</div></div><div class="r">${home ? ago(g[0].ts) : app ? appTag(app) : ''}</div></a><button class="runbtn num" type="button" aria-expanded="false" aria-label="${tr('{n} plays, show when', { n: g.length })}"><b>${g.length}×</b>${ic('down')}</button></div>
   <div class="subs" inert><div>${g.map((p) => html`<div class="row sub" data-ts="${p.ts}"><span class="time num">${hm(p.ts)}</span><div class="meta"><div class="s">${app ? '' : p.client ? appTag(p.client) : tr('Played')}</div></div>${delBtn(p)}</div>`)}</div></div></div>`;
 };
@@ -153,7 +154,7 @@ export function topList(items, kind) {
     const href = kind === 'artist' ? `/artist/${it.id}` : `/album/${it.albumId || it.id}`;
     const movement=rankChange(it);
     const lead = kind === 'artist' ? avatar(it.id, it.title, it.image) : sleeve(it.albumId || it.id, it.title, it.image);
-    return html`<a class="row" href="${href}"><span class="rk num">${i + 1}</span>${lead}<div class="meta"><div class="t">${it.title}</div>${it.sub ? html`<div class="s">${by(it)}</div>` : ''}${items.length > 1 ? html`<div class="bar2"><i style="width:${Math.max(3, Math.round(100 * it.count / top))}%"></i></div>` : ''}</div>${movement}<div class="r num">${it.count}×</div></a>`;
+    return html`<a class="row" href="${href}" ${raw(kind === 'track' ? `data-track="${it.id}"` : '')}><span class="rk num">${i + 1}</span>${lead}<div class="meta"><div class="t">${it.title}</div>${it.sub ? html`<div class="s">${by(it)}</div>` : ''}${items.length > 1 ? html`<div class="bar2"><i style="width:${Math.max(3, Math.round(100 * it.count / top))}%"></i></div>` : ''}</div>${movement}<div class="r num">${it.count}×</div></a>`;
   })}</div>`;
 }
 
@@ -164,7 +165,7 @@ export const tile = (it, kind, extra = '', plays = false, rank = '') => kind ===
 export const nowCard = (now) => {
   if (!now) return html``;
   const inner = html`${sleeve(now.albumId, now.title, now.image, 128)}<div class="meta"><div class="t">${now.title}</div><div class="s">${by(now)}</div></div><div class="r"><span class="eq"><i></i><i></i><i></i></span>${tr('Now')}</div>`;
-  return now.albumId ? html`<a class="row" href="/album/${now.albumId}">${inner}</a>` : html`<div class="row static">${inner}</div>`; // a track not yet in the library has no album page
+  return now.albumId ? html`<a class="row" href="/album/${now.albumId}" ${raw(now.trackId ? `data-track="${now.trackId}"` : '')}>${inner}</a>` : html`<div class="row static">${inner}</div>`; // a track not yet in the library has no album page
 };
 
 /** A listen of the track that plays right now is already shown as "Now": the list leaves it out until it stops. */

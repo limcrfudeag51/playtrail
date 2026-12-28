@@ -14,6 +14,7 @@ const LOOKUPS = {
   itunes: ['iTunes', 'Covers and release years. Gets the names of artists and albums.'],
   spotify: ['Spotify', 'Covers and artist photos. Gets the names of artists and albums.'],
   link: ['Pictures from a link', 'Only when you paste a link yourself. That website sees one download.'],
+  play: ['Play on Spotify', 'Only when you press play. ListenBrainz and Spotify get the track, album and artist.'],
   github: ['GitHub', 'Looks for a new version of Playtrail. Gets nothing about you or your music.'],
 };
 const CONNECTIONS = {

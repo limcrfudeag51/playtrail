@@ -1,5 +1,6 @@
 import { seg, activate, segs, place, bounce } from './seg.js';
 import { MODES, appMode, setAppMode, LOGOS, logoMode, setLogoMode, logo, KNOWN, shownApp, setAppName, spell, oneEach } from './apps.js';
+import { PLAYS, playMode, setPlayMode } from './play.js';
 import { SCHEMES, PALETTES, STYLES, style, setStyle, scheme, palette, setScheme, setPalette, banner, setBanner, homeMoves, setHomeMoves, trackTimes, setTrackTimes, clearGlass, setClearGlass, blur, setBlur, FONTS, font, setFont } from './theme.js';
 import { AMBIENTS, ambient, setAmbientPref } from './ambient.js';
 import { dupesCard, wireDupes } from './dupes.js';
@@ -135,6 +136,7 @@ export async function settingsPage() {
       ${gh('History')}${srow('App logos', html`<div id="logos">${seg(LOGOS, logoMode(), { attr: 'data-logo', label: tr('App logos') })}</div>`, 'How the app logos in your history look.')}
       ${srow('Apps in your history', html`<div id="appmode">${seg(MODES, appMode(), { attr: 'data-appmode', label: tr('Show apps as') })}</div>`, 'Shown as an icon, a name or both.')}
       ${srow('Listening dates on albums', html`<button type="button" role="switch" class="tgl" id="tracktimes" aria-checked="${String(trackTimes() === 'on')}" aria-label="${tr('Listening dates on albums')}"><i></i></button>`, 'When you last played each track of an album. Click a track to see every time.', true)}
+      ${srow('Play on Spotify', html`<div id="playmode">${seg(PLAYS, playMode(), { attr: 'data-playmode', label: tr('Play on Spotify') })}</div>`, 'What the play button opens on this device.')}
       ${gh('Home')}${srow('Rank changes on Home', html`<button type="button" role="switch" class="tgl" id="homemoves" aria-checked="${String(homeMoves() === 'on')}" aria-label="${tr('Rank changes on Home')}"><i></i></button>`, 'The arrows next to Artists and Tracks that show how many places something moved.', true)}
       ${rewindYear() ? srow('Rewind on Home', html`<button type="button" role="switch" class="tgl" id="homerewind" aria-checked="${String(ls.get('playtrail-rewind-hidden') !== String(rewindYear()))}" aria-label="${tr('Rewind on Home')}"><i></i></button>`, 'The Playtrail Rewind button on Home from mid-December to mid-January.', true) : ''}`)}
     ${card('lang-card', 'Language and format', '', html`${srow('Language', html`<div id="lang">${seg(LANGS, LANG, { attr: 'data-lang', label: tr('Language') })}</div>`)}
@@ -452,6 +454,9 @@ export async function settingsPage() {
     });
     $('#scheme')?.addEventListener('click', (e) => {
       const b = e.target.closest('[data-scheme]'); if (b && !b.classList.contains('on')) setScheme(b.dataset.scheme);
+    });
+    $('#playmode')?.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-playmode]'); if (b && !b.classList.contains('on')) { activate(b.closest('.seg'), b); setPlayMode(b.dataset.playmode); }
     });
     $('#look')?.addEventListener('click', (e) => {
       const b = e.target.closest('[data-look]'); if (b && !b.classList.contains('on')) { activate(b.closest('.seg'), b); setStyle(b.dataset.look); }

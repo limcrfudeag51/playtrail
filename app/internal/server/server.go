@@ -58,6 +58,8 @@ type Server struct {
 	nd         *http.Client   // Navidrome client (blocked addresses checked on every dial)
 	jobs       sync.WaitGroup // short background jobs (Navidrome covers); Wait before closing the store
 	following  sync.Map       // services being fetched right now, one run each (follow.go)
+	spMu       sync.Mutex     // one lookup for the play button at a time (spotify.go)
+	spLast     time.Time
 	outMu      sync.Mutex
 	outAt      map[string]int64 // when each service was last contacted (privacy.go)
 }

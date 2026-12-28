@@ -20,7 +20,7 @@ const (
 )
 
 // lookups are the same for the whole server: what the main user switches off is off for everyone.
-var lookups = []string{"musicbrainz", "caa", "deezer", "itunes", "spotify", "link", "github"}
+var lookups = []string{"musicbrainz", "caa", "deezer", "itunes", "spotify", "link", spService, "github"}
 
 // connections belong to one account, so for the other accounts only the big switch of the main user counts.
 var connections = []string{"listenbrainz", "lastfm", "relay"}
