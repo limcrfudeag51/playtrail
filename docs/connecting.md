@@ -82,7 +82,7 @@ Press the heart on a song to love it. Your loved songs are under **Tracks → Lo
 
 If you follow a Last.fm account under **Settings → Connections → Last.fm**, the songs you love there get a heart here too. To send your hearts to Last.fm as well, enter the shared secret of your API key in the same place, press **Allow on Last.fm** and confirm on last.fm. You find the secret next to the key on [last.fm/api/accounts](https://www.last.fm/api/accounts).
 
-Playtrail looks for changes every 2 minutes. Disconnecting Last.fm keeps your hearts.
+Playtrail looks for changes every 10 seconds while you have a page open, and every 2 minutes otherwise. The hearts on the page change by themselves. Disconnecting Last.fm keeps your hearts.
 
 ## Check your first play
 
