@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"sync"
 	"syscall"
 	"time"
@@ -20,7 +21,7 @@ import (
 )
 
 // startUser opens one user's data and starts their background jobs; the returned func stops those and closes the database.
-func startUser(parent context.Context, cfg server.Config, sources []artwork.Source, log *slog.Logger) (*server.Server, func(), error) {
+func startUser(parent context.Context, cfg server.Config, hc *http.Client, sources []artwork.Source, log *slog.Logger) (*server.Server, func(), error) {
 	if err := os.MkdirAll(filepath.Join(cfg.DataDir, "images"), 0o755); err != nil {
 		return nil, nil, err
 	}
@@ -36,6 +37,7 @@ func startUser(parent context.Context, cfg server.Config, sources []artwork.Sour
 		log.Error("keeping the covers failed", "err", err)
 	}
 	srv.Tidy()
+	sources = append(slices.Clip(sources), srv.LastfmCovers(hc))
 	fetcher := &artwork.Fetcher{Store: st, Dir: filepath.Join(cfg.DataDir, "images"), Log: log, Sources: sources, Gate: srv, OnSaved: srv.Changed, Library: srv.Library()}
 	// New sources or new search rules: retry everything once, not on every restart.
 	sig := fetcher.Signature()
@@ -84,7 +86,7 @@ func serve() error {
 	ep.SpotifyID, ep.SpotifySecret = cfg.SpotifyID, cfg.SpotifySecret
 	sources := artwork.Sources(cfg.ImageSrc, ep, hc) // shared, so all users together stay within the sources' rate limits
 	hub, err := server.NewHub(cfg, func(c server.Config) (*server.Server, func(), error) {
-		return startUser(ctx, c, sources, log)
+		return startUser(ctx, c, hc, sources, log)
 	})
 	if err != nil {
 		return err

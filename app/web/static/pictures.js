@@ -6,7 +6,7 @@ import { tr } from './i18n.js';
 import { ic, empty, reduced } from './ui.js';
 import { seg, place, activate } from './seg.js';
 
-const SOURCE = { navidrome: 'Navidrome', spotify: 'Spotify', caa: 'Cover Art Archive', deezer: 'Deezer', itunes: 'Apple Music' };
+const SOURCE = { navidrome: 'Navidrome', spotify: 'Spotify', caa: 'Cover Art Archive', deezer: 'Deezer', itunes: 'Apple Music', lastfm: 'Last.fm' };
 const PAGE = 60;
 const keyOf = (it) => `${it.kind}/${it.id}`;
 const small = (id) => `/api/v1/images/suggested/${encodeURIComponent(id)}`;

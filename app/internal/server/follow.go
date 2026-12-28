@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"playtrail/internal/artwork"
 	"playtrail/internal/egress"
 	"playtrail/internal/store"
 	"playtrail/internal/textnorm"
@@ -284,6 +285,16 @@ func (s *Server) fmKey() string {
 		return k
 	}
 	return s.Cfg.LastfmKey
+}
+
+// LastfmCovers is Last.fm as a source of covers, for an account that is connected to it.
+func (s *Server) LastfmCovers(hc *http.Client) *artwork.LastFM {
+	return &artwork.LastFM{URL: fmAPI, HC: hc, Key: func() string {
+		if s.St.Setting("follow_fm_user", "") == "" {
+			return ""
+		}
+		return s.fmKey()
+	}}
 }
 
 func fmCheck(s *Server, ctx context.Context, user, key string) error {
