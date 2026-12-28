@@ -33,7 +33,10 @@ const (
 	fmSecret    = "follow_fm_secret"
 	fmSession   = "follow_fm_session"
 	lovedPage   = 1000 // the most Last.fm returns at once
+	lovedFirst  = 200  // read first: enough for nearly every change
 	lovedBatch  = 100  // changes sent per run; the rest goes along with the next one
+	lovedEvery  = 10   // seconds between two looks at Last.fm while a page is open
+	lovedRetry  = 60   // after an error
 )
 
 var (
@@ -49,6 +52,7 @@ var (
 func (s *Server) routesLoved(mux *http.ServeMux) {
 	w := func(pattern string, h http.HandlerFunc) { mux.HandleFunc(pattern, s.requireLogin(h, true)) }
 	mux.HandleFunc("GET /api/v1/loved", s.readable(s.apiLoved))
+	mux.HandleFunc("POST /api/v1/loved/of", s.requireLogin(s.lovedOf, false))
 	w("POST /api/v1/tracks/{id}/love", s.setLoved)
 	w("POST /api/v1/follow/lastfm/loved", s.setLovedSync)
 	w("POST /api/v1/follow/lastfm/allow", s.askToLove)
@@ -66,6 +70,39 @@ func (s *Server) apiLoved(w http.ResponseWriter, r *http.Request) {
 	}
 	total, _ := s.St.LovedCount()
 	jsonOK(w, map[string]any{"total": total, "items": items})
+}
+
+// lovedOf tells which of the songs on a page are loved.
+func (s *Server) lovedOf(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		IDs []int64 `json:"ids"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	ids, err := s.St.LovedOf(in.IDs)
+	if err != nil {
+		s.Log.Error("loved", "err", err)
+		jsonErr(w, 500, "Something went wrong")
+		return
+	}
+	jsonOK(w, map[string]any{"loved": ids})
+}
+
+// heartsChanged moves on what /now calls "hearts", so an open page knows when to look at them again.
+func (s *Server) heartsChanged() int64 {
+	now := time.Now().UnixMilli()
+	s.hearts.Store(now)
+	s.Changed()
+	return now
+}
+
+// watchLoved keeps the hearts close to Last.fm while somebody has a page open: every /now request calls it.
+func (s *Server) watchLoved() {
+	now, next := time.Now().Unix(), s.lovedNext.Load()
+	if now >= next && s.lovedNext.CompareAndSwap(next, now+lovedEvery) {
+		s.jobs.Go(func() { s.syncLoved(s.Ctx()) })
+	}
 }
 
 func (s *Server) setLoved(w http.ResponseWriter, r *http.Request) {
@@ -87,9 +124,9 @@ func (s *Server) setLoved(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 500, "Saving failed")
 		return
 	}
-	s.Changed()
+	hearts := s.heartsChanged()
 	s.jobs.Go(func() { s.syncLoved(s.Ctx()) })
-	jsonOK(w, map[string]any{"ok": true})
+	jsonOK(w, map[string]any{"ok": true, "hearts": hearts})
 }
 
 // ---------- in step with Last.fm ----------
@@ -113,6 +150,9 @@ func (s *Server) syncLoved(ctx context.Context) {
 			sent, err = s.sendLoved(ctx, key, still)
 		}
 	}
+	if err != nil {
+		s.lovedNext.Store(time.Now().Unix() + lovedRetry)
+	}
 	if !still() {
 		return
 	}
@@ -125,7 +165,8 @@ func (s *Server) syncLoved(ctx context.Context) {
 	}
 }
 
-// pullLoved reads the whole list only when its length or its newest song is not what it was.
+// pullLoved reads the list only when its length or its newest song is not what it was, and only as far as it takes to
+// explain the difference.
 func (s *Server) pullLoved(ctx context.Context, user, key string, still func() bool) error {
 	newest, total, err := s.fetchLoved(ctx, user, key, 1, 1)
 	if err != nil {
@@ -135,19 +176,34 @@ func (s *Server) pullLoved(ctx context.Context, user, key string, still func() b
 	if len(newest) > 0 {
 		seen += ":" + strconv.FormatInt(newest[0].At, 10)
 	}
-	if seen == s.St.Setting(lovedSeen, "") {
+	before := s.St.Setting(lovedSeen, "")
+	if seen == before {
 		return nil
 	}
+	known, _, _ := strings.Cut(before, ":")
+	had, err := strconv.Atoi(known)
+	size := lovedFirst
+	if err != nil { // never read before
+		size = lovedPage
+	}
 	var songs []store.Loved
-	for page := 1; len(songs) < total; page++ {
-		part, _, err := s.fetchLoved(ctx, user, key, page, lovedPage)
-		if err != nil {
-			return err
-		}
-		if len(part) == 0 {
-			break
+	for page := 1; ; page++ {
+		var part []store.Loved
+		if total > 0 {
+			if part, _, err = s.fetchLoved(ctx, user, key, page, size); err != nil {
+				return err
+			}
 		}
 		songs = append(songs, part...)
+		if done, err := s.mergeLoved(songs, total, total-had, len(part) == 0, still); done || err != nil {
+			if err != nil {
+				return err
+			}
+			break
+		}
+		if size == lovedFirst {
+			songs, page, size = nil, 0, lovedPage
+		}
 		if !sleepCtx(ctx, 250*time.Millisecond) {
 			return nil
 		}
@@ -155,17 +211,31 @@ func (s *Server) pullLoved(ctx context.Context, user, key string, still func() b
 	if !still() {
 		return nil
 	}
+	return s.St.SetSetting(lovedSeen, seen)
+}
+
+// mergeLoved takes over what was read so far, if that is enough; end is when Last.fm has no more.
+func (s *Server) mergeLoved(songs []store.Loved, total, grew int, end bool, still func() bool) (done bool, err error) {
+	if !still() {
+		return true, nil
+	}
 	s.RestoreMu.RLock()
 	defer s.RestoreMu.RUnlock()
-	changed, err := s.St.MergeLoved(songs, len(songs) == total)
+	var changed bool
+	if whole := len(songs) >= total; whole || end {
+		done = true
+		changed, err = s.St.MergeLoved(songs, whole)
+	} else {
+		changed, done, err = s.St.MergeNewestLoved(songs, grew)
+	}
 	if err != nil {
 		s.Log.Error("loved songs", "err", err)
-		return errors.New("Saving failed")
+		return false, errors.New("Saving failed")
 	}
 	if changed {
-		s.Changed()
+		s.heartsChanged()
 	}
-	return s.St.SetSetting(lovedSeen, seen)
+	return done, nil
 }
 
 // sendLoved tells Last.fm what was loved and unloved here, when it may, and how many songs that were.

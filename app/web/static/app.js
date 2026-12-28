@@ -16,7 +16,7 @@ import { artistPage, albumPage, earlyPage, loadEdit } from './detail.js';
 import { yearPage, wrapCta, holdStrip, holdBanner } from './year.js';
 import { editionOf } from './wrapedition.js';
 import { followPointer, growFrom } from './wrappill.js';
-import { toggleLove } from './loved.js';
+import { toggleLove, syncHearts, hasHearts } from './loved.js';
 
 const view = $('#view');
 const scrollAt = new Map();
@@ -927,10 +927,12 @@ async function addFresh(slot, force = false, mark = true, card = false) {
 const nowKey = (now) => (now ? `${now.albumId}|${now.title}|${now.image || ''}` : '');
 let pollTimer = null, pollBusy = false, pollVer = null;
 async function pollNow() {
-  if (document.hidden || $('#app').hidden || !$('#nowslot') || pollBusy) return;
+  if (document.hidden || $('#app').hidden || pollBusy || !$('#nowslot') && !hasHearts()) return;
   pollBusy = true;
   try {
     const r = await api('now'), verChanged = r.ver !== pollVer;
+    await syncHearts(r.hearts);
+    if (!$('#nowslot')) return;
     state.now = r.now; pollVer = r.ver;
     const slot = $('#nowslot'), key = nowKey(state.now), changed = slot && slot.dataset.key !== key;
     if ((changed || verChanged) && $('#welcome')) { document.dispatchEvent(new Event('playtrail:refresh')); return; } // the first listen may be in

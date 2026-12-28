@@ -13,7 +13,7 @@ export const heart = (id, loved) => state.me?.authed && id
   ? html`<button class="love${loved ? ' on' : ''}" type="button" data-love="${id}" aria-pressed="${String(Boolean(loved))}" aria-label="${tr('Love this song')}">${icon(false)}${icon(true)}</button>`
   : html`<span class="love${loved ? ' on' : ''}" ${raw(loved ? `role="img" aria-label="${tr('Loved')}"` : 'aria-hidden="true"')}>${loved ? icon(true) : ''}</span>`;
 /** A small heart in front of the title, where the whole row is one link. */
-export const loveMark = (loved) => html`<span class="lovemark${loved ? ' on' : ''}" ${raw(loved ? `role="img" aria-label="${tr('Loved')}"` : 'aria-hidden="true"')}>${loved || state.me?.authed ? icon(loved) : ''}</span>`;
+export const loveMark = (loved, id = '') => html`<span class="lovemark${loved ? ' on' : ''}" data-mark="${id}" ${raw(loved ? `role="img" aria-label="${tr('Loved')}"` : 'aria-hidden="true"')}>${loved || state.me?.authed ? icon(loved) : ''}</span>`;
 /** The songs on an artist or album page: which ones you love is for you, visitors see it in the lists of what you played. */
 export const ownLoved = (tracks) => (state.me?.authed ? tracks : tracks.map((t) => ({ ...t, loved: false })));
 
@@ -28,12 +28,36 @@ const BURST = `<svg class="burst" viewBox="0 0 256 256" aria-hidden="true"><circ
 
 function show(id, on) {
   document.querySelectorAll(`[data-love="${id}"]`).forEach((b) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  document.querySelectorAll(`[data-mark="${id}"]`).forEach((m) => { m.outerHTML = loveMark(on, id).__raw; });
   if (state.now?.trackId === +id) state.now.loved = on;
 }
+
+let seen = null, presses = 0;
+/** Hearts that changed elsewhere, on Last.fm or in another window, change on this page too. ver is "hearts" in the answer of /now. */
+export async function syncHearts(ver) {
+  await last;
+  const before = seen, pressed = presses;
+  if (before !== null && ver <= before) return;
+  seen = ver;
+  if (before === null || !state.me?.authed) return; // the page has only just opened
+  if (location.pathname === '/loved') {
+    if (document.activeElement?.id === 'filter') seen = before; // later, not while typing
+    else document.dispatchEvent(new Event('playtrail:refresh'));
+    return;
+  }
+  const ids = [...new Set([...document.querySelectorAll('[data-love],[data-mark]')].map((el) => +(el.dataset.love || el.dataset.mark)))].filter(Boolean);
+  if (!ids.length) return;
+  const loved = await api('loved/of', { method: 'POST', body: { ids } }).then((r) => new Set(r.loved), () => null);
+  if (!loved || pressed !== presses) { seen = before; return; } // the next round
+  ids.forEach((id) => show(id, loved.has(id)));
+}
+/** Pages with a heart on them hear of changes. */
+export const hasHearts = () => Boolean(document.querySelector('.love,.lovemark')) || location.pathname === '/loved';
 
 let last = Promise.resolve(); // one after the other, so a quick second press never overtakes the first
 export function toggleLove(btn) {
   const id = btn.dataset.love, on = btn.getAttribute('aria-pressed') !== 'true';
+  presses++;
   show(id, on); // answers the press at once
   btn.querySelector('.burst')?.remove();
   if (on && !reduced()) {
@@ -41,7 +65,7 @@ export function toggleLove(btn) {
     const burst = btn.lastElementChild;
     setTimeout(() => burst.remove(), 1000);
   }
-  last = last.then(() => api(`tracks/${id}/love`, { method: 'POST', body: { love: on } })).catch((e) => {
+  last = last.then(() => api(`tracks/${id}/love`, { method: 'POST', body: { love: on } })).then((r) => { seen = Math.max(seen, r.hearts); }).catch((e) => {
     show(id, !on);
     if (!(e instanceof AuthError)) toast(tr(e.message));
   });

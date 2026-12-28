@@ -3,6 +3,8 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 )
@@ -75,6 +77,12 @@ func (s *Store) markLovedPlays(plays []Play, err error) ([]Play, error) {
 	return plays, err
 }
 
+// LovedOf lists which of these tracks are loved.
+func (s *Store) LovedOf(ids []int64) ([]int64, error) {
+	loved, err := s.lovedAmong(ids)
+	return slices.AppendSeq([]int64{}, maps.Keys(loved)), err
+}
+
 // SetLoved loves a track, or stops loving it.
 func (s *Store) SetLoved(trackID int64, love bool) error {
 	tx, err := s.DB.Begin()
@@ -121,8 +129,45 @@ func (s *Store) MergeLoved(songs []Loved, all bool) (changed bool, err error) {
 		return false, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.Exec(`CREATE TEMP TABLE IF NOT EXISTS loved_seen (artist_key TEXT, title_key TEXT, PRIMARY KEY(artist_key,title_key)) WITHOUT ROWID; DELETE FROM loved_seen`); err != nil {
+	_, changed, err = takeLoved(tx, songs, true)
+	// shortcut: an empty list removes nothing, in case Last.fm has a bad moment; so the very last heart has to go here as well
+	if err == nil && all && len(songs) > 0 {
+		var dropped bool
+		_, dropped, err = dropUnloved(tx, -1)
+		changed = changed || dropped
+	}
+	if err != nil {
 		return false, err
+	}
+	return changed, tx.Commit()
+}
+
+// MergeNewestLoved does the same with only the newest part of the list, when that explains why the list there grew by
+// this many songs (or shrank). If not it changes nothing and done is false: more of the list is needed.
+func (s *Store) MergeNewestLoved(songs []Loved, grew int) (changed, done bool, err error) {
+	if len(songs) == 0 {
+		return false, false, nil
+	}
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return false, false, err
+	}
+	defer tx.Rollback()
+	added, changed, err := takeLoved(tx, songs, false)
+	if err != nil {
+		return false, false, err
+	}
+	gone, dropped, err := dropUnloved(tx, songs[len(songs)-1].At)
+	if err != nil || added-gone != grew {
+		return false, false, err
+	}
+	return changed || dropped, true, tx.Commit()
+}
+
+// takeLoved gives these songs a heart and remembers them in loved_seen. added is how many were not known to be on Last.fm.
+func takeLoved(tx *sql.Tx, songs []Loved, whole bool) (added int, changed bool, err error) {
+	if _, err := tx.Exec(`CREATE TEMP TABLE IF NOT EXISTS loved_seen (artist_key TEXT, title_key TEXT, PRIMARY KEY(artist_key,title_key)) WITHOUT ROWID; DELETE FROM loved_seen`); err != nil {
+		return 0, false, err
 	}
 	for _, x := range songs {
 		names, _ := cleanArtists(x.Artists, nil)
@@ -132,41 +177,47 @@ func (s *Store) MergeLoved(songs []Loved, all bool) (changed bool, err error) {
 			continue
 		}
 		ak, tk := Key(names[0]), Key(title)
-		var want, sent bool
+		var want, sent, there bool
 		var at int64
-		switch err := tx.QueryRow(`SELECT want,sent,at FROM loved WHERE artist_key=? AND title_key=?`, ak, tk).Scan(&want, &sent, &at); {
+		switch err := tx.QueryRow(`SELECT want,sent,fm,at FROM loved WHERE artist_key=? AND title_key=?`, ak, tk).Scan(&want, &sent, &there, &at); {
 		case err == sql.ErrNoRows:
 			_, err = tx.Exec(`INSERT INTO loved(artist_key,title_key,artist,title,at,sent,fm) VALUES(?,?,?,?,?,1,1)`, ak, tk, names[0], title, x.At)
 			if err != nil {
-				return false, err
+				return 0, false, err
 			}
 			changed = true
 		case err != nil:
-			return false, err
+			return 0, false, err
 		case want || sent && x.At > at: // loved on both sides, or loved again there after it was told it is unloved
+			if !whole && want && there { // loved there in 2 spellings: the older one may be further down the list
+				x.At = min(x.At, at)
+			}
 			if _, err := tx.Exec(`UPDATE loved SET want=1,sent=1,fm=1,at=? WHERE artist_key=? AND title_key=?`, x.At, ak, tk); err != nil {
-				return false, err
+				return 0, false, err
 			}
 			changed = changed || !want
 		}
+		if !there {
+			added++
+		}
 		if _, err := tx.Exec(`INSERT OR IGNORE INTO loved_seen VALUES(?,?)`, ak, tk); err != nil {
-			return false, err
+			return 0, false, err
 		}
 	}
-	// shortcut: an empty list removes nothing, in case Last.fm has a bad moment; so the very last heart has to go here as well
-	if all && len(songs) > 0 {
-		const gone = `(artist_key,title_key) NOT IN (SELECT artist_key,title_key FROM loved_seen)`
-		if _, err := tx.Exec(`DELETE FROM loved WHERE want=0 AND (fm=1 OR sent=1) AND ` + gone); err != nil {
-			return false, err
-		}
-		res, err := tx.Exec(`DELETE FROM loved WHERE want=1 AND fm=1 AND sent=1 AND ` + gone)
-		if err != nil {
-			return false, err
-		}
-		n, _ := res.RowsAffected()
-		changed = changed || n > 0
+	return added, changed, nil
+}
+
+// dropUnloved takes away the hearts after this moment that are missing from loved_seen; -1 is all of them. gone is how
+// many were known to be on Last.fm.
+func dropUnloved(tx *sql.Tx, after int64) (gone int, changed bool, err error) {
+	const missing = ` AND at>?1 AND (artist_key,title_key) NOT IN (SELECT artist_key,title_key FROM loved_seen)`
+	const told, loved = `want=0 AND (sent=1 OR fm=1 AND ?1<0)` + missing, `want=1 AND fm=1 AND sent=1` + missing
+	var hearts int
+	if err := tx.QueryRow(`SELECT count(*) FILTER (WHERE fm=1),count(*) FILTER (WHERE want=1) FROM loved WHERE `+told+` OR `+loved, after).Scan(&gone, &hearts); err != nil {
+		return 0, false, err
 	}
-	return changed, tx.Commit()
+	_, err = tx.Exec(`DELETE FROM loved WHERE `+told+` OR `+loved, after)
+	return gone, hearts > 0, err
 }
 
 // LovedUnsent lists what Last.fm has yet to be told, oldest first.

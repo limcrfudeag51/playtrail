@@ -44,6 +44,8 @@ type Server struct {
 	loginLimit *limiter
 	hub        *Hub // everyone's servers; nil in single-server tests
 	ver        atomic.Int64
+	hearts     atomic.Int64 // when a heart last changed
+	lovedNext  atomic.Int64 // Last.fm is not asked about hearts before this (loved.go)
 	cacheMu    sync.RWMutex
 	wallMu     sync.Mutex
 	wall       []string

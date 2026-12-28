@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -20,6 +21,7 @@ type lovedFM struct {
 	at     map[string]int64
 	fail   int // error code for track.love and track.unlove
 	reads  int // whole lists read
+	pages  int // pages of songs read, of any size
 	writes []string
 }
 
@@ -80,6 +82,9 @@ func (f *lovedFM) start(t *testing.T) *Server {
 			page, _ := strconv.Atoi(q.Get("page"))
 			limit, _ := strconv.Atoi(q.Get("limit"))
 			if limit > 1 {
+				f.pages++
+			}
+			if limit > 1 && page*limit >= len(f.songs) {
 				f.reads++
 			}
 			tracks := []any{}
@@ -278,6 +283,73 @@ func TestUnlovedOnLastfmRightAfterSending(t *testing.T) {
 	s.syncLoved(context.Background())
 	if got := hearts(t, s); got != "Other|Song" {
 		t.Errorf("the heart stayed: %s", got)
+	}
+}
+
+// A long list is only read as far as it takes to explain what changed.
+func TestLongLovedListIsReadInPart(t *testing.T) {
+	f := &lovedFM{}
+	s := f.start(t)
+	for i := range 2500 {
+		f.love(int64(1000+i), fmt.Sprintf("Artist %d|Song %d", i%40, i))
+	}
+	f.love(5000, "Artist 1|song 1") // Last.fm has it twice, in another spelling
+	check := func(what string, pages int, want int) {
+		t.Helper()
+		f.pages = 0
+		s.syncLoved(context.Background())
+		if n, _ := s.St.LovedCount(); n != want || f.pages != pages {
+			t.Errorf("%s: %d hearts after %d pages, want %d after %d", what, n, f.pages, want, pages)
+		}
+	}
+	check("first time", 3, 2500)
+	check("nothing new", 0, 2500)
+	f.love(5001, "Paper Harbour|Low Water", "Paper Harbour|Rooftops")
+	check("2 new", 1, 2502)
+	f.unlove("Paper Harbour|Low Water")
+	check("a recent one gone", 1, 2501)
+	f.unlove("Artist 0|Song 2400")
+	f.love(5002, "Paper Harbour|Tides")
+	check("1 new and 1 gone", 1, 2501)
+	f.unlove("Artist 20|Song 2100")
+	check("one gone further down", 2, 2500)
+	f.unlove("Artist 5|Song 5")
+	check("an old one gone", 4, 2499)
+	f.unlove("Artist 1|song 1")
+	check("one of the 2 spellings gone", 4, 2499)
+	for _, gone := range []string{"Artist 0|Song 2400", "Artist 20|Song 2100", "Artist 5|Song 5"} {
+		if strings.Contains(hearts(t, s), gone) {
+			t.Errorf("%s still has a heart", gone)
+		}
+	}
+}
+
+// An open page asks what plays every few seconds; that also brings in what was loved on Last.fm, without asking it each time.
+func TestOpenPageSeesLastfmHearts(t *testing.T) {
+	f := &lovedFM{}
+	s := f.start(t)
+	id := play(t, s, "Paper Harbour", "Low Water", "Tides", 100)
+	f.love(1000, "Other|Song")
+	ver := func() (v struct{ Hearts int64 }) {
+		rr := httptest.NewRecorder()
+		s.Handler().ServeHTTP(rr, httptest.NewRequest("GET", "/api/v1/now", nil))
+		s.Wait()
+		json.Unmarshal(rr.Body.Bytes(), &v)
+		return
+	}
+	ver()
+	before := ver()
+	f.love(1001, "Paper Harbour|Low Water")
+	if ver() != before {
+		t.Error("asked Last.fm again at once")
+	}
+	s.lovedNext.Store(0) // some seconds later
+	ver()
+	if ver() == before {
+		t.Error("the page does not hear of the new heart")
+	}
+	if code, body := press(s.lovedOf, 0, fmt.Sprintf(`{"ids":[%d,999]}`, id)); code != 200 || !strings.Contains(body, fmt.Sprintf(`"loved":[%d]`, id)) {
+		t.Errorf("loved of these: %d %s", code, body)
 	}
 }
 

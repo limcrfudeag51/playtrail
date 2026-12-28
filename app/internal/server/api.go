@@ -76,11 +76,12 @@ func (s *Server) routesAPI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/wall", s.wallCount) // open before login: see wall.go
 	mux.HandleFunc("GET /api/v1/wall/{i}", s.wallImage)
 	r("now", func(w http.ResponseWriter, _ *http.Request) {
+		s.watchLoved()
 		n, _ := s.St.Now()
 		if n != nil && s.Players.Paused(n.Sub, n.Title) {
 			n = nil // paused in the player: do not show as "now"
 		}
-		jsonOK(w, map[string]any{"now": n, "ver": s.ver.Load()}) // ver goes up on every change, so the page knows when to reload the list
+		jsonOK(w, map[string]any{"now": n, "ver": s.ver.Load(), "hearts": s.hearts.Load()}) // ver goes up on every change, so the page knows when to reload the list
 	})
 	r("home", s.apiHome)
 	r("counts", func(w http.ResponseWriter, r *http.Request) {
