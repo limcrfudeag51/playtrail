@@ -1,7 +1,8 @@
 // The current obsession on top of Home: the song you play most these days or one you picked, on its own cover.
 import { html, raw, api, get, forget, sleeve, imgTag, toast, AuthError } from './lib.js';
 import { tr, LOC } from './i18n.js';
-import { state, ic, by, empty } from './ui.js';
+import { state, ic, by, empty, reduced } from './ui.js';
+import { tintOf } from './color.js';
 import { seg, activate, place } from './seg.js';
 
 const KEEP = [['0', tr('Always')], ['1', tr('1 day')], ['7', tr('1 week')], ['14', tr('2 weeks')], ['30', tr('1 month')]];
@@ -24,7 +25,22 @@ export function obsessionHead({ item }) {
 }
 
 export function bindObsession(view, o, refresh) {
-  view.querySelector('[data-obsession]')?.addEventListener('click', () => choose(o, refresh));
+  view.querySelector('[data-obsession]')?.addEventListener('click', () => choose(o, (now) => dissolve(now, refresh)));
+}
+
+const ready = (src) => { const i = new Image(); i.src = src; return i.decode().then(() => i, () => null); };
+const WAIT = 1500; // ms for the new cover; after that Home changes without it
+
+/** Home with the old song dissolves into Home with the new one. Its pictures and colour are loaded first, so nothing pops in halfway. */
+async function dissolve({ item }, refresh) {
+  if (!document.startViewTransition || reduced()) return refresh();
+  const src = (size) => `/img/${encodeURIComponent(item.image)}/${size}`;
+  const pics = item?.image && await Promise.race([Promise.all([tintOf(item.image), ...[128, 300, 1000].map((n) => ready(src(n)))]), new Promise((r) => setTimeout(r, WAIT))]);
+  const { classList } = document.documentElement;
+  classList.add('obs-fade');
+  await document.startViewTransition(refresh).finished.catch(() => {});
+  classList.remove('obs-fade');
+  return pics; // held until here: the browser keeps pictures in memory only while they are used
 }
 
 const save = (body) => api('obsession', { method: 'POST', body }).then((o) => { forget(); return o; });
@@ -75,7 +91,7 @@ function choose(o, done) {
     const pick = from() === 'pick';
     if (pick === o.picked && (!pick || (track.id === o.item.id && days === String(o.days)))) return shut(); // nothing changed: the days keep counting from where they were
     ok.disabled = true;
-    try { const now = await save(pick ? { track: track.id, days: Number(days) } : { track: 0 }); shut(); toast(tr('Saved')); await done(now); } catch (err) { say(err); ok.disabled = false; }
+    try { const now = await save(pick ? { track: track.id, days: Number(days) } : { track: 0 }); shut(); await done(now); toast(tr('Saved')); } catch (err) { say(err); ok.disabled = false; }
   });
   q('input').addEventListener('input', (e) => { clearTimeout(timer); timer = setTimeout(search, 150, e.target.value.trim()); });
   document.body.append(dlg); dlg.showModal(); sync(); search('');

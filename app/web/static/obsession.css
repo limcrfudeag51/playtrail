@@ -25,3 +25,5 @@ dialog.obs-dlg{width:min(480px,calc(100vw - 32px))} .obs-dlg h2{margin:0 0 16px;
 /* Home has small text all over the cover: dimmed more than on an album page, and that text stands out more */
 .banner.ob::after{background:linear-gradient(color-mix(in srgb,var(--bg) 58%,transparent),color-mix(in srgb,var(--bg) 78%,transparent))}
 :root:not([data-banner=off]) .banner.ob~.top2{--text-2:color-mix(in srgb,var(--text) 84%,transparent);--text-3:var(--text-2);--quiet:var(--text-2)}
+/* another song: the old Home dissolves into the new one */
+.obs-fade::view-transition-old(root),.obs-fade::view-transition-new(root){animation-duration:.8s;animation-timing-function:ease-in-out}
