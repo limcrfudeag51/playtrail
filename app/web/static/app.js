@@ -13,6 +13,7 @@ import { chartsPage, chartsFromUrl, setRanking, comparisonLabel } from './rankin
 import { libraryPage } from './library.js';
 import { historyPage, bindDelete } from './history.js';
 import { artistPage, albumPage, earlyPage, loadEdit } from './detail.js';
+import { askObsession, obsessionBanner, obsessionHead, bindObsession } from './obsession.js';
 import { yearPage, wrapCta, holdStrip, holdBanner } from './year.js';
 import { editionOf } from './wrapedition.js';
 import { followPointer, growFrom } from './wrappill.js';
@@ -43,7 +44,7 @@ const askNow = () => (nowAsked ||= api('now').then((r) => { state.now = r.now; r
 async function home() {
   const wy = rewindYear(), wanted = wy && ls.get('playtrail-rewind-hidden') !== String(wy);
   const url = 'home?period=' + state.period;
-  const [nowRes, d, heat, wrap] = await Promise.all([inMemory(url) && !nowAsked ? { now: state.now } : askNow(), get(url), get('heatmap'),
+  const [nowRes, d, heat, obsession, wrap] = await Promise.all([inMemory(url) && !nowAsked ? { now: state.now } : askNow(), get(url), get('heatmap'), askObsession(),
     wanted ? get('year?y=' + wy).catch((e) => { if (e instanceof AuthError) throw e; return null; }) : null]);
   const moves = homeMoves() === 'on', rewind = wrap?.year === wy && wrap.total > 0;
   const comparison = moves && d.period!=='all' && d.total ? html`<p class="rankhint">${comparisonLabel(d.period)}</p>` : '';
@@ -59,14 +60,14 @@ async function home() {
   const first = !now && !d.recent.length && state.me?.authed;
   const linkUp = !moves && !rewind; // nothing else in the period row: All charts takes the Rewind spot
   const inStats = !moves && rewind && !first; // Rewind has that spot: All charts goes under the heatmap, on the line of the stats
-  return { title: tr('Home'), tint: d.topArtists[0]?.image || d.topAlbums[0]?.image, body: html`
+  return { title: tr('Home'), tint: obsession.item?.image || d.topArtists[0]?.image || d.topAlbums[0]?.image, body: html`${obsessionBanner(obsession)}
     <div class="top2"><div class="col-l">
       <div class="date" data-clock>${clock()}</div>
       <h1 class="lead">${first ? tr('Nothing played yet.') : sentence}</h1>
       <div class="perrow">${seg(PERIODS, state.period, { attr: 'data-per', label: tr('Period') })}${rewind ? wrapCta(wy, { href: '/year/' + wy }) : ''}${linkUp ? chartsLink : inStats ? html`<span class="pcharts">${chartsLink}</span>` : ''}</div>
       ${first ? steps() : html`<div class="stats"><span class="num r-annual">${ic('clock')}<b>${hours(d.seconds)}</b> ${tr('listened')}</span>${d.streak ? html`<span class="num r-flame">${ic('flame')}<b>${d.streak}</b> ${tr(d.streak === 1 ? 'day in a row' : 'days in a row')}</span>` : ''}${d.bestStreak > d.streak ? html`<span class="num r-trophy">${ic('trophy')}${tr('record')} <b>${d.bestStreak}</b> ${tr(d.bestStreak === 1 ? 'day' : 'days')}</span>` : ''}</div>${inStats ? html`<div class="lcharts">${chartsLink}</div>` : ''}`}
     </div><div class="col-r">
-      <h2 class="h2s">${tr('Per day')}</h2><p class="sub muted small">${tr('Last 26 weeks')}</p>
+      <div class="dayhead"><div><h2 class="h2s">${tr('Per day')}</h2><p class="sub muted small">${tr('Last 26 weeks')}</p></div>${obsessionHead(obsession)}</div>
       ${heatmap(heat)}
       ${inStats ? html`<div class="hcharts">${chartsLink}</div>` : ''}
     </div></div>
@@ -79,6 +80,7 @@ async function home() {
     ${!now && !d.recent.length ? empty('clock', 'Nothing played yet', 'Your listens show up here as soon as they come in.') : ''}`,
   after() {
     chartsSpot(view.querySelector('.top2'));
+    bindObsession(view, obsession, editHooks.refresh);
     const recent = $('#nowslot').parentElement;
     [...recent.children].slice(1).forEach((r, i) => stamp(r, shownRuns[i]));
     bindRuns(recent); bindDelete(recent, () => {});

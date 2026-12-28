@@ -137,6 +137,12 @@ func (s *Store) TopBetween(kind string, since, until int64, limit int, artistID 
 	return nil, sql.ErrNoRows
 }
 
+// TrackTotals is one track with its plays of all time; no items when it does not exist or was never played.
+func (s *Store) TrackTotals(id int64) ([]Item, error) {
+	return s.items("track", `SELECT t.id,t.title,`+artistRefs+`,al.image,al.id,sum(l.plays) c,max(l.last_ts) FROM track_stats l
+		JOIN tracks t ON t.id=l.track_id JOIN albums al ON al.id=t.album_id WHERE t.id=? GROUP BY t.id`, id)
+}
+
 func (s *Store) items(kind, q string, args ...any) ([]Item, error) {
 	rows, err := s.DB.Query(q, args...)
 	return scanItems(rows, err, kind)

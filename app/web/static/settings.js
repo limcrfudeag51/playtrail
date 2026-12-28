@@ -7,6 +7,7 @@ import { splitsCard, wireSplits } from './splits.js';
 import { wireImport } from './importing.js';
 import { openPictures } from './pictures.js';
 import { mergeList } from './merge.js';
+import { askObsession, obsessionCard, wireObsession } from './obsession.js';
 import { usersCard, wireUsers } from './users.js';
 import { privacyCard, wirePrivacy } from './privacy.js';
 import { twoStepCard, ssoCard, devicesCard, wireAccount } from './account.js';
@@ -40,10 +41,10 @@ async function act(btn, fn, done) {
 
 const bad = (what, msg) => html`<div class="warn" role="alert"><div><b>${tr('{what} failed to load.', { what: tr(what) })}</b><div>${msg}</div></div><button class="btn ghost" type="button" data-reload>${tr('Try again')}</button></div>`;
 
-const CARD_IC = { 'tokens-card': 'key', 'nd-card': 'navidrome', 'img-card': 'image', 'imp-card': 'inbox', 'dup-card': 'copy', 'split-card': 'split', 'merged-card': 'clock', 'bk-card': 'box', 'view-card': 'palette', 'lang-card': 'globe', 'upd-card': 'refresh', 'apps-card': 'music', 'users-card': 'users', 'acc-card': 'user', 'priv-card': 'shield', 'look-card': 'search', 'conn-card': 'plug', 'tfa-card': 'lock', 'sso-card': 'link', 'dev-card': 'devices', 'exp-card': 'table', 'res-card': 'upload', 'pw-card': 'key', 'idp-card': 'link' };
+const CARD_IC = { 'tokens-card': 'key', 'nd-card': 'navidrome', 'img-card': 'image', 'imp-card': 'inbox', 'dup-card': 'copy', 'split-card': 'split', 'merged-card': 'clock', 'bk-card': 'box', 'view-card': 'palette', 'obs-card': 'music', 'lang-card': 'globe', 'upd-card': 'refresh', 'apps-card': 'music', 'users-card': 'users', 'acc-card': 'user', 'priv-card': 'shield', 'look-card': 'search', 'conn-card': 'plug', 'tfa-card': 'lock', 'sso-card': 'link', 'dev-card': 'devices', 'exp-card': 'table', 'res-card': 'upload', 'pw-card': 'key', 'idp-card': 'link' };
 /** The menu: per group its parts as [section, title, icon, the cards it shows]. The Android app adds "This phone" to the group 'connect'. */
 const GROUPS = [
-  ['you', 'You', [['account', 'Account', 'user', ['acc-card', 'pw-card', 'tfa-card', 'sso-card', 'dev-card']], ['privacy', 'Privacy', 'shield', ['priv-card', 'look-card', 'conn-card', 'idp-card']], ['display', 'Display', 'palette', ['view-card']], ['language', 'Language and format', 'globe', ['lang-card']]]],
+  ['you', 'You', [['account', 'Account', 'user', ['acc-card', 'pw-card', 'tfa-card', 'sso-card', 'dev-card']], ['privacy', 'Privacy', 'shield', ['priv-card', 'look-card', 'conn-card', 'idp-card']], ['display', 'Display', 'palette', ['view-card']], ['homepage', 'Current obsession', 'music', ['obs-card']], ['language', 'Language and format', 'globe', ['lang-card']]]],
   ['connect', 'Music', [['connections', 'Connections', 'plug', ['tokens-card', 'nd-card', 'lb-card', 'fm-card']], ['library', 'Library', 'disc', ['dup-card', 'split-card', 'merged-card', 'img-card', 'apps-card']], ['import', 'Import and backup', 'inbox', ['imp-card', 'exp-card', 'bk-card', 'res-card']]]],
   ['server', 'Server', [['users', 'Users', 'users', ['users-card']], ['updates', 'Updates', 'refresh', ['upd-card']]]]];
 const SEC_OF = Object.fromEntries(GROUPS.flatMap(([, , xs]) => xs.flatMap(([sec, , , cards]) => cards.map((c) => [c, sec]))));
@@ -71,7 +72,7 @@ function card(id, title, intro, body, badge = '', fold = null) {
   const many = MANY.includes(id);
   return html`<section class="${many ? 'part' : 'sec card'}" id="${id}"${many ? '' : raw(` data-s="${SEC_OF[id]}"`)} aria-labelledby="${id}-h"><div class="chead${WINDOW.includes(id) ? ' win' : ''}"><h3 id="${id}-h">${cic(id)}<span>${label}</span></h3>${badge ? html`<span class="badge">${tr(badge)}</span>` : ''}</div>${inner}</section>`;
 }
-const WINDOW = ['acc-card', 'priv-card', 'view-card', 'lang-card', 'users-card', 'upd-card']; // their name is the name of the window
+const WINDOW = ['acc-card', 'priv-card', 'view-card', 'obs-card', 'lang-card', 'users-card', 'upd-card']; // their name is the name of the window
 /** The name on top of a window whose blocks have names of their own; the same name and icon as in the menu. */
 const winHead = (sec) => { const [, t, icon] = GROUPS.flatMap(([, , xs]) => xs).find(([s]) => s === sec); return html`<div class="part"><div class="chead win"><h3><span class="cic">${ic(icon)}</span><span>${tr(t)}</span></h3></div></div>`; };
 /** A small name above a few settings that belong together. */
@@ -90,7 +91,7 @@ function appRow(a) {
 const group = (id, title, cards) => html`<section class="sgroup" id="${id}" aria-labelledby="${id}-h"><h2 class="grp" id="${id}-h">${tr(title)}</h2><div class="sgrid">${cards}</div></section>`;
 
 export async function settingsPage() {
-  const [privacy, twoStep, sso, sessions, tokens, importers, nd, img, me, appList, lb, fm] = await Promise.all([load('privacy'), load('2fa'), load('oidc'), load('sessions'), load('tokens'), load('importers'), load('navidrome'), load('images'), load('me'), load('apps'), load('follow/listenbrainz'), load('follow/lastfm')]);
+  const [privacy, twoStep, sso, sessions, tokens, importers, nd, img, me, appList, lb, fm, obsession] = await Promise.all([load('privacy'), load('2fa'), load('oidc'), load('sessions'), load('tokens'), load('importers'), load('navidrome'), load('images'), load('me'), load('apps'), load('follow/listenbrainz'), load('follow/lastfm'), askObsession().catch(() => null)]);
   const apps = Array.isArray(appList) ? oneEach(appList) : appList;
   for (const [id, d] of [['listenbrainz', lb], ['lastfm', fm]]) d.locked = connLocked(privacy, id);
   if (!me.failed) { state.me = me; syncAvatar(); }
@@ -137,6 +138,7 @@ export async function settingsPage() {
       ${srow('Listening dates on albums', html`<button type="button" role="switch" class="tgl" id="tracktimes" aria-checked="${String(trackTimes() === 'on')}" aria-label="${tr('Listening dates on albums')}"><i></i></button>`, 'When you last played each track of an album. Click a track to see every time.', true)}
       ${gh('Home')}${srow('Rank changes on Home', html`<button type="button" role="switch" class="tgl" id="homemoves" aria-checked="${String(homeMoves() === 'on')}" aria-label="${tr('Rank changes on Home')}"><i></i></button>`, 'The arrows next to Artists and Tracks that show how many places something moved.', true)}
       ${rewindYear() ? srow('Rewind on Home', html`<button type="button" role="switch" class="tgl" id="homerewind" aria-checked="${String(ls.get('playtrail-rewind-hidden') !== String(rewindYear()))}" aria-label="${tr('Rewind on Home')}"><i></i></button>`, 'The Playtrail Rewind button on Home from mid-December to mid-January.', true) : ''}`)}
+    ${obsessionCard(card, srow, obsession)}
     ${card('lang-card', 'Language and format', '', html`${srow('Language', html`<div id="lang">${seg(LANGS, LANG, { attr: 'data-lang', label: tr('Language') })}</div>`)}
       ${srow('Week starts on', html`<div data-pref="playtrail-week">${seg([['mon', tr('Monday')], ['sun', tr('Sunday')]], WEEK, { attr: 'data-v', label: tr('Week starts on') })}</div>`, 'For the calendar and the grid of days on Home.')}
       ${srow('Time', html`<div data-pref="playtrail-clock">${seg([['24', '13:46'], ['12', '1:46 PM']], CLOCK, { attr: 'data-v', label: tr('Time') })}</div>`)}
@@ -198,6 +200,7 @@ export async function settingsPage() {
     doubles = wireDupes(why, merged);
     wireSplits(why);
     wirePickers(root);
+    wireObsession(obsession);
     wireUsers(act, refresh);
     wireAccount(act, refresh, me.username);
     const paintPrivacy = wirePrivacy(why, (p) => { // the parts that depend on it follow
