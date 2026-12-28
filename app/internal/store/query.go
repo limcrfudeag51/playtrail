@@ -106,6 +106,14 @@ func (s *Store) Top(kind string, since int64, limit int, artistID int64) ([]Item
 
 // TopBetween is Top for the window [since, until).
 func (s *Store) TopBetween(kind string, since, until int64, limit int, artistID int64) ([]Item, error) {
+	if kind == "track" && artistID > 0 {
+		return s.topOf(kind, since, until, limit, `t.id IN (SELECT track_id FROM track_artists WHERE artist_id=?)`, artistID)
+	}
+	return s.topOf(kind, since, until, limit, "")
+}
+
+// topOf is TopBetween for the listens that meet a condition ("" for all of them).
+func (s *Store) topOf(kind string, since, until int64, limit int, only string, args ...any) ([]Item, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 50
 	}
@@ -115,24 +123,23 @@ func (s *Store) TopBetween(kind string, since, until int64, limit int, artistID 
 	if since <= 0 && until >= 1<<62 {
 		from, window, where = `sum(l.plays) c,max(l.last_ts) FROM track_stats l`, nil, `WHERE 1 `
 	}
+	if only != "" {
+		where += `AND ` + only + ` `
+	}
+	args = append(append(window, args...), limit)
 	switch kind {
 	case "artist":
 		return s.items("artist", `SELECT a.id,a.name,NULL,a.image,NULL,`+from+`
 			JOIN track_artists ta ON ta.track_id=l.track_id JOIN artists a ON a.id=ta.artist_id
-			`+where+`GROUP BY a.id ORDER BY c DESC,a.name,a.id LIMIT ?`, append(window, limit)...)
+			`+where+`GROUP BY a.id ORDER BY c DESC,a.name,a.id LIMIT ?`, args...)
 	case "album":
 		return s.items("album", `SELECT al.id,al.title,`+albumArtistRefs+`,al.image,NULL,`+from+`
 			JOIN tracks t ON t.id=l.track_id JOIN albums al ON al.id=t.album_id
-			`+where+`GROUP BY al.id ORDER BY c DESC,al.title,al.id LIMIT ?`, append(window, limit)...)
+			`+where+`GROUP BY al.id ORDER BY c DESC,al.title,al.id LIMIT ?`, args...)
 	case "track":
-		q := `SELECT t.id,t.title,` + artistRefs + `,al.image,al.id,` + from + `
+		return s.items("track", `SELECT t.id,t.title,`+artistRefs+`,al.image,al.id,`+from+`
 			JOIN tracks t ON t.id=l.track_id JOIN albums al ON al.id=t.album_id
-			` + where + map[bool]string{true: `AND t.id IN (SELECT track_id FROM track_artists WHERE artist_id=?) `, false: ``}[artistID > 0] +
-			`GROUP BY t.id ORDER BY c DESC,t.title,t.id LIMIT ?`
-		if artistID > 0 {
-			return s.items("track", q, append(window, artistID, limit)...)
-		}
-		return s.items("track", q, append(window, limit)...)
+			`+where+`GROUP BY t.id ORDER BY c DESC,t.title,t.id LIMIT ?`, args...)
 	}
 	return nil, sql.ErrNoRows
 }
@@ -250,15 +257,17 @@ func (s *Store) Timestamps(from, to int64, artistID, albumID int64) ([]int64, er
 
 // Artist is the detail view of an artist.
 type Artist struct {
-	ID      int64  `json:"id"`
-	Name    string `json:"name"`
-	Image   string `json:"image,omitempty"`
-	Plays   int    `json:"plays"`
-	First   int64  `json:"first"`
-	Last    int64  `json:"last"`
-	Seconds int64  `json:"seconds"`
-	Albums  []Item `json:"albums"`
-	Tracks  []Item `json:"tracks"`
+	ID      int64   `json:"id"`
+	Name    string  `json:"name"`
+	Image   string  `json:"image,omitempty"`
+	Plays   int     `json:"plays"`
+	First   int64   `json:"first"`
+	Last    int64   `json:"last"`
+	Seconds int64   `json:"seconds"`
+	Albums  []Item  `json:"albums"`
+	Tracks  []Item  `json:"tracks"`
+	Genres  []Genre `json:"genres"`
+	Own     bool    `json:"genresOwn,omitempty"` // chosen by the user
 }
 
 func (s *Store) GetArtist(id int64) (*Artist, error) {
@@ -272,6 +281,10 @@ func (s *Store) GetArtist(id int64) (*Artist, error) {
 		WHERE l.track_id IN (SELECT track_id FROM track_artists WHERE artist_id=?)`, id).Scan(&a.Plays, &a.First, &a.Last)
 	a.Seconds, _ = s.Seconds(0, 0, id, 0)
 	var err error
+	if a.Genres, err = s.ArtistGenres(id); err != nil {
+		return nil, err
+	}
+	a.Own = s.OwnGenres(id)
 	if a.Tracks, err = s.Top("track", 0, 10, id); err != nil {
 		return nil, err
 	}
