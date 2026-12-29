@@ -45,6 +45,7 @@ type Server struct {
 	hub        *Hub // everyone's servers; nil in single-server tests
 	ver        atomic.Int64
 	cacheMu    sync.RWMutex
+	gridsMu    sync.Mutex // see setHomeGrids
 	wallMu     sync.Mutex
 	wall       []string
 	wallAt     time.Time
@@ -319,7 +320,7 @@ func isKnownSPARoute(p string) bool {
 	}
 	p = strings.TrimSuffix(p, "/")
 	switch p {
-	case "artists", "albums", "tracks", "history", "charts", "settings", "year":
+	case "artists", "albums", "tracks", "history", "charts", "settings", "year", "order":
 		return true
 	}
 	parts := strings.Split(p, "/")

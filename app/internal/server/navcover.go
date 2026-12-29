@@ -73,7 +73,7 @@ func (s *Server) navidromeCover(ctx context.Context, l store.Listen, coverID str
 	if coverID == "" || (s.St.Setting(key, "") == coverID && s.St.Image("album", album) != "") {
 		return
 	}
-	raw, err := coverArt(ctx, hc, base, params, coverID, "&size=600")
+	raw, err := coverPicture(ctx, hc, base, params, coverID)
 	if err == nil {
 		var id string
 		if id, err = s.Art.FromBytes(raw); err == nil {
@@ -132,7 +132,7 @@ func (n navLibrary) Cover(ctx context.Context, m store.Missing) (raw []byte, id 
 	if id = albumCoverID(m, found); id == "" {
 		return nil, "", nil
 	}
-	if raw, err = coverArt(ctx, n.s.nd, base, params, id, "&size=600"); err == errNoArt {
+	if raw, err = coverPicture(ctx, n.s.nd, base, params, id); err == errNoArt {
 		return nil, "", nil
 	}
 	return raw, id, err
@@ -186,16 +186,9 @@ func (s *Server) navidromeArtistPicture(ctx context.Context, l store.Listen) {
 		return
 	}
 	var id string
-	// WebP is not supported. Navidrome can send any resized picture as WebP, but not a JPEG original; a WebP original
-	// can come as PNG when it is made square. Its placeholder is always a WebP.
-	for _, as := range []string{"&size=600", "", "&size=600&square=true"} {
-		var raw []byte
-		if raw, err = coverArt(ctx, s.nd, base, params, coverID, as); err != nil {
-			break
-		}
-		if id, err = s.Art.FromBytes(raw); err == nil {
-			break
-		}
+	raw, err := coverPicture(ctx, s.nd, base, params, coverID)
+	if err == nil {
+		id, err = s.Art.FromBytes(raw)
 	}
 	if err == nil {
 		var set bool
@@ -253,6 +246,17 @@ func navSearch(ctx context.Context, hc *http.Client, base, params, query string,
 
 func coverArt(ctx context.Context, hc *http.Client, base, params, id, as string) ([]byte, error) {
 	return subsonicGet(ctx, hc, base+"/rest/getCoverArt", params+"&id="+url.QueryEscape(id)+"&v=1.13.0&c=playtrail"+as)
+}
+
+// coverPicture downloads a picture in a form Playtrail can read. WebP is not supported: Navidrome can send any resized
+// picture as WebP, but not a JPEG original; a WebP original can come as PNG when it is made square. Its placeholder is always a WebP.
+func coverPicture(ctx context.Context, hc *http.Client, base, params, id string) (raw []byte, err error) {
+	for _, as := range []string{"&size=600", "", "&size=600&square=true"} {
+		if raw, err = coverArt(ctx, hc, base, params, id, as); err != nil || artwork.Readable(raw) {
+			break
+		}
+	}
+	return raw, err
 }
 
 var errNoArt = errors.New("status 404")

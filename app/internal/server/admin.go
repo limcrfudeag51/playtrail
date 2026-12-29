@@ -72,6 +72,8 @@ func (s *Server) routesAdmin(mux *http.ServeMux) {
 	w("DELETE /api/v1/sessions", s.endOtherSessions)
 	w("DELETE /api/v1/sessions/{id}", s.endSession)
 	w("POST /api/v1/profile", s.setProfileName)
+	w("POST /api/v1/home-grids", s.setHomeGrids)
+	w("DELETE /api/v1/home-grids", s.clearHomeGrids)
 	w("POST /api/v1/avatar", s.setAvatar)
 	w("DELETE /api/v1/avatar", s.deleteAvatar)
 	mux.HandleFunc("GET /api/v1/users", s.requireLogin(s.adminOnly(s.listUsers), false))

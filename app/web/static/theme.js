@@ -1,5 +1,5 @@
 // Light/dark and the colour theme (themes.css). boot.js applies them before the first paint; this switches them afterwards.
-import { activate, place, segs } from './seg.js';
+import { activate, placeAll, segs } from './seg.js';
 import { tr } from './i18n.js';
 
 export const SCHEMES = [['system', tr('System')], ['light', tr('Light')], ['dark', tr('Dark')]];
@@ -25,6 +25,11 @@ const MKEY = 'playtrail-home-moves';
 export const homeMoves = () => (read(MKEY) === 'off' ? 'off' : 'on');
 export function setHomeMoves(v) { save(MKEY, v === 'off' ? 'off' : ''); if (v === 'off') root.dataset.homeMoves = 'off'; else delete root.dataset.homeMoves; }
 if (homeMoves() === 'off') root.dataset.homeMoves = 'off';
+/** The squares of the days on Home and in the Year overview, in the default theme: grey, or its red. boot.js applies it before the first paint. */
+const HKEY = 'playtrail-heat';
+export const HEATS = [['grey', tr('Grey')], ['color', tr('Theme colour')]];
+export const heatColor = () => (read(HKEY) === 'color' ? 'color' : 'grey');
+export function setHeatColor(v) { save(HKEY, v === 'color' ? 'color' : ''); if (v === 'color') root.dataset.heat = 'color'; else delete root.dataset.heat; }
 /** When each track on an album page was last played, and every time after a click; off keeps the plain list. */
 const TKEY = 'playtrail-track-times';
 export const trackTimes = () => (read(TKEY) === 'off' ? 'off' : 'on');
@@ -94,7 +99,7 @@ export function setPalette(p) {
 export const style = () => root.dataset.style || 'std';
 export function setStyle(s) {
   swap(() => { if (s === 'std') delete root.dataset.style; else root.dataset.style = s; save(SKEY, s === 'std' ? '' : s);
-    segs(document).forEach((g) => place(g, g)); document.dispatchEvent(new Event('playtrail:style')); }, 'style-swap'); // the buttons are wider or narrower in another style: the lines and pills follow
+    placeAll(segs(document)); document.dispatchEvent(new Event('playtrail:style')); }, 'style-swap'); // the buttons are wider or narrower in another style: the lines and pills follow
 }
 
 mq.addEventListener('change', () => { if (scheme() === 'system') swap(() => {}); });

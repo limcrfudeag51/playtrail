@@ -44,6 +44,7 @@ type Fetcher struct {
 	kick       chan struct{}
 	own        lane // of the library
 	offers     offerBox
+	yearMisses map[int64]*yearMiss // per album; only used by yearRound, so by one goroutine
 }
 
 // Library is the user's own music library (Navidrome).
@@ -149,9 +150,9 @@ func (f *Fetcher) Run(stop <-chan struct{}, interval time.Duration) {
 			}
 			more, _ = f.round(ctx, 50)
 		}
-		for ctx.Err() == nil && !f.kicked() { // then release years, one after the other: together they would query MusicBrainz too often
-			if full, _ := f.yearRound(ctx, 50); !full {
-				break
+		if ctx.Err() == nil && !f.kicked() { // then release years, one after the other: together they would query MusicBrainz too often
+			if full, _ := f.yearRound(ctx, 50); full {
+				continue // pictures that may be tried again by now go in between
 			}
 		}
 		select {
