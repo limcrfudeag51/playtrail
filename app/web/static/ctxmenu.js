@@ -88,6 +88,9 @@ export function openMenu(btn, items, kb) {
 /** A list to choose from in Playtrail's own style. The hidden <select> keeps the value, so forms and change events work as usual. */
 export const picker = (attrs, label, options, value = options[0][0]) => html`<select hidden ${raw(attrs)}>${options.map(([v, l]) => html`<option value="${v}" ${v === value ? 'selected' : ''}>${l}</option>`)}</select><button class="field picker" type="button" aria-haspopup="menu" aria-expanded="false"><span class="vh">${label}: </span><span data-value>${options.find(([v]) => v === value)[1]}</span>${ic('down')}</button>`;
 
+/** Shows another choice in the menu of this select, without telling anyone. */
+export function setPicker(sel, value) { sel.value = value; sel.nextElementSibling.querySelector('[data-value]').textContent = sel.selectedOptions[0]?.text || ''; }
+
 export function wirePickers(root) {
   const open = (btn, kb) => {
     const sel = btn.previousElementSibling;

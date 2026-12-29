@@ -1,11 +1,20 @@
 import { html, raw, esc, plural, hm, ago, dayLabel, sleeve, avatar, imgTag } from './lib.js';
 import { still } from './spring.js';
 import { appTag, shownApp } from './apps.js';
-import { tr, LOC, WEEK } from './i18n.js';
+import { tr, LOC, WEEK, CALENDAR } from './i18n.js';
 
 export const $ = (s) => document.querySelector(s);
 export const PERIODS = [['day', tr('Day')], ['week', tr('Week')], ['month', tr('Month')], ['year', tr('Year')], ['all', tr('All')]];
-export const WHEN = { day: 'Today', week: 'This week', month: 'This month', year: 'This year', all: 'In total' };
+/** Per period: the start of the sentence on Home, and what it says when there is nothing. */
+export const WHEN = {
+  day: ['Today you listened', 'Nothing played yet today.'],
+  week: CALENDAR ? ['This week you listened', 'Nothing played yet this week.'] : ['In the last 7 days you listened', 'Nothing played in the last 7 days.'],
+  month: CALENDAR ? ['This month you listened', 'Nothing played yet this month.'] : ['In the last 30 days you listened', 'Nothing played in the last 30 days.'],
+  year: ['This year you listened', 'Nothing played yet this year.'],
+  all: ['In total you listened', 'Nothing played yet.'],
+};
+/** A period as the server wants it, with the way to count a week and a month from Settings. */
+export const periodQuery = (p) => 'period=' + p + (CALENDAR ? '&calendar=' + WEEK : '');
 export const anim = { charts: true, still: false }; // chart bars only grow on a page change, not on Day/Week/Month
 export const ls = { // storage can be blocked (private window): then nothing is remembered
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
@@ -66,6 +75,7 @@ const IC = {
   logout: '<path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14M10 16.5 5.5 12 10 7.5M5.5 12H15"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   split: '<path d="M12 21v-6.5l-7-7M12 14.5l7-7M5 12.5v-5h5M19 12.5v-5h-5"/>',
+  grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>',
   check: '<path d="m5.5 12.5 4.5 4.5 9-10"/>',
   plug: '<path d="M9 3v5M15 3v5M6.5 8h11v3a5.5 5.5 0 0 1-11 0zM12 16.5V21"/>',
   open: '<path d="M5 12h13M13 6.5l5.5 5.5-5.5 5.5"/>',

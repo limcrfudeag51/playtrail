@@ -18,6 +18,9 @@ var Sizes = []int{64, 128, 300, 640}
 // maxPixels: a small file can unpack to gigabytes of memory, so the size is checked before decoding.
 const maxPixels = 25_000_000
 
+// Readable reports whether Playtrail can use this picture.
+func Readable(b []byte) bool { _, err := decode(b); return err == nil }
+
 // decode accepts JPEG/PNG/GIF and returns the centre square crop, the right way up and without see-through parts.
 func decode(b []byte) (image.Image, error) {
 	if c, _, err := image.DecodeConfig(bytes.NewReader(b)); err == nil && int64(c.Width)*int64(c.Height) > maxPixels {
