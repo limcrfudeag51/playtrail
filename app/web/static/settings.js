@@ -15,7 +15,7 @@ import { tr, LANG, LANGS, setLang, WEEK, CALENDAR, CLOCK, NUMS, setPref, LOC } f
 import { ic, syncAvatar } from './app.js';
 import { spring, still } from './spring.js';
 import { picker, wirePickers } from './ctxmenu.js';
-import { state, userAvatar, profileName, reveal, ls, ymd, betaTitle, foldSays, rewindYear } from './ui.js';
+import { state, userAvatar, profileName, reveal, ls, ymd, betaTitle, foldSays, rewindYear, addViewObs } from './ui.js';
 import { calHook } from './history.js';
 import { timeHook } from './timepick.js';
 import { html, raw, api, apiDownload, dropPictures, AuthError, fmtNum, plural, fmtDate, ago, toast, confirmModal, checkUpdate, morph, nudge } from './lib.js';
@@ -541,7 +541,8 @@ function wireLayout(root) {
     const on = root.querySelector('.snav .on'), pill = root.querySelector('.spill');
     if (on && pill) { movePill(pill, on.offsetTop); pill.style.height = on.offsetHeight + 'px'; const t = on.children[1]; pill.style.setProperty('--x', t.offsetLeft + 'px'); pill.style.setProperty('--w', t.offsetWidth + 'px'); } // --x, --w: the words, for the line under them (shelf.css)
   };
-  document.addEventListener('playtrail:style', function restyle() { if (root.isConnected) glide(); else document.removeEventListener('playtrail:style', restyle); }); // the words have moved
+  const gone = new AbortController();
+  document.addEventListener('playtrail:style', () => { if (root.isConnected) glide(); }, { signal: gone.signal }); // the words have moved
   let growing = null, settle = () => {}; // the running change of part; settle() finishes it at once
   /** Another part: the window itself stays and springs to its new height. The old content fades out, the new one comes in from the side of the menu you go to. */
   const change = (was, height, dir) => {
@@ -593,7 +594,9 @@ function wireLayout(root) {
   paint();
   requestAnimationFrame(() => root.classList.add('ready')); // from now on the highlight glides; not on the first paint
   let width = 0; // only when the width changes: the height moves along with every change of part
-  new ResizeObserver(() => { if (root.offsetWidth !== width) { width = root.offsetWidth; glide(); } }).observe(root);
+  const sized = new ResizeObserver(() => { if (root.isConnected && root.offsetWidth !== width) { width = root.offsetWidth; glide(); } });
+  sized.observe(root);
+  addViewObs({ disconnect() { gone.abort(); sized.disconnect(); } }); // otherwise every visit to Settings stays in memory
   return glide;
 }
 

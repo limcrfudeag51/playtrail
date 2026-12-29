@@ -75,7 +75,7 @@ export default {
   'listen': 'keer geluisterd', 'listens': 'keer geluisterd', 'play': 'keer', 'plays': 'keer', 'time': 'keer', 'times': 'keer',
   'track': 'nummer', 'tracks': 'nummers', 'album': 'album', 'albums': 'albums', 'artist': 'artiest', 'artists': 'artiesten',
   'day': 'dag', 'days': 'dagen', 'hour': 'uur', 'hours': 'uur', 'group': 'groep', 'groups': 'groepen', 'new artist': 'nieuwe artiest', 'new artists': 'nieuwe artiesten',
-  'h': 'u', 'just now': 'zojuist', '{n} min ago': '{n} min geleden', '{n} ago': '{n} geleden', 'yesterday': 'gisteren', '{n} days ago': '{n} dagen geleden',
+  'h': 'u', 'min': 'min', 'just now': 'zojuist', '{n} min ago': '{n} min geleden', '{n} ago': '{n} geleden', 'yesterday': 'gisteren', '{n} days ago': '{n} dagen geleden',
   'Today': 'Vandaag', 'Yesterday': 'Gisteren',
   // home
   'In the last 7 days you listened': 'In de laatste 7 dagen luisterde je',
@@ -521,7 +521,7 @@ export default {
   'Hidden': 'Verborgen',
   'The link stands on the left.': 'De link staat links.',
   'Width': 'Breedte', 'Container': 'Paginabreedte', 'Full width': 'Volledige breedte',
-  'Full width runs from one side of the window to the other.': 'Volledige breedte loopt van de ene naar de andere kant van het venster.',
+  'Full width runs from one side of the window to the other. Not for a grid next to another part.': 'Volledige breedte loopt van de ene naar de andere kant van het venster. Niet bij een raster naast een ander onderdeel.',
   'What Home shows and in which order. On all your devices, and for everyone who can open your page.': 'Wat Start laat zien en in welke volgorde. Op al je apparaten, en voor iedereen die je pagina kan openen.',
   'This year': 'Dit jaar',
   'Compared with the day before': 'Positie t.o.v. de dag ervoor',

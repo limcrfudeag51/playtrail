@@ -148,6 +148,7 @@ export default {
   'new artist': 'nouvel artiste',
   'new artists': 'nouveaux artistes',
   'h': 'h',
+  'min': 'min',
   // Home
   'just now': 'à l’instant',
   '{n} min ago': 'il y a {n} min',
@@ -943,7 +944,7 @@ export default {
   'Hidden': 'Masqué',
   'The link stands on the left.': 'Le lien est à gauche.',
   'Width': 'Largeur', 'Container': 'Largeur de la page', 'Full width': 'Pleine largeur',
-  'Full width runs from one side of the window to the other.': 'La pleine largeur va d’un bord à l’autre de la fenêtre.',
+  'Full width runs from one side of the window to the other. Not for a grid next to another part.': 'La pleine largeur va d’un bord à l’autre de la fenêtre. Pas pour une grille à côté d’un autre élément.',
   'What Home shows and in which order. On all your devices, and for everyone who can open your page.': 'Ce que l’accueil affiche et dans quel ordre. Sur tous tes appareils, et pour tous ceux qui peuvent ouvrir ta page.',
   'This year': 'Cette année',
   'Compared with the day before': 'Par rapport à la veille',

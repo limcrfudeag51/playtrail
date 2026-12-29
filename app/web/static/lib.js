@@ -171,7 +171,7 @@ export const sleeve = (id, title, image, size = 128) => html`<span class="sl${im
 export const avatar = (id, name, image, size = 128) => html`<span class="av${image ? ' has-img' : ''}">${raw(avatarSvg(id, name))}${raw(imgTag(image, size))}</span>`;
 
 /** 4500 s -> "1 h 15 min", 1800 s -> "30 min". */
-export const hours = (sec) => { const m = Math.round((sec || 0) / 60); return m >= 60 ? `${fmtNum(Math.floor(m / 60))} ${tr('h')}${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`; };
+export const hours = (sec) => { const m = Math.round((sec || 0) / 60); return m >= 60 ? `${fmtNum(Math.floor(m / 60))} ${tr('h')}${m % 60 ? ` ${m % 60} ${tr('min')}` : ''}` : `${m} ${tr('min')}`; };
 
 /** Singular/plural count, e.g. plural(1, 'track', 'tracks') -> "1 track". */
 export const plural = (n, one, many) => `${fmtNum(n)} ${tr(single(n) ? one : many)}`;
@@ -249,8 +249,8 @@ function relabel(btn, html, fit) { // `fit` may still adjust the button before i
   btn.animate([{ width: from + 'px' }, { width: to + 'px' }], { duration: 340, easing: 'cubic-bezier(.2,.8,.2,1)' })
     .finished.catch(() => {}).finally(() => { btn.style.whiteSpace = btn.style.overflow = ''; });
 }
-/** Screen readers hear the new label even when the button lost focus. */
-function say(text) {
+/** Screen readers hear this. One box that stays: many of them miss a message that comes with its own box. */
+export function say(text) {
   let box = document.getElementById('say');
   if (!box) { box = Object.assign(document.createElement('div'), { id: 'say', className: 'vh' }); box.setAttribute('role', 'status'); document.body.append(box); }
   box.textContent = ''; requestAnimationFrame(() => { box.textContent = text; });
@@ -267,7 +267,6 @@ export function toast(msg, { action, onDrop } = {}) {
   }
   const el = document.createElement('div');
   el.className = 'toast';
-  el.setAttribute('role', 'status');
   el.textContent = msg;
   el.onDrop = onDrop;
   if (action) {
@@ -279,6 +278,7 @@ export function toast(msg, { action, onDrop } = {}) {
   box.append(el);
   live(box).slice(0, -TOAST_MAX).forEach((t) => drop(t, box)); // no hidden pile under the stack
   restack(box);
+  say(action ? `${msg}. ${action[0]}` : msg);
   arm(el, box, action ? 8000 : 4000); // time to read it and still reach the button
 }
 const live = (box) => [...box.children].filter((t) => !t.classList.contains('out'));

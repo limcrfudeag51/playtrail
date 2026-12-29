@@ -141,7 +141,7 @@ export function gridsCard(card, srow, gh) {
     ${gh(TITLES.recent)}${srow('Load more', pick('more', MORES, g.more, `${tr(TITLES.recent)}: ${tr('Load more')}`), 'The link stands on the left.')}
     ${gh('Both picture grids')}<p class="gwhy"${g.artist.on || g.album.on ? raw(' hidden') : ''}>${tr('Only for a picture grid. Choose one for artists or albums above.')}</p><fieldset class="gboth"${g.artist.on || g.album.on ? '' : raw(' disabled')}>${srow('Names on the pictures', tgl('names', g.names, tr('Names on the pictures')))}
     ${srow('Space between the pictures', tgl('gap', g.gap, tr('Space between the pictures')))}
-    ${srow('Width', pick('wide', WIDTHS, g.wide ? 'full' : 'page', tr('Width')), 'Full width runs from one side of the window to the other.')}</fieldset>
+    ${srow('Width', pick('wide', WIDTHS, g.wide ? 'full' : 'page', tr('Width')), 'Full width runs from one side of the window to the other. Not for a grid next to another part.')}</fieldset>
     ${srow('Back to default', html`<button class="btn ghost" type="button" data-greset>${tr('Reset')}</button>`, 'Everything on this page, also the order.')}
     <datalist id="gamounts">${AMOUNTS.map((n) => html`<option value="${n}"></option>`)}</datalist>`);
 }
