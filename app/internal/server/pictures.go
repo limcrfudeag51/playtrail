@@ -40,17 +40,17 @@ func (s *Server) suggestions(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 400, "This is not possible")
 		return
 	}
-	offers, partly, err := s.Art.Suggest(r.Context(), kind, id)
+	found, err := s.Art.Suggest(r.Context(), kind, id)
 	if err != nil {
 		if r.Context().Err() == nil {
 			jsonErr(w, 404, "Not found")
 		}
 		return
 	}
-	if offers == nil {
-		offers = []artwork.Offer{}
+	if found.Offers == nil {
+		found.Offers = []artwork.Offer{}
 	}
-	jsonOK(w, map[string]any{"items": offers, "partly": partly, "off": !s.Art.Searching()})
+	jsonOK(w, map[string]any{"items": found.Offers, "partly": found.Partly, "library": found.Library, "off": !s.Art.Searching()})
 }
 
 // suggested serves the small version of a suggestion, so the browser never contacts the source itself.

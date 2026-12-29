@@ -373,6 +373,8 @@ export default {
   'Logging in': 'Inloggen',
   'Appearance': 'Uiterlijk',
   // pictures.js
+  'Navidrome has no cover for this album.': 'Navidrome heeft geen hoes voor dit album.',
+  'Navidrome did not answer.': 'Navidrome gaf geen antwoord.',
   'Not every source answered.': 'Niet elke bron gaf antwoord.',
   'Suggestions': 'Voorstellen',
   'Searching online is switched off in Settings → Privacy.': 'Online zoeken staat uit bij Instellingen → Privacy.',

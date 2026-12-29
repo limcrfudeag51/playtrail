@@ -39,10 +39,11 @@ export async function suggest(box, it) {
   } finally { if (box.sugFor === mine) box.removeAttribute('aria-busy'); }
   if (box.sugFor !== mine) return false;
   const none = r.off ? tr('Searching online is switched off in Settings → Privacy.') : r.partly ? tr('Nothing found, but not every source answered.') : tr('Nothing found. Use a link or a picture of your own.');
+  const own = r.library === 'none' ? html`<p class="sg-none">${tr('Navidrome has no cover for this album.')}</p>` : r.library === 'failed' ? html`<p class="sg-none">${tr('Navidrome did not answer.')}</p>` : '';
   put(r.items.length
     ? html`${r.items.map((s) => { const what = [s.title, s.artist].filter(Boolean).join(' · '), from = SOURCE[s.source] || s.source;
-      return html`<button type="button" class="sg${round}" data-sg="${s.id}" title="${what} (${from})" aria-label="${tr('Use {x}', { x: `${what}, ${from}` })}"><span class="sg-p"><img src="${small(s.id)}" alt="" decoding="async"></span><span class="t">${s.title}</span><span class="s">${s.artist || from}</span></button>`; })}${r.partly && !r.items.some((s) => s.sure) ? html`<p class="sg-none">${tr('Not every source answered.')} <button type="button" class="btn ghost" data-again>${tr('Try again')}</button></p>` : ''}`
-    : html`<p class="sg-none">${none}${r.partly ? html` <button type="button" class="btn ghost" data-again>${tr('Try again')}</button>` : ''}</p>`);
+      return html`<button type="button" class="sg${round}" data-sg="${s.id}" title="${what} (${from})" aria-label="${tr('Use {x}', { x: `${what}, ${from}` })}"><span class="sg-p"><img src="${small(s.id)}" alt="" decoding="async"></span><span class="t">${s.title}</span><span class="s">${s.source === 'navidrome' ? from : s.artist || from}</span></button>`; })}${r.partly && !r.items.some((s) => s.sure) ? html`<p class="sg-none">${tr('Not every source answered.')} <button type="button" class="btn ghost" data-again>${tr('Try again')}</button></p>` : ''}${own}`
+    : html`<p class="sg-none">${none}${r.partly ? html` <button type="button" class="btn ghost" data-again>${tr('Try again')}</button>` : ''}</p>${own}`);
   return true;
 }
 

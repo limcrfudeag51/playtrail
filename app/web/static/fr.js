@@ -790,6 +790,8 @@ export default {
   'Logging in': 'Connexion',
   'Appearance': 'Apparence',
   // pictures.js
+  'Navidrome has no cover for this album.': 'Navidrome n’a pas de pochette pour cet album.',
+  'Navidrome did not answer.': 'Navidrome n’a pas répondu.',
   'Not every source answered.': 'Toutes les sources n’ont pas répondu.',
   'Suggestions': 'Suggestions',
   'Searching online is switched off in Settings → Privacy.': 'La recherche en ligne est désactivée dans Réglages → Confidentialité.',
