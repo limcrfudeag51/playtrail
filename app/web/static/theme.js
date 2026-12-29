@@ -1,5 +1,5 @@
 // Light/dark and the colour theme (themes.css). boot.js applies them before the first paint; this switches them afterwards.
-import { activate, place, segs } from './seg.js';
+import { activate, placeAll, segs } from './seg.js';
 import { tr } from './i18n.js';
 
 export const SCHEMES = [['system', tr('System')], ['light', tr('Light')], ['dark', tr('Dark')]];
@@ -99,7 +99,7 @@ export function setPalette(p) {
 export const style = () => root.dataset.style || 'std';
 export function setStyle(s) {
   swap(() => { if (s === 'std') delete root.dataset.style; else root.dataset.style = s; save(SKEY, s === 'std' ? '' : s);
-    segs(document).forEach((g) => place(g, g)); document.dispatchEvent(new Event('playtrail:style')); }, 'style-swap'); // the buttons are wider or narrower in another style: the lines and pills follow
+    placeAll(segs(document)); document.dispatchEvent(new Event('playtrail:style')); }, 'style-swap'); // the buttons are wider or narrower in another style: the lines and pills follow
 }
 
 mq.addEventListener('change', () => { if (scheme() === 'system') swap(() => {}); });

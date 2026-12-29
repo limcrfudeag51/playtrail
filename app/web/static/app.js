@@ -5,7 +5,7 @@ import { spring, project, rubberband } from './spring.js';
 import { crate } from './crate.js';
 import { tintOf } from './color.js';
 import { setAmbient } from './ambient.js';
-import { seg, segs, measure, place } from './seg.js';
+import { seg, segs, measure, place, placeAll } from './seg.js';
 import { syncMeta, homeMoves } from './theme.js';
 import { tr, LOC, TIME, translateStatic, softIn } from './i18n.js';
 import { albumRail, $, PERIODS, WHEN, periodQuery, anim, ls, state, reduced, ic, userAvatar, profileName, empty, runs, recentRow, bindRuns, topList, tile, nowCard, notNow, heatmap, clearObs, menuClear, reveal, riseIn, rewindYear } from './ui.js';
@@ -42,10 +42,12 @@ setInterval(() => document.querySelectorAll('[data-clock]').forEach((el) => { el
 
 let nowAsked = null; // the question what plays now, while it is under way
 const askNow = () => (nowAsked ||= api('now').then((r) => { state.now = r.now; return r; }).finally(() => { nowAsked = null; }));
+/** From memory Home is there at once, with what played last. Coming from Settings there is time to ask while that page leaves: else the card opens up in the middle of the entrance and pushes the list down. */
+const freshNow = () => { const known = { now: state.now }; return shown === '/settings' ? Promise.race([askNow().catch(() => known), new Promise((r) => setTimeout(r, 100, known))]) : known; };
 async function home(moving = false) {
   const wy = rewindYear(), wanted = wy && ls.get('playtrail-rewind-hidden') !== String(wy);
   const url = 'home?' + periodQuery(state.period);
-  const [nowRes, d, heat, [bigArtists, bigAlbums], tracks, wrap] = await Promise.all([inMemory(url) && !nowAsked ? { now: state.now } : askNow(), get(url), get('heatmap'), askGrids(), askTracks(),
+  const [nowRes, d, heat, [bigArtists, bigAlbums], tracks, wrap] = await Promise.all([inMemory(url) && !nowAsked ? freshNow() : askNow(), get(url), get('heatmap'), askGrids(), askTracks(),
     wanted ? get('year?y=' + wy).catch((e) => { if (e instanceof AuthError) throw e; return null; }) : null]);
   const moves = homeMoves() === 'on', rewind = wrap?.year === wy && wrap.total > 0;
   const comparison = moves && d.period!=='all' && d.total ? html`<p class="rankhint">${comparisonLabel(d.period)}</p>` : '';
@@ -332,7 +334,7 @@ function leaveView(dir) {
     if (c.matches('.banner')) continue;
     if (!glass.has(c) && [...glass].some((g) => c.contains(g))) walk(c); else c.animate([{ translate: '0 0' }, { /* from its own opacity: the arrows of a row are mostly hidden */ opacity: 0, translate: `${dir * -36}px 0` }], { duration: 110, easing: 'ease-in', fill: 'forwards' }); // picks up speed, the new page slows down
   } })(view);
-  return new Promise((done) => setTimeout(done, 65)); // building the new page takes the rest
+  return new Promise((done) => setTimeout(done, 120)); // all the way: while the new page is built nothing can move, and a half-faded page would stand still
 }
 /** Settings comes in from the right in layers: the title first, the menu after it, the window from furthest away. */
 function enterSettings() {
@@ -404,7 +406,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     if (!ready && small()) sharpen(hero(), small());
     chrome(path, page.title);
     reveal(view);
-    segs(view).forEach((g, k) => place(g, k, prevThumbs?.[k]));
+    placeAll(segs(view), (g, k) => k, (k) => prevThumbs?.[k]);
     rails(opts.pop);
     view.classList.remove('enter', 'slide', 'm', 'nm', 'hold');
     view.classList.toggle('fromleft', Boolean(toCog && path !== '/settings'));
@@ -817,6 +819,9 @@ document.documentElement.addEventListener('mouseleave', hideTip);
  *  Rows past the tenth share the last delay, so a long list does not keep trickling in but none pops in early. */
 function stagger(root) {
   root.querySelectorAll('.list').forEach((list) => list.querySelectorAll(':scope > .row, :scope > .run, :scope > #nowslot > .row').forEach((r, i) => r.style.setProperty('--i', Math.min(i, 10))));
+  // Recently played on Home waits for its place on the page, or its rows are there before the heading and the parts above
+  const recents = root.querySelector(':scope > .recents');
+  if (recents) recents.style.setProperty('--at', Math.min([...root.children].indexOf(recents), 5) * 40 + 'ms');
   // .st blocks (history, charts) count on through day headings and lists, so they come in as one wave like Tracks
   root.querySelectorAll('.st').forEach((box) => box.querySelectorAll('.dayh, .list > .row, .list > .run').forEach((r, i) => r.style.setProperty('--i', Math.min(i, 10))));
 }
@@ -824,13 +829,14 @@ function stagger(root) {
 /** Whole numbers in the facts and stats count up from 0 when a page opens (not with reduced motion). */
 function countUp(root) {
   if (reduced()) return;
-  root.querySelectorAll('.facts b, .stats b, .lead [data-count]').forEach((b) => {
+  const all = [...root.querySelectorAll('.facts b, .stats b, .lead [data-count]')].map((b) => {
     const t = b.textContent.trim();
-    if (!/^\d{1,3}([.,\s]\d{3})+$|^\d+$/.test(t)) return;
-    const to = Number(t.replace(/[.,\s]/g, ''));
+    return [b, /^\d{1,3}([.,\s]\d{3})+$|^\d+$/.test(t) ? Number(t.replace(/[.,\s]/g, '')) : 0, b.offsetWidth];
+  });
+  all.forEach(([b, to, width]) => { // all measured first (see placeAll)
     if (to < 2) return;
     const t0 = performance.now(), D = Math.min(600, 300 + String(to).length * 60);
-    b.style.minWidth = b.offsetWidth + 'px'; // the words next to it must not shift while counting
+    b.style.minWidth = width + 'px'; // the words next to it must not shift while counting
     b.textContent = '0';
     const step = (now) => {
       const p = Math.min(1, (now - t0) / D);
@@ -1087,7 +1093,7 @@ async function start() {
 onAuth(() => { if (state.me && $('#login').hidden) showLogin(tr('Log in to continue.')); });
 document.addEventListener('playtrail:refresh', () => { forget(); render(location.pathname, scrollY, false, 0, { quiet: true }); });
 let rz; // a resized window moves the segment items, so the thumbs must follow
-addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { segs(view).forEach((g, k) => place(g, k)); place($('#nav'), 'nav'); }, 120); });
+addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { placeAll(segs(view), (g, k) => k); place($('#nav'), 'nav'); }, 120); });
 document.fonts?.ready.then(() => place($('#nav'), 'nav')); // the display font changes the widths once it has loaded
 $('#brand').innerHTML = '<img class="lg-l" src="/icons/logo-light.svg" alt="" width="126" height="26"><img class="lg-d" src="/icons/logo-dark.svg" alt="" width="126" height="26"><img class="lg-m" src="/icons/mark.svg" alt="" width="35" height="22">'; // the logo files; which one shows follows the theme
 $('#skip').addEventListener('click', (e) => { e.preventDefault(); view.tabIndex = -1; view.focus(); }); // not a real jump: that would count as a page change

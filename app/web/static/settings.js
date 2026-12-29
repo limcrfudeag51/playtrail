@@ -1,4 +1,4 @@
-import { seg, activate, segs, place, bounce } from './seg.js';
+import { seg, activate, segs, placeAll, bounce } from './seg.js';
 import { MODES, appMode, setAppMode, LOGOS, logoMode, setLogoMode, logo, KNOWN, shownApp, setAppName, spell, oneEach } from './apps.js';
 import { SCHEMES, PALETTES, STYLES, style, setStyle, scheme, palette, setScheme, setPalette, banner, setBanner, homeMoves, setHomeMoves, trackTimes, setTrackTimes, HEATS, heatColor, setHeatColor, clearGlass, setClearGlass, blur, setBlur, FONTS, font, setFont } from './theme.js';
 import { AMBIENTS, ambient, setAmbientPref } from './ambient.js';
@@ -201,7 +201,7 @@ export async function settingsPage() {
     if (document.querySelector('#merged')) merged();
     doubles = wireDupes(why, merged);
     wireSplits(why);
-    wireGrids(why);
+    wireGrids(why, () => gridsCard(card, srow, gh), () => { reveal(root); glide(); });
     wirePickers(root);
     wireUsers(act, refresh);
     wireAccount(act, refresh, me.username);
@@ -534,7 +534,7 @@ function wireLayout(root) {
     else pillSpring = spring({ ...bounce(y - pillY), from: pillY, to: y, velocity, onUpdate: set });
   };
   const glide = () => { // the menu highlight moves to the chosen one
-    segs(root).forEach((s) => place(s, s)); // cards that just became visible or changed width were measured at width 0 or at another size
+    placeAll(segs(root)); // cards that just became visible or changed width were measured at width 0 or at another size
     const on = root.querySelector('.snav .on'), pill = root.querySelector('.spill');
     if (on && pill) { movePill(pill, on.offsetTop); pill.style.height = on.offsetHeight + 'px'; const t = on.children[1]; pill.style.setProperty('--x', t.offsetLeft + 'px'); pill.style.setProperty('--w', t.offsetWidth + 'px'); } // --x, --w: the words, for the line under them (shelf.css)
   };
