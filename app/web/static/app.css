@@ -533,8 +533,6 @@ main.slide,#app:has(.sset){overflow-x:clip}
   main.enter>.list{animation:none} /* its rows stagger themselves below; the block must not also fade in */
   main.enter>.list>:is(.row,.run)[style*="--i"],main.enter>.list>#nowslot>.row[style*="--i"],main.enter .st :is(.dayh,.row,.run)[style*="--i"]{animation:enter .36s var(--out) backwards;animation-delay:calc(var(--i)*30ms)}
   main.enter>.st{animation:none}
-  main.enter>.hpart{animation:none} main.enter>.hpart>:not(.list){animation:enter .36s var(--out) .16s backwards} /* the parts of Home: the same wave, one level deeper */
-  main.enter>.hpart>.list>:is(.row,.run)[style*="--i"],main.enter>.hpart>.list>#nowslot>.row[style*="--i"]{animation:enter .36s var(--out) backwards;animation-delay:calc(var(--i)*30ms)}
   main.enter.m>.hero{animation:none} /* the cover flies in from the list (view transition) */
   main.slide>*:not(.seg,.sheet,.back,.jump){animation:slidein .5s var(--out) backwards}
   main.slide>:nth-child(n+4){animation-delay:60ms} main.slide>:nth-child(n+6){animation-delay:110ms}
@@ -550,7 +548,7 @@ main.slide,#app:has(.sset){overflow-x:clip}
   /* less motion is not no feedback: fades and colour changes stay, everything that moves or scales goes */
   *,*::before,*::after{transition-property:opacity,color,background-color,border-color,box-shadow,outline-color,stroke!important;transition-duration:.15s!important;transition-delay:0s!important;animation-delay:0s!important}
   main.enter>*:not(.sheet),main.slide>*:not(.sheet){animation:fade .2s both!important}
-  main.enter>.list>.row,main.enter>.list,main.enter>.hpart>*,main.enter>.hpart>.list [style*="--i"],main.enter .st [style*="--i"]{animation:none!important}
+  main.enter>.list>.row,main.enter>.list,main.enter .st [style*="--i"]{animation:none!important}
   ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
   .eq i{animation:none!important;transform:scaleY(.6)}
   .sk,body::before,.chart.grow .b{animation:none!important}

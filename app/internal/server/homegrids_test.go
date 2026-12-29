@@ -60,6 +60,23 @@ func TestHomeGrids(t *testing.T) {
 	if g := grids(admin); !slices.Equal(g.Order, []string{"recent", "artist", "album", "track"}) || !g.Track.On || g.Track.Amount != 20 || g.More != "link" || g.Artist != want {
 		t.Fatalf("order and tracks: %+v", g)
 	}
+	if g := grids(admin); g.Side == nil || len(g.Side) != 0 {
+		t.Fatalf("a picture grid has the whole width until someone chooses otherwise: %v", g.Side)
+	}
+	if set(admin, `{"artist":{"on":false},"order":["artist","track","album","recent"]}`); !slices.Equal(grids(admin).Side, []string{"track"}) {
+		t.Fatalf("two lists stand side by side: %v", grids(admin).Side)
+	}
+	if code := set(admin, `{"side":["track","recent"]}`); code != 200 || !slices.Equal(grids(admin).Side, []string{"track", "recent"}) {
+		t.Fatalf("two by two: %d %v", code, grids(admin).Side)
+	}
+	for _, bad := range []string{`{"side":["artist"]}`, `{"side":["track","album"]}`, `{"side":["x"]}`, `{"side":["track","track"]}`} {
+		if code := set(admin, bad); code != 400 {
+			t.Fatalf("%s: %d, want 400", bad, code)
+		}
+	}
+	if set(admin, `{"side":[]}`); grids(admin).Side == nil || len(grids(admin).Side) != 0 {
+		t.Fatalf("all below each other must stay chosen: %v", grids(admin).Side)
+	}
 	if g := grids(""); g != nil {
 		t.Fatalf("logged out, /me shows %+v", g)
 	}

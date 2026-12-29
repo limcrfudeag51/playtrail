@@ -21,13 +21,31 @@
 .gnum{width:104px!important} [data-gmore]>.srow:first-child{border-top:.5px solid var(--line)} .gper{width:220px}
 @media (max-width:860px){.hgtop{margin-top:36px;gap:4px} .hgset{gap:0} .hgset .picker{padding:7px 6px} .gap .hgrows{--space:8px} .gper,.gnum{width:100%!important}}
 
-/* Moving the parts of Home (homemove.js): a handle next to every heading, and cards while you drag. */
-.grip{flex:none;margin-block:-10px;cursor:grab;touch-action:none} .grip .i{width:20px;height:20px;stroke-width:3} h2>.grip{align-self:center;margin-right:-8px}
-@media (hover:hover){.grip{opacity:0;transition:opacity var(--mid),background var(--mid),transform var(--mid) var(--ease)} .hpart:hover .grip,.grip:focus-visible{opacity:1}}
-.grabbing,.grabbing *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
-.arranging{position:relative} .arranging>.top2{opacity:.35} .arranging>.cpentry{visibility:hidden} .arranging .hcols{display:contents}
-.arranging .hpart{position:absolute;box-sizing:border-box;overflow:hidden;padding:12px;border-radius:var(--r-m);background:color-mix(in srgb,var(--text) 7%,var(--bg));pointer-events:none}
-.arranging :is(.hpart>h2,.hgtop){margin:0 0 10px!important;padding:0!important} .arranging .hpart>:not(h2,.hgtop,.hg),.arranging .hgrows{-webkit-mask-image:linear-gradient(#000 20px,transparent 104px);mask-image:linear-gradient(#000 20px,transparent 104px)}
-.arranging .grip{opacity:1} .arranging .hgset>:not(.grip){visibility:hidden}
-.hpart.lifted{z-index:5} .arranging .lifted{box-shadow:0 18px 50px rgba(0,0,0,.35),0 0 0 1px var(--line)}
-@media (forced-colors:active){.arranging .hpart{outline:1px solid CanvasText}}
+/* The order of Home (homemove.js): every part a card you can drag. */
+.mvhead{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:10px 0 20px} .mvhead p{margin:6px 0 0} .mvhead .btn{flex:none;display:inline-flex;align-items:center}
+.mvbox{position:relative}
+.mvcard{position:absolute;box-sizing:border-box;overflow:hidden;border-radius:var(--r-m);background:color-mix(in srgb,var(--text) 7%,var(--bg));cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:box-shadow var(--mid)}
+.fits .mvcard,.grip{touch-action:none}
+.peek{height:100%;padding:12px 14px;box-sizing:border-box;pointer-events:none;-webkit-mask-image:linear-gradient(#000 56px,transparent);mask-image:linear-gradient(#000 56px,transparent)}
+.peek :is(h2,.hgtop){margin:0 0 10px;padding:0} .peek .hgtop h2{margin:0} .peek h2 .i,.peek .hgset{display:none} .peek .wide .hgrows{margin-inline:0;border-radius:var(--r-cover-lg)}
+.grip{position:absolute;top:4px;right:6px;cursor:grab} .grip .i{width:20px;height:20px;stroke-width:3}
+@media (hover:hover){.mvcard:hover{box-shadow:0 0 0 1px var(--line)}}
+.mvcard.held{z-index:2;box-shadow:0 18px 50px rgba(0,0,0,.35),0 0 0 1px var(--line)}
+.mvspot{position:absolute;box-sizing:border-box;border:2px dashed color-mix(in srgb,var(--text) 28%,transparent);border-radius:var(--r-m)}
+.grabbing,.grabbing *{cursor:grabbing!important}
+@media (max-width:860px){.mvhead{margin:4px 0 16px} .mvwide{display:none}}
+.held:not(.landing){transition:width .2s var(--out),box-shadow var(--mid)} .peek .rail{margin:0} .peek .rail-b{display:none}
+@media (forced-colors:active){.mvcard{outline:1px solid CanvasText}}
+
+/* Two parts of Home next to each other: their headings stand on one line. */
+@media (min-width:861px){.hcols:not(.one) .hgtop{min-height:36px;margin-bottom:6px} .hcols:not(.one)>div:has(.hgtop)~div>h2,.hcols:not(.one)>div:not(:has(.hgtop)):has(~div .hgtop)>h2{min-height:36px;align-items:center}}
+.cpentry+.cols .hgtop{margin-top:14px} .cpentry+.cols .hgtop h2{margin-top:0}
+/* Half as wide, the first six albums are two rows of three: in one row they would be stamps, and all eight leave a hole. On the shelf they stay a crate. */
+@media (min-width:861px){
+  :root:not([data-style=shelf]) .hcols:not(.one) .scroll-in{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;width:100cqw} :root:not([data-style=shelf]) .hcols:not(.one) .scroll-in .tile{width:auto} :root:not([data-style=shelf]) .hcols:not(.one) .scroll-in .tile:nth-child(n+7){display:none}
+  .mvcard{container-type:inline-size}
+  @container (max-width:700px){#view .peek .scroll-in{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;width:100cqw} #view .peek .scroll-in .tile{width:auto} #view .peek .scroll-in .tile:nth-child(n+7){display:none}}
+}
+/* On the cards the crate of the shelf is a plain row of sleeves: it needs room to stand in. */
+@media (min-width:861px){:root[data-style=shelf] #view .peek{& .rail,& .scroll{padding:0;margin:0} & .rail::after{display:none} & .scroll-in{height:auto;width:100cqw;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px} & .tile{position:relative;width:auto;transform:none;--name:1;--dim:0} & .tile:nth-child(n+7){display:none}}
+  @container (max-width:700px){:root[data-style=shelf] #view .peek .scroll-in{grid-template-columns:repeat(3,minmax(0,1fr))}}}

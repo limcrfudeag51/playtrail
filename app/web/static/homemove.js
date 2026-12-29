@@ -1,154 +1,134 @@
-// Dragging the parts of Home into another order, on Home itself. While you drag, every part shrinks to a card, so all
-// of them fit on the screen and you see where it ends up. homegrids.js draws the parts and saves the order.
-import { toast, AuthError } from './lib.js';
+// The order of Home: Settings → Home page → Order opens /order, where every part of Home is a card you drag to its place.
+// The cards are small from the start, so all of them fit on the screen and nothing jumps when you pick one up or let it go.
+import { html, toast, AuthError } from './lib.js';
 import { tr } from './i18n.js';
-import { state, reduced } from './ui.js';
-import { groups, isList, partName, saveOrder } from './homegrids.js';
+import { state, ic, reduced, addViewObs } from './ui.js';
+import { partName, saveRows } from './homegrids.js';
+import { rowsOf, toSaved, reshape, placeOf, dropAt, tidy, stepTo, withHidden } from './homerows.js';
 
-const GAP = 12, SIDE = 32, PAD = 12, CARD = [76, 150]; // px; two lists stand side by side, SIDE apart
+const GAP = 12, CARD = [64, 150]; // px, between the cards and how high they are
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
-const partsOf = (view) => [...view.querySelectorAll('.hpart')];
-const kindOf = (part) => part.dataset.part;
+const kindOf = (card) => card.dataset.part, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/** Whoever moved gets there from where it was; from holds the places before the change. */
-function glide(els, from, ms = 320) {
-  if (reduced()) return;
-  els.forEach((el) => {
-    const a = from.get(el), b = el.getBoundingClientRect();
-    if (!a || (Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1)) return;
-    el.animate([{ translate: `${a.left - b.left}px ${a.top - b.top}px` }, { translate: '0 0' }], { duration: ms, easing: EASE, id: 'glide' });
-  });
-}
-/** Where everything is on the screen now, also halfway a glide. */
-function rects(els) {
-  const at = new Map(els.map((el) => [el, el.getBoundingClientRect()]));
-  els.forEach((el) => el.getAnimations().filter((a) => a.id === 'glide').forEach((a) => a.cancel()));
-  return at;
+/** The page: what Home shows, small and not clickable, each with a handle. */
+export function orderBody(lists, blocks) {
+  const card = (k) => html`<section class="mvcard" data-part="${k}"><div class="peek" inert>${lists[k] || blocks[k]}</div>
+    <button type="button" class="ibtn grip" aria-label="${tr('Move {name}', { name: partName(k) })}">${ic('grip')}</button></section>`;
+  return html`<div class="mvhead"><div><h1 class="ttl">${tr('Order of Home')}</h1><p class="muted">${tr('Drag the parts to where you want them.')} <span class="mvwide">${tr('Drop one on the left or right of another to put them next to each other.')}</span></p></div><a class="btn pri" href="/" id="mvdone">${tr('Done')}</a></div>
+    <div class="mvbox">${state.me.grids.order.filter((k) => lists[k] || blocks[k]).map(card)}</div>`;
 }
 
-/** Puts the parts in this order, in the same containers as inOrder() in homegrids.js. */
-function arrange(view, seq) {
-  const part = Object.fromEntries(partsOf(view).map((p) => [kindOf(p), p])), old = [...view.querySelectorAll('.hcols')], hint = view.querySelector('.cpentry:not(.top2 *)');
-  view.classList.remove('enter'); // or everything that moves plays its entrance again
-  let above = hint;
-  if (hint && !seq.some((k) => isList(part[k]))) { view.append(hint); above = null; }
-  groups(seq, (k) => isList(part[k])).forEach((g) => {
-    if (!isList(part[g[0]])) { view.append(part[g[0]]); return; }
-    if (above) { view.append(above); above = null; }
-    const cols = document.createElement('div');
-    cols.className = 'cols hcols' + (g.length > 1 ? '' : ' one');
-    cols.append(...g.map((k) => part[k])); view.append(cols);
-  });
-  old.forEach((c) => c.remove());
-}
-const fullOrder = (seq) => { const next = [...seq]; return state.me.grids.order.map((k) => (seq.includes(k) ? next.shift() : k)); }; // what is hidden keeps its place
-
-let saving = Promise.resolve();
-function keep(view, seq, was) {
-  const order = fullOrder(seq), before = state.me.grids.order;
-  state.me.grids.order = order;
-  saving = saving.then(() => saveOrder(order)).catch((err) => {
-    if (state.me?.grids?.order === order) { state.me.grids.order = before; if (partsOf(view).length === was.length) arrange(view, was); }
-    if (!(err instanceof AuthError)) toast(err.message || tr('Something went wrong'));
-  });
-}
-
-function lift(view, part, grip, id) {
-  const parts = partsOf(view), all = [view.querySelector('.top2'), ...parts], was = parts.map(kindOf), kind = kindOf(part), home = scrollY;
-  const byKind = Object.fromEntries(parts.map((p) => [kindOf(p), p]));
-  const probe = document.createElement('div'); probe.className = 'cols hcols'; view.append(probe);
-  const two = getComputedStyle(probe).gridTemplateColumns.split(' ').length > 1; probe.remove();
-  const from = rects(all), bar = document.querySelector('.top').offsetHeight, tabs = document.querySelector('#tabbar')?.offsetHeight || 0;
-  view.style.minHeight = view.offsetHeight + 'px'; // the page stays as long as it was, so nothing jumps to another place
-  view.classList.remove('enter'); view.classList.add('arranging'); part.classList.add('lifted'); document.documentElement.classList.add('grabbing');
-  const room = innerHeight - bar - tabs - 2 * GAP, high = Math.max(CARD[0], Math.min(CARD[1], room / parts.length - GAP));
-  const css = getComputedStyle(view), x0 = parseFloat(css.paddingLeft), wide = view.clientWidth - x0 - parseFloat(css.paddingRight);
-  const top2 = all[0], y0 = top2.offsetTop + top2.offsetHeight + 2 * GAP;
-  const slots = (seq) => {
-    const out = {}; let row = 0;
-    groups(seq, (k) => two && isList(byKind[k])).forEach((g) => {
-      const w = g.length > 1 ? (wide - SIDE) / 2 : wide;
-      g.forEach((k, i) => { out[k] = { x: x0 + i * (w + SIDE) - PAD, y: y0 + row * (high + GAP), w: w + 2 * PAD }; });
-      row++;
+export function bindOrder(view, done) {
+  const box = view.querySelector('.mvbox'), cards = [...box.children], by = Object.fromEntries(cards.map((c) => [kindOf(c), c]));
+  const spot = document.createElement('div'); spot.className = 'mvspot'; spot.hidden = true; box.prepend(spot); // where the card you hold will land
+  const visible = () => tidy(rowsOf(state.me.grids).map((r) => r.filter((k) => by[k])));
+  let rows = visible(), high, wide, one, drop = null; // one: a phone, where everything stands below each other
+  const slots = (now) => {
+    const at = {};
+    (one ? now.flat().map((k) => [k]) : now).forEach((r, y) => r.forEach((k, i) => { const w = (wide - (r.length - 1) * GAP) / r.length; at[k] = { x: i * (w + GAP), y: y * (high + GAP), w }; }));
+    return at;
+  };
+  const set = (el, s) => { el.style.left = s.x + 'px'; el.style.top = s.y + 'px'; el.style.width = s.w + 'px'; el.style.height = high + 'px'; };
+  const seen = (els) => { const at = new Map(els.map((el) => [el, el.getBoundingClientRect()])); els.forEach((el) => el.getAnimations().filter((a) => a.id === 'glide').forEach((a) => a.cancel())); return at; };
+  /** The cards go from where they are on the screen, also halfway another glide, to their place in this order. */
+  const put = (next, held, ms = 280) => {
+    const now = slots(next), els = cards.filter((c) => c !== held), from = seen(els);
+    els.forEach((c) => {
+      const s = now[kindOf(c)], a = from.get(c); set(c, s);
+      if (reduced() || !ms) return;
+      const b = c.getBoundingClientRect();
+      if (Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1 && Math.abs(a.width - b.width) < 1) return;
+      c.animate([{ translate: `${a.left - b.left}px ${a.top - b.top}px`, width: a.width + 'px' }, { translate: '0 0', width: b.width + 'px' }], { duration: ms, easing: EASE, id: 'glide' });
     });
-    return { at: out, rows: row };
+    return now;
   };
-  let seq = was, now = slots(seq), px = 0, py = 0, done = false;
-  const put = () => parts.forEach((p) => { const s = now.at[kindOf(p)]; p.style.cssText = `left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${high}px`; });
-  put();
-  const g = grip.getBoundingClientRect(), r = part.getBoundingClientRect(), right = r.right - (g.left + g.width / 2), down = g.top + g.height / 2 - r.top; // the grip stays under the pointer
-  scrollTo({ top: view.getBoundingClientRect().top + scrollY + y0 - bar - GAP, behavior: 'instant' });
-  glide(all.filter((el) => el !== part), from);
-  const options = was.map((_, i) => { const o = was.filter((k) => k !== kind); o.splice(i, 0, kind); return { seq: o, ...slots(o) }; });
-  const follow = () => {
-    const v = view.getBoundingClientRect(), s = now.at[kind];
-    part.style.transform = `translate(${px - v.left - (s.x + s.w - right)}px,${py - v.top - (s.y + down)}px)`;
+  const measure = () => {
+    drop?.();
+    const tabs = document.querySelector('#tabbar')?.offsetHeight || 0, room = innerHeight - (box.getBoundingClientRect().top + scrollY) - tabs - GAP;
+    high = Math.max(CARD[0], Math.min(CARD[1], room / cards.length - GAP));
+    wide = box.clientWidth; one = !matchMedia('(min-width:861px)').matches;
+    const all = cards.length * (high + GAP);
+    box.style.height = all + 'px'; // as many rows as there can be: the page keeps its length while you drag
+    box.classList.toggle('fits', all <= room + GAP); // everything in view: a finger anywhere on a card drags it, otherwise only the handle, so the page can scroll
+    put(rows, null, 0);
   };
-  /** The place whose grip is nearest: first the row, then left or right. A little further than halfway, so it never flickers between two. */
-  const choose = () => {
-    const v = view.getBoundingClientRect(), far = (o) => { const s = o.at[kind]; return [Math.abs(py - v.top - s.y - down), Math.abs(px - v.left - (s.x + s.w - right))]; };
-    const here = far(now);
-    let best = null, bd = null;
-    for (const o of options) {
-      const d = far(o);
-      if (!best || d[0] < bd[0] - 1 || (Math.abs(d[0] - bd[0]) <= 1 && (d[1] < bd[1] - 1 || (Math.abs(d[1] - bd[1]) <= 1 && o.rows < best.rows)))) { best = o; bd = d; }
-    }
-    if (best.seq.join() === seq.join() || !(bd[0] < here[0] - 10 || (Math.abs(bd[0] - here[0]) <= 1 && bd[1] < here[1] - 20))) return;
-    const others = parts.filter((p) => p !== part), old = rects(others);
-    seq = best.seq; now = best; put(); glide(others, old, 260);
+  let saving = Promise.resolve(), last = 0;
+  const inDom = () => rows.flat().forEach((k) => box.append(by[k])); // Tab follows what you see
+  const keep = () => {
+    const { order, side } = state.me.grids, next = withHidden(rows, rowsOf(state.me.grids)), mine = ++last;
+    inDom(); Object.assign(state.me.grids, toSaved(next));
+    saving = saving.then(() => saveRows(next)).then(() => { if (mine !== last) Object.assign(state.me.grids, toSaved(withHidden(rows, next))); }, (err) => {
+      if (mine === last) { Object.assign(state.me.grids, { order, side }); if (box.isConnected) { drop?.(); rows = visible(); put(rows); inDom(); } }
+      if (!(err instanceof AuthError)) toast(err.message || tr('Something went wrong'));
+    });
   };
-  const ctl = new AbortController(), on = (type, fn) => addEventListener(type, fn, { signal: ctl.signal, capture: true, passive: false });
-  const end = (cancel) => {
-    if (done) return;
-    done = true; ctl.abort();
-    const old = rects(all), rest = now.at[kind].y + view.getBoundingClientRect().top;
-    document.documentElement.classList.remove('grabbing'); view.classList.remove('arranging'); view.style.minHeight = '';
-    parts.forEach((p) => { p.style.cssText = ''; });
-    if (!view.contains(part)) return; // another page came in meanwhile
-    const changed = !cancel && seq.join() !== was.join();
-    if (changed) arrange(view, seq);
-    scrollTo({ top: cancel ? home : scrollY + part.getBoundingClientRect().top - Math.max(rest, bar + GAP), behavior: 'instant' });
-    glide([part], old, 340);
-    if (!reduced()) all.filter((el) => el !== part).forEach((el) => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 60, easing: 'ease-out', fill: 'backwards', id: 'glide' })); // the rest fades in where it belongs: gliding too, the texts would cross each other
-    const land = part.getAnimations().find((a) => a.id === 'glide');
-    const settle = () => part.classList.remove('lifted');
-    if (land) land.finished.then(settle, settle); else settle();
-    if (changed) keep(view, seq, was);
-  };
-  const eat = (e) => { e.stopImmediatePropagation(); e.preventDefault(); };
-  on('pointermove', (e) => { if (e.pointerId !== id) return; if (!view.contains(part)) return end(true); px = e.clientX; py = e.clientY; choose(); follow(); });
-  on('pointerup', (e) => { if (e.pointerId !== id) return; end(false); addEventListener('click', eat, true); setTimeout(() => removeEventListener('click', eat, true)); }); // letting go is no click on what is under it
-  on('pointercancel', (e) => { if (e.pointerId === id) end(true); });
-  on('keydown', (e) => { if (e.key === 'Escape') { eat(e); end(true); } });
-  on('blur', (e) => { if (e.target === window) end(true); });
-  return (x, y) => { px = x; py = y; follow(); };
-}
 
-export function bindMoves(view) {
-  view.querySelectorAll('.grip').forEach((grip) => {
-    const part = grip.closest('.hpart');
-    let down = false;
-    grip.addEventListener('pointerdown', (e) => {
-      if (e.button || down) return;
-      down = true; view.setPointerCapture(e.pointerId); // the page holds the pointer: the part itself moves in the document
-      const ctl = new AbortController(), on = (type, fn) => view.addEventListener(type, (ev) => { if (ev.pointerId === e.pointerId) fn(ev); }, { signal: ctl.signal });
-      const stop = () => { down = false; ctl.abort(); };
-      on('pointermove', (ev) => { if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 4) return; stop(); lift(view, part, grip, e.pointerId)(ev.clientX, ev.clientY); });
-      on('pointerup', () => { stop(); toast(tr('Drag to move, or use the arrow keys')); });
-      on('pointercancel', stop);
+  const lift = (card, e) => {
+    const kind = kindOf(card), was = rows, start = card.getBoundingClientRect(), ctl = new AbortController(), pitch = high + GAP;
+    let now = was, at = slots(was)[kind], x = e.clientX, y = e.clientY;
+    const x0 = x, y0 = y, home = scrollY, base = at, grab = [(x - start.left) / start.width, y - start.top];
+    let [row, z] = one ? [was.flat().indexOf(kind), 1] : placeOf(was, kind);
+    const rest = was.flat().filter((k) => k !== kind);
+    view.classList.remove('enter'); seen([card]);
+    card.classList.add('held'); document.documentElement.classList.add('grabbing');
+    set(card, { x: 0, y: 0, w: start.width }); set(spot, at); spot.hidden = false;
+    /** The middle of the card, as if you held it there: it does not matter where you grab it. The rows and halves lie still while you drag, so nothing flickers. */
+    const choose = () => {
+      const cy = base.y + y - y0 + scrollY - home, cx = (base.x + base.w / 2 + x - x0) / wide, slack = 20 / wide, max = one ? rest.length : cards.length - 1;
+      if (Math.abs(cy - row * pitch) > pitch / 2 + 8) row = Math.max(0, Math.min(max, Math.round(cy / pitch)));
+      if (!one) z = cx < .375 + (z === 0 ? slack : -slack) ? 0 : cx > .625 + (z === 2 ? -slack : slack) ? 2 : 1;
+      if (one) { const flat = [...rest]; flat.splice(row, 0, kind); return reshape(was, flat); }
+      return dropAt(was, kind, row, z);
+    };
+    const move = () => {
+      const b = box.getBoundingClientRect(), next = choose();
+      card.style.transform = `translate(${x - b.left}px,${y - b.top - grab[1]}px) translateX(${-100 * grab[0]}%)`; // as wide as the place it will get, and always under the pointer
+      if (same(next, now)) return;
+      now = next; at = slots(now)[kind]; put(now, card); set(spot, at); card.style.width = at.w + 'px';
+    };
+    move();
+    const end = (cancel) => {
+      ctl.abort(); drop = null;
+      document.documentElement.classList.remove('grabbing');
+      const a = card.getBoundingClientRect();
+      card.classList.add('landing'); card.style.transform = ''; spot.hidden = true;
+      rows = cancel ? was : tidy(now); put(rows, card); set(card, slots(rows)[kind]);
+      const b = card.getBoundingClientRect(), settle = () => card.classList.remove('held', 'landing');
+      if (!same(rows, was)) keep();
+      if (reduced()) settle();
+      else card.animate([{ translate: `${a.left - b.left}px ${a.top - b.top}px`, width: a.width + 'px' }, { translate: '0 0', width: b.width + 'px' }], { duration: 260, easing: EASE, id: 'glide' }).finished.then(settle, settle);
+    };
+    drop = () => end(true);
+    const on = (type, fn) => addEventListener(type, fn, { signal: ctl.signal, capture: true });
+    on('pointermove', (ev) => { if (ev.pointerId === e.pointerId) { x = ev.clientX; y = ev.clientY; move(); } });
+    on('pointerup', (ev) => { if (ev.pointerId === e.pointerId) end(false); });
+    on('pointercancel', (ev) => { if (ev.pointerId === e.pointerId) end(true); });
+    on('scroll', move);
+    on('keydown', (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopImmediatePropagation(); end(true); } });
+    on('blur', (ev) => { if (ev.target === window) end(true); });
+  };
+
+  cards.forEach((card) => {
+    const grip = card.querySelector('.grip');
+    card.addEventListener('pointerdown', (e) => {
+      if (e.button || drop || (e.pointerType === 'touch' && !box.classList.contains('fits') && !grip.contains(e.target))) return;
+      if (!grip.contains(e.target)) e.preventDefault(); // no text selection
+      lift(card, e);
     });
     grip.addEventListener('keydown', (e) => {
-      const by = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
-      if (!by) return;
+      if (!/^Arrow/.test(e.key) || drop) return;
       e.preventDefault();
-      const all = partsOf(view), was = all.map(kindOf), i = was.indexOf(kindOf(part)), to = i + by;
-      if (to < 0 || to >= was.length) return;
-      const seq = [...was]; seq.splice(i, 1); seq.splice(to, 0, was[i]);
-      const old = rects(all), top = part.getBoundingClientRect().top;
-      arrange(view, seq); scrollBy({ top: part.getBoundingClientRect().top - top, behavior: 'instant' });
-      glide(all, old); grip.focus({ preventScroll: true });
-      keep(view, seq, was);
-      toast(tr('{name}: {n} of {total}', { name: partName(kindOf(part)), n: to + 1, total: was.length }));
+      const kind = kindOf(card), flat = rows.flat(), i = flat.indexOf(kind), to = i + (/Up|Left/.test(e.key) ? -1 : 1);
+      if (one) { if (to < 0 || to >= flat.length) return; flat.splice(i, 1); flat.splice(to, 0, kind); }
+      const next = one ? reshape(rows, flat) : stepTo(rows, kind, e.key);
+      if (!next || same(next, rows)) return;
+      rows = next; put(rows); keep(); grip.focus({ preventScroll: true }); card.scrollIntoView({ block: 'nearest' });
+      const [r, z] = placeOf(rows, kind), name = partName(kind);
+      toast(one || z === 1 ? tr('{name}: {n} of {total}', { name, n: rows.flat().indexOf(kind) + 1, total: flat.length }) : tr('{name}: next to {other}', { name, other: partName(rows[r].find((k) => k !== kind)) }));
     });
   });
+  view.querySelector('#mvdone').addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); e.stopPropagation(); done(); });
+  addEventListener('resize', measure);
+  addViewObs({ disconnect() { removeEventListener('resize', measure); drop?.(); } });
+  measure();
 }

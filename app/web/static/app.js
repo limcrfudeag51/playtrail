@@ -13,8 +13,8 @@ import { chartsPage, chartsFromUrl, setRanking, comparisonLabel } from './rankin
 import { libraryPage } from './library.js';
 import { historyPage, bindDelete } from './history.js';
 import { artistPage, albumPage, earlyPage, loadEdit } from './detail.js';
-import { askGrids, askTracks, showTracks, moreButton, homeGrid, inOrder, bindGrids, grip } from './homegrids.js';
-import { bindMoves } from './homemove.js';
+import { askGrids, askTracks, showTracks, moreButton, homeGrid, inOrder, bindGrids } from './homegrids.js';
+import { orderBody, bindOrder } from './homemove.js';
 import { yearPage, wrapCta, holdStrip, holdBanner } from './year.js';
 import { editionOf } from './wrapedition.js';
 import { followPointer, growFrom } from './wrappill.js';
@@ -42,7 +42,7 @@ setInterval(() => document.querySelectorAll('[data-clock]').forEach((el) => { el
 
 let nowAsked = null; // the question what plays now, while it is under way
 const askNow = () => (nowAsked ||= api('now').then((r) => { state.now = r.now; return r; }).finally(() => { nowAsked = null; }));
-async function home() {
+async function home(moving = false) {
   const wy = rewindYear(), wanted = wy && ls.get('playtrail-rewind-hidden') !== String(wy);
   const url = 'home?' + periodQuery(state.period);
   const [nowRes, d, heat, [bigArtists, bigAlbums], tracks, wrap] = await Promise.all([inMemory(url) && !nowAsked ? { now: state.now } : askNow(), get(url), get('heatmap'), askGrids(), askTracks(),
@@ -63,17 +63,19 @@ async function home() {
   const inStats = !moves && rewind && !first; // Rewind has that spot: All charts goes under the heatmap, on the line of the stats
   const hint = linkUp || inStats ? '' : html`<div class="cpentry${moves ? '' : ' solo'}">${moves ? chartsLink : ''}${comparison}${moves ? '' : chartsLink}</div>`;
   const lists = { // first: nothing played yet, so grey rows and no grids
-    artist: bigArtists && !first ? '' : html`<h2><a class="hl" href="/artists">${tr('Artists')} ${ic('next')}</a>${first ? '' : grip('artist')}</h2>${first ? ghosts('artist') : topList(d.topArtists, 'artist')}`,
-    track: !first && !showTracks() ? '' : html`<h2><a class="hl" href="/tracks">${tr('Tracks')} ${ic('next')}</a>${first ? '' : grip('track')}</h2>${first ? ghosts('track') : topList(tracks || d.topTracks, 'track')}`,
+    artist: bigArtists && !first ? '' : html`<div><h2><a class="hl" href="/artists">${tr('Artists')} ${ic('next')}</a></h2>${first ? ghosts('artist') : topList(d.topArtists, 'artist')}</div>`,
+    track: !first && !showTracks() ? '' : html`<div><h2><a class="hl" href="/tracks">${tr('Tracks')} ${ic('next')}</a></h2>${first ? ghosts('track') : topList(tracks || d.topTracks, 'track')}</div>`,
   };
   const blocks = {
     artist: first ? '' : homeGrid('artist', bigArtists),
-    album: bigAlbums && !first ? homeGrid('album', bigAlbums) : d.topAlbums.length ? html`<h2><a class="hl" href="/albums">${tr('Albums')} ${ic('next')}</a>${grip('album')}</h2>${albumRail(d.topAlbums)}` : '',
-    recent: html`<h2><a class="hl" href="/history">${tr('Recently played')} ${ic('next')}</a>${first ? '' : grip('recent')}</h2>
-    <div class="list"><div id="nowslot" data-key="${nowKey(now)}">${nowCard(now)}</div>${shownRuns.map(recentRow)}</div>
-    ${moreRuns ? moreButton() : ''}
+    album: bigAlbums && !first ? homeGrid('album', bigAlbums) : d.topAlbums.length ? html`<h2><a class="hl" href="/albums">${tr('Albums')} ${ic('next')}</a></h2>${albumRail(d.topAlbums)}` : '',
+    recent: html`<h2><a class="hl" href="/history">${tr('Recently played')} ${ic('next')}</a></h2>
+    <div class="list recents">${moving ? nowCard(now) : html`<div id="nowslot" data-key="${nowKey(now)}">${nowCard(now)}</div>`}${shownRuns.map(recentRow)}</div>
+    ${moreRuns && !moving ? moreButton() : ''}
     ${!now && !d.recent.length ? empty('clock', 'Nothing played yet', 'Your listens show up here as soon as they come in.') : ''}`,
   };
+  if (moving) return { title: tr('Order of Home'), tint: d.topArtists[0]?.image || d.topAlbums[0]?.image, body: orderBody(lists, blocks),
+    after: () => bindOrder(view, () => { history.replaceState(history.state, '', '/'); navigate('/', false); }) };
   return { title: tr('Home'), tint: d.topArtists[0]?.image || d.topAlbums[0]?.image, body: html`
     <div class="top2"><div class="col-l">
       <div class="date" data-clock>${clock()}</div>
@@ -88,7 +90,7 @@ async function home() {
     ${inOrder(lists, blocks, hint)}`,
   after() {
     chartsSpot(view.querySelector('.top2'));
-    bindGrids(view); bindMoves(view);
+    bindGrids(view);
     const recent = $('#nowslot').parentElement;
     [...recent.children].slice(1).forEach((r, i) => stamp(r, shownRuns[i]));
     bindRuns(recent); bindDelete(recent, () => {});
@@ -154,7 +156,7 @@ function switchYear(to, from) {
 }
 
 const ROUTES = [
-  [/^\/$/, home], [/^\/artists$/, () => libraryPage('artist', tr('Artists'))], [/^\/albums$/, () => libraryPage('album', tr('Albums'))],
+  [/^\/$/, () => home()], [/^\/order$/, () => home(Boolean(state.me?.authed && state.me.grids))], [/^\/artists$/, () => libraryPage('artist', tr('Artists'))], [/^\/albums$/, () => libraryPage('album', tr('Albums'))],
   [/^\/tracks$/, () => libraryPage('track', tr('Tracks'))], [/^\/history(?:\/(\d{4}-\d{2}-\d{2}))?$/, (m) => historyPage(m[1], navigate)], [/^\/charts$/, () => chartsPage(changeChartLimit, changeSpan)],
   [/^\/settings$/, async () => (await import('./settings.js')).settingsPage()], [/^\/year(?:\/(\d{4}))?$/, (m) => yearPage(m[1], switchYear, switchMonth)],
   [/^\/artist\/(\d+)$/, (m) => artistPage(m[1], editHooks)], [/^\/album\/(\d+)$/, (m) => albumPage(m[1], editHooks)],
@@ -163,7 +165,7 @@ const ROUTES = [
 document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG') e.target.classList.add('on'); }, true);
 document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') { e.target.closest('.sl,.av')?.classList.remove('has-img'); e.target.remove(); } }, true); // keep the generated artwork
 
-const menuItem = (path) => (path.startsWith('/artist/') ? '/artists' : path.startsWith('/album/') ? '/albums' : path.startsWith('/history') ? '/history' : path.startsWith('/year') ? '/year' : path === '/charts' ? `/${state.tab}s` : path); // Charts sits in the library: light up the category it shows
+const menuItem = (path) => (path.startsWith('/artist/') ? '/artists' : path.startsWith('/album/') ? '/albums' : path.startsWith('/history') ? '/history' : path.startsWith('/year') ? '/year' : path === '/order' ? '/' : path === '/charts' ? `/${state.tab}s` : path); // Charts sits in the library: light up the category it shows
 const tabItem = (path) => { const cur = menuItem(path); return ['/charts', '/albums', '/tracks'].includes(cur) ? '/artists' : cur; }; // Library = artists, albums and tracks
 /** The tab lights up on the tap itself, also when the page still has to come from the server. */
 function lightTab(path) {

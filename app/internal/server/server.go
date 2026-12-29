@@ -318,7 +318,7 @@ func isKnownSPARoute(p string) bool {
 	}
 	p = strings.TrimSuffix(p, "/")
 	switch p {
-	case "artists", "albums", "tracks", "history", "charts", "settings", "year":
+	case "artists", "albums", "tracks", "history", "charts", "settings", "year", "order":
 		return true
 	}
 	parts := strings.Split(p, "/")
