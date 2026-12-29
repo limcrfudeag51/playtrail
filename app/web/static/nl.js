@@ -516,6 +516,7 @@ export default {
   'Names on the pictures': 'Namen op de foto’s',
   'Space between the pictures': 'Ruimte tussen de foto’s',
   'Order': 'Volgorde', 'Both picture grids': 'Beide fotorasters',
+  'Only for a picture grid. Choose one for artists or albums above.': 'Alleen voor een fotoraster. Kies er hierboven een voor artiesten of albums.', 'Back to default': 'Terug naar standaard', 'Everything on this page, also the order.': 'Alles op deze pagina, ook de volgorde.', 'Reset': 'Terugzetten', 'The home page is back to default': 'De startpagina staat weer op standaard',
   'Button': 'Knop',
   'Hidden': 'Verborgen',
   'The link stands on the left.': 'De link staat links.',

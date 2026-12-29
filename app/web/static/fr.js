@@ -938,6 +938,7 @@ export default {
   'Names on the pictures': 'Noms sur les images',
   'Space between the pictures': 'Espace entre les images',
   'Order': 'Ordre', 'Both picture grids': 'Les deux grilles',
+  'Only for a picture grid. Choose one for artists or albums above.': 'Seulement pour une grille. Choisis-en une pour les artistes ou les albums ci-dessus.', 'Back to default': 'Revenir aux réglages par défaut', 'Everything on this page, also the order.': 'Tout ce qui est sur cette page, l’ordre aussi.', 'Reset': 'Réinitialiser', 'The home page is back to default': 'La page d’accueil est revenue aux réglages par défaut',
   'Button': 'Bouton',
   'Hidden': 'Masqué',
   'The link stands on the left.': 'Le lien est à gauche.',

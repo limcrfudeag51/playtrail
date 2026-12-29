@@ -135,13 +135,15 @@ export function gridsCard(card, srow, gh) {
     ${gh(TITLES.track)}${srow('Show on Home', tgl('track.on', g.track.on, `${tr(TITLES.track)}: ${tr('Show on Home')}`))}
     <div data-gmore="track"${g.track.on ? '' : raw(' hidden')}>${srow('How many', amount('track', g.track.amount), 'Any number from 1 to 200.')}</div>
     ${gh(TITLES.recent)}${srow('Load more', pick('more', MORES, g.more, `${tr(TITLES.recent)}: ${tr('Load more')}`), 'The link stands on the left.')}
-    ${gh('Both picture grids')}${srow('Names on the pictures', tgl('names', g.names, tr('Names on the pictures')))}
+    ${gh('Both picture grids')}<p class="gwhy"${g.artist.on || g.album.on ? raw(' hidden') : ''}>${tr('Only for a picture grid. Choose one for artists or albums above.')}</p><fieldset class="gboth"${g.artist.on || g.album.on ? '' : raw(' disabled')}>${srow('Names on the pictures', tgl('names', g.names, tr('Names on the pictures')))}
     ${srow('Space between the pictures', tgl('gap', g.gap, tr('Space between the pictures')))}
-    ${srow('Width', pick('wide', WIDTHS, g.wide ? 'full' : 'page', tr('Width')), 'Full width runs from one side of the window to the other.')}
+    ${srow('Width', pick('wide', WIDTHS, g.wide ? 'full' : 'page', tr('Width')), 'Full width runs from one side of the window to the other.')}</fieldset>
+    ${srow('Back to default', html`<button class="btn ghost" type="button" data-greset>${tr('Reset')}</button>`, 'Everything on this page, also the order.')}
     <datalist id="gamounts">${AMOUNTS.map((n) => html`<option value="${n}"></option>`)}</datalist>`);
 }
 
-export function wireGrids(why) {
+/** draw gives this card again, shown runs once it stands there. */
+export function wireGrids(why, draw, shown) {
   const box = document.querySelector('#grids-card');
   if (!box) return;
   const send = (key, value) => {
@@ -153,10 +155,25 @@ export function wireGrids(why) {
     const part = box.querySelector(`[data-gmore="${key.split('.')[0]}"]`);
     if (!part) return;
     part.hidden = !on;
+    const grids = Boolean(box.querySelector('[data-g$=".on"] [data-gv=grid].on')); // without a grid the rest of the card does nothing
+    box.querySelector('.gboth').disabled = !grids; box.querySelector('.gwhy').hidden = grids;
     if (on) dispatchEvent(new Event('resize')); // the pills could not find their place while hidden
+  };
+  const redraw = () => {
+    const t = document.createElement('template');
+    t.innerHTML = draw().__raw; box.replaceChildren(...t.content.firstElementChild.childNodes);
+    wirePickers(box); shown();
+  };
+  const oops = (err) => { if (!(err instanceof AuthError)) toast(why(err)); };
+  const reset = async () => {
+    const was = state.me.grids;
+    try { state.me.grids = await api('home-grids', { method: 'DELETE' }); } catch (err) { oops(err); return; }
+    redraw(); box.querySelector('[data-greset]').focus({ preventScroll: true });
+    toast(tr('The home page is back to default'), { action: [tr('Undo'), () => save(was).then(() => { if (box.isConnected) redraw(); }).catch(oops)] });
   };
   const valueOf = (key, v) => (key === 'wide' ? v === 'full' : key.endsWith('.on') ? v === 'grid' : key.endsWith('columns') ? Number(v) : v);
   box.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-greset]')) return void reset();
     const sw = e.target.closest('.tgl'), b = e.target.closest('[data-gv]');
     if (sw) {
       const key = sw.dataset.g, on = sw.getAttribute('aria-checked') !== 'true';

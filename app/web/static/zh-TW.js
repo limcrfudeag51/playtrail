@@ -272,6 +272,7 @@ export default {
   'Move {name}': '移動{name}',
   '{name}: {n} of {total}': '{name}：第 {n} 個，共 {total} 個',
   'Change': '變更', 'Order': '順序',
+  'Only for a picture grid. Choose one for artists or albums above.': '僅適用於圖片格狀顯示。請先在上方為藝人或專輯選擇。', 'Back to default': '恢復預設值', 'Everything on this page, also the order.': '此頁面上的所有設定，包括順序。', 'Reset': '重設', 'The home page is back to default': '首頁已恢復預設值',
   'This week': '本週', 'This month': '本月',
   'Heatmap colour': '熱度圖顏色', 'Grey': '灰色', 'Theme colour': '主題色',
   'The days on Home and in the Year overview. Only for the Default theme.': '首頁和年度總覽的日期格。僅適用於預設主題。',

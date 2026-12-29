@@ -19,6 +19,8 @@
 .cols.one{grid-template-columns:minmax(0,1fr)}
 .gord{display:flex;gap:4px} .gord .ibtn:first-child .i{rotate:180deg} .gord .ibtn:disabled{opacity:.3;cursor:default}
 .gnum{width:104px!important} [data-gmore]>.srow:first-child{border-top:.5px solid var(--line)} .gper{width:220px}
+.gboth{margin:0;padding:0;border:0;min-width:0;transition:opacity var(--mid) var(--ease)} .gboth>.srow:first-child{padding-top:12px} .gboth+.srow{border-top:.5px solid var(--line)}
+.gboth:disabled{opacity:.45} .gboth:disabled :is(.tgl,.seg button){opacity:1;cursor:default;pointer-events:none} .gwhy{margin:4px 0 0;font-size:14px;color:var(--text-2)}
 @media (max-width:860px){.hgtop{margin-top:36px;gap:4px} .hgset{gap:0} .hgset .picker{padding:7px 6px} .gap .hgrows{--space:8px} .gper,.gnum{width:100%!important}}
 
 /* The order of Home (homemove.js): every part a card you can drag. */

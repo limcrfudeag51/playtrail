@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -76,6 +77,14 @@ func TestHomeGrids(t *testing.T) {
 	}
 	if set(admin, `{"side":[]}`); grids(admin).Side == nil || len(grids(admin).Side) != 0 {
 		t.Fatalf("all below each other must stay chosen: %v", grids(admin).Side)
+	}
+	fresh := defaultGrids()
+	fresh.Side = []string{"track"}
+	if code, _, _ := call(h, "DELETE", "/api/v1/home-grids", "", "", ""); code != 401 {
+		t.Fatalf("back to default without login: %d, want 401", code)
+	}
+	if code, _, _ := call(h, "DELETE", "/api/v1/home-grids", "", admin, ""); code != 200 || !reflect.DeepEqual(*grids(admin), fresh) {
+		t.Fatalf("back to default: %d %+v", code, grids(admin))
 	}
 	if g := grids(""); g != nil {
 		t.Fatalf("logged out, /me shows %+v", g)

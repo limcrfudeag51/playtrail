@@ -110,3 +110,13 @@ func (s *Server) setHomeGrids(w http.ResponseWriter, r *http.Request) {
 	}
 	jsonOK(w, s.homeGrids())
 }
+
+// clearHomeGrids puts Home back to how it is on a new server.
+func (s *Server) clearHomeGrids(w http.ResponseWriter, r *http.Request) {
+	if err := s.St.SetSetting("home_grids", "{}"); err != nil {
+		s.Log.Error("home grids", "err", err)
+		jsonErr(w, 500, "Something went wrong")
+		return
+	}
+	jsonOK(w, s.homeGrids())
+}
