@@ -25,6 +25,11 @@ const MKEY = 'playtrail-home-moves';
 export const homeMoves = () => (read(MKEY) === 'off' ? 'off' : 'on');
 export function setHomeMoves(v) { save(MKEY, v === 'off' ? 'off' : ''); if (v === 'off') root.dataset.homeMoves = 'off'; else delete root.dataset.homeMoves; }
 if (homeMoves() === 'off') root.dataset.homeMoves = 'off';
+/** The squares of the days on Home and in the Year overview, in the default theme: grey, or its red. boot.js applies it before the first paint. */
+const HKEY = 'playtrail-heat';
+export const HEATS = [['grey', tr('Grey')], ['color', tr('Theme colour')]];
+export const heatColor = () => (read(HKEY) === 'color' ? 'color' : 'grey');
+export function setHeatColor(v) { save(HKEY, v === 'color' ? 'color' : ''); if (v === 'color') root.dataset.heat = 'color'; else delete root.dataset.heat; }
 /** When each track on an album page was last played, and every time after a click; off keeps the plain list. */
 const TKEY = 'playtrail-track-times';
 export const trackTimes = () => (read(TKEY) === 'off' ? 'off' : 'on');
