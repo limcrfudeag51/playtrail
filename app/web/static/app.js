@@ -457,7 +457,8 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     const a = from.getBoundingClientRect();
     const disc = opts.back ? recordAt(from.parentElement) : null; let slide = null; // the record slides into its sleeve on the way back
     from.style.viewTransitionName = 'hero';
-    $('#tabbar').style.viewTransitionName = 'tabbar'; // the cover flies under the bar at the bottom
+    const bars = [[$('.top'), 'topbar'], [$('#tabbar'), 'tabbar']];
+    bars.forEach(([bar, name]) => { bar.style.viewTransitionName = name; }); // the cover flies under the bars at the top and the bottom
     const vt = document.startViewTransition(() => {
       from.style.viewTransitionName = '';
       if (token !== navToken) return;
@@ -480,7 +481,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
         clearPortrait = preparePortrait(image, start, portraitFrame(h, image));
       }
     });
-    flight = vt; vt.finished.catch(() => {}).then(() => { if (flight === vt) { flight = null; $('#tabbar').style.removeProperty('view-transition-name'); } });
+    flight = vt; vt.finished.catch(() => {}).then(() => { if (flight === vt) { flight = null; bars.forEach(([bar]) => bar.style.removeProperty('view-transition-name')); } });
     const rest = vt.updateCallbackDone.then(fill, () => {});
     vt.ready.then(() => medal && document.documentElement.animate({ transform: medal.slice(1) }, { pseudoElement: '::view-transition-group(medal)', duration: 400, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' })).catch(() => {}); // the same flight as group(hero) in app.css
     vt.ready.then(() => slide && document.documentElement.animate({ transform: slide }, { pseudoElement: '::view-transition-group(record)', duration: 400, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' })).catch(() => {});
