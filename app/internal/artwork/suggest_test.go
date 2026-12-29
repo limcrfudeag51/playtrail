@@ -105,7 +105,8 @@ func TestSuggest(t *testing.T) {
 		looseSource{id: "caa", give: []candidate{pic("Other", "Band", "/c", 500), pic("Record", "Band", "/a", 500), pic("Record", "Band", "/missing", 500)}},
 		looseSource{id: "deezer", give: []candidate{pic("Record", "Somebody", "/b", 1000), pic("Record (Deluxe Edition)", "Band", "/a2", 1000), pic("Nothing", "Nobody", "/b", 1000)}},
 		looseSource{id: "itunes", slow: true})
-	got, partly, err := f.Suggest(t.Context(), "album", id)
+	all, err := f.Suggest(t.Context(), "album", id)
+	got, partly := all.Offers, all.Partly
 	if err != nil || !partly {
 		t.Fatalf("partly %v, err %v; a slow source must not hold up the others", partly, err)
 	}
@@ -142,7 +143,8 @@ func TestSuggest(t *testing.T) {
 func TestSuggestAsksNobodySwitchedOff(t *testing.T) {
 	f, p, id := looseFetcher(t, offGate{"deezer": true},
 		looseSource{id: "deezer", give: []candidate{pic("Record", "Band", "/a", 1000)}}, looseSource{id: "caa", give: []candidate{pic("Record", "Band", "/b", 500)}})
-	got, _, err := f.Suggest(t.Context(), "album", id)
+	all, err := f.Suggest(t.Context(), "album", id)
+	got := all.Offers
 	if err != nil || len(got) != 1 || got[0].Source != "caa" || len(p.asked) != 1 {
 		t.Fatalf("got %+v, asked %v, %v", got, p.asked, err)
 	}

@@ -12,23 +12,70 @@ import (
 	"playtrail/internal/store"
 )
 
-var periodDays = map[string]int{"day": 1, "week": 7, "month": 30, "year": 365, "all": 0}
+var periodDays = map[string]int{"day": 1, "week": 7, "month": 30, "quarter": 90, "year": 365, "all": 0}
 
-// since returns the start of a period in PLAYTRAIL_TZ: today, the last 7 or 30 days (including today, so
-// Monday is never empty), or this year since 1 January.
-func (s *Server) since(period string) int64 {
-	day := s.startOfDay(time.Now())
-	switch period {
-	case "day":
-		return day.Unix()
-	case "week":
-		return day.AddDate(0, 0, -6).Unix()
-	case "month":
-		return day.AddDate(0, 0, -29).Unix()
-	case "year":
-		return day.AddDate(0, 0, 1-day.YearDay()).Unix()
+// calendar reads ?calendar=mon or sun: count the calendar week, starting on that day, and the calendar month.
+// Anything else is "": the last 7 or 30 days.
+func calendar(r *http.Request) string {
+	if c := r.URL.Query().Get("calendar"); c == "mon" || c == "sun" {
+		return c
+	}
+	return ""
+}
+
+// since returns the start of a period in PLAYTRAIL_TZ, see periodStart; 0 for all.
+func (s *Server) since(period, cal string) int64 {
+	if start := periodStart(s.startOfDay(time.Now()), period, cal); !start.IsZero() {
+		return start.Unix()
 	}
 	return 0
+}
+
+// periodStart returns the first day of the period that day is in: today, the last 7, 30 or 90 days
+// (including today, so Monday is never empty) or with cal the calendar week or month, or this year since 1 January.
+func periodStart(day time.Time, period, cal string) time.Time {
+	switch period {
+	case "day":
+		return day
+	case "week":
+		switch cal {
+		case "mon":
+			return day.AddDate(0, 0, -(int(day.Weekday())+6)%7)
+		case "sun":
+			return day.AddDate(0, 0, -int(day.Weekday()))
+		}
+		return day.AddDate(0, 0, -6)
+	case "month":
+		if cal != "" {
+			return day.AddDate(0, 0, 1-day.Day())
+		}
+		return day.AddDate(0, 0, -29)
+	case "quarter":
+		return day.AddDate(0, 0, -89)
+	case "year":
+		return day.AddDate(0, 0, 1-day.YearDay())
+	}
+	return time.Time{}
+}
+
+// periodBefore returns what a period that began at start is compared with. One that is still running (today, a
+// calendar week or month, this year) is compared with the one before it up to the same moment.
+func periodBefore(start, now time.Time, period, cal string) (from, to time.Time) {
+	switch {
+	case period == "day":
+		return start.AddDate(0, 0, -1), now.AddDate(0, 0, -1)
+	case period == "week" && cal != "":
+		return start.AddDate(0, 0, -7), now.AddDate(0, 0, -7)
+	case period == "month" && cal != "":
+		to = now.AddDate(0, -1, 0)
+		if to.After(start) { // 31 March: February has no such day, so all of it counts
+			to = start
+		}
+		return start.AddDate(0, -1, 0), to
+	case period == "year":
+		return start.AddDate(-1, 0, 0), now.AddDate(-1, 0, 0)
+	}
+	return start.AddDate(0, 0, -periodDays[period]), start
 }
 
 func qInt(r *http.Request, k string, def int) int {
@@ -62,11 +109,14 @@ func (s *Server) routesAPI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/me", func(w http.ResponseWriter, req *http.Request) {
 		authed := s.authed(req)
 		name, display, avatar := "", "", ""
+		var grids *homeGrids
 		if authed || !s.Cfg.LoginGate {
 			name = s.username()
 			display, avatar = s.St.Setting("profile_name", ""), s.St.Setting("avatar", "")
+			g := s.homeGrids()
+			grids = &g
 		}
-		jsonOK(w, map[string]any{"authed": authed, "gate": s.Cfg.LoginGate, "username": name, "name": display, "avatar": avatar,
+		jsonOK(w, map[string]any{"authed": authed, "gate": s.Cfg.LoginGate, "username": name, "name": display, "avatar": avatar, "grids": grids,
 			"admin": authed && s.isAdmin(), "multi": s.hub != nil && s.hub.multi(), "sso": s.oidcName(), "updates": !s.Cfg.DisableUpdates && !s.Cfg.Offline, "checks": authed && s.isAdmin() && s.May("github"), "version": Version})
 	})
 	mux.HandleFunc("POST /api/v1/login", s.handleLogin)
@@ -89,7 +139,8 @@ func (s *Server) routesAPI(mux *http.ServeMux) {
 				jsonErr(w, 400, "invalid period")
 				return
 			}
-			s.cachedJSON(w, "library-counts:"+period, func() (any, error) { return s.St.PeriodCounts(s.since(period)) })
+			cal := calendar(r)
+			s.cachedJSON(w, "library-counts:"+period+":"+cal, func() (any, error) { return s.St.PeriodCounts(s.since(period, cal)) })
 			return
 		}
 		g, err := s.homeGlobal()
@@ -157,17 +208,18 @@ func (s *Server) apiHome(w http.ResponseWriter, r *http.Request) {
 	if _, ok := periodDays[p]; !ok {
 		p = "week"
 	}
-	s.cachedJSON(w, "home:"+p, func() (any, error) {
-		from := s.since(p)
+	cal := calendar(r)
+	s.cachedJSON(w, "home:"+p+":"+cal, func() (any, error) {
+		from := s.since(p, cal)
 		total, err := s.St.Count(from)
 		if err != nil {
 			return nil, err
 		}
-		ta, err := s.ranked("artist", p, 5)
+		ta, err := s.ranked("artist", p, cal, 5)
 		if err != nil {
 			return nil, err
 		}
-		tt, err := s.ranked("track", p, 5)
+		tt, err := s.ranked("track", p, cal, 5)
 		if err != nil {
 			return nil, err
 		}
@@ -196,19 +248,25 @@ func (s *Server) apiHome(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Server) ranked(kind, p string, limit int) ([]store.Item, error) {
-	from := s.since(p)
-	start := time.Unix(from, 0).In(s.loc())
-	prev, end := start.AddDate(0, 0, -periodDays[p]), start
-	now := time.Now().In(s.loc())
-	switch p {
-	case "day":
-		end = now.AddDate(0, 0, -1)
-	case "year":
-		prev = start.AddDate(-1, 0, 0)
-		end = now.AddDate(-1, 0, 0)
+func (s *Server) ranked(kind, p, cal string, limit int) ([]store.Item, error) {
+	from := s.since(p, cal)
+	prev, end := periodBefore(time.Unix(from, 0).In(s.loc()), time.Now().In(s.loc()), p, cal)
+	return s.St.Rankings(kind, from, 1<<62, prev.Unix(), end.Unix(), limit)
+}
+
+// chosenPeriod returns the calendar day, week, month or year that day is in, and what to compare it with: all of the
+// one before, or while it is still running that one up to the same moment.
+func chosenPeriod(day, now time.Time, period, cal string) (from, to, prev, prevTo time.Time) {
+	if cal == "" {
+		cal = "mon"
 	}
-	return s.St.Rankings(kind, from, prev.Unix(), end.Unix(), limit)
+	from = periodStart(day, period, cal)
+	years, months, days := map[string]int{"year": 1}[period], map[string]int{"month": 1}[period], map[string]int{"day": 1, "week": 7}[period]
+	to, prev, prevTo = from.AddDate(years, months, days), from.AddDate(-years, -months, -days), from
+	if to.After(now) {
+		prev, prevTo = periodBefore(from, now, period, cal)
+	}
+	return from, to, prev, prevTo
 }
 
 func (s *Server) apiTop(w http.ResponseWriter, r *http.Request) {
@@ -224,11 +282,29 @@ func (s *Server) apiTop(w http.ResponseWriter, r *http.Request) {
 	if lim < 1 || lim > 200 {
 		lim = 15
 	}
-	if r.URL.Query().Get("compare") == "1" {
-		s.cachedJSON(w, "ranking:"+kind+":"+p+":"+strconv.Itoa(lim), func() (any, error) { return s.ranked(kind, p, lim) })
+	cal := calendar(r)
+	if day := r.URL.Query().Get("from"); day != "" { // a day in the period the visitor picked: ?period=month&from=2026-11-01
+		now := time.Now().In(s.loc())
+		d, err := time.ParseInLocation("2006-01-02", day, s.loc())
+		if err != nil || d.After(now) || (p != "day" && p != "week" && p != "month" && p != "year") {
+			jsonErr(w, 400, "invalid period")
+			return
+		}
+		from, to, prev, prevTo := chosenPeriod(d, now, p, cal)
+		items, err := s.St.Rankings(kind, from.Unix(), to.Unix(), prev.Unix(), prevTo.Unix(), lim)
+		if err != nil {
+			s.Log.Error("ranking of a chosen period", "err", err)
+			jsonErr(w, 500, "Something went wrong")
+			return
+		}
+		jsonOK(w, items)
 		return
 	}
-	s.cachedJSON(w, "top:"+kind+":"+p+":"+strconv.Itoa(lim), func() (any, error) { return s.St.Top(kind, s.since(p), lim, 0) })
+	if r.URL.Query().Get("compare") == "1" {
+		s.cachedJSON(w, "ranking:"+kind+":"+p+":"+cal+":"+strconv.Itoa(lim), func() (any, error) { return s.ranked(kind, p, cal, lim) })
+		return
+	}
+	s.cachedJSON(w, "top:"+kind+":"+p+":"+cal+":"+strconv.Itoa(lim), func() (any, error) { return s.St.Top(kind, s.since(p, cal), lim, 0) })
 }
 
 // apiClimbers compares two days, weeks or months that the visitor picked: ?unit=month&from=2026-12-01&than=2026-11-01.
@@ -309,7 +385,7 @@ func (s *Server) apiList(kind string) http.HandlerFunc {
 				return
 			}
 			list = func(k, q, sort string, limit, offset int) ([]store.Item, error) {
-				return s.St.PeriodList(k, q, sort, s.since(p), limit, offset)
+				return s.St.PeriodList(k, q, sort, s.since(p, calendar(r)), limit, offset)
 			}
 		}
 		rows, err := list(kind, q, r.URL.Query().Get("sort"), qInt(r, "limit", 60), qInt(r, "offset", 0))

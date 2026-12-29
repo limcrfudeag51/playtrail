@@ -9,7 +9,7 @@ Playtrail shows new stable versions under **Settings → Updates**. For a new be
 The tag `:latest` stays on the stable release, so a new beta needs a new version number. Change it in `docker-compose.yml`.
 
 ```yaml
-image: ghcr.io/limcrfudeag51/playtrail:v0.6.0-beta.6
+image: ghcr.io/limcrfudeag51/playtrail:v0.6.0-beta.7
 ```
 
 Run these commands in the folder with your `docker-compose.yml`. On a NAS, pull the latest image and restart the stack.

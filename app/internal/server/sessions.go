@@ -85,8 +85,21 @@ func (s *Server) listSessions(w http.ResponseWriter, r *http.Request) {
 	jsonOK(w, out)
 }
 
+// mayEndSessions asks for the password: whoever finds a device that is logged in must not be able to lock its owner out of the others.
+func (s *Server) mayEndSessions(w http.ResponseWriter, r *http.Request) bool {
+	var in struct{ Password string }
+	if !decode(w, r, &in) || !s.knowsPassword(w, r, in.Password) {
+		return false
+	}
+	s.loginLimit.undo(s.clientIP(r))
+	return true
+}
+
 // endSession logs one device out, endOtherSessions every device but this one.
 func (s *Server) endSession(w http.ResponseWriter, r *http.Request) {
+	if !s.mayEndSessions(w, r) {
+		return
+	}
 	if _, err := s.St.DB.Exec(`DELETE FROM sessions WHERE rowid=?`, pathID(r)); err != nil {
 		jsonErr(w, 500, "Logging out failed")
 		return
@@ -95,6 +108,9 @@ func (s *Server) endSession(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) endOtherSessions(w http.ResponseWriter, r *http.Request) {
+	if !s.mayEndSessions(w, r) {
+		return
+	}
 	if _, err := s.St.DB.Exec(`DELETE FROM sessions WHERE id<>?`, sessionID(r)); err != nil {
 		jsonErr(w, 500, "Logging out failed")
 		return

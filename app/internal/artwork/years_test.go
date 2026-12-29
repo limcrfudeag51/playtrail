@@ -90,17 +90,27 @@ func TestYearOf(t *testing.T) {
 	}
 }
 
-func TestYearRoundWaitsWhileMusicBrainzPauses(t *testing.T) {
+// MusicBrainz is often too busy. The round then goes on with what Apple knows, without asking Apple the same thing every minute.
+func TestYearRoundGoesOnWhileMusicBrainzPauses(t *testing.T) {
 	noGaps(t)
-	var mb, it int
+	mb, busy, it := 0, true, map[string]int{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/search" {
-			it++
+			term := r.URL.Query().Get("term")
+			it[term]++
+			if term == "Band Four" {
+				fmt.Fprint(w, `{"results":[{"collectionName":"Four","artistName":"Band","releaseDate":"2004-05-07T07:00:00Z"}]}`)
+				return
+			}
 			fmt.Fprint(w, `{"results":[]}`)
 			return
 		}
 		mb++
-		http.Error(w, "too busy", 503)
+		if busy {
+			http.Error(w, "too busy", 503)
+			return
+		}
+		fmt.Fprint(w, `{"release-groups":[]}`)
 	}))
 	defer srv.Close()
 	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
@@ -108,16 +118,70 @@ func TestYearRoundWaitsWhileMusicBrainzPauses(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	for i, a := range []string{"One", "Two", "Three"} {
-		st.AddListen(store.Listen{Artists: []string{"Band"}, Track: a, Album: a, TS: int64(100 + i)})
+	for i, a := range []string{"One", "Two", "Three", "Four"} {
+		for n := range 4 - i { // the most played goes first
+			st.AddListen(store.Listen{Artists: []string{"Band"}, Track: a, Album: a, TS: int64(1000*i + 100*n + 100)})
+		}
 	}
-	hc := srv.Client()
 	f := &Fetcher{Store: st, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Sources: Sources(map[string]bool{"caa": true, "musicbrainz": true, "itunes": true}, Endpoints{MusicBrainz: srv.URL, CAA: srv.URL, ITunes: srv.URL}, hc)}
-	if full, _ := f.yearRound(t.Context(), 10); full || mb != asks || it != 1 {
-		t.Fatalf("full %v, MusicBrainz asked %d×, iTunes %d×: want iTunes once and MusicBrainz until it gets a pause, then wait for the pause", full, mb, it)
+		Sources: Sources(map[string]bool{"caa": true, "musicbrainz": true, "itunes": true}, Endpoints{MusicBrainz: srv.URL, CAA: srv.URL, ITunes: srv.URL}, srv.Client())}
+	left := func() int { m, _ := st.MissingYears(10); return len(m) }
+
+	found := 0
+	for full := true; full; { // batches of two: the albums that wait must not keep the last one from its turn
+		var n int
+		full, n = f.yearRound(t.Context(), 2)
+		found += n
 	}
-	if m, _ := st.MissingYears(10); len(m) != 3 {
-		t.Fatalf("a pause must not settle albums as unknown, still missing %d", len(m))
+	if found != 1 || left() != 3 {
+		t.Fatalf("found %d, still open %d: want the year of the last album, and the others not settled as unknown", found, left())
+	}
+	f.yearRound(t.Context(), 10)
+	if mb != asks {
+		t.Fatalf("MusicBrainz asked %d× during its pause, want %d", mb, asks)
+	}
+	busy = false
+	for _, s := range f.Sources {
+		if c, ok := s.(*caa); ok {
+			c.lane.until = time.Time{}
+		}
+	}
+	f.yearRound(t.Context(), 10)
+	if mb != asks+3 || left() != 0 || len(f.yearMisses) != 0 {
+		t.Fatalf("after the pause: MusicBrainz asked %d×, still open %d, remembered %d", mb, left(), len(f.yearMisses))
+	}
+	for term, n := range it {
+		if n != 1 {
+			t.Errorf("Apple was asked %d× for %q", n, term)
+		}
+	}
+}
+
+// An album a source fails on must not be the first one again in every round.
+func TestYearRoundLeavesFailingAlbumsForLater(t *testing.T) {
+	noGaps(t)
+	asked := map[string]int{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		term := r.URL.Query().Get("term")
+		asked[term]++
+		if term == "Band Bad" {
+			http.Error(w, "outage", 500)
+			return
+		}
+		fmt.Fprintf(w, `{"results":[{"collectionName":%q,"artistName":"Band","releaseDate":"2004-05-07T07:00:00Z"}]}`, strings.TrimPrefix(term, "Band "))
+	}))
+	defer srv.Close()
+	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	for ts, a := range []string{"Bad", "Bad", "Good"} {
+		st.AddListen(store.Listen{Artists: []string{"Band"}, Track: a, Album: a, TS: int64(1000 * (ts + 1))})
+	}
+	f := &Fetcher{Store: st, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Sources: Sources(map[string]bool{"itunes": true}, Endpoints{ITunes: srv.URL}, srv.Client())}
+	f.yearRound(t.Context(), 1)
+	if _, n := f.yearRound(t.Context(), 1); n != 1 || asked["Band Bad"] != 1 {
+		t.Fatalf("found %d, asked %v", n, asked)
 	}
 }
