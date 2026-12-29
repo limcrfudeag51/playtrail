@@ -36,7 +36,7 @@ A beta has new features earlier, and more rough edges.
 2. Change the image in `docker-compose.yml` to the version of the beta. You find the newest one on the [releases page](https://github.com/limcrfudeag51/playtrail/releases).
 
    ```yaml
-   image: ghcr.io/limcrfudeag51/playtrail:v0.6.0-beta.5
+   image: ghcr.io/limcrfudeag51/playtrail:v0.6.0-beta.7
    ```
 
 3. Run the two commands under [Update](#update).
