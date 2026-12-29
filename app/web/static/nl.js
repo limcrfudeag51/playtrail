@@ -529,5 +529,10 @@ export default {
   'Compared with the year before': 'Positie t.o.v. het jaar ervoor',
   'Nothing played in this period': 'Niets gespeeld in deze periode',
   'Choose another period.': 'Kies een andere periode.',
+  'Move {name}': '{name} verplaatsen',
+  'Drag to move': 'Sleep om te verplaatsen',
+  'Drag to move, or use the arrow keys': 'Sleep om te verplaatsen, of gebruik de pijltjestoetsen',
+  '{name}: {n} of {total}': '{name}: {n} van {total}',
+  'You can also drag the parts on Home itself.': 'Je kunt de onderdelen ook op Start zelf slepen.',
   'This week': 'Deze week', 'This month': 'Deze maand',
 };

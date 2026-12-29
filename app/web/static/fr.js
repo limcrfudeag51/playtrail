@@ -951,5 +951,10 @@ export default {
   'Compared with the year before': 'Par rapport à l’année précédente',
   'Nothing played in this period': 'Rien écouté pendant cette période',
   'Choose another period.': 'Choisissez une autre période.',
+  'Move {name}': 'Déplacer {name}',
+  'Drag to move': 'Fais glisser pour déplacer',
+  'Drag to move, or use the arrow keys': 'Fais glisser pour déplacer, ou utilise les flèches du clavier',
+  '{name}: {n} of {total}': '{name} : {n} sur {total}',
+  'You can also drag the parts on Home itself.': 'Tu peux aussi faire glisser les blocs directement sur l’accueil.',
   'This week': 'Cette semaine', 'This month': 'Ce mois-ci',
 };

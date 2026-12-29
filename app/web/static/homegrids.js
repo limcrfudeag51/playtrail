@@ -34,17 +34,24 @@ export const showTracks = () => state.me?.grids?.track.on !== false;
 export const moreButton = () => ({ link: html`<button class="cplink morelink" type="button" id="moreRecent">${tr('Load more')} ${ic('down')}</button>`, off: '' }[state.me?.grids?.more]
   ?? html`<button class="btn ghost more" type="button" id="moreRecent">${tr('Load more')}</button>`);
 
-/** The parts of Home in your order. Two lists after each other stand side by side; hint belongs above the first list. */
+/** Two lists after each other belong together: they stand side by side. */
+export const groups = (order, list) => order.reduce((out, k) => { const last = out.at(-1); if (list(k) && last?.length === 1 && list(last[0])) last.push(k); else out.push([k]); return out; }, []);
+export const isList = (part) => part.hasAttribute('data-list');
+const NAMES = { artist: 'Artists', album: 'Albums', track: 'Tracks', recent: 'Recently played' };
+export const partName = (kind) => tr(NAMES[kind]);
+/** The handle that moves a part of Home (homemove.js), for whoever is logged in. */
+export const grip = (kind) => (state.me?.authed && state.me.grids ? html`<button type="button" class="ibtn grip" aria-label="${tr('Move {name}', { name: partName(kind) })}" title="${tr('Drag to move')}">${ic('grip')}</button>` : '');
+
+/** The parts of Home in your order. hint belongs above the first list. */
 export function inOrder(lists, blocks, hint) {
-  const order = state.me?.grids?.order || ORDER, out = [];
+  const order = (state.me?.grids?.order || ORDER).filter((k) => lists[k] || blocks[k]);
   let above = hint;
-  for (let i = 0; i < order.length; i++) {
-    const list = lists[order[i]], beside = list && lists[order[i + 1]];
-    if (!list) { out.push(blocks[order[i]] || ''); continue; }
-    out.push(html`${above}<div class="cols hcols${beside ? '' : ' one'}">${list}${beside || ''}</div>`);
+  const out = groups(order, (k) => lists[k]).map((g) => {
+    if (!lists[g[0]]) return html`<section class="hpart" data-part="${g[0]}">${blocks[g[0]]}</section>`;
+    const row = html`${above}<div class="cols hcols${g.length > 1 ? '' : ' one'}">${g.map((k) => html`<div class="hpart" data-part="${k}" data-list>${lists[k]}</div>`)}</div>`;
     above = '';
-    if (beside) i++;
-  }
+    return row;
+  });
   return html`${above}${out}`;
 }
 const ask = (kind) => {
@@ -74,12 +81,14 @@ export function homeGrid(kind, items) {
   if (!items) return '';
   const { gap, names, wide } = state.me.grids, name = tr(TITLES[kind]);
   return html`<section class="hg${gap ? ' gap' : ''}${names ? '' : ' bare'}${wide ? ' wide' : ''}" data-hg="${kind}"><div class="hgtop"><h2><a class="hl" href="/${kind}s">${name} ${ic('next')}</a></h2>
-    <div class="hgset">${picker(`data-hgper="${kind}"`, `${name}, ${tr('Period')}`, PERIODS, state.me.grids[kind].period)}${state.me.authed ? html`<a class="ibtn" href="/settings" data-to="homepage" aria-label="${tr('Settings')}" title="${tr('Settings')}">${ic('gear')}</a>` : ''}</div></div>
+    <div class="hgset">${picker(`data-hgper="${kind}"`, `${name}, ${tr('Period')}`, PERIODS, state.me.grids[kind].period)}${state.me.authed ? html`<a class="ibtn" href="/settings" data-to="homepage" aria-label="${tr('Settings')}" title="${tr('Settings')}">${ic('gear')}</a>` : ''}${grip(kind)}</div></div>
     <div class="hgrows">${rows(items, kind)}</div>
     <div class="hgmore"><a class="cplink" href="/${kind}s">${tr(MORE[kind])} ${ic('next')}</a></div></section>`;
 }
 
 const save = async (change) => { state.me.grids = await api('home-grids', { method: 'POST', body: change }); };
+
+export const saveOrder = (order) => save({ order });
 
 /** Another period redraws only that grid. Whoever is logged in keeps the choice, a visitor has it until the next visit. */
 export function bindGrids(view) {
@@ -124,7 +133,7 @@ export function gridsCard(card, srow, gh) {
   };
   const amount = (kind, now) => html`<input class="field gnum num" type="number" inputmode="numeric" min="1" max="${AMOUNT_MAX}" step="1" required list="gamounts" value="${now}" data-g="${kind}.amount" aria-label="${tr(TITLES[kind])}: ${tr('How many')}">`;
   const move = (kind, by, off) => html`<button type="button" class="ibtn" data-move="${kind}" data-by="${by}"${off ? raw(' disabled') : ''} aria-label="${tr(by < 0 ? '{name}: move up' : '{name}: move down', { name: tr(TITLES[kind]) })}">${ic('down')}</button>`;
-  return card('grids-card', 'Home page', 'What Home shows and in which order. On all your devices, and for everyone who can open your page.', html`${gh('Order')}
+  return card('grids-card', 'Home page', 'What Home shows and in which order. On all your devices, and for everyone who can open your page.', html`${gh('Order')}<p class="muted small">${tr('You can also drag the parts on Home itself.')}</p>
     <div id="gorder">${g.order.map((kind, i) => srow(TITLES[kind], html`<div class="gord">${move(kind, -1, !i)}${move(kind, 1, i === g.order.length - 1)}</div>`))}</div>
     ${KINDS.map(part)}
     ${gh(TITLES.track)}${srow('Show on Home', tgl('track.on', g.track.on, `${tr(TITLES.track)}: ${tr('Show on Home')}`))}

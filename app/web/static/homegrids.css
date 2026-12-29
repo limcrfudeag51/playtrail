@@ -20,3 +20,14 @@
 .gord{display:flex;gap:4px} .gord .ibtn:first-child .i{rotate:180deg} .gord .ibtn:disabled{opacity:.3;cursor:default}
 .gnum{width:104px!important} [data-gmore]>.srow:first-child{border-top:.5px solid var(--line)} .gper{width:220px}
 @media (max-width:860px){.hgtop{margin-top:36px;gap:4px} .hgset{gap:0} .hgset .picker{padding:7px 6px} .gap .hgrows{--space:8px} .gper,.gnum{width:100%!important}}
+
+/* Moving the parts of Home (homemove.js): a handle next to every heading, and cards while you drag. */
+.grip{flex:none;margin-block:-10px;cursor:grab;touch-action:none} .grip .i{width:20px;height:20px;stroke-width:3} h2>.grip{align-self:center;margin-right:-8px}
+@media (hover:hover){.grip{opacity:0;transition:opacity var(--mid),background var(--mid),transform var(--mid) var(--ease)} .hpart:hover .grip,.grip:focus-visible{opacity:1}}
+.grabbing,.grabbing *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
+.arranging{position:relative} .arranging>.top2{opacity:.35} .arranging>.cpentry{visibility:hidden} .arranging .hcols{display:contents}
+.arranging .hpart{position:absolute;box-sizing:border-box;overflow:hidden;padding:12px;border-radius:var(--r-m);background:color-mix(in srgb,var(--text) 7%,var(--bg));pointer-events:none}
+.arranging :is(.hpart>h2,.hgtop){margin:0 0 10px!important;padding:0!important} .arranging .hpart>:not(h2,.hgtop,.hg),.arranging .hgrows{-webkit-mask-image:linear-gradient(#000 20px,transparent 104px);mask-image:linear-gradient(#000 20px,transparent 104px)}
+.arranging .grip{opacity:1} .arranging .hgset>:not(.grip){visibility:hidden}
+.hpart.lifted{z-index:5} .arranging .lifted{box-shadow:0 18px 50px rgba(0,0,0,.35),0 0 0 1px var(--line)}
+@media (forced-colors:active){.arranging .hpart{outline:1px solid CanvasText}}

@@ -13,7 +13,8 @@ import { chartsPage, chartsFromUrl, setRanking, comparisonLabel } from './rankin
 import { libraryPage } from './library.js';
 import { historyPage, bindDelete } from './history.js';
 import { artistPage, albumPage, earlyPage, loadEdit } from './detail.js';
-import { askGrids, askTracks, showTracks, moreButton, homeGrid, inOrder, bindGrids } from './homegrids.js';
+import { askGrids, askTracks, showTracks, moreButton, homeGrid, inOrder, bindGrids, grip } from './homegrids.js';
+import { bindMoves } from './homemove.js';
 import { yearPage, wrapCta, holdStrip, holdBanner } from './year.js';
 import { editionOf } from './wrapedition.js';
 import { followPointer, growFrom } from './wrappill.js';
@@ -62,13 +63,13 @@ async function home() {
   const inStats = !moves && rewind && !first; // Rewind has that spot: All charts goes under the heatmap, on the line of the stats
   const hint = linkUp || inStats ? '' : html`<div class="cpentry${moves ? '' : ' solo'}">${moves ? chartsLink : ''}${comparison}${moves ? '' : chartsLink}</div>`;
   const lists = { // first: nothing played yet, so grey rows and no grids
-    artist: bigArtists && !first ? '' : html`<div><h2><a class="hl" href="/artists">${tr('Artists')} ${ic('next')}</a></h2>${first ? ghosts('artist') : topList(d.topArtists, 'artist')}</div>`,
-    track: !first && !showTracks() ? '' : html`<div><h2><a class="hl" href="/tracks">${tr('Tracks')} ${ic('next')}</a></h2>${first ? ghosts('track') : topList(tracks || d.topTracks, 'track')}</div>`,
+    artist: bigArtists && !first ? '' : html`<h2><a class="hl" href="/artists">${tr('Artists')} ${ic('next')}</a>${first ? '' : grip('artist')}</h2>${first ? ghosts('artist') : topList(d.topArtists, 'artist')}`,
+    track: !first && !showTracks() ? '' : html`<h2><a class="hl" href="/tracks">${tr('Tracks')} ${ic('next')}</a>${first ? '' : grip('track')}</h2>${first ? ghosts('track') : topList(tracks || d.topTracks, 'track')}`,
   };
   const blocks = {
     artist: first ? '' : homeGrid('artist', bigArtists),
-    album: bigAlbums && !first ? homeGrid('album', bigAlbums) : d.topAlbums.length ? html`<h2><a class="hl" href="/albums">${tr('Albums')} ${ic('next')}</a></h2>${albumRail(d.topAlbums)}` : '',
-    recent: html`<h2><a class="hl" href="/history">${tr('Recently played')} ${ic('next')}</a></h2>
+    album: bigAlbums && !first ? homeGrid('album', bigAlbums) : d.topAlbums.length ? html`<h2><a class="hl" href="/albums">${tr('Albums')} ${ic('next')}</a>${grip('album')}</h2>${albumRail(d.topAlbums)}` : '',
+    recent: html`<h2><a class="hl" href="/history">${tr('Recently played')} ${ic('next')}</a>${first ? '' : grip('recent')}</h2>
     <div class="list"><div id="nowslot" data-key="${nowKey(now)}">${nowCard(now)}</div>${shownRuns.map(recentRow)}</div>
     ${moreRuns ? moreButton() : ''}
     ${!now && !d.recent.length ? empty('clock', 'Nothing played yet', 'Your listens show up here as soon as they come in.') : ''}`,
@@ -87,7 +88,7 @@ async function home() {
     ${inOrder(lists, blocks, hint)}`,
   after() {
     chartsSpot(view.querySelector('.top2'));
-    bindGrids(view);
+    bindGrids(view); bindMoves(view);
     const recent = $('#nowslot').parentElement;
     [...recent.children].slice(1).forEach((r, i) => stamp(r, shownRuns[i]));
     bindRuns(recent); bindDelete(recent, () => {});
