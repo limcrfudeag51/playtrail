@@ -62,7 +62,7 @@ func (s *Server) navidromeCover(ctx context.Context, l store.Listen, coverID str
 		return
 	}
 	base = strings.TrimRight(base, "/")
-	hc := s.nd
+	hc := s.own
 	key := store.NavidromeCoverKey(album)
 	if coverID == "" {
 		if s.St.Setting(key, "") != "" && s.St.Image("album", album) != "" {
@@ -111,8 +111,12 @@ func findCoverID(ctx context.Context, hc *http.Client, base, params string, l st
 // navLibrary lets the picture fetcher ask Navidrome for albums that are not playing now, such as an imported history.
 type navLibrary struct{ s *Server }
 
-// Library is the user's own music library, for artwork.Fetcher.
-func (s *Server) Library() artwork.Library { return navLibrary{s} }
+// Libraries are the user's own music libraries, for artwork.Fetcher. The first one that has a cover wins.
+func (s *Server) Libraries() []artwork.Library {
+	return []artwork.Library{navLibrary{s}, jellyLibrary{s}}
+}
+
+func (n navLibrary) ID() string { return "navidrome" }
 
 func (n navLibrary) Connected() bool {
 	base, _ := n.s.subsonic()
@@ -125,14 +129,14 @@ func (n navLibrary) Cover(ctx context.Context, m store.Missing) (raw []byte, id 
 		return nil, "", nil
 	}
 	base = strings.TrimRight(base, "/")
-	found, err := navSearch(ctx, n.s.nd, base, params, m.Name, 0, 10, 50)
+	found, err := navSearch(ctx, n.s.own, base, params, m.Name, 0, 10, 50)
 	if err != nil {
 		return nil, "", err
 	}
 	if id = albumCoverID(m, found); id == "" {
 		return nil, "", nil
 	}
-	if raw, err = coverPicture(ctx, n.s.nd, base, params, id); err == errNoArt {
+	if raw, err = coverPicture(ctx, n.s.own, base, params, id); err == errNoArt {
 		return nil, "", nil
 	}
 	return raw, id, err
@@ -178,15 +182,15 @@ func (s *Server) navidromeArtistPicture(ctx context.Context, l store.Listen) {
 		return
 	}
 	base = strings.TrimRight(base, "/")
-	coverID, found := findArtistCoverID(ctx, s.nd, base, params, name)
+	coverID, found := findArtistCoverID(ctx, s.own, base, params, name)
 	if first := textnorm.FirstJoinedArtist(name); !found && first != "" { // "A & B" is not in Navidrome: use the picture of the first name
-		coverID, _ = findArtistCoverID(ctx, s.nd, base, params, first)
+		coverID, _ = findArtistCoverID(ctx, s.own, base, params, first)
 	}
 	if coverID == "" {
 		return
 	}
 	var id string
-	raw, err := coverPicture(ctx, s.nd, base, params, coverID)
+	raw, err := coverPicture(ctx, s.own, base, params, coverID)
 	if err == nil {
 		id, err = s.Art.FromBytes(raw)
 	}

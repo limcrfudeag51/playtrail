@@ -87,7 +87,12 @@ func scanMissing(rows *sql.Rows, err error) ([]Missing, error) {
 
 // NavidromeCoverKey is the setting that remembers which Navidrome cover an album got (see server.navidromeCover).
 // An album with one is not searched for online again.
-func NavidromeCoverKey(albumID int64) string { return fmt.Sprintf("navidrome_cover:%d", albumID) }
+func NavidromeCoverKey(albumID int64) string { return LibraryCoverKey("navidrome", albumID) }
+
+// LibraryCoverKey is the same for any of the user's own libraries ("navidrome" or "jellyfin").
+func LibraryCoverKey(library string, albumID int64) string {
+	return fmt.Sprintf("%s_cover:%d", library, albumID)
+}
 
 // SetFoundImage stores a picture that was looked up for m. A lookup takes a while, so it only counts when the item
 // still has the picture it had then and is still the same item (ids are used again), and nobody chose its picture. set=false: nothing was changed.

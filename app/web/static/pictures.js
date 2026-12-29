@@ -6,7 +6,9 @@ import { tr } from './i18n.js';
 import { ic, empty, reduced } from './ui.js';
 import { seg, place, activate } from './seg.js';
 
-const SOURCE = { navidrome: 'Navidrome', spotify: 'Spotify', caa: 'Cover Art Archive', deezer: 'Deezer', itunes: 'Apple Music' };
+const SOURCE = { navidrome: 'Navidrome', jellyfin: 'Jellyfin', spotify: 'Spotify', caa: 'Cover Art Archive', deezer: 'Deezer', itunes: 'Apple Music' };
+// your own libraries: [has no cover, did not answer]
+const OWN = { navidrome: () => [tr('Navidrome has no cover for this album.'), tr('Navidrome did not answer.')], jellyfin: () => [tr('Jellyfin has no cover for this album.'), tr('Jellyfin did not answer.')] };
 const PAGE = 60;
 const keyOf = (it) => `${it.kind}/${it.id}`;
 const small = (id) => `/api/v1/images/suggested/${encodeURIComponent(id)}`;
@@ -39,10 +41,10 @@ export async function suggest(box, it) {
   } finally { if (box.sugFor === mine) box.removeAttribute('aria-busy'); }
   if (box.sugFor !== mine) return false;
   const none = r.off ? tr('Searching online is switched off in Settings → Privacy.') : r.partly ? tr('Nothing found, but not every source answered.') : tr('Nothing found. Use a link or a picture of your own.');
-  const own = r.library === 'none' ? html`<p class="sg-none">${tr('Navidrome has no cover for this album.')}</p>` : r.library === 'failed' ? html`<p class="sg-none">${tr('Navidrome did not answer.')}</p>` : '';
+  const own = Object.keys(OWN).map((k) => { const at = ['none', 'failed'].indexOf(r.libraries?.[k]); return at < 0 ? '' : html`<p class="sg-none">${OWN[k]()[at]}</p>`; });
   put(r.items.length
     ? html`${r.items.map((s) => { const what = [s.title, s.artist].filter(Boolean).join(' · '), from = SOURCE[s.source] || s.source;
-      return html`<button type="button" class="sg${round}" data-sg="${s.id}" title="${what} (${from})" aria-label="${tr('Use {x}', { x: `${what}, ${from}` })}"><span class="sg-p"><img src="${small(s.id)}" alt="" decoding="async"></span><span class="t">${s.title}</span><span class="s">${s.source === 'navidrome' ? from : s.artist || from}</span></button>`; })}${r.partly && !r.items.some((s) => s.sure) ? html`<p class="sg-none">${tr('Not every source answered.')} <button type="button" class="btn ghost" data-again>${tr('Try again')}</button></p>` : ''}${own}`
+      return html`<button type="button" class="sg${round}" data-sg="${s.id}" title="${what} (${from})" aria-label="${tr('Use {x}', { x: `${what}, ${from}` })}"><span class="sg-p"><img src="${small(s.id)}" alt="" decoding="async"></span><span class="t">${s.title}</span><span class="s">${OWN[s.source] ? from : s.artist || from}</span></button>`; })}${r.partly && !r.items.some((s) => s.sure) ? html`<p class="sg-none">${tr('Not every source answered.')} <button type="button" class="btn ghost" data-again>${tr('Try again')}</button></p>` : ''}${own}`
     : html`<p class="sg-none">${none}${r.partly ? html` <button type="button" class="btn ghost" data-again>${tr('Try again')}</button>` : ''}</p>${own}`);
   return true;
 }

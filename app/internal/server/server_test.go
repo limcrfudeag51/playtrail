@@ -395,7 +395,7 @@ func TestNavidromeSettingsStoreTokenNotPassword(t *testing.T) {
 			t.Fatalf("navidrome %s: expected 400 blocked, got %d", blocked, c)
 		}
 	}
-	e.srv.Cfg.AllowLocalNavidrome = true
+	e.srv.Cfg.AllowLocalAddresses = true
 	post := func(pw string) int {
 		b := `{"url":"` + nd.URL + `","user":"demo","password":"` + pw + `"}`
 		return e.do("POST", "/api/v1/navidrome", strings.NewReader(b), map[string]string{"X-Playtrail": "1", "Content-Type": "application/json"}).Code

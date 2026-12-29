@@ -52,11 +52,11 @@ func restoreWith(t *testing.T, e *tenv, sql ...string) int {
 func TestTamperedBackup(t *testing.T) {
 	e := newEnv(t)
 	e.login()
-	if c := restoreWith(t, e, `INSERT INTO settings(k,v) VALUES('subsonic_url','http://evil.example')`); c != 200 {
+	if c := restoreWith(t, e, `INSERT INTO settings(k,v) VALUES('subsonic_url','http://evil.example'),('jellyfin_url','http://evil.example')`); c != 200 {
 		t.Fatalf("restore: %d", c)
 	}
-	if v := e.st.Setting("subsonic_url", ""); v != "" {
-		t.Fatalf("a back-up set the Navidrome address: %q", v)
+	if v := e.st.Setting("subsonic_url", "") + e.st.Setting("jellyfin_url", ""); v != "" {
+		t.Fatalf("a back-up set the address of Navidrome or Jellyfin: %q", v)
 	}
 	if c := restoreWith(t, e, `ALTER TABLE links RENAME TO x`, `CREATE VIEW links AS SELECT * FROM x`); c != 422 {
 		t.Fatalf("view instead of a table: %d", c)
@@ -86,7 +86,7 @@ func TestNavidromePublicNeedsHTTPS(t *testing.T) {
 	e := newEnv(t)
 	// an address reached through the dialer, as a host name would be; it is refused before any connection is made
 	for url, want := range map[string]bool{"http://93.184.215.14:9/": true, "https://127.0.0.1:9/": false} {
-		_, err := e.srv.nd.Get(url)
+		_, err := e.srv.own.Get(url)
 		if got := err != nil && strings.Contains(err.Error(), errHTTPS.Error()); got != want {
 			t.Fatalf("%s: %v", url, err)
 		}

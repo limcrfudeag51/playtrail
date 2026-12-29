@@ -1,6 +1,7 @@
 package artwork
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -254,8 +255,10 @@ type ownLibrary struct {
 	asked int
 	err   error
 	pic   []byte
+	id    string
 }
 
+func (l *ownLibrary) ID() string      { return cmp.Or(l.id, "navidrome") }
 func (l *ownLibrary) Connected() bool { return l.on }
 func (l *ownLibrary) Cover(_ context.Context, m store.Missing) ([]byte, string, error) {
 	l.asked++
@@ -275,7 +278,7 @@ func TestEarlierMissesGetAnotherTry(t *testing.T) {
 func TestOwnLibraryGoesFirst(t *testing.T) {
 	st, f := limitEnv(t, 5)
 	lib := &ownLibrary{pic: testJPEG(t)}
-	f.Library = lib
+	f.Libraries = []Library{lib}
 	f.round(t.Context(), 50)
 	if m, _ := st.MissingImages("album", 50); len(m) != 5 || lib.asked != 0 {
 		t.Fatal("without anyone to ask, nothing may be written off")
@@ -286,12 +289,28 @@ func TestOwnLibraryGoesFirst(t *testing.T) {
 	if lib.asked != maxFails {
 		t.Fatalf("a library that is offline was asked %d times", lib.asked)
 	}
-	lib.err, f.own.until = nil, time.Time{}
+	lib.err, f.lane("navidrome").until = nil, time.Time{}
 	wait(t, st, 2*time.Hour)
 	f.round(t.Context(), 50)
 	var id int64
 	st.DB.QueryRow(`SELECT id FROM albums WHERE title='Album 0'`).Scan(&id)
 	if a, _ := st.CountMissingImages(); a != 4 || st.Setting(store.NavidromeCoverKey(id), "") != "al-0" {
 		t.Fatalf("%d albums without a cover", a)
+	}
+}
+
+// Two libraries: the first one that has the cover wins, and one that is offline does not hold up the other.
+func TestSecondLibrary(t *testing.T) {
+	st, f := limitEnv(t, 5)
+	first, second := &ownLibrary{on: true, err: errors.New("offline")}, &ownLibrary{id: "jellyfin", on: true, pic: testJPEG(t)}
+	f.Libraries = []Library{first, second}
+	f.round(t.Context(), 50)
+	var id int64
+	st.DB.QueryRow(`SELECT id FROM albums WHERE title='Album 0'`).Scan(&id)
+	if first.asked != maxFails || second.asked != 5 {
+		t.Fatalf("asked %d and %d times", first.asked, second.asked)
+	}
+	if st.Setting(store.LibraryCoverKey("jellyfin", id), "") != "al-0" || st.Setting(store.NavidromeCoverKey(id), "") != "" || !f.fromLibrary(id) {
+		t.Fatal("the cover came from the second one")
 	}
 }

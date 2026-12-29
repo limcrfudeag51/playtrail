@@ -54,7 +54,7 @@ func TestNavidromeKeyLifecycle(t *testing.T) {
 	defer nd.Close()
 	e := newEnv(t)
 	e.login()
-	e.srv.Cfg.AllowLocalNavidrome = true
+	e.srv.Cfg.AllowLocalAddresses = true
 	hdr := map[string]string{"X-Playtrail": "1", "Content-Type": "application/json"}
 	post := func(fields map[string]string, want int) {
 		t.Helper()

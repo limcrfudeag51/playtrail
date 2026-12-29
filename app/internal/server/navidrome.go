@@ -21,7 +21,8 @@ import (
 	"playtrail/internal/textnorm"
 )
 
-func (s *Server) isNavidromeIPAllowed(ip net.IP) bool {
+// isOwnIPAllowed, validateOwnURL and ownClient guard the requests to the user's own servers: Navidrome and Jellyfin.
+func (s *Server) isOwnIPAllowed(ip net.IP) bool {
 	if ip == nil {
 		return false
 	}
@@ -32,15 +33,15 @@ func (s *Server) isNavidromeIPAllowed(ip net.IP) bool {
 		return false
 	}
 	if ip.IsLoopback() {
-		return s.Cfg.AllowLocalNavidrome
+		return s.Cfg.AllowLocalAddresses
 	}
 	if ip.IsPrivate() {
-		return s.Cfg.AllowPrivateNavidrome
+		return s.Cfg.AllowPrivateAddresses
 	}
 	return artwork.IsPublicIP(ip)
 }
 
-func (s *Server) validateNavidromeURL(raw string) error {
+func (s *Server) validateOwnURL(raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
 		return errors.New("The address must start with http:// or https://")
@@ -49,18 +50,18 @@ func (s *Server) validateNavidromeURL(raw string) error {
 		return errors.New("Username or password in the URL is not allowed")
 	}
 	if u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Opaque != "" {
-		return errors.New("Enter the Navidrome base address without a query or fragment")
+		return errors.New("Enter the base address without a query or fragment")
 	}
 	host := strings.ToLower(u.Hostname())
 	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
-		if !s.Cfg.AllowLocalNavidrome {
+		if !s.Cfg.AllowLocalAddresses {
 			return errors.New("Local addresses are turned off")
 		}
 		return nil
 	}
 	if ip := net.ParseIP(host); ip != nil {
-		if !s.isNavidromeIPAllowed(ip) {
-			return errors.New("This IP address is not allowed for Navidrome")
+		if !s.isOwnIPAllowed(ip) {
+			return errors.New("This IP address is not allowed")
 		}
 		if u.Scheme == "http" && artwork.IsPublicIP(ip) {
 			return errHTTPS
@@ -69,7 +70,7 @@ func (s *Server) validateNavidromeURL(raw string) error {
 	return nil
 }
 
-var errHTTPS = errors.New("Use https:// for public Navidrome servers")
+var errHTTPS = errors.New("Use https:// for a server on the internet")
 
 // plainHTTP marks the context of a request without https, so the dialer can refuse public addresses for it.
 type plainHTTP struct{}
@@ -83,7 +84,7 @@ func (m markPlain) RoundTrip(r *http.Request) (*http.Response, error) {
 	return m.next.RoundTrip(r)
 }
 
-func (s *Server) subsonicClient() *http.Client {
+func (s *Server) ownClient() *http.Client {
 	dialer := &net.Dialer{
 		Timeout: 5 * time.Second,
 		ControlContext: func(ctx context.Context, network, address string, c syscall.RawConn) error {
@@ -92,8 +93,8 @@ func (s *Server) subsonicClient() *http.Client {
 				return err
 			}
 			ip := net.ParseIP(host)
-			if !s.isNavidromeIPAllowed(ip) {
-				return errors.New("network address for Navidrome blocked")
+			if !s.isOwnIPAllowed(ip) {
+				return errors.New("network address blocked")
 			}
 			if ctx.Value(plainHTTP{}) != nil && artwork.IsPublicIP(ip) {
 				return errHTTPS
@@ -111,7 +112,7 @@ func (s *Server) subsonicClient() *http.Client {
 			ResponseHeaderTimeout: 5 * time.Second,
 		}},
 		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return errors.New("redirects are not allowed for Navidrome")
+			return errors.New("redirects are not allowed")
 		},
 	}
 }
@@ -156,7 +157,7 @@ func (s *Server) navidromeSet() (string, string) {
 		return s.Cfg.SubsonicURL, s.Cfg.SubsonicParams
 	}
 	n, err := s.navSettings()
-	if err != nil || n.base == "" || n.user == "" || s.validateNavidromeURL(n.base) != nil {
+	if err != nil || n.base == "" || n.user == "" || s.validateOwnURL(n.base) != nil {
 		return "", ""
 	}
 	if n.key != "" {
@@ -187,7 +188,7 @@ func (s *Server) setNavidrome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in.URL, in.User = strings.TrimRight(strings.TrimSpace(in.URL), "/"), strings.TrimSpace(in.User)
-	if err := s.validateNavidromeURL(in.URL); err != nil {
+	if err := s.validateOwnURL(in.URL); err != nil {
 		jsonErr(w, 400, err.Error())
 		return
 	}
@@ -221,7 +222,7 @@ func (s *Server) setNavidrome(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 400, "The address must start with http:// or https://")
 		return
 	}
-	resp, err := s.nd.Do(req)
+	resp, err := s.own.Do(req)
 	if errors.Is(err, errHTTPS) {
 		jsonErr(w, 400, errHTTPS.Error())
 		return

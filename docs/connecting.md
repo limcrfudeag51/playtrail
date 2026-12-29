@@ -7,6 +7,7 @@ Playtrail collects plays from your music apps. Choose one route for each player 
 | Track plays on my Android phone | [Playtrail for Android](android.md) |
 | Track a Navidrome library | [Navidrome](#navidrome) |
 | Connect Spotify, Tidal, Plex or Jellyfin | [multi-scrobbler](#multi-scrobbler) |
+| Get album covers from Jellyfin | [Jellyfin](#jellyfin) |
 | Track Apple Music across devices | [Apple Music](#apple-music) |
 | Use Pano Scrobbler or another compatible client | [Other ListenBrainz apps](#other-listenbrainz-apps) |
 | Bring in past plays | [Import your history](importing.md) |
@@ -44,6 +45,19 @@ If your server doesn't support API keys, choose **Username and password**. Playt
 The switch next to a connection pauses it and remembers your settings. Open the connection and select **Fetch now** to check right away, or **Edit** to change or disconnect it.
 
 Local HTTP still works on a trusted network. Use HTTPS whenever possible, especially when entering a key. To revoke a key, delete it in Navidrome. Disconnecting in Playtrail only removes the local connection.
+
+## Jellyfin
+
+Playtrail can get covers from your Jellyfin library for albums that have none yet, such as those from an import. If you also connected Navidrome, that one is asked first. To send plays, use [multi-scrobbler](#multi-scrobbler).
+
+1. In Playtrail, open **Settings → Connections → Jellyfin** and enter the server address.
+2. Enter your Jellyfin username and password and select **Connect**.
+
+Playtrail trades the password for a login token and doesn't save the password. The token has the rights of that user and is listed in Jellyfin under **Devices**. Disconnecting in Playtrail removes it there too.
+
+If your account has no password, for example because you log in with single sign-on, choose **API key** and create one in the Jellyfin dashboard. Such a key gives access to your whole Jellyfin server, and stays there until you delete it yourself. Playtrail's exported backups exclude both.
+
+A cover you already have is not replaced.
 
 ## multi-scrobbler
 

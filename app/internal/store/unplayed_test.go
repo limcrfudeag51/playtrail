@@ -28,6 +28,7 @@ func TestDropUnplayedOnlyTakesSkippedTracks(t *testing.T) {
 	st.SetNowPlay(playing, album, "Playing", "Long", "", "", 600)
 	_, gone, _, _, _ := st.FindNowPlaying(l("Gone", "Skipped", "Gone"))
 	st.SetSetting(NavidromeCoverKey(gone), "x")
+	st.SetSetting(LibraryCoverKey("jellyfin", gone), "x")
 
 	if n, err := st.DropUnplayed(""); n != 0 || err != nil {
 		t.Fatalf("just started: dropped %d, %v", n, err)
@@ -38,7 +39,7 @@ func TestDropUnplayedOnlyTakesSkippedTracks(t *testing.T) {
 	}
 	for q, want := range map[string]int{
 		`SELECT count(*) FROM tracks`: 3, `SELECT count(*) FROM albums`: 3, `SELECT count(*) FROM artists`: 2, `SELECT count(*) FROM listens`: 2,
-		`SELECT count(*) FROM aliases`: 8, `SELECT count(*) FROM unplayed`: 1, `SELECT count(*) FROM settings WHERE k LIKE 'navidrome_cover:%'`: 0,
+		`SELECT count(*) FROM aliases`: 8, `SELECT count(*) FROM unplayed`: 1, `SELECT count(*) FROM settings WHERE k LIKE '%\_cover:%' ESCAPE '\'`: 0,
 	} {
 		var n int
 		if err := st.DB.QueryRow(q).Scan(&n); err != nil || n != want {

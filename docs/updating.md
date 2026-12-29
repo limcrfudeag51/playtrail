@@ -49,7 +49,7 @@ age -d -o playtrail-backup.zip playtrail-backup-2026-01-01.zip.age
 
 | Included | Left out |
 | --- | --- |
-| Listening history, settings and pictures | API keys, active sessions, two-step login, the Navidrome connection and how Playtrail looks in your browser, such as the theme |
+| Listening history, settings and pictures | API keys, active sessions, two-step login, the Navidrome and Jellyfin connections and how Playtrail looks in your browser, such as the theme |
 
 ## Restore
 
@@ -60,7 +60,7 @@ Playtrail makes the same kind of copy before it splits artists or merges duplica
 1. Check that you are signed in to the account you want to restore.
 2. Open **Settings → Import and backup** and select **Choose backup**.
 3. Select the file and enter its password if it has one. Then select **Restore** and confirm. If pictures are missing from the backup, Playtrail says how many and looks for them again.
-4. Check a familiar date in **History**. On a new server, create fresh API keys and reconnect Navidrome if you use it.
+4. Check a familiar date in **History**. On a new server, create fresh API keys and reconnect Navidrome and Jellyfin if you use them.
 
 ## Export your listens
 

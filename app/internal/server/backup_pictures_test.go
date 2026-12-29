@@ -74,7 +74,7 @@ func TestNavidromeLeavesChosenCovers(t *testing.T) {
 		e, _, _ := curateEnv(t)
 		s := e.srv
 		s.Cfg.SubsonicURL, s.Cfg.SubsonicParams = "https://mock.invalid", "u=mock"
-		s.nd = &http.Client{Transport: coverFixture(tinyPNG(t))}
+		s.own = &http.Client{Transport: coverFixture(tinyPNG(t))}
 		if _, _, err := e.st.AddListen(store.Listen{Artists: []string{"Gorillaz, De La Soul"}, Album: "Other", Track: "Song", TS: 500}); err != nil {
 			t.Fatal(err)
 		}

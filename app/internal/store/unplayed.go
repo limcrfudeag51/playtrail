@@ -79,7 +79,7 @@ func dropTrack(tx *sql.Tx, id int64) (images []string, err error) {
 		// ids are used again, so nothing that belongs to this one may stay behind
 		for _, q := range []string{`DELETE FROM aliases WHERE kind=?1 AND item_id=?2`, `DELETE FROM links WHERE kind=?1 AND item_id=?2`, `DELETE FROM image_tries WHERE kind=?1 AND item_id=?2`, `DELETE FROM not_dupes WHERE kind=?1 AND ?2 IN (a,b)`,
 			`DELETE FROM later_credits WHERE item_id=?2 AND (kind=?1 OR kind='owner' AND ?1='album' OR kind='empty' AND ?1='track') OR artist_id=?2 AND ?1='artist'`,
-			`DELETE FROM settings WHERE ?1='album' AND k IN ('discs:'||?2,'navidrome_cover:'||?2)`, `DELETE FROM settings WHERE k='own_picture:'||?1||':'||?2`, `DELETE FROM ` + table + ` WHERE ?1!='' AND id=?2`} {
+			`DELETE FROM settings WHERE ?1='album' AND k IN ('discs:'||?2,'navidrome_cover:'||?2,'jellyfin_cover:'||?2)`, `DELETE FROM settings WHERE k='own_picture:'||?1||':'||?2`, `DELETE FROM ` + table + ` WHERE ?1!='' AND id=?2`} {
 			if _, err := tx.Exec(q, kind, id); err != nil {
 				return err
 			}

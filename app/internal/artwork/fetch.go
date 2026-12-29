@@ -33,8 +33,8 @@ type Fetcher struct {
 	Gate           egress.Gate       // which sources this account allows; without one no picture is downloaded
 	ImageTransport http.RoundTripper // nil uses the shared public-only transport
 	Log            *slog.Logger
-	OnSaved        func()  // called after new pictures were stored (to drop cached pages)
-	Library        Library // the user's own music library, asked first in the background; nil = none
+	OnSaved        func()    // called after new pictures were stored (to drop cached pages)
+	Libraries      []Library // the user's own, asked in this order before the sources; may be empty
 
 	mu    sync.RWMutex // held while a restore replaces the database and pictures
 	epoch atomic.Int64 // goes up with every restore: item ids from before it mean nothing any more
@@ -42,13 +42,14 @@ type Fetcher struct {
 	rechecking atomic.Bool // one Recheck at a time
 	kickOnce   sync.Once
 	kick       chan struct{}
-	own        lane // of the library
+	own        sync.Map // library id → *lane
 	offers     offerBox
 	yearMisses map[int64]*yearMiss // per album; only used by yearRound, so by one goroutine
 }
 
-// Library is the user's own music library (Navidrome).
+// Library is one of the user's own music libraries (Navidrome, Jellyfin).
 type Library interface {
+	ID() string
 	Connected() bool
 	// Cover returns the cover of an album and the id the library gives it, or nothing when it does not have the album.
 	Cover(ctx context.Context, m store.Missing) (raw []byte, id string, err error)
@@ -118,7 +119,7 @@ func (f *Fetcher) Signature() string {
 
 // Run checks for missing pictures every interval until stop is closed.
 func (f *Fetcher) Run(stop <-chan struct{}, interval time.Duration) {
-	if len(f.Sources) == 0 && f.Library == nil {
+	if len(f.Sources) == 0 && len(f.Libraries) == 0 {
 		return
 	}
 	ids := make([]string, len(f.Sources))
@@ -318,7 +319,23 @@ func (f *Fetcher) why(err error, source, kind, name string) outcome {
 }
 
 func (f *Fetcher) hasLibrary(kind string) bool {
-	return kind == "album" && f.Library != nil && f.Library.Connected()
+	return len(f.libraries(kind)) > 0
+}
+
+// libraries are the ones that can be asked now.
+func (f *Fetcher) libraries(kind string) (out []Library) {
+	for _, l := range f.Libraries {
+		if kind == "album" && l.Connected() {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// lane is the queue in front of a library, so one that is offline does not hold up the other.
+func (f *Fetcher) lane(library string) *lane {
+	l, _ := f.own.LoadOrStore(library, &lane{})
+	return l.(*lane)
 }
 
 // question is one way to look for the picture of an item. No picture and no error means: not there.
@@ -328,18 +345,20 @@ type question struct {
 	saved  func() // called when its picture is in use; may be nil
 }
 
-// questions lists all ways to look for a picture, in order: the user's own library, then every source by name,
+// questions lists all ways to look for a picture, in order: the user's own libraries, then every source by name,
 // and for an album every source by song.
 func (f *Fetcher) questions(kind string, m store.Missing, library bool) (out []question) {
-	if library && f.hasLibrary(kind) {
-		id := ""
-		out = append(out, question{"library", func(ctx context.Context) (raw []byte, err error) {
-			if err = f.own.paused(); err == nil {
-				raw, id, err = f.Library.Cover(ctx, m)
-				err = f.own.result(err)
-			}
-			return raw, err
-		}, func() { f.Store.SetSetting(store.NavidromeCoverKey(m.ID), id) }})
+	if library {
+		for _, l := range f.libraries(kind) {
+			id, ln := "", f.lane(l.ID())
+			out = append(out, question{l.ID(), func(ctx context.Context) (raw []byte, err error) {
+				if err = ln.paused(); err == nil {
+					raw, id, err = l.Cover(ctx, m)
+					err = ln.result(err)
+				}
+				return raw, err
+			}, func() { f.Store.SetSetting(store.LibraryCoverKey(l.ID(), m.ID), id) }})
+		}
 	}
 	online := func(src Source, find func(context.Context) (string, error)) {
 		out = append(out, question{src.ID(), func(ctx context.Context) ([]byte, error) {
@@ -618,6 +637,10 @@ func (f *Fetcher) Refresh(ctx context.Context, kind string, id int64) (bool, err
 // Rechecking reports whether a Recheck is running.
 func (f *Fetcher) Rechecking() bool { return f.rechecking.Load() }
 
+func (f *Fetcher) fromLibrary(album int64) bool {
+	return slices.ContainsFunc(f.Libraries, func(l Library) bool { return f.Store.Setting(store.LibraryCoverKey(l.ID(), album), "") != "" })
+}
+
 // Recheck searches the suspect albums again (now with an artist check); a picture stays when nothing matches.
 // It runs one at a time and is gentle on the sources. Returns how many albums were checked and how many got a new picture.
 func (f *Fetcher) Recheck(ctx context.Context) (checked, replaced int) {
@@ -635,8 +658,8 @@ func (f *Fetcher) Recheck(ctx context.Context) (checked, replaced int) {
 		if ctx.Err() != nil || f.stale(ctx) {
 			break
 		}
-		if f.Store.Setting(store.NavidromeCoverKey(id), "") != "" {
-			continue // the cover came from the user's own Navidrome: never swap it for one found online
+		if f.fromLibrary(id) {
+			continue // the cover came from the user's own library: never swap it for one found online
 		}
 		checked++
 		if ok, _ := f.Refresh(ctx, "album", id); ok {
