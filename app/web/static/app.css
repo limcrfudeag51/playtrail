@@ -165,7 +165,8 @@ i.mono{display:inline-block;width:18px;height:18px;flex:none;vertical-align:midd
 .playon{position:absolute;inset:0;z-index:1;display:grid;place-items:center;border-radius:inherit;background:rgba(0,0,0,.38);cursor:pointer;animation:playin var(--fast) var(--ease)}
 .playon svg{width:52%!important;height:52%!important;max-width:44px;max-height:44px;opacity:1!important;fill:#fff;transition:transform var(--fast) var(--ease)} .playon:hover svg{transform:scale(1.12)}
 .tile .playon{inset:auto 10px 10px auto;width:44px;height:44px;border-radius:50%;background:var(--accent-fill);box-shadow:0 4px 14px rgba(0,0,0,.3)} .tile.c .playon{inset:auto 50% 10px auto;translate:50% 0}
-.tile .playon svg{width:24px!important;height:24px!important;fill:var(--on-accent)}
+.gp .playon{inset:12px 12px auto auto;width:44px;height:44px;border-radius:50%;background:var(--accent-fill);box-shadow:0 4px 14px rgba(0,0,0,.3)}
+:is(.tile,.gp) .playon svg{width:24px!important;height:24px!important;fill:var(--on-accent)}
 @keyframes playin{from{opacity:0}} @media (prefers-reduced-motion:reduce){.playon{animation:none}}
 .rk:has(.rowplay){position:relative}
 .rowplay{position:absolute;inset:-12px -8px;display:grid;place-items:center;padding:0;border:0;background:none;color:var(--accent);cursor:pointer;opacity:0} .rowplay svg{width:20px;height:20px;fill:currentColor}
