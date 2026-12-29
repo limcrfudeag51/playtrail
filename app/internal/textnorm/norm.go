@@ -75,6 +75,12 @@ func CreditParts(s string) []string {
 	return out
 }
 
+var nameJoiner = regexp.MustCompile(`(?i),\s+(?:and|&)\s+|,\s+|\s+(?:&|\+|x|×|vs\.?|and|with|feat\.?|ft\.?|featuring|presents|pres\.?|meets)\s+`)
+
+// Joiners returns where the joiners between artists stand in a name, as pairs of start and end. "/", ";" and "·" are
+// left out: those are too often part of one name.
+func Joiners(s string) [][]int { return nameJoiner.FindAllStringIndex(s, -1) }
+
 // FirstJoinedArtist returns the primary artist before ", ", " & ", " feat. ", etc., or "" if s is a single artist name.
 func FirstJoinedArtist(s string) string {
 	if loc := leadJoiner.FindStringIndex(s); loc != nil && loc[0] > 0 {
