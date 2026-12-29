@@ -11,7 +11,7 @@ export default {
   'All listens': 'Alle luisterbeurten', 'Not played in the previous period': 'Niet gedraaid in de vorige periode',
   'Up {n}': '{n} omhoog', 'Down {n}': '{n} omlaag', 'Unchanged': 'Ongewijzigd', 'New entry': 'Nieuw',
   'This is everything you played in this period.': 'Dit is alles wat je in deze periode hebt gedraaid.',
-  'Listening days': 'Luisterdagen', 'Busiest day': 'Drukste dag', '{month} belonged to': '{month} was van',
+  'Listening days': 'Luisterdagen', 'Busiest day': 'Drukste dag', '{month} belonged to': '{month} was van', '{year} belonged to': '{year} was van',
   '{n}% of your month': '{n}% van je maand', 'Top {n} artists': 'Top {n} artiesten',
   'Top {n} albums': 'Top {n} albums', 'Top {n} tracks': 'Top {n} nummers',
   'Records of {y}': 'Records van {y}', 'Whole year': 'Hele jaar', 'Your year, month by month': 'Jouw jaar, maand voor maand',
