@@ -10,7 +10,8 @@ import (
 )
 
 // Loved songs are kept by name, like Last.fm does: the same song on two albums is loved on both, and a song that is not
-// in the library yet gets its heart when it is played.
+// in the library yet gets its heart when it is played. They stand on their own; loved_on keeps per service what it
+// knows of them, for the services the user chose to keep in step.
 
 // Loved is a song someone loves.
 type Loved struct {
@@ -19,13 +20,14 @@ type Loved struct {
 	At      int64
 }
 
-// LovedChange is something Last.fm has yet to be told.
+// LovedChange is something a service has yet to be told, or a song it no longer has.
 type LovedChange struct {
 	Artist, Title string
 	Love          bool
 	at            int64
 	artistKey     string
 	titleKey      string
+	seen          bool
 }
 
 // lovedAmong reports which of these tracks are loved.
@@ -98,42 +100,46 @@ func (s *Store) SetLoved(trackID int64, love bool) error {
 	now := time.Now().Unix()
 	// the rows of this song under any of its spellings
 	const same = `(artist_key,title_key) IN (SELECT ka.key,kt.key FROM aliases kt JOIN track_artists ta ON ta.track_id=kt.item_id
-		JOIN aliases ka ON ka.kind='artist' AND ka.item_id=ta.artist_id WHERE kt.kind='track' AND kt.item_id=?)`
+		JOIN aliases ka ON ka.kind='artist' AND ka.item_id=ta.artist_id WHERE kt.kind='track' AND kt.item_id=?2)`
+	want := map[bool]int{true: 1}[love]
+	const others = `(artist_key,title_key) IN (SELECT artist_key,title_key FROM loved WHERE want<>?3 AND ` + same + `)`
+	if _, err := tx.Exec(`UPDATE loved_on SET sent=0,at=?1 WHERE `+others, now, trackID, want); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE loved SET want=?3,at=?1 WHERE want<>?3 AND `+same, now, trackID, want); err != nil {
+		return err
+	}
 	if !love {
-		// Last.fm never had it: nothing to tell
-		if _, err := tx.Exec(`DELETE FROM loved WHERE sent=0 AND fm=0 AND `+same, trackID); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`UPDATE loved SET want=0,sent=0,at=? WHERE want=1 AND `+same, now, trackID); err != nil {
+		if err := forgetUnloved(tx); err != nil {
 			return err
 		}
 		return tx.Commit()
 	}
-	res, err := tx.Exec(`UPDATE loved SET sent=CASE want WHEN 0 THEN 0 ELSE sent END,at=CASE want WHEN 0 THEN ? ELSE at END,want=1 WHERE `+same, now, trackID)
-	if err != nil {
+	if _, err := tx.Exec(`INSERT INTO loved(artist_key,title_key,artist,title,at) SELECT ?3,?4,?5,?6,?1 WHERE NOT EXISTS (SELECT 1 FROM loved WHERE `+same+`)`,
+		now, trackID, Key(artist), Key(title), artist, title); err != nil {
 		return err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		if _, err := tx.Exec(`INSERT INTO loved(artist_key,title_key,artist,title,at) VALUES(?,?,?,?,?)`, Key(artist), Key(title), artist, title, now); err != nil {
-			return err
-		}
 	}
 	return tx.Commit()
 }
 
-// MergeLoved takes over the loved songs of Last.fm. With all, the list is complete: what Last.fm had before and is
-// missing now was unloved there. What Last.fm has yet to be told always stays. It reports whether anything changed here.
-func (s *Store) MergeLoved(songs []Loved, all bool) (changed bool, err error) {
+// forgetUnloved drops the songs that are unloved here and that no service knows of any more.
+func forgetUnloved(tx *sql.Tx) error {
+	_, err := tx.Exec(`DELETE FROM loved WHERE want=0 AND NOT EXISTS (SELECT 1 FROM loved_on o WHERE o.artist_key=loved.artist_key AND o.title_key=loved.title_key)`)
+	return err
+}
+
+// MergeLoved takes over the loved songs of a service. With all, the list is complete: what the service had before and
+// is missing now was unloved there. What it has yet to be told always stays. It reports whether anything changed here.
+func (s *Store) MergeLoved(service string, songs []Loved, all bool) (changed bool, err error) {
 	tx, err := s.DB.Begin()
 	if err != nil {
 		return false, err
 	}
 	defer tx.Rollback()
-	_, changed, err = takeLoved(tx, songs, true)
-	// shortcut: an empty list removes nothing, in case Last.fm has a bad moment; so the very last heart has to go here as well
-	if err == nil && all && len(songs) > 0 {
+	_, changed, err = takeLoved(tx, service, songs, true)
+	if err == nil && all {
 		var dropped bool
-		_, dropped, err = dropUnloved(tx, -1)
+		_, dropped, err = dropUnloved(tx, service, -1)
 		changed = changed || dropped
 	}
 	if err != nil {
@@ -144,7 +150,7 @@ func (s *Store) MergeLoved(songs []Loved, all bool) (changed bool, err error) {
 
 // MergeNewestLoved does the same with only the newest part of the list, when that explains why the list there grew by
 // this many songs (or shrank). If not it changes nothing and done is false: more of the list is needed.
-func (s *Store) MergeNewestLoved(songs []Loved, grew int) (changed, done bool, err error) {
+func (s *Store) MergeNewestLoved(service string, songs []Loved, grew int) (changed, done bool, err error) {
 	if len(songs) == 0 {
 		return false, false, nil
 	}
@@ -153,22 +159,23 @@ func (s *Store) MergeNewestLoved(songs []Loved, grew int) (changed, done bool, e
 		return false, false, err
 	}
 	defer tx.Rollback()
-	added, changed, err := takeLoved(tx, songs, false)
+	added, changed, err := takeLoved(tx, service, songs, false)
 	if err != nil {
 		return false, false, err
 	}
-	gone, dropped, err := dropUnloved(tx, songs[len(songs)-1].At)
+	gone, dropped, err := dropUnloved(tx, service, songs[len(songs)-1].At)
 	if err != nil || added-gone != grew {
 		return false, false, err
 	}
 	return changed || dropped, true, tx.Commit()
 }
 
-// takeLoved gives these songs a heart and remembers them in loved_seen. added is how many were not known to be on Last.fm.
-func takeLoved(tx *sql.Tx, songs []Loved, whole bool) (added int, changed bool, err error) {
+// takeLoved gives these songs a heart and remembers them in loved_seen. added is how many were not known to be on the service.
+func takeLoved(tx *sql.Tx, service string, songs []Loved, whole bool) (added int, changed bool, err error) {
 	if _, err := tx.Exec(`CREATE TEMP TABLE IF NOT EXISTS loved_seen (artist_key TEXT, title_key TEXT, PRIMARY KEY(artist_key,title_key)) WITHOUT ROWID; DELETE FROM loved_seen`); err != nil {
 		return 0, false, err
 	}
+	now := time.Now().Unix()
 	for _, x := range songs {
 		names, _ := cleanArtists(x.Artists, nil)
 		title := strings.TrimSpace(x.Title)
@@ -177,25 +184,47 @@ func takeLoved(tx *sql.Tx, songs []Loved, whole bool) (added int, changed bool, 
 			continue
 		}
 		ak, tk := Key(names[0]), Key(title)
-		var want, sent, there bool
-		var at int64
-		switch err := tx.QueryRow(`SELECT want,sent,fm,at FROM loved WHERE artist_key=? AND title_key=?`, ak, tk).Scan(&want, &sent, &there, &at); {
-		case err == sql.ErrNoRows:
-			_, err = tx.Exec(`INSERT INTO loved(artist_key,title_key,artist,title,at,sent,fm) VALUES(?,?,?,?,?,1,1)`, ak, tk, names[0], title, x.At)
-			if err != nil {
-				return 0, false, err
-			}
-			changed = true
-		case err != nil:
+		var here, want, sent, there bool
+		var at, atThere int64
+		if err := tx.QueryRow(`SELECT count(*),coalesce(max(l.want),0),coalesce(max(l.at),0),coalesce(max(o.sent),0),coalesce(max(o.seen),0),coalesce(max(o.at),0)
+			FROM loved l LEFT JOIN loved_on o ON o.service=?1 AND o.artist_key=l.artist_key AND o.title_key=l.title_key WHERE l.artist_key=?2 AND l.title_key=?3`,
+			service, ak, tk).Scan(&here, &want, &at, &sent, &there, &atThere); err != nil {
 			return 0, false, err
-		case want || sent && x.At > at: // loved on both sides, or loved again there after it was told it is unloved
-			if !whole && want && there { // loved there in 2 spellings: the older one may be further down the list
-				x.At = min(x.At, at)
+		}
+		if x.At == 0 { // this service does not say when
+			x.At = atThere
+			if !there {
+				x.At = now
 			}
-			if _, err := tx.Exec(`UPDATE loved SET want=1,sent=1,fm=1,at=? WHERE artist_key=? AND title_key=?`, x.At, ak, tk); err != nil {
+		}
+		switch {
+		case !here:
+			if _, err := tx.Exec(`INSERT INTO loved(artist_key,title_key,artist,title,at) VALUES(?,?,?,?,?)`, ak, tk, names[0], title, x.At); err != nil {
 				return 0, false, err
 			}
-			changed = changed || !want
+			want, sent, changed = true, true, true
+		case want: // loved on both sides
+			sent = true
+			if !whole && there { // loved there in 2 spellings: the older one may be further down the list
+				x.At = min(x.At, atThere)
+			}
+		case x.At > at && (sent || atThere == 0): // loved again there after it was unloved here
+			if _, err := tx.Exec(`UPDATE loved SET want=1,at=?1 WHERE artist_key=?2 AND title_key=?3`, x.At, ak, tk); err != nil {
+				return 0, false, err
+			}
+			if err := tellOthers(tx, service, ak, tk, x.At); err != nil {
+				return 0, false, err
+			}
+			want, sent, changed = true, true, true
+		}
+		if want {
+			atThere = x.At
+		} else {
+			atThere = at // the moment it was unloved here
+		}
+		if _, err := tx.Exec(`INSERT INTO loved_on(service,artist_key,title_key,at,sent,seen) VALUES(?,?,?,?,?,1)
+			ON CONFLICT DO UPDATE SET at=excluded.at,sent=excluded.sent,seen=1`, service, ak, tk, atThere, sent); err != nil {
+			return 0, false, err
 		}
 		if !there {
 			added++
@@ -207,22 +236,78 @@ func takeLoved(tx *sql.Tx, songs []Loved, whole bool) (added int, changed bool, 
 	return added, changed, nil
 }
 
-// dropUnloved takes away the hearts after this moment that are missing from loved_seen; -1 is all of them. gone is how
-// many were known to be on Last.fm.
-func dropUnloved(tx *sql.Tx, after int64) (gone int, changed bool, err error) {
-	const missing = ` AND at>?1 AND (artist_key,title_key) NOT IN (SELECT artist_key,title_key FROM loved_seen)`
-	const told, loved = `want=0 AND (sent=1 OR fm=1 AND ?1<0)` + missing, `want=1 AND fm=1 AND sent=1` + missing
-	var hearts int
-	if err := tx.QueryRow(`SELECT count(*) FILTER (WHERE fm=1),count(*) FILTER (WHERE want=1) FROM loved WHERE `+told+` OR `+loved, after).Scan(&gone, &hearts); err != nil {
-		return 0, false, err
-	}
-	_, err = tx.Exec(`DELETE FROM loved WHERE `+told+` OR `+loved, after)
-	return gone, hearts > 0, err
+// tellOthers notes that the other services have to hear about this song again.
+func tellOthers(tx *sql.Tx, service, artistKey, titleKey string, at int64) error {
+	_, err := tx.Exec(`UPDATE loved_on SET sent=0,at=? WHERE service<>? AND artist_key=? AND title_key=?`, at, service, artistKey, titleKey)
+	return err
 }
 
-// LovedUnsent lists what Last.fm has yet to be told, oldest first.
-func (s *Store) LovedUnsent(limit int) ([]LovedChange, error) {
-	rows, err := s.DB.Query(`SELECT artist,title,want,at,artist_key,title_key FROM loved WHERE sent=0 ORDER BY at LIMIT ?`, limit)
+// missing is what a service had and is not in loved_seen: known there after the moment ?2, or -1 for all.
+const missing = `FROM loved_on o JOIN loved l ON l.artist_key=o.artist_key AND l.title_key=o.title_key
+	WHERE o.service=?1 AND o.at>?2 AND (o.artist_key,o.title_key) NOT IN (SELECT artist_key,title_key FROM loved_seen)
+	AND (l.want=1 AND o.seen=1 AND o.sent=1 OR l.want=0 AND (o.sent=1 OR o.seen=1 AND ?2<0))`
+
+// dropUnloved takes away the hearts after this moment that are missing from loved_seen; -1 is all of them. gone is how
+// many were known to be on the service.
+func dropUnloved(tx *sql.Tx, service string, after int64) (gone int, changed bool, err error) {
+	songs, err := lovedChanges(tx.Query(`SELECT l.artist,l.title,l.want,l.at,l.artist_key,l.title_key,o.seen `+missing, service, after))
+	if err != nil {
+		return 0, false, err
+	}
+	now := time.Now().Unix()
+	for _, c := range songs {
+		if c.seen {
+			gone++
+		}
+		if _, err := tx.Exec(`DELETE FROM loved_on WHERE service=? AND artist_key=? AND title_key=?`, service, c.artistKey, c.titleKey); err != nil {
+			return 0, false, err
+		}
+		if !c.Love {
+			continue
+		}
+		changed = true
+		if _, err := tx.Exec(`UPDATE loved SET want=0,at=? WHERE artist_key=? AND title_key=?`, now, c.artistKey, c.titleKey); err != nil {
+			return 0, false, err
+		}
+		if err := tellOthers(tx, service, c.artistKey, c.titleKey, now); err != nil {
+			return 0, false, err
+		}
+	}
+	if len(songs) == 0 {
+		return 0, false, nil
+	}
+	return gone, changed, forgetUnloved(tx)
+}
+
+// LovedMissing lists the hearts that a service had and that are not in this whole list of it, without changing anything.
+func (s *Store) LovedMissing(service string, songs []Loved) ([]LovedChange, error) {
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	if _, _, err := takeLoved(tx, service, songs, true); err != nil {
+		return nil, err
+	}
+	return lovedChanges(tx.Query(`SELECT l.artist,l.title,l.want,l.at,l.artist_key,l.title_key,o.seen `+missing+` AND l.want=1`, service, -1))
+}
+
+// ForgetLovedOn lets a service start over with these songs; the hearts stay.
+func (s *Store) ForgetLovedOn(service string, songs []LovedChange) error {
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, c := range songs {
+		if _, err := tx.Exec(`DELETE FROM loved_on WHERE service=? AND artist_key=? AND title_key=?`, service, c.artistKey, c.titleKey); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func lovedChanges(rows *sql.Rows, err error) ([]LovedChange, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -230,7 +315,7 @@ func (s *Store) LovedUnsent(limit int) ([]LovedChange, error) {
 	var out []LovedChange
 	for rows.Next() {
 		var c LovedChange
-		if err := rows.Scan(&c.Artist, &c.Title, &c.Love, &c.at, &c.artistKey, &c.titleKey); err != nil {
+		if err := rows.Scan(&c.Artist, &c.Title, &c.Love, &c.at, &c.artistKey, &c.titleKey, &c.seen); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
@@ -238,16 +323,39 @@ func (s *Store) LovedUnsent(limit int) ([]LovedChange, error) {
 	return out, rows.Err()
 }
 
-// LovedSent notes that Last.fm was told, unless it changed here in the meantime.
-func (s *Store) LovedSent(c LovedChange) error {
-	_, err := s.DB.Exec(`UPDATE loved SET sent=1 WHERE artist_key=? AND title_key=? AND want=? AND at=?`, c.artistKey, c.titleKey, c.Love, c.at)
+// LovedUnsent lists what a service has yet to be told, oldest first.
+func (s *Store) LovedUnsent(service string, limit int) ([]LovedChange, error) {
+	return lovedChanges(s.DB.Query(`SELECT l.artist,l.title,l.want,l.at,l.artist_key,l.title_key,coalesce(o.seen,0) FROM loved l
+		LEFT JOIN loved_on o ON o.service=? AND o.artist_key=l.artist_key AND o.title_key=l.title_key
+		WHERE l.want=1 AND coalesce(o.sent,0)=0 OR l.want=0 AND o.sent=0 ORDER BY l.at LIMIT ?`, service, limit))
+}
+
+// LovedSent notes that a service was told, unless it changed here in the meantime.
+func (s *Store) LovedSent(service string, c LovedChange) error {
+	_, err := s.DB.Exec(`INSERT INTO loved_on(service,artist_key,title_key,at,sent) SELECT ?,artist_key,title_key,at,1 FROM loved
+		WHERE artist_key=? AND title_key=? AND want=? AND at=? ON CONFLICT DO UPDATE SET sent=1,at=excluded.at`, service, c.artistKey, c.titleKey, c.Love, c.at)
 	return err
 }
 
-// ForgetLovedSync makes the loved songs stand on their own again, for when Last.fm is disconnected.
-func (s *Store) ForgetLovedSync() error {
-	_, err := s.DB.Exec(`DELETE FROM loved WHERE want=0; UPDATE loved SET sent=0,fm=0`)
-	return err
+// Is reports whether a song with this title by one of these artists is the one meant.
+func (c LovedChange) Is(artists []string, title string) bool {
+	return Key(title) == c.titleKey && slices.ContainsFunc(artists, func(a string) bool { return Key(a) == c.artistKey })
+}
+
+// ForgetLovedSync is for a service that is disconnected: the loved songs stand on their own again.
+func (s *Store) ForgetLovedSync(service string) error {
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`DELETE FROM loved_on WHERE service=?`, service); err != nil {
+		return err
+	}
+	if err := forgetUnloved(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // LovedCount is how many songs are loved.

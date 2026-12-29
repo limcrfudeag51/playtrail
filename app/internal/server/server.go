@@ -45,7 +45,8 @@ type Server struct {
 	hub        *Hub // everyone's servers; nil in single-server tests
 	ver        atomic.Int64
 	hearts     atomic.Int64 // when a heart last changed
-	lovedNext  atomic.Int64 // Last.fm is not asked about hearts before this (loved.go)
+	heartsNext sync.Map     // per service: not asked about hearts before this (heartsync.go)
+	heartsList sync.Map     // per music server: the list of hearts it had last, as a hash
 	cacheMu    sync.RWMutex
 	gridsMu    sync.Mutex // see setHomeGrids
 	wallMu     sync.Mutex

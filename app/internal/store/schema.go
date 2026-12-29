@@ -61,11 +61,15 @@ CREATE TABLE IF NOT EXISTS track_stats (
   track_id INTEGER PRIMARY KEY, plays INTEGER NOT NULL, first_ts INTEGER NOT NULL, last_ts INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS image_tries (kind TEXT NOT NULL, item_id INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (kind, item_id));
 CREATE TABLE IF NOT EXISTS unplayed (track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE, at INTEGER NOT NULL);
--- want 0: unloved here; sent 0: Last.fm has yet to be told; fm 1: Last.fm had it when last asked
+-- want 0: unloved here, and a service has yet to hear or show it
 CREATE TABLE IF NOT EXISTS loved (
   artist_key TEXT NOT NULL, title_key TEXT NOT NULL, artist TEXT NOT NULL, title TEXT NOT NULL, at INTEGER NOT NULL,
-  want INTEGER NOT NULL DEFAULT 1, sent INTEGER NOT NULL DEFAULT 0, fm INTEGER NOT NULL DEFAULT 0,
-  PRIMARY KEY (artist_key, title_key)) WITHOUT ROWID;
+  want INTEGER NOT NULL DEFAULT 1, PRIMARY KEY (artist_key, title_key)) WITHOUT ROWID;
+-- what a service knows of these songs. sent 0: it has yet to be told; seen 1: it had the song when last asked
+CREATE TABLE IF NOT EXISTS loved_on (
+  service TEXT NOT NULL, artist_key TEXT NOT NULL, title_key TEXT NOT NULL, at INTEGER NOT NULL,
+  sent INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (service, artist_key, title_key)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS i_loved_at ON loved(at);
 CREATE TABLE IF NOT EXISTS artist_splits (key TEXT PRIMARY KEY, names TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS merges (
@@ -138,6 +142,9 @@ func Open(path string) (*Store, error) {
 	if err := widenHeardToo(db); err != nil {
 		return nil, fmt.Errorf("migrate heard_too: %w", err)
 	}
+	if err := lovedPerService(db); err != nil {
+		return nil, fmt.Errorf("migrate loved: %w", err)
+	}
 	return &Store{DB: db}, nil
 }
 
@@ -155,6 +162,26 @@ func widenHeardToo(db *sql.DB) error {
 	defer tx.Rollback()
 	for _, q := range []string{`ALTER TABLE heard_too RENAME TO heard_too_narrow`, strings.Replace(made, narrow, "PRIMARY KEY (track_id, ts, name, at),", 1),
 		`INSERT INTO heard_too SELECT * FROM heard_too_narrow`, `UPDATE heard_too SET near=120 WHERE near=1`, `DROP TABLE heard_too_narrow`} {
+		if _, err := tx.Exec(q); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// lovedPerService: loved songs were in step with Last.fm only at first, and kept that in the table itself.
+func lovedPerService(db *sql.DB) error {
+	var old int
+	if err := db.QueryRow(`SELECT count(*) FROM pragma_table_info('loved') WHERE name='fm'`).Scan(&old); err != nil || old == 0 {
+		return err
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, q := range []string{`INSERT INTO loved_on(service,artist_key,title_key,at,sent,seen) SELECT 'lastfm',artist_key,title_key,at,sent,fm FROM loved WHERE sent=1 OR fm=1`,
+		`ALTER TABLE loved DROP COLUMN sent`, `ALTER TABLE loved DROP COLUMN fm`} {
 		if _, err := tx.Exec(q); err != nil {
 			return err
 		}

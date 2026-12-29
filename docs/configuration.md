@@ -59,8 +59,8 @@ To send plays, first follow [Connect Navidrome](connecting.md#navidrome). For ar
 | --- | --- | --- |
 | `PLAYTRAIL_SUBSONIC_URL` | Unset | Navidrome base URL. Set together with `PLAYTRAIL_SUBSONIC_PARAMS`. |
 | `PLAYTRAIL_SUBSONIC_PARAMS` | Unset | Use `u=USER&apiKey=KEY` with the Navidrome key owner’s username, or keep `u=USER&t=TOKEN&s=SALT` for password connections. In key mode the username is only used locally to filter plays. URL-encode each value and keep the parameters private. |
-| `PLAYTRAIL_ALLOW_PRIVATE_NAVIDROME` | `true` | Allow a Navidrome address on your private network. |
-| `PLAYTRAIL_ALLOW_LOCAL_NAVIDROME` | `false` | Allow a Navidrome address on localhost. |
+| `PLAYTRAIL_ALLOW_PRIVATE_NAVIDROME` | `true` | Allow a Navidrome or Jellyfin address on your private network. |
+| `PLAYTRAIL_ALLOW_LOCAL_NAVIDROME` | `false` | Allow a Navidrome or Jellyfin address on localhost. |
 
 ## Artwork and release years
 
@@ -79,7 +79,7 @@ Spotify artwork is optional. Set both `PLAYTRAIL_SPOTIFY_CLIENT_ID` and `PLAYTRA
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `PLAYTRAIL_OFFLINE` | `false` | Set to `true` to contact no outside service at all: no artwork, release years or update checks, and no ListenBrainz, Last.fm or forwarding. Your own Navidrome and [login service](#single-sign-on) keep working. Listens played in the meantime are not forwarded later. |
+| `PLAYTRAIL_OFFLINE` | `false` | Set to `true` to contact no outside service at all: no artwork, release years or update checks, and no ListenBrainz, Last.fm or forwarding. Your own Navidrome, Jellyfin and [login service](#single-sign-on) keep working. Listens played in the meantime are not forwarded later. |
 | `PLAYTRAIL_LOG_TITLES` | `false` | The server log leaves out track, album and artist names. Set to `true` for a while if you need them to find out why a listen is missing. |
 
 ## Updates and forwarding

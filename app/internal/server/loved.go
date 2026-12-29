@@ -23,27 +23,24 @@ import (
 	"playtrail/internal/textnorm"
 )
 
-// Loved songs, in step with Last.fm. Reading them there needs only the user name and the API key that following already
-// has. Loving songs there needs the shared secret of that key and the user's permission, given once on last.fm.
+// Loved songs, and how Last.fm keeps in step with them (heartsync.go). Reading them there needs only the user name and the
+// API key that following already has. Loving songs there needs the shared secret of that key and the user's permission,
+// given once on last.fm.
 
 const (
 	lovedSwitch = "follow_fm_loved" // "0" is off
 	lovedSeen   = "follow_fm_loved_seen"
-	lovedStatus = "follow_fm_loved_status"
+	lovedStatus = lovedSwitch + "_status"
 	fmSecret    = "follow_fm_secret"
 	fmSession   = "follow_fm_session"
 	lovedPage   = 1000 // the most Last.fm returns at once
 	lovedFirst  = 200  // read first: enough for nearly every change
-	lovedBatch  = 100  // changes sent per run; the rest goes along with the next one
-	lovedEvery  = 10   // seconds between two looks at Last.fm while a page is open
-	lovedRetry  = 60   // after an error
 )
 
 var (
 	fmAuthPage  = "https://www.last.fm/api/auth/"
 	fmTokenRe   = regexp.MustCompile(`^[0-9A-Za-z_-]{20,64}$`)
 	errFMDenied = errors.New("Last.fm no longer lets Playtrail love songs. Allow it again.")
-	errFMSong   = errors.New("Last.fm does not know this song.")
 	errFMSecret = errors.New("This shared secret belongs to another API key.")
 	errFMToken  = errors.New("Last.fm did not confirm the permission. Try again.")
 	errFMAnswer = errors.New("Last.fm sent something Playtrail could not read.")
@@ -54,7 +51,7 @@ func (s *Server) routesLoved(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/loved", s.readable(s.apiLoved))
 	mux.HandleFunc("POST /api/v1/loved/of", s.requireLogin(s.lovedOf, false))
 	w("POST /api/v1/tracks/{id}/love", s.setLoved)
-	w("POST /api/v1/follow/lastfm/loved", s.setLovedSync)
+	w("POST /api/v1/loved/sync", s.chooseHearts)
 	w("POST /api/v1/follow/lastfm/allow", s.askToLove)
 	w("POST /api/v1/follow/lastfm/allowed", s.allowedToLove)
 	w("DELETE /api/v1/follow/lastfm/allow", s.stopLoving)
@@ -97,14 +94,6 @@ func (s *Server) heartsChanged() int64 {
 	return now
 }
 
-// watchLoved keeps the hearts close to Last.fm while somebody has a page open: every /now request calls it.
-func (s *Server) watchLoved() {
-	now, next := time.Now().Unix(), s.lovedNext.Load()
-	if now >= next && s.lovedNext.CompareAndSwap(next, now+lovedEvery) {
-		s.jobs.Go(func() { s.syncLoved(s.Ctx()) })
-	}
-}
-
 func (s *Server) setLoved(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Love bool `json:"love"`
@@ -131,43 +120,21 @@ func (s *Server) setLoved(w http.ResponseWriter, r *http.Request) {
 
 // ---------- in step with Last.fm ----------
 
-// syncLoved brings the loved songs here and on Last.fm in line: first what changed there, then what changed here.
-func (s *Server) syncLoved(ctx context.Context) {
-	user, key := s.St.Setting(fmFollow.k("user"), ""), s.fmKey()
-	still := func() bool {
-		return ctx.Err() == nil && s.St.Setting(fmFollow.k("user"), "") == user && s.May(fmFollow.path) && s.St.Setting(lovedSwitch, "") != "0"
-	}
-	if user == "" || key == "" || !still() {
-		return
-	}
-	if _, busy := s.following.LoadOrStore(lovedSwitch, true); busy {
-		return
-	}
-	defer s.following.Delete(lovedSwitch)
-	var err error
-	for sent := 1; err == nil && sent > 0 && sent < lovedBatch; { // once more after sending: only a song seen there can be unloved there
-		if err = s.pullLoved(ctx, user, key, still); err == nil {
-			sent, err = s.sendLoved(ctx, key, still)
-		}
-	}
-	if err != nil {
-		s.lovedNext.Store(time.Now().Unix() + lovedRetry)
-	}
-	if !still() {
-		return
-	}
-	msg := ""
-	if err != nil && !passes(err) {
-		msg = err.Error()
-	}
-	if msg != s.St.Setting(lovedStatus, "") {
-		_ = s.St.SetSetting(lovedStatus, msg)
-	}
+func lastfmHearts() heartService {
+	return heartService{id: fmFollow.path, pre: lovedSwitch, every: 10, batch: 100, gap: 250 * time.Millisecond, pull: (*Server).pullLoved, send: (*Server).sendLoved,
+		account: func(s *Server) string {
+			user, key := s.St.Setting(fmFollow.k("user"), ""), s.fmKey()
+			if user == "" || key == "" || !s.May(fmFollow.path) {
+				return ""
+			}
+			return user + " " + key
+		}}
 }
 
 // pullLoved reads the list only when its length or its newest song is not what it was, and only as far as it takes to
 // explain the difference.
-func (s *Server) pullLoved(ctx context.Context, user, key string, still func() bool) error {
+func (s *Server) pullLoved(ctx context.Context, still func() bool) error {
+	user, key := s.St.Setting(fmFollow.k("user"), ""), s.fmKey()
 	newest, total, err := s.fetchLoved(ctx, user, key, 1, 1)
 	if err != nil {
 		return err
@@ -195,7 +162,7 @@ func (s *Server) pullLoved(ctx context.Context, user, key string, still func() b
 			}
 		}
 		songs = append(songs, part...)
-		if done, err := s.mergeLoved(songs, total, total-had, len(part) == 0, still); done || err != nil {
+		if done, err := s.mergeLoved(fmFollow.path, songs, total, total-had, len(part) == 0, still); done || err != nil {
 			if err != nil {
 				return err
 			}
@@ -214,8 +181,8 @@ func (s *Server) pullLoved(ctx context.Context, user, key string, still func() b
 	return s.St.SetSetting(lovedSeen, seen)
 }
 
-// mergeLoved takes over what was read so far, if that is enough; end is when Last.fm has no more.
-func (s *Server) mergeLoved(songs []store.Loved, total, grew int, end bool, still func() bool) (done bool, err error) {
+// mergeLoved takes over what was read so far, if that is enough; end is when the service has no more.
+func (s *Server) mergeLoved(service string, songs []store.Loved, total, grew int, end bool, still func() bool) (done bool, err error) {
 	if !still() {
 		return true, nil
 	}
@@ -224,9 +191,10 @@ func (s *Server) mergeLoved(songs []store.Loved, total, grew int, end bool, stil
 	var changed bool
 	if whole := len(songs) >= total; whole || end {
 		done = true
-		changed, err = s.St.MergeLoved(songs, whole)
+		// shortcut: an empty list of Last.fm removes nothing, in case it has a bad moment; so the very last heart has to go here as well
+		changed, err = s.St.MergeLoved(service, songs, whole && (total > 0 || service != fmFollow.path))
 	} else {
-		changed, done, err = s.St.MergeNewestLoved(songs, grew)
+		changed, done, err = s.St.MergeNewestLoved(service, songs, grew)
 	}
 	if err != nil {
 		s.Log.Error("loved songs", "err", err)
@@ -238,33 +206,14 @@ func (s *Server) mergeLoved(songs []store.Loved, total, grew int, end bool, stil
 	return done, nil
 }
 
-// sendLoved tells Last.fm what was loved and unloved here, when it may, and how many songs that were.
-func (s *Server) sendLoved(ctx context.Context, key string, still func() bool) (int, error) {
-	secret, session := s.fmSharedSecret(), s.St.Setting(fmSession, "")
-	if secret == "" || session == "" {
-		return 0, nil
+// sendLoved loves or unloves one song on Last.fm.
+func (s *Server) sendLoved(ctx context.Context, c store.LovedChange) error {
+	method := map[bool]string{true: "track.love", false: "track.unlove"}[c.Love]
+	err := s.fmSigned(ctx, s.fmSharedSecret(), url.Values{"method": {method}, "artist": {c.Artist}, "track": {c.Title}, "api_key": {s.fmKey()}, "sk": {s.St.Setting(fmSession, "")}}, nil)
+	if errors.Is(err, errFMDenied) {
+		_ = s.St.DeleteSetting(fmSession)
 	}
-	changes, err := s.St.LovedUnsent(lovedBatch)
-	if err != nil {
-		return 0, err
-	}
-	for i, c := range changes {
-		if !still() || i > 0 && !sleepCtx(ctx, 250*time.Millisecond) {
-			return i, nil
-		}
-		method := map[bool]string{true: "track.love", false: "track.unlove"}[c.Love]
-		err := s.fmSigned(ctx, secret, url.Values{"method": {method}, "artist": {c.Artist}, "track": {c.Title}, "api_key": {key}, "sk": {session}}, nil)
-		if errors.Is(err, errFMDenied) {
-			_ = s.St.DeleteSetting(fmSession)
-		}
-		if err != nil && !errors.Is(err, errFMSong) { // a song it does not know stays loved here only
-			return i, err
-		}
-		if err := s.St.LovedSent(c); err != nil {
-			return i, err
-		}
-	}
-	return len(changes), nil
+	return err
 }
 
 // fetchLoved fetches one page of loved songs, newest first, and how many there are in all.
@@ -344,7 +293,7 @@ func fmAnswer(res *http.Response, out any) error {
 	case 4, 14, 15:
 		return errFMToken
 	case 6, 7:
-		return errFMSong
+		return errNoSong
 	case 9:
 		return errFMDenied
 	case 13:
@@ -400,32 +349,15 @@ func (s *Server) fmSharedSecret() string {
 
 // ---------- settings ----------
 
-// lovedState is the part about loved songs in the answer of getFollow; never the secret itself.
+// lovedState is what Settings hears about loved songs on Last.fm; never the secret itself.
 func (s *Server) lovedState() map[string]any {
-	n, _ := s.St.LovedCount()
-	return map[string]any{"on": s.St.Setting(lovedSwitch, "") != "0", "count": n, "sends": s.St.Setting(fmSession, "") != "",
-		"hasSecret": s.fmSharedSecret() != "", "keyEnd": keyEnd(s.fmKey()), "error": s.St.Setting(lovedStatus, "")}
+	out := s.heartsOf(lastfmHearts())
+	out["hasSecret"], out["keyEnd"] = s.fmSharedSecret() != "", keyEnd(s.fmKey())
+	return out
 }
 
 // keyEnd is enough to recognise a key by, for who has several.
 func keyEnd(key string) string { return key[max(0, len(key)-4):] }
-
-func (s *Server) setLovedSync(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		On bool `json:"on"`
-	}
-	if !decode(w, r, &in) {
-		return
-	}
-	if err := s.St.SetSetting(lovedSwitch, map[bool]string{true: "1", false: "0"}[in.On]); err != nil {
-		jsonErr(w, 500, "Saving failed")
-		return
-	}
-	if in.On {
-		s.jobs.Go(func() { s.syncLoved(s.Ctx()) })
-	}
-	jsonOK(w, map[string]any{"ok": true})
-}
 
 // askToLove saves the shared secret and says where on last.fm the user gives permission.
 func (s *Server) askToLove(w http.ResponseWriter, r *http.Request) {
@@ -537,12 +469,11 @@ func (s *Server) stopLoving(w http.ResponseWriter, _ *http.Request) {
 	jsonOK(w, map[string]any{"ok": true})
 }
 
-// forgetLovedSync is for another Last.fm account, or none: the hearts stay, the rest starts over.
 func (s *Server) forgetLovedSync() error {
 	for _, k := range []string{fmSession, fmSecret, lovedSeen, lovedStatus} {
 		if err := s.St.DeleteSetting(k); err != nil {
 			return err
 		}
 	}
-	return s.St.ForgetLovedSync()
+	return s.St.ForgetLovedSync(fmFollow.path)
 }

@@ -236,7 +236,7 @@ func TestLovedGoesToLastfm(t *testing.T) {
 	}
 	rr := httptest.NewRecorder()
 	s.getFollow(fmFollow)(rr, httptest.NewRequest("GET", "/", nil))
-	if b := rr.Body.String(); strings.Contains(b, strings.Repeat("5", 32)) || !strings.Contains(b, `"sends":true`) {
+	if b := rr.Body.String(); strings.Contains(b, strings.Repeat("5", 32)) || !strings.Contains(b, `"send":true`) {
 		t.Errorf("settings: %s", b)
 	}
 
@@ -343,7 +343,7 @@ func TestOpenPageSeesLastfmHearts(t *testing.T) {
 	if ver() != before {
 		t.Error("asked Last.fm again at once")
 	}
-	s.lovedNext.Store(0) // some seconds later
+	s.heartsNext.Store("lastfm", int64(0)) // some seconds later
 	ver()
 	if ver() == before {
 		t.Error("the page does not hear of the new heart")

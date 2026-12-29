@@ -80,7 +80,7 @@ export async function lovedPage() {
   const parts = await Promise.all(Array.from({ length: want / 60 }, (_, i) => ask(i * 60, query))), total = parts[0].total, d = parts.flatMap((p) => p.items);
   return { title: tr('Loved songs'), back: ['/tracks', tr('Tracks')], body: html`<h1 class="ttl">${tr('Loved songs')}</h1><p class="muted" style="margin:6px 0 20px">${plural(total, 'track', 'tracks')}</p>
     ${total ? html`<div class="inline lbar" style="margin-bottom:24px"><input class="field" id="filter" value="${query}" placeholder="${tr('Filter by name')}" aria-label="${tr('Filter by name')}"></div>` : ''}
-    <div class="list" id="tiles">${d.length ? d.map(lovedRow) : query ? empty('search', 'Nothing found', 'Try another name or filter.') : empty('music', 'No loved songs yet', 'Press the heart on a song, or connect Last.fm in Settings.')}</div>
+    <div class="list" id="tiles">${d.length ? d.map(lovedRow) : query ? empty('search', 'Nothing found', 'Try another name or filter.') : empty('music', 'No loved songs yet', 'Press the heart on a song, or choose in Settings where to fetch them from.')}</div>
     ${total > 60 ? html`<button ${d.length < want ? 'hidden' : ''} class="btn ghost more" type="button" id="more">${tr('Load more')}</button>` : ''}`,
   after() {
     if (total) endless({ path, want, query, part: async (...a) => (await ask(...a)).items, cell: lovedRow, keep: (q) => { searches.loved = q; } });

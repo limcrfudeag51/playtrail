@@ -80,9 +80,21 @@ Choose **ListenBrainz** in your player and select a custom server. Enter your Pl
 
 Press the heart on a song to love it. Your loved songs are under **Tracks → Loved songs**.
 
-If you follow a Last.fm account under **Settings → Connections → Last.fm**, the songs you love there get a heart here too. To send your hearts to Last.fm as well, enter the shared secret of your API key in the same place, press **Allow on Last.fm** and confirm on last.fm. You find the secret next to the key on [last.fm/api/accounts](https://www.last.fm/api/accounts).
+Your loved songs stay in Playtrail and need no other service. To keep them in step with one, open it under **Settings → Connections** and choose what you want: **Fetch loved songs**, **Send loved songs**, or both. With more than one service, a heart from one goes on to the others.
 
-Playtrail looks for changes every 10 seconds while you have a page open, and every 2 minutes otherwise. The hearts on the page change by themselves. Disconnecting Last.fm keeps your hearts.
+| Service | Fetches | Sends |
+| --- | --- | --- |
+| Last.fm | The songs you love there | After you allow it, see below |
+| Navidrome | Songs with a star | Stars and unstars songs |
+| Jellyfin (10.9 or newer) | Your favourite songs | Adds and removes favourites |
+
+For **Last.fm**, enter the shared secret of your API key in the same place, press **Allow on Last.fm** and confirm on last.fm. You find the secret next to the key on [last.fm/api/accounts](https://www.last.fm/api/accounts).
+
+For **Jellyfin**, enter its address, your user name and your password. Playtrail logs in once, keeps the token Jellyfin gives it and doesn't store the password. You can take the token back in Jellyfin under **Dashboard → Devices**.
+
+A song that isn't in your Navidrome or Jellyfin library is loved in Playtrail only. Removing a song from that library doesn't take its heart away.
+
+Playtrail looks for changes on Last.fm every 10 seconds and on Navidrome and Jellyfin every 30 seconds while you have a page open, and every 2 minutes otherwise. The hearts on the page change by themselves. Disconnecting a service keeps your hearts.
 
 ## Check your first play
 
