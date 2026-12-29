@@ -4,9 +4,9 @@ import { html, raw, api, get, plural, sleeveSvg, avatarSvg, toast, AuthError } f
 import { tr, CALENDAR } from './i18n.js';
 import { state, periodQuery, ic, empty, by, addViewObs } from './ui.js';
 import { seg, activate } from './seg.js';
-import { picker, wirePickers } from './ctxmenu.js';
+import { picker, setPicker, wirePickers } from './ctxmenu.js';
 import { gridRows } from './gridrows.js';
-import { rowsOf, toSaved } from './homerows.js';
+import { rowsOf, toSaved, inTurn, keeper } from './homerows.js';
 
 const KINDS = ['artist', 'album'];
 const TITLES = { artist: 'Top artists', album: 'Top albums', track: 'Top tracks', recent: 'Recently played' };
@@ -38,17 +38,15 @@ export const moreButton = () => ({ link: html`<button class="cplink morelink" ty
 /** Does this part share its row with another one that shows? */
 const isHalf = (kind) => { const row = rowsOf(state.me?.grids || { order: ORDER, side: SIDE }).find((r) => r.includes(kind)); return row.length > 1 && (!row.includes('track') || showTracks()); };
 
-/** The parts of Home in your order, in rows of one or two; hint belongs above the first list. */
-export function inOrder(lists, blocks, hint) {
-  let above = hint;
-  const out = rowsOf(state.me?.grids || { order: ORDER, side: SIDE }).map((r) => r.filter((k) => lists[k] || blocks[k])).filter((r) => r.length).map((r) => {
+/** The parts of Home in your order, in rows of one or two. entry(link, note) is the line with the way to the charts, which stays at the top, and what the lists are compared with, which belongs above the first list. */
+export function inOrder(lists, blocks, entry) {
+  const parts = rowsOf(state.me?.grids || { order: ORDER, side: SIDE }).map((r) => r.filter((k) => lists[k] || blocks[k])).filter((r) => r.length), at = parts.findIndex((r) => r.some((k) => lists[k]));
+  const out = parts.map((r, i) => {
     const two = r.length > 1;
     if (!two && !lists[r[0]]) return blocks[r[0]];
-    const mine = r.some((k) => lists[k]) ? above : '';
-    if (mine) above = '';
-    return html`${mine}<div class="cols hcols${two ? '' : ' one'}">${r.map((k) => lists[k] || html`<div>${blocks[k]}</div>`)}</div>`;
+    return html`${i === at ? entry(!i, true) : ''}<div class="cols hcols${two ? '' : ' one'}">${r.map((k) => lists[k] || html`<div>${blocks[k]}</div>`)}</div>`;
   });
-  return html`${above}${out}`;
+  return html`${at ? entry(true, false) : ''}${out}`;
 }
 const ask = (kind) => {
   const g = state.me.grids[kind];
@@ -82,9 +80,12 @@ export function homeGrid(kind, items) {
     <div class="hgmore"><a class="cplink" href="/${kind}s">${tr(MORE[kind])} ${ic('next')}</a></div></section>`;
 }
 
-const save = async (change) => { state.me.grids = await api('home-grids', { method: 'POST', body: change }); };
+const turn = inTurn();
+/** state.me.grids is what the server has. Gives back what it was. */
+const store = (opts) => turn(async () => { const was = state.me.grids; state.me.grids = await api('home-grids', opts); return was; });
+const save = (change) => store({ method: 'POST', body: change });
 
-export const saveRows = (rows) => save(toSaved(rows));
+export const keepRows = keeper((rows) => save(toSaved(rows)));
 const NAMES = { artist: 'Artists', album: 'Albums', track: 'Tracks', recent: 'Recently played' };
 export const partName = (kind) => tr(NAMES[kind]);
 
@@ -94,7 +95,7 @@ export function bindGrids(view) {
   if (!boxes.length) return;
   const widths = new ResizeObserver(() => view.style.setProperty('--page', document.body.clientWidth + 'px')); // 100vw would count the room for the scrollbar
   widths.observe(document.body); addViewObs(widths);
-  const asked = {};
+  const asked = {}, picked = {};
   const draw = async (box) => {
     const kind = box.dataset.hg, mine = asked[kind] = (asked[kind] || 0) + 1, items = await ask(kind);
     if (mine === asked[kind] && box.isConnected) box.querySelector('.hgrows').innerHTML = rows(items, kind).__raw;
@@ -103,16 +104,19 @@ export function bindGrids(view) {
     wirePickers(box);
     box.addEventListener('change', async (e) => {
       const kind = e.target.dataset.hgper; if (!kind) return;
-      state.me.grids[kind].period = e.target.value;
+      const sel = e.target, mine = picked[kind] = (picked[kind] || 0) + 1;
       try {
-        if (state.me.authed) await save({ [kind]: { period: e.target.value } });
+        if (state.me.authed) await save({ [kind]: { period: sel.value } }); else state.me.grids[kind].period = sel.value;
         await draw(box);
-      } catch (err) { if (!(err instanceof AuthError)) toast(err.message || tr('Something went wrong')); }
+      } catch (err) {
+        if (mine === picked[kind]) setPicker(sel, state.me.grids[kind].period); // back to what the grid shows
+        if (!(err instanceof AuthError)) toast(err.message || tr('Something went wrong'));
+      }
     });
   });
-  const turn = () => boxes.forEach((box) => draw(box).catch(() => {})); // a phone on its side has room for more
-  phone.addEventListener('change', turn);
-  addViewObs({ disconnect: () => phone.removeEventListener('change', turn) });
+  const turned = () => boxes.forEach((box) => draw(box).catch(() => {})); // a phone on its side has room for more
+  phone.addEventListener('change', turned);
+  addViewObs({ disconnect: () => phone.removeEventListener('change', turned) });
 }
 
 /* ---------- Settings → Home page ---------- */
@@ -146,9 +150,15 @@ export function gridsCard(card, srow, gh) {
 export function wireGrids(why, draw, shown) {
   const box = document.querySelector('#grids-card');
   if (!box) return;
-  const send = (key, value) => {
-    const [kind, one] = key.split('.');
-    return save(one ? { [kind]: { [one]: value } } : { [kind]: value }).then(() => { toast(tr('Saved')); return true; }, (err) => { if (!(err instanceof AuthError)) toast(why(err)); return false; });
+  const sent = {};
+  /** Saves one setting. back: shows what the server has, when this was the last try and it failed. */
+  const send = (key, value, back) => {
+    const [kind, one] = key.split('.'), mine = sent[key] = (sent[key] || 0) + 1;
+    return save(one ? { [kind]: { [one]: value } } : { [kind]: value }).then(() => toast(tr('Saved')), (err) => {
+      const g = state.me.grids;
+      if (mine === sent[key]) back(one ? g[kind][one] : g[kind]);
+      if (!(err instanceof AuthError)) toast(why(err));
+    });
   };
   /** The settings that only count while this part is on. */
   const more = (key, on) => {
@@ -162,34 +172,34 @@ export function wireGrids(why, draw, shown) {
   const redraw = () => {
     const t = document.createElement('template');
     t.innerHTML = draw().__raw; box.replaceChildren(...t.content.firstElementChild.childNodes);
-    wirePickers(box); shown();
+    shown(); // the period menus work already: wirePickers listens to the whole page
   };
   const oops = (err) => { if (!(err instanceof AuthError)) toast(why(err)); };
   const reset = async () => {
-    const was = state.me.grids;
-    try { state.me.grids = await api('home-grids', { method: 'DELETE' }); } catch (err) { oops(err); return; }
+    let was;
+    try { was = await store({ method: 'DELETE' }); } catch (err) { oops(err); return; }
     redraw(); box.querySelector('[data-greset]').focus({ preventScroll: true });
     toast(tr('The home page is back to default'), { action: [tr('Undo'), () => save(was).then(() => { if (box.isConnected) redraw(); }).catch(oops)] });
   };
   const valueOf = (key, v) => (key === 'wide' ? v === 'full' : key.endsWith('.on') ? v === 'grid' : key.endsWith('columns') ? Number(v) : v);
-  box.addEventListener('click', async (e) => {
+  box.addEventListener('click', (e) => {
     if (e.target.closest('[data-greset]')) return void reset();
     const sw = e.target.closest('.tgl'), b = e.target.closest('[data-gv]');
     if (sw) {
       const key = sw.dataset.g, on = sw.getAttribute('aria-checked') !== 'true';
       const show = (v) => { sw.setAttribute('aria-checked', String(v)); more(key, v); };
       show(on);
-      if (!(await send(key, on))) show(!on);
+      send(key, on, show);
     } else if (b && !b.classList.contains('on')) {
-      const key = b.closest('[data-g]').dataset.g, was = b.closest('.seg').querySelector('.on');
+      const key = b.closest('[data-g]').dataset.g, all = [...b.closest('.seg').querySelectorAll('[data-gv]')];
       const show = (x) => { activate(x.closest('.seg'), x); if (key.endsWith('.on')) more(key, x.dataset.gv === 'grid'); };
       show(b);
-      if (!(await send(key, valueOf(key, b.dataset.gv))) && was) show(was);
+      send(key, valueOf(key, b.dataset.gv), (v) => { const x = all.find((o) => valueOf(key, o.dataset.gv) === v); if (x) show(x); });
     }
   });
   box.addEventListener('change', (e) => {
     const f = e.target, key = f.dataset.g; if (!key) return;
-    if (f.type !== 'number') return void send(key, f.value);
-    if (f.reportValidity()) send(key, Number(f.value));
+    if (f.type !== 'number') return void send(key, f.value, (v) => setPicker(f, v));
+    if (f.reportValidity()) send(key, Number(f.value), (v) => { f.value = v; });
   });
 }

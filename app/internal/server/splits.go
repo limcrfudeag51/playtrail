@@ -69,6 +69,10 @@ func (s *Server) splitChosen(w http.ResponseWriter, r *http.Request) {
 		joined[i] = c.ID
 	}
 	albums, tracks, dupErr := s.St.Credited(joined)
+	var before store.Dupes // two of the joined artists can have the same album: only together they make it double
+	if len(todo) > 1 && dupErr == nil {
+		before, dupErr = s.St.FindDuplicates()
+	}
 	for _, c := range todo {
 		ids, err := s.St.SplitArtist(c.ID, c.Names)
 		if err != nil {
@@ -85,11 +89,11 @@ func (s *Server) splitChosen(w http.ResponseWriter, r *http.Request) {
 	if split > 0 {
 		s.Changed()
 	}
-	doubles := false // whether something was also stored under the separate artists; only a hint, the split itself is done
+	doubles := false // whether something is in the library twice since the split; only a hint, the split itself is done
 	if split > 0 && dupErr == nil {
 		var d store.Dupes
 		if d, dupErr = s.St.FindDuplicates(); dupErr == nil {
-			doubles = d.Meets(albums, tracks)
+			doubles = d.Meets(albums, tracks) || len(todo) > 1 && d.NewSince(before)
 		}
 	}
 	if dupErr != nil {

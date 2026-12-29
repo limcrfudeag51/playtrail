@@ -94,6 +94,8 @@ func (s *Server) savedGrids() homeGrids {
 }
 
 func (s *Server) setHomeGrids(w http.ResponseWriter, r *http.Request) {
+	s.gridsMu.Lock() // two changes at once must not undo each other
+	defer s.gridsMu.Unlock()
 	g := s.savedGrids() // what is not sent stays as it is
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&g) != nil || !g.valid() {
 		jsonErr(w, 400, "Invalid request")
@@ -113,6 +115,8 @@ func (s *Server) setHomeGrids(w http.ResponseWriter, r *http.Request) {
 
 // clearHomeGrids puts Home back to how it is on a new server.
 func (s *Server) clearHomeGrids(w http.ResponseWriter, r *http.Request) {
+	s.gridsMu.Lock()
+	defer s.gridsMu.Unlock()
 	if err := s.St.SetSetting("home_grids", "{}"); err != nil {
 		s.Log.Error("home grids", "err", err)
 		jsonErr(w, 500, "Something went wrong")

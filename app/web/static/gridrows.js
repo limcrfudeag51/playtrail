@@ -24,6 +24,7 @@ function steps(n, cols) {
   const out = [];
   let left = n;
   for (let size = cols; left >= size; left -= size, size = Math.min(size + 1, cols * 2)) out.push(size);
+  if (n > cols && out.length < 2) { const top = Math.floor((n - 1) / 2); return top < 2 ? even(n, cols) : [row(top), row(n - top)]; } // too few for a second row of that size
   if (!out.length) return even(n, cols);
   for (let i = out.length - 1; left; left--, i = (i || out.length) - 1) out[i]++;
   return out.map((size) => row(size));

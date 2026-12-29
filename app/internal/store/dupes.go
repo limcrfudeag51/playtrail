@@ -64,6 +64,22 @@ func (d Dupes) Meets(albums, tracks map[int64]bool) bool {
 	return mixed(d.Albums, albums) || mixed(d.Tracks, tracks)
 }
 
+// NewSince reports whether two albums or tracks are the same now that were not in one group before.
+func (d Dupes) NewSince(before Dupes) bool {
+	added := func(now, old [][]DupeItem) bool {
+		group := map[int64]int{} // from 1
+		for i, g := range old {
+			for _, it := range g {
+				group[it.ID] = i + 1
+			}
+		}
+		return slices.ContainsFunc(now, func(g []DupeItem) bool {
+			return slices.ContainsFunc(g, func(it DupeItem) bool { return group[it.ID] == 0 || group[it.ID] != group[g[0].ID] })
+		})
+	}
+	return added(d.Albums, before.Albums) || added(d.Tracks, before.Tracks)
+}
+
 var (
 	remasterTag = regexp.MustCompile(`(?i)\s*[-–(\[]\s*(\d{4}\s+)?remaster(ed)?(\s+\d{4})?(\s+version)?\s*[)\]]?`)
 	featTag     = regexp.MustCompile(`(?i)\s*[(\[](feat\.?|ft\.?|featuring|with)\s[^)\]]*[)\]]`)

@@ -134,7 +134,7 @@ func chosenName(q execer, name string) bool {
 }
 
 // StoredCredit is an artist such as "A, B" or "A & B" that is probably the artists in Names. Sure: they are credited
-// together elsewhere. Otherwise it is only a guess.
+// together elsewhere, and the joined name has no MusicBrainz id. Otherwise it is only a guess.
 type StoredCredit struct {
 	ID    int64    `json:"id"`
 	Name  string   `json:"name"`
@@ -270,7 +270,7 @@ func joinedParts(q execer, id int64, name string) (names []string, sure bool) {
 	if ownArtist(q, id, whole[0].id) || besideOthers(q, id, ids) { // an unknown first artist has id 0
 		return nil, false
 	}
-	return names, known == len(whole) && !bandlike && creditedTogether(q, ids)
+	return names, known == len(whole) && !bandlike && !hasMBID(q, id) && creditedTogether(q, ids)
 }
 
 // onlyJoined: nobody merged, renamed or named this artist, and its other spellings only join the same artists in another way.
@@ -301,6 +301,11 @@ func besideOthers(q execer, id int64, parts []any) (yes bool) {
 	err := q.QueryRow(`SELECT EXISTS (SELECT 1 FROM track_artists a JOIN track_artists b ON b.track_id=a.track_id AND b.artist_id!=a.artist_id
 		WHERE a.artist_id=? AND b.artist_id NOT IN (0`+strings.Repeat(",?", len(parts))+`))`, append([]any{id}, parts...)...).Scan(&yes)
 	return err != nil || yes
+}
+
+// hasMBID: MusicBrainz may know this name as an act of its own. Not certain, earlier versions gave "A, B" the id of A, so someone has to look.
+func hasMBID(q execer, id int64) (yes bool) {
+	return q.QueryRow(`SELECT coalesce(mbid,'')!='' FROM artists WHERE id=?`, id).Scan(&yes) != nil || yes
 }
 
 func creditedTogether(q execer, ids []any) (yes bool) {

@@ -45,6 +45,7 @@ type Server struct {
 	hub        *Hub // everyone's servers; nil in single-server tests
 	ver        atomic.Int64
 	cacheMu    sync.RWMutex
+	gridsMu    sync.Mutex // see setHomeGrids
 	wallMu     sync.Mutex
 	wall       []string
 	wallAt     time.Time

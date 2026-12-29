@@ -6,6 +6,23 @@ export const rowsOf = ({ order, side = [] }) => order.reduce((rows, k) => {
   if (side.includes(k) && last?.length === 1) last.push(k); else rows.push([k]);
   return rows;
 }, []);
+/** Runs jobs one after the other, also when one fails: a slower answer to an older change never comes last. */
+export function inTurn() {
+  let tail = Promise.resolve();
+  return (job) => { const run = tail.then(job); tail = run.catch(() => {}); return run; };
+}
+/** Saves values that show before they are saved. Tells whether this was the newest one, and what the server has for sure: that is what to go back to. */
+export function keeper(save) {
+  let sure, busy = 0, last = 0;
+  return async (was, next) => {
+    const mine = ++last;
+    if (!busy++) sure = was;
+    let err;
+    try { await save(next); sure = next; } catch (e) { err = e; }
+    busy--;
+    return { err, sure, newest: mine === last };
+  };
+}
 export const toSaved = (rows) => ({ order: rows.flat(), side: rows.filter((r) => r[1]).map((r) => r[1]) });
 
 /** The same rows of one and two, filled in another order: on a phone everything stands below each other, and moving something there keeps the blocks of a wide screen. */

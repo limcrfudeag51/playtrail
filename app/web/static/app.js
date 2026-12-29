@@ -63,7 +63,7 @@ async function home(moving = false) {
   const first = !now && !d.recent.length && state.me?.authed;
   const linkUp = !moves && !rewind; // nothing else in the period row: All charts takes the Rewind spot
   const inStats = !moves && rewind && !first; // Rewind has that spot: All charts goes under the heatmap, on the line of the stats
-  const hint = linkUp || inStats ? '' : html`<div class="cpentry${moves ? '' : ' solo'}">${moves ? chartsLink : ''}${comparison}${moves ? '' : chartsLink}</div>`;
+  const entry = (link, note) => { const says = note && comparison, way = link && !linkUp && !inStats; return says || way ? html`<div class="cpentry${moves ? '' : ' solo'}">${way ? chartsLink : ''}${says}</div>` : ''; };
   const lists = { // first: nothing played yet, so grey rows and no grids
     artist: bigArtists && !first ? '' : html`<div><h2><a class="hl" href="/artists">${tr('Artists')} ${ic('next')}</a></h2>${first ? ghosts('artist') : topList(d.topArtists, 'artist')}</div>`,
     track: !first && !showTracks() ? '' : html`<div><h2><a class="hl" href="/tracks">${tr('Tracks')} ${ic('next')}</a></h2>${first ? ghosts('track') : topList(tracks || d.topTracks, 'track')}</div>`,
@@ -89,7 +89,7 @@ async function home(moving = false) {
       ${heatmap(heat)}
       ${inStats ? html`<div class="hcharts">${chartsLink}</div>` : ''}
     </div></div>
-    ${inOrder(lists, blocks, hint)}`,
+    ${inOrder(lists, blocks, entry)}`,
   after() {
     chartsSpot(view.querySelector('.top2'));
     bindGrids(view);

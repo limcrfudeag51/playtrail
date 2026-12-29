@@ -3,7 +3,7 @@
 import { html, toast, AuthError } from './lib.js';
 import { tr } from './i18n.js';
 import { state, ic, reduced, addViewObs } from './ui.js';
-import { partName, saveRows } from './homegrids.js';
+import { partName, keepRows } from './homegrids.js';
 import { rowsOf, toSaved, reshape, placeOf, dropAt, tidy, stepTo, withHidden } from './homerows.js';
 
 const GAP = 12, CARD = [64, 150]; // px, between the cards and how high they are
@@ -52,13 +52,14 @@ export function bindOrder(view, done) {
     box.classList.toggle('fits', all <= room + GAP); // everything in view: a finger anywhere on a card drags it, otherwise only the handle, so the page can scroll
     put(rows, null, 0);
   };
-  let saving = Promise.resolve(), last = 0;
   const inDom = () => rows.flat().forEach((k) => box.append(by[k])); // Tab follows what you see
   const keep = () => {
-    const { order, side } = state.me.grids, next = withHidden(rows, rowsOf(state.me.grids)), mine = ++last;
-    inDom(); Object.assign(state.me.grids, toSaved(next));
-    saving = saving.then(() => saveRows(next)).then(() => { if (mine !== last) Object.assign(state.me.grids, toSaved(withHidden(rows, next))); }, (err) => {
-      if (mine === last) { Object.assign(state.me.grids, { order, side }); if (box.isConnected) { drop?.(); rows = visible(); put(rows); inDom(); } }
+    const was = rowsOf(state.me.grids), next = withHidden(rows, was);
+    inDom(); Object.assign(state.me.grids, toSaved(next)); // Home shows it before it is saved
+    keepRows(was, next).then(({ err, sure, newest }) => {
+      Object.assign(state.me.grids, toSaved(!newest ? withHidden(rows, next) : sure));
+      if (!err) return;
+      if (newest && box.isConnected) { drop?.(); rows = visible(); put(rows); inDom(); }
       if (!(err instanceof AuthError)) toast(err.message || tr('Something went wrong'));
     });
   };

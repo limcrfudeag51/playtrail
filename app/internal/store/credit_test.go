@@ -251,6 +251,10 @@ func TestStoredCreditRules(t *testing.T) {
 		"spelling": {func(st *Store) error {
 			return addAlias(st.DB, "artist", id(st, "North & South"), "North, South", "Canonical", false)
 		}, "+ North | South"},
+		"an id of its own": {func(st *Store) error {
+			_, err := st.DB.Exec(`UPDATE artists SET mbid='duo' WHERE id=?`, id(st, "North & South"))
+			return err
+		}, "? North | South"},
 		"picture": {func(st *Store) error {
 			_, err := st.DB.Exec(`INSERT INTO settings VALUES(?,'chosen')`, ownPictureKey("artist", id(st, "North & South")))
 			return err

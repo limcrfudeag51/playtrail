@@ -27,8 +27,10 @@ export function setRanking(kind,limit=state.limit){
  ls.set(key,kind);ls.set(key+'-limit',String(limit))
 }
 const noon=day=>new Date(day+'T12:00:00')
-const startOf=(unit,day)=>unit==='year'?day.slice(0,4)+'-01-01':unit==='month'?day.slice(0,8)+'01':unit==='week'?weekOf(day):day
-const before=(unit,start)=>startOf(unit,step(start,-1))
+const linked=new Set() // first days of weeks from a link: whoever made it may start the week on another day
+const startOf=(unit,day)=>unit==='week'&&linked.has(day)?day:unit==='year'?day.slice(0,4)+'-01-01':unit==='month'?day.slice(0,8)+'01':unit==='week'?weekOf(day):day
+const before=(unit,start)=>unit==='week'?step(start,-7):startOf(unit,step(start,-1))
+const weekFrom=start=>noon(start).getDay()?'mon':'sun'
 const last=(unit,start)=>{const d=noon(start);return unit==='month'?ymd(new Date(d.getFullYear(),d.getMonth()+1,0)):unit==='week'?step(start,6):start}
 const spanText=(unit,start,short)=>{
  const a=noon(start),day='numeric',month=short?'short':'long'
@@ -62,6 +64,7 @@ export function chartsFromUrl(){
  const real=d=>/^\d{4}-\d\d-\d\d$/.test(d)&&!isNaN(noon(d))&&ymd(noon(d))===d&&d<=today
  state.rise=['day','week','month'].includes(unit)&&real(q.get('from'))&&real(q.get('than'))
  state.at=''
+ if(unit==='week'||q.get('period')==='week')for(const d of [q.get('from'),q.get('than')])if(real(d)&&noon(d).getDay()<2)linked.add(d)
  if(!state.rise){
   if(NOW[q.get('period')]&&real(q.get('from'))){state.period=q.get('period');state.at=q.get('from');if(categories.some(([k])=>k===q.get('kind')))state.tab=q.get('kind')}
   return
@@ -76,7 +79,7 @@ export async function chartsPage(changeLimit,change){
  const period=units.some(([k])=>k===state.period)?state.period:'month',today=ymd(new Date())
  if(rise&&!state.vs[period]){const a=startOf(period,today);state.vs[period]={a,b:before(period,a)}}
  const at=rise?'':chosen(period,today),vs=rise?{...state.vs[period]}:null,running=rise&&[vs.a,vs.b].some(x=>last(period,x)>=today)
- const items=await get(rise?`climbers?kind=${tab}&unit=${period}&from=${vs.a}&than=${vs.b}&limit=${limit}`:at?`top?kind=${tab}&period=${period}&from=${at}&calendar=${WEEK}&limit=${limit}`:`top?compare=1&kind=${tab}&${periodQuery(period)}&limit=${limit}`)
+ const items=await get(rise?`climbers?kind=${tab}&unit=${period}&from=${vs.a}&than=${vs.b}&limit=${limit}`:at?`top?kind=${tab}&period=${period}&from=${at}&calendar=${period==='week'?weekFrom(at):WEEK}&limit=${limit}`:`top?compare=1&kind=${tab}&${periodQuery(period)}&limit=${limit}`)
  const was=x=>html`<span class="cpwas">${fmtNum(x.count-x.up)}× → ${fmtNum(x.count)}×</span>`
  function row(x,i,hero){
   const href=artist?'/artist/'+x.id:'/album/'+x.albumId

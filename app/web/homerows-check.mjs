@@ -1,6 +1,6 @@
 //   node app/web/homerows-check.mjs
 // Dragging the parts of Home may never lose one, and must be able to make every layout, with the mouse and with the keyboard.
-import { rowsOf, toSaved, reshape, placeOf, dropAt, tidy, stepTo, withHidden } from './static/homerows.js';
+import { inTurn, keeper, rowsOf, toSaved, reshape, placeOf, dropAt, tidy, stepTo, withHidden } from './static/homerows.js';
 const ALL = ['artist', 'track', 'album', 'recent'], START = [['artist', 'track'], ['album'], ['recent']];
 let bad = 0, checked = 0;
 const fail = (...what) => { bad++; console.error(...what.map((x) => JSON.stringify(x))); };
@@ -29,4 +29,16 @@ same(placeOf(START, 'track'), [0, 2], 'place');
 same(reshape([['artist', 'track'], ['album', 'recent']], ['recent', 'artist', 'track', 'album']), [['recent', 'artist'], ['track', 'album']], 'a phone keeps the blocks');
 same(withHidden([['recent'], ['artist'], ['album']], START), [['recent'], ['artist', 'track'], ['album']], 'hidden tracks stay with the artists');
 same(withHidden([['artist', 'album'], ['recent']], START), [['track'], ['artist', 'album'], ['recent']], 'hidden tracks whose place was taken');
+
+// Saving: one after the other, and after a failure back to what the server has, not to something that was only on the screen.
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const saves = async (...ok) => { // true: this save works; the first one is the slowest
+  const turn = inTurn(), server = [], keep = keeper((v) => turn(async () => { await wait(v === 1 ? 20 : 1); if (!ok[v - 1]) throw new Error('down'); server.push(v); }));
+  const got = await Promise.all(ok.map((_, i) => keep(i, i + 1)));
+  return [server, got.at(-1).sure, got.map((g) => g.newest)];
+};
+same(await saves(false, false), [[], 0, [false, true]], 'two that fail go back to the start');
+same(await saves(true, false), [[1], 1, [false, true]], 'back to the last one that was saved');
+same(await saves(false, true), [[2], 2, [false, true]], 'the newest one counts');
+same(await saves(true, true, true), [[1, 2, 3], 3, [false, false, true]], 'in order, also when the first is slow');
 console.log(checked, 'layouts,', bad, 'wrong'); process.exitCode = bad ? 1 : 0;

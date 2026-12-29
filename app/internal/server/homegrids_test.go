@@ -2,8 +2,10 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -88,6 +90,28 @@ func TestHomeGrids(t *testing.T) {
 	}
 	if g := grids(""); g != nil {
 		t.Fatalf("logged out, /me shows %+v", g)
+	}
+}
+
+// Two settings changed at the same moment are both kept.
+func TestHomeGridsAtTheSameTime(t *testing.T) {
+	h := newHub(t, t.TempDir())
+	defer h.Close()
+	_, _, admin := call(h, "POST", "/api/v1/login", `{"password":"main-password"}`, "", "")
+	for i := range 40 {
+		period := []string{"week", "month"}[i%2]
+		var wg sync.WaitGroup
+		for _, kind := range []string{"artist", "album"} {
+			wg.Go(func() {
+				call(h, "POST", "/api/v1/home-grids", fmt.Sprintf(`{%q:{"period":%q}}`, kind, period), admin, "")
+			})
+		}
+		wg.Wait()
+		_, body, _ := call(h, "GET", "/api/v1/me", "", admin, "")
+		var me struct{ Grids homeGrids }
+		if err := json.Unmarshal([]byte(body), &me); err != nil || me.Grids.Artist.Period != period || me.Grids.Album.Period != period {
+			t.Fatalf("round %d, want %s twice: %v %+v", i, period, err, me.Grids)
+		}
 	}
 }
 

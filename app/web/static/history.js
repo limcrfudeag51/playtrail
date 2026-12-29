@@ -6,7 +6,7 @@ export const step = (day, n) => ymd(new Date(new Date(day + 'T12:00:00').getTime
 /** The first day of the week around a day. */
 export const weekOf = (day) => step(day, -((new Date(day + 'T12:00:00').getDay() + W0) % 7));
 /** The ISO week number: the week belongs to the year its Thursday is in. */
-export const weekNo = (start) => { const t = new Date(step(start, W0 === 6 ? 3 : 4) + 'T12:00:00'); return Math.ceil((Math.round((t - new Date(t.getFullYear(), 0, 1, 12)) / 864e5) + 1) / 7); };
+export const weekNo = (start) => { const t = new Date(step(start, new Date(start + 'T12:00:00').getDay() ? 3 : 4) + 'T12:00:00'); return Math.ceil((Math.round((t - new Date(t.getFullYear(), 0, 1, 12)) / 864e5) + 1) / 7); };
 /** "21 – 27 Sep", with the year only when it is not this one. */
 export const weekDates = (start) => { const a = new Date(start + 'T12:00:00'), z = new Date(step(start, 6) + 'T12:00:00'); return new Intl.DateTimeFormat(LOC, { day: 'numeric', month: 'short', year: z.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }).formatRange(a, z); };
 /** The year only when it is not this one, with a short month so it fits on a phone. */

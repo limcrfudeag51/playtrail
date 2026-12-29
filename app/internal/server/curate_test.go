@@ -428,17 +428,21 @@ func TestSplitTellsOnlyNewDuplicates(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	split := func(name string) bool {
+	split := func(names ...string) bool {
 		t.Helper()
-		var id int64
-		e.st.DB.QueryRow(`SELECT id FROM artists WHERE name=?`, name).Scan(&id)
-		rr := e.do("POST", "/api/v1/splits", strings.NewReader(fmt.Sprintf(`{"items":[{"id":%d,"name":%q}]}`, id, name)), jsonHdr)
+		var items []string
+		for _, name := range names {
+			var id int64
+			e.st.DB.QueryRow(`SELECT id FROM artists WHERE name=?`, name).Scan(&id)
+			items = append(items, fmt.Sprintf(`{"id":%d,"name":%q}`, id, name))
+		}
+		rr := e.do("POST", "/api/v1/splits", strings.NewReader(`{"items":[`+strings.Join(items, ",")+`]}`), jsonHdr)
 		var in struct {
 			Split   int
 			Doubles *bool
 		}
-		if json.Unmarshal(rr.Body.Bytes(), &in); in.Split != 1 || in.Doubles == nil {
-			t.Fatalf("%s: %d %s", name, rr.Code, rr.Body)
+		if json.Unmarshal(rr.Body.Bytes(), &in); in.Split != len(names) || in.Doubles == nil {
+			t.Fatalf("%s: %d %s", names, rr.Code, rr.Body)
 		}
 		return *in.Doubles
 	}
@@ -457,5 +461,11 @@ func TestSplitTellsOnlyNewDuplicates(t *testing.T) {
 	add("One", "Shared!", "North", "South") // the same title would become one album by itself
 	if !split("North, South") {
 		t.Fatal("Shared is there twice now, in two spellings")
+	}
+	add("One", "Both", "Up & Down") // two spellings of the pair, split in one go: only together they are double
+	add("One", "Both!", "Up x Down")
+	add("Two", "Pair", "Up", "Down")
+	if !split("Up & Down", "Up x Down") {
+		t.Fatal("Both is there twice now")
 	}
 }

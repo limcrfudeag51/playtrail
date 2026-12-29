@@ -128,7 +128,7 @@ export async function settingsPage() {
     ${card('view-card', 'Display', '', html`${gh('Appearance')}${srow('Style', html`<div id="look">${seg(STYLES, style(), { attr: 'data-look', label: tr('Style') })}</div>`, 'Record shelf shows your covers and photos large.', true)}
       ${srow('Light or dark', html`<div id="scheme">${seg(SCHEMES, scheme(), { attr: 'data-scheme', label: tr('Light or dark') })}</div>`)}
       <div class="sub"><h4>${tr('Theme')}</h4><p>${tr('Every theme has a light and a dark side.')}</p><div class="sws" id="pals">${PALETTES.map(swatch)}</div></div>
-      ${srow('Heatmap colour', html`<div id="heatcolor">${seg(HEATS, heatColor(), { attr: 'data-heat-pick', label: tr('Heatmap colour') })}</div>`, 'The days on Home and in the Year overview. Only for the Default theme.', true)}
+      <fieldset class="gboth" id="heatset"${palette() === 'std' ? '' : raw(' disabled')}>${srow('Heatmap colour', html`<div id="heatcolor">${seg(HEATS, heatColor(), { attr: 'data-heat-pick', label: tr('Heatmap colour') })}</div>`, 'The days on Home and in the Year overview. Only for the Default theme.', true)}</fieldset>
       ${srow('Background', html`<div id="ambient">${seg(AMBIENTS, ambient(), { attr: 'data-ambient-pick', label: tr('Background') })}</div>`, 'New: soft colour behind every page. Classic: the glow at the top.', true)}
       ${srow('Font', html`<div id="font">${seg(FONTS, font(), { attr: 'data-font-pick', label: tr('Font') })}</div>`, 'New: Mattone and Ronzino. Classic: Bricolage Grotesque and Inter, as before.', true)}
       ${srow('Blur', html`<button type="button" role="switch" class="tgl" id="blur" aria-checked="${String(blur() === 'on')}" aria-label="${tr('Blur')}"><i></i></button>`, 'Frosted menus and windows, and soft photos in the background. Off: plain solid surfaces.', true)}
@@ -469,7 +469,7 @@ export async function settingsPage() {
     });
     $('#pals')?.addEventListener('click', (e) => {
       const b = e.target.closest('[data-skin]'); if (!b || b.classList.contains('on')) return;
-      setPalette(b.dataset.skin);
+      setPalette(b.dataset.skin); $('#heatset').disabled = b.dataset.skin !== 'std'; // the other themes have a heatmap of their own colour
       $('#pals').querySelectorAll('.sw').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
     });
     const paintAvatar = (id) => {
