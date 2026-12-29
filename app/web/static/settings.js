@@ -707,7 +707,7 @@ function releaseNotes(md) {
   const flush = () => { if (items.length) { blocks.push(html`<ul>${items}</ul>`); items = []; } };
   for (const rawLine of String(md || '').replace(/\r/g, '').split('\n')) {
     const line = rawLine.trim();
-    if (!line || /^full changelog:/i.test(line)) { flush(); continue; }
+    if (!line || /^full changelog:/i.test(line) || /^!\[[^\]]*\]\([^)]*\)$/.test(line)) { flush(); continue; } // a picture is only for GitHub
     if (/^#{1,4}\s+/.test(line)) { flush(); blocks.push(html`<h5>${inline(line.replace(/^#{1,4}\s+/, ''))}</h5>`); continue; }
     if (/^[-*•]\s+/.test(line)) { items.push(html`<li>${inline(line.replace(/^[-*•]\s+/, ''))}</li>`); continue; }
     flush(); blocks.push(html`<p>${inline(line)}</p>`);
