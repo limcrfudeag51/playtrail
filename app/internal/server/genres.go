@@ -162,8 +162,9 @@ func (s *Server) apiGenres(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 400, "invalid period")
 		return
 	}
-	s.cachedJSON(w, "genres:"+period, func() (any, error) {
-		items, err := s.St.Genres(s.since(period), 200)
+	cal := calendar(r)
+	s.cachedJSON(w, "genres:"+period+":"+cal, func() (any, error) {
+		items, err := s.St.Genres(s.since(period, cal), 200)
 		return map[string]any{"items": items, "on": s.genresOn(), "key": s.fmKey() != ""}, err
 	})
 }
@@ -174,7 +175,8 @@ func (s *Server) apiGenre(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 400, "invalid period")
 		return
 	}
-	s.cachedJSON(w, "genre:"+period+":"+key, func() (any, error) { return s.St.GetGenre(key, s.since(period)) })
+	cal := calendar(r)
+	s.cachedJSON(w, "genre:"+period+":"+cal+":"+key, func() (any, error) { return s.St.GetGenre(key, s.since(period, cal)) })
 }
 
 func (s *Server) setGenres(w http.ResponseWriter, r *http.Request) {

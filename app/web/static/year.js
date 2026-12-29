@@ -131,7 +131,7 @@ function calendar(year, month, days) {
 
 /** The poster with the top artists next to it, the albums, and the tracks with `side` next to them: a month and the whole year look the same.
  *  `months` is only there for the year and comes right under the poster. */
-function story(z, small, title, share, side, months = '') {
+function story(z, small, lead, share, side, months = '') {
   const artist = z.artists[0];
   if (!artist) return empty('ear','Nothing in this period yet','As soon as you listen to something, it shows up here.');
   const heading = (kind, list) => tr(kind, { n: list.length });
@@ -139,7 +139,7 @@ function story(z, small, title, share, side, months = '') {
     <a class="yposter" href="/artist/${artist.id}">
       ${avatar(artist.id, artist.title, artist.image, 640)}
       <div><small>${small}</small>
-      <h2>${tr('{month} belonged to', { month: title })}<span>${artist.title}</span></h2>
+      <h2>${lead}<span>${artist.title}</span></h2>
       <p>${plural(artist.count, 'listen', 'listens')} · ${share(artist.count)}</p></div>
     </a>
     <section><h2>${heading('Top {n} artists', z.artists)}</h2>${topList(z.artists,'artist')}</section>
@@ -152,7 +152,7 @@ function story(z, small, title, share, side, months = '') {
 
 function monthStory(d, m, z) {
   const total = z.days.reduce((a,b) => a+b, 0);
-  return story(z, html`${monthName(m)} · ${plural(total, 'listen', 'listens')}`, capital(monthName(m)),
+  return story(z, html`${monthName(m)} · ${plural(total, 'listen', 'listens')}`, tr('{month} belonged to', { month: capital(monthName(m)) }),
     (n) => tr('{n}% of your month', { n: Math.round(100 * n / total) }), total ? calendar(d.year,m,z.days) : '');
 }
 
@@ -193,7 +193,7 @@ function yearStory(d, w, p) {
   const summer = d.summer[0] ? html`<h2>${tr('Summer hit')}</h2>${topList(d.summer, 'track')}` : '';
   const ends = html`<h2>${tr('First and last listen')}</h2><div class="list">${play(d.firstPlay?.[0])}${d.lastPlay?.[0] && d.lastPlay[0].ts !== d.firstPlay?.[0]?.ts ? play(d.lastPlay[0]) : ''}</div>`;
   const found = d.discoveries.length && d.years.at(-1) !== d.year; // in the first year with listens every artist is new: the top five again
-  return html`${story(d, tr('Artist of the year'), String(d.year), (n) => tr('{p}% of everything you heard', { p: Math.round(100 * n / d.total) }),
+  return html`${story(d, tr('Artist of the year'), tr('{year} belonged to', { year: d.year }), (n) => tr('{p}% of everything you heard', { p: Math.round(100 * n / d.total) }),
     found ? html`<section><h2>${tr('Discovered in {y}', { y: d.year })}</h2><p class="sub muted small">${plural(d.discoveryCount, 'new artist', 'new artists')}</p>${topList(d.discoveries, 'artist')}</section>` : html`<section>${summer}${ends}</section>`, monthPosters(d))}
     <div class="yfoot"><h2>${tr('Records of {y}',{y:d.year})}</h2>
     ${records(d,w,d.prevSoFar ?? p?.total)}

@@ -2,6 +2,8 @@ package server
 
 import (
 	"encoding/json"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -195,5 +197,68 @@ func TestClimbersBetweenTwoPeriods(t *testing.T) {
 		if r := e.do("GET", "/api/v1/climbers?"+q, nil, nil); r.Code != 400 {
 			t.Fatalf("%s: %d", q, r.Code)
 		}
+	}
+}
+
+// Most played of a period someone picked: only what was played in it, against all of the one before.
+func TestTopOfAChosenPeriod(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	loc := e.srv.loc()
+	add := func(name string, ts ...time.Time) {
+		t.Helper()
+		for _, x := range ts {
+			if ok, _, err := e.st.AddListen(store.Listen{Artists: []string{name}, Album: name, Track: name, TS: x.Unix(), Client: "Player"}); !ok || err != nil {
+				t.Fatalf("listen: %v", err)
+			}
+		}
+	}
+	at := func(y, m, d, h int) time.Time { return time.Date(y, time.Month(m), d, h, 0, 0, 0, loc) }
+	add("Old", at(2020, 12, 31, 23), at(2021, 1, 4, 1), at(2021, 1, 5, 1), at(2021, 2, 5, 1))
+	add("Riser", at(2021, 1, 31, 23), at(2021, 2, 1, 0), at(2021, 2, 10, 12), at(2021, 2, 28, 23))
+	add("Next", at(2021, 3, 1, 0), at(2022, 1, 1, 0))
+	get := func(q string) string {
+		t.Helper()
+		var list []store.Item
+		r := e.do("GET", "/api/v1/top?"+q, nil, nil)
+		if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &list) != nil {
+			t.Fatalf("%s: %d %s", q, r.Code, r.Body.String())
+		}
+		out := []string{}
+		for _, x := range list {
+			s := x.Title + strconv.Itoa(x.Count)
+			if x.NewEntry {
+				s += "new"
+			} else if x.Shift != nil {
+				s += strconv.Itoa(*x.Shift)
+			}
+			out = append(out, s)
+		}
+		return strings.Join(out, " ")
+	}
+	for q, want := range map[string]string{
+		"period=month&from=2021-02-01":             "Riser31 Old1-1",
+		"period=month&from=2021-02-17":             "Riser31 Old1-1", // any day in it
+		"period=year&from=2021-01-01":              "Riser4new Old3-1 Next1new",
+		"period=day&from=2021-02-10":               "Riser1new",
+		"period=week&from=2021-02-03&calendar=mon": "Old1new Riser1-1",  // from Monday 1 February
+		"period=week&from=2021-02-03&calendar=sun": "Riser2new Old1new", // from Sunday 31 January
+		"period=week&from=2021-02-15":              "",
+	} {
+		for _, kind := range []string{"artist", "album", "track"} {
+			if got := get(q + "&kind=" + kind); got != want {
+				t.Errorf("%s %s: got %q, want %q", q, kind, got, want)
+			}
+		}
+	}
+	for _, q := range []string{"period=month&from=x", "period=month&from=2999-01-01", "period=all&from=2021-01-01", "period=quarter&from=2021-01-01"} {
+		if r := e.do("GET", "/api/v1/top?kind=artist&"+q, nil, nil); r.Code != 400 {
+			t.Errorf("%s: %d", q, r.Code)
+		}
+	}
+	// a month that is still running is compared with the one before it up to the same moment
+	now := at(2026, 12, 29, 15)
+	if from, to, prev, prevTo := chosenPeriod(at(2026, 12, 3, 0), now, "month", ""); from != at(2026, 12, 1, 0) || to != at(2027, 1, 1, 0) || prev != at(2026, 11, 1, 0) || prevTo != at(2026, 11, 29, 15) {
+		t.Errorf("running month: %v %v %v %v", from, to, prev, prevTo)
 	}
 }

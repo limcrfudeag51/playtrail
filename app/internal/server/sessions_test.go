@@ -3,6 +3,7 @@ package server
 import (
 	"database/sql"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -72,7 +73,20 @@ func TestLoggedInDevices(t *testing.T) {
 		}
 	}
 	w := map[string]string{"X-Playtrail": "1"}
-	if rr := e.do("DELETE", "/api/v1/sessions/"+strconv.FormatInt(phoneID, 10), nil, w); rr.Code != 200 {
+	right := func() io.Reader { return strings.NewReader(`{"password":"test-password"}`) }
+	for _, path := range []string{"/api/v1/sessions/" + strconv.FormatInt(phoneID, 10), "/api/v1/sessions"} { // not without the password
+		if rr := e.do("DELETE", path, strings.NewReader(`{"password":"wrong"}`), w); rr.Code != 403 {
+			t.Fatalf("%s with a wrong password: %d", path, rr.Code)
+		}
+		if rr := e.do("DELETE", path, nil, w); rr.Code == 200 {
+			t.Fatalf("%s without a password: %d", path, rr.Code)
+		}
+	}
+	if code, _ := list(phone); code != 200 {
+		t.Fatalf("the phone must stay logged in: %d", code)
+	}
+	e.jar = laptop
+	if rr := e.do("DELETE", "/api/v1/sessions/"+strconv.FormatInt(phoneID, 10), right(), w); rr.Code != 200 {
 		t.Fatalf("log out one: %d", rr.Code)
 	}
 	if code, _ := list(phone); code != 401 {
@@ -82,7 +96,7 @@ func TestLoggedInDevices(t *testing.T) {
 		t.Fatalf("the others must stay: %d", code)
 	}
 	e.jar = laptop
-	e.do("DELETE", "/api/v1/sessions", nil, w)
+	e.do("DELETE", "/api/v1/sessions", right(), w)
 	if code, _ := list(other); code != 401 {
 		t.Fatalf("log out all others: %d", code)
 	}

@@ -1,7 +1,7 @@
 import { html, get, api, fmtNum, plural, hours, avatar, toast } from './lib.js';
 import { seg } from './seg.js';
 import { tr } from './i18n.js';
-import { $, PERIODS, state, ic, empty, facts, tile, topList } from './ui.js';
+import { $, PERIODS, periodQuery, state, ic, empty, facts, tile, topList } from './ui.js';
 import { libraryTabs } from './rankings.js';
 
 export const genreName = (g) => g.name.charAt(0).toLocaleUpperCase() + g.name.slice(1);
@@ -19,7 +19,7 @@ function none(d) {
 }
 
 export async function genresPage(refresh) {
-  const d = await get('genres?period=' + state.libPeriod), top = Math.max(1, d.items[0]?.count);
+  const d = await get('genres?' + periodQuery(state.libPeriod)), top = Math.max(1, d.items[0]?.count);
   return { title: tr('Genres'), tint: d.items[0]?.image, body: html`<h1 class="ttl">${tr('Genres')}</h1><p class="muted" style="margin:6px 0 20px">${plural(d.items.length, 'genre', 'genres')}</p>
     ${libraryTabs('genre')}${periods()}
     <div id="tiles">${d.items.length ? html`<div class="list rank">${d.items.map((g, i) => row(g, i, top))}</div>` : none(d)}</div>`,
@@ -33,7 +33,7 @@ export async function genresPage(refresh) {
 }
 
 export async function genrePage(key) {
-  const g = await get(`genre/${encodeURIComponent(key)}?period=${state.libPeriod}`);
+  const g = await get(`genre/${encodeURIComponent(key)}?${periodQuery(state.libPeriod)}`);
   return { title: genreName(g), tint: g.topArtists[0]?.image, back: ['/genres', tr('Genres')], body: html`<h1 class="ttl">${genreName(g)}</h1>
     ${facts([[fmtNum(g.count || 0), g.count === 1 ? 'listen' : 'listens'], [hours(g.seconds), 'listening time'], [fmtNum(g.artists || 0), g.artists === 1 ? 'artist' : 'artists']])}
     <div class="gper">${periods()}</div>
