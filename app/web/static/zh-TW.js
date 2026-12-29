@@ -254,4 +254,7 @@ export default {
   'Becomes: {x}': '將變成：{x}', 'No joined artists found.': '找不到需要拆分的藝人。', '"{x}" stays one artist': '「{x}」維持為同一位藝人',
   'Split {n}? There is no undo button for this. Playtrail first saves a copy of your library in the folder "backups".': '要拆分 {n} 嗎？此操作沒有復原按鈕。Playtrail 會先在「backups」資料夾中儲存一份音樂庫副本。',
   '{a} split, {b} skipped.': '已拆分 {a} 個，略過 {b} 個。', '{a} split.': '已拆分 {a} 個。', 'Select something first': '請先選擇項目',
+  'This week': '本週', 'This month': '本月',
+  'Heatmap colour': '熱度圖顏色', 'Grey': '灰色', 'Theme colour': '主題色',
+  'The days on Home and in the Year overview, in the Default theme. Other themes always use their own colour.': '首頁和年度總覽中的日期格，適用於預設主題。其他主題一律使用自己的顏色。',
 };

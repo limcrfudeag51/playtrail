@@ -12,7 +12,7 @@ import (
 	"playtrail/internal/store"
 )
 
-var periodDays = map[string]int{"day": 1, "week": 7, "month": 30, "year": 365, "all": 0}
+var periodDays = map[string]int{"day": 1, "week": 7, "month": 30, "quarter": 90, "year": 365, "all": 0}
 
 // calendar reads ?calendar=mon or sun: count the calendar week, starting on that day, and the calendar month.
 // Anything else is "": the last 7 or 30 days.
@@ -31,8 +31,8 @@ func (s *Server) since(period, cal string) int64 {
 	return 0
 }
 
-// periodStart returns the first day of the period that day is in: today, the last 7 or 30 days (including
-// today, so Monday is never empty) or with cal the calendar week or month, or this year since 1 January.
+// periodStart returns the first day of the period that day is in: today, the last 7, 30 or 90 days
+// (including today, so Monday is never empty) or with cal the calendar week or month, or this year since 1 January.
 func periodStart(day time.Time, period, cal string) time.Time {
 	switch period {
 	case "day":
@@ -50,6 +50,8 @@ func periodStart(day time.Time, period, cal string) time.Time {
 			return day.AddDate(0, 0, 1-day.Day())
 		}
 		return day.AddDate(0, 0, -29)
+	case "quarter":
+		return day.AddDate(0, 0, -89)
 	case "year":
 		return day.AddDate(0, 0, 1-day.YearDay())
 	}
@@ -107,11 +109,14 @@ func (s *Server) routesAPI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/me", func(w http.ResponseWriter, req *http.Request) {
 		authed := s.authed(req)
 		name, display, avatar := "", "", ""
+		var grids *homeGrids
 		if authed || !s.Cfg.LoginGate {
 			name = s.username()
 			display, avatar = s.St.Setting("profile_name", ""), s.St.Setting("avatar", "")
+			g := s.homeGrids()
+			grids = &g
 		}
-		jsonOK(w, map[string]any{"authed": authed, "gate": s.Cfg.LoginGate, "username": name, "name": display, "avatar": avatar,
+		jsonOK(w, map[string]any{"authed": authed, "gate": s.Cfg.LoginGate, "username": name, "name": display, "avatar": avatar, "grids": grids,
 			"admin": authed && s.isAdmin(), "multi": s.hub != nil && s.hub.multi(), "sso": s.oidcName(), "updates": !s.Cfg.DisableUpdates && !s.Cfg.Offline, "checks": authed && s.isAdmin() && s.May("github"), "version": Version})
 	})
 	mux.HandleFunc("POST /api/v1/login", s.handleLogin)
