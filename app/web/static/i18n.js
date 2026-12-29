@@ -16,6 +16,7 @@ document.documentElement.lang = LANG;
 // Display choices read once at start; switching one reloads the page, like the language.
 const pref = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 export const WEEK = pref('playtrail-week') === 'sun' ? 'sun' : 'mon'; // which day a week grid starts with
+export const CALENDAR = pref('playtrail-periods') === 'calendar'; // Week and Month: the calendar ones, or the last 7 and 30 days
 export const CLOCK = pref('playtrail-clock') === '12' ? '12' : '24';
 export const TIME = CLOCK === '12' ? { hour: 'numeric', minute: '2-digit', hour12: true } : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
 const NUM_MAP = { dot: 'dot', comma: 'comma', space: 'space', none: 'none' };

@@ -124,12 +124,34 @@ func dzPic(u string) string {
 	return u
 }
 
+// photo drops the cover of an album: Deezer gives that for an artist without a photo.
+func (d *deezer) photo(ctx context.Context, artist dzHit) (string, error) {
+	u := dzPic(artist.PictureXL)
+	if u == "" {
+		return "", nil
+	}
+	var albums struct {
+		Data []struct {
+			Cover string `json:"md5_image"`
+		}
+	}
+	if err := d.get(ctx, fmt.Sprintf("/artist/%d/albums?limit=300", artist.ID), &albums); err != nil {
+		return "", err
+	}
+	for _, a := range albums.Data {
+		if a.Cover != "" && strings.Contains(u, "/artist/"+a.Cover+"/") {
+			return "", nil
+		}
+	}
+	return u, nil
+}
+
 func (d *deezer) Find(ctx context.Context, kind string, m store.Missing) (string, error) {
 	if kind == "artist" {
 		hits, err := d.search(ctx, "artist", m.Name)
 		for _, h := range hits {
 			if same(m.Name, h.Name) {
-				return dzPic(h.PictureXL), err
+				return d.photo(ctx, h)
 			}
 		}
 		return "", err

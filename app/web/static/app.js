@@ -5,15 +5,17 @@ import { spring, project, rubberband } from './spring.js';
 import { crate } from './crate.js';
 import { tintOf } from './color.js';
 import { setAmbient } from './ambient.js';
-import { seg, segs, measure, place } from './seg.js';
+import { seg, segs, measure, place, placeAll } from './seg.js';
 import { syncMeta, homeMoves } from './theme.js';
 import { tr, LOC, TIME, translateStatic, softIn } from './i18n.js';
-import { albumRail, $, PERIODS, WHEN, anim, ls, state, reduced, ic, userAvatar, profileName, empty, runs, recentRow, bindRuns, topList, tile, nowCard, notNow, heatmap, clearObs, menuClear, reveal, riseIn, rewindYear } from './ui.js';
+import { albumRail, $, PERIODS, WHEN, periodQuery, anim, ls, state, reduced, ic, userAvatar, profileName, empty, runs, recentRow, bindRuns, topList, tile, nowCard, notNow, heatmap, clearObs, menuClear, reveal, riseIn, rewindYear } from './ui.js';
 import { chartsPage, chartsFromUrl, setRanking, comparisonLabel } from './rankings.js';
 import { libraryPage } from './library.js';
 import { forYouPage } from './foryou.js';
 import { historyPage, bindDelete } from './history.js';
 import { artistPage, albumPage, earlyPage, loadEdit } from './detail.js';
+import { askGrids, askTracks, showTracks, moreButton, homeGrid, inOrder, bindGrids } from './homegrids.js';
+import { orderBody, bindOrder } from './homemove.js';
 import { yearPage, wrapCta, holdStrip, holdBanner } from './year.js';
 import { editionOf } from './wrapedition.js';
 import { followPointer, growFrom } from './wrappill.js';
@@ -43,16 +45,18 @@ setInterval(() => document.querySelectorAll('[data-clock]').forEach((el) => { el
 
 let nowAsked = null; // the question what plays now, while it is under way
 const askNow = () => (nowAsked ||= api('now').then((r) => { state.now = r.now; return r; }).finally(() => { nowAsked = null; }));
-async function home() {
+/** From memory Home is there at once, with what played last. Coming from Settings there is time to ask while that page leaves: else the card opens up in the middle of the entrance and pushes the list down. */
+const freshNow = () => { const known = { now: state.now }; return shown === '/settings' ? Promise.race([askNow().catch(() => known), new Promise((r) => setTimeout(r, 100, known))]) : known; };
+async function home(moving = false) {
   const wy = rewindYear(), wanted = wy && ls.get('playtrail-rewind-hidden') !== String(wy);
-  const url = 'home?period=' + state.period;
-  const [nowRes, d, heat, wrap] = await Promise.all([inMemory(url) && !nowAsked ? { now: state.now } : askNow(), get(url), get('heatmap'),
+  const url = 'home?' + periodQuery(state.period);
+  const [nowRes, d, heat, [bigArtists, bigAlbums], tracks, wrap] = await Promise.all([inMemory(url) && !nowAsked ? freshNow() : askNow(), get(url), get('heatmap'), askGrids(), askTracks(),
     wanted ? get('year?y=' + wy).catch((e) => { if (e instanceof AuthError) throw e; return null; }) : null]);
   const moves = homeMoves() === 'on', rewind = wrap?.year === wy && wrap.total > 0;
   const comparison = moves && d.period!=='all' && d.total ? html`<p class="rankhint">${comparisonLabel(d.period)}</p>` : '';
   const chartsLink = html`<a class="cplink" href="/charts">${ic('chart')}${tr("All charts")} ${ic('next')}</a>`;
-  const sentence = d.total === 0 ? html`${tr(d.period === 'all' ? 'Nothing played yet.' : 'Nothing played yet ' + WHEN[d.period].toLowerCase() + '.')}`
-    : html`${tr(WHEN[d.period] + ' you listened')} <span class="num cnt" data-count="${d.total}">${fmtNum(d.total)}</span> ${tr(d.total === 1 ? 'time' : 'times')}${d.topArtists[0] ? tr(', mostly to {name}', { name: d.topArtists[0].title }) : ''}.`;
+  const sentence = d.total === 0 ? html`${tr(WHEN[d.period][1])}`
+    : html`${tr(WHEN[d.period][0])} <span class="num cnt" data-count="${d.total}">${fmtNum(d.total)}</span> ${tr(d.total === 1 ? 'time' : 'times')}${d.topArtists[0] ? tr(', mostly to {name}', { name: d.topArtists[0].title }) : ''}.`;
   const now = nowRes.now;
   state.now = now;
   const n = state.recentN = state.kept['/'] || 8, limit = state.recentLimit = Math.min(200, 40 + (n - 8) * 6); // "Load more" raises both; the server gives 200 at most
@@ -62,6 +66,21 @@ async function home() {
   const first = !now && !d.recent.length && state.me?.authed;
   const linkUp = !moves && !rewind; // nothing else in the period row: All charts takes the Rewind spot
   const inStats = !moves && rewind && !first; // Rewind has that spot: All charts goes under the heatmap, on the line of the stats
+  const entry = (link, note) => { const says = note && comparison, way = link && !linkUp && !inStats; return says || way ? html`<div class="cpentry${moves ? '' : ' solo'}">${way ? chartsLink : ''}${says}</div>` : ''; };
+  const lists = { // first: nothing played yet, so grey rows and no grids
+    artist: bigArtists && !first ? '' : html`<div><h2><a class="hl" href="/artists">${tr('Artists')} ${ic('next')}</a></h2>${first ? ghosts('artist') : topList(d.topArtists, 'artist')}</div>`,
+    track: !first && !showTracks() ? '' : html`<div><h2><a class="hl" href="/tracks">${tr('Tracks')} ${ic('next')}</a></h2>${first ? ghosts('track') : topList(tracks || d.topTracks, 'track')}</div>`,
+  };
+  const blocks = {
+    artist: first ? '' : homeGrid('artist', bigArtists),
+    album: bigAlbums && !first ? homeGrid('album', bigAlbums) : d.topAlbums.length ? html`<h2><a class="hl" href="/albums">${tr('Albums')} ${ic('next')}</a></h2>${albumRail(d.topAlbums)}` : '',
+    recent: html`<h2><a class="hl" href="/history">${tr('Recently played')} ${ic('next')}</a></h2>
+    <div class="list recents">${moving ? nowCard(now) : html`<div id="nowslot" data-key="${nowKey(now)}">${nowCard(now)}</div>`}${shownRuns.map(recentRow)}</div>
+    ${moreRuns && !moving ? moreButton() : ''}
+    ${!now && !d.recent.length ? empty('clock', 'Nothing played yet', 'Your listens show up here as soon as they come in.') : ''}`,
+  };
+  if (moving) return { title: tr('Order of Home'), tint: d.topArtists[0]?.image || d.topAlbums[0]?.image, body: orderBody(lists, blocks),
+    after: () => bindOrder(view, () => { history.replaceState(history.state, '', '/'); navigate('/', false); }) };
   return { title: tr('Home'), tint: d.topArtists[0]?.image || d.topAlbums[0]?.image, body: html`
     <div class="top2"><div class="col-l">
       <div class="date" data-clock>${clock()}</div>
@@ -73,15 +92,10 @@ async function home() {
       ${heatmap(heat)}
       ${inStats ? html`<div class="hcharts">${chartsLink}</div>` : ''}
     </div></div>
-    ${linkUp || inStats ? '' : html`<div class="cpentry${moves ? '' : ' solo'}">${moves ? chartsLink : ''}${comparison}${moves ? '' : chartsLink}</div>`}
-    <div class="cols hcols"><div><h2><a class="hl" href="/artists">${tr('Artists')} ${ic('next')}</a></h2>${first ? ghosts('artist') : topList(d.topArtists, 'artist')}</div><div><h2><a class="hl" href="/tracks">${tr('Tracks')} ${ic('next')}</a></h2>${first ? ghosts('track') : topList(d.topTracks, 'track')}</div></div>
-    ${d.topAlbums.length ? html`<h2><a class="hl" href="/albums">${tr('Albums')} ${ic('next')}</a></h2>${albumRail(d.topAlbums)}` : ''}
-    <h2><a class="hl" href="/history">${tr('Recently played')} ${ic('next')}</a></h2>
-    <div class="list"><div id="nowslot" data-key="${nowKey(now)}">${nowCard(now)}</div>${shownRuns.map(recentRow)}</div>
-    ${moreRuns ? html`<button class="btn ghost more" type="button" id="moreRecent">${tr('Load more')}</button>` : ''}
-    ${!now && !d.recent.length ? empty('clock', 'Nothing played yet', 'Your listens show up here as soon as they come in.') : ''}`,
+    ${inOrder(lists, blocks, entry)}`,
   after() {
     chartsSpot(view.querySelector('.top2'));
+    bindGrids(view);
     const recent = $('#nowslot').parentElement;
     [...recent.children].slice(1).forEach((r, i) => stamp(r, shownRuns[i]));
     bindRuns(recent); bindDelete(recent, () => {});
@@ -147,7 +161,7 @@ function switchYear(to, from) {
 }
 
 const ROUTES = [
-  [/^\/$/, home], [/^\/artists$/, () => libraryPage('artist', tr('Artists'))], [/^\/albums$/, () => libraryPage('album', tr('Albums'))],
+  [/^\/$/, () => home()], [/^\/order$/, () => home(Boolean(state.me?.authed && state.me.grids))], [/^\/artists$/, () => libraryPage('artist', tr('Artists'))], [/^\/albums$/, () => libraryPage('album', tr('Albums'))],
   [/^\/tracks$/, () => libraryPage('track', tr('Tracks'))], [/^\/history(?:\/(\d{4}-\d{2}-\d{2}))?$/, (m) => historyPage(m[1], navigate)], [/^\/charts$/, () => chartsPage(changeChartLimit, changeSpan)], [/^\/foryou$/, forYouPage],
   [/^\/settings$/, async () => (await import('./settings.js')).settingsPage()], [/^\/year(?:\/(\d{4}))?$/, (m) => yearPage(m[1], switchYear, switchMonth)],
   [/^\/artist\/(\d+)$/, (m) => artistPage(m[1], editHooks)], [/^\/album\/(\d+)$/, (m) => albumPage(m[1], editHooks)],
@@ -156,7 +170,7 @@ const ROUTES = [
 document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG') e.target.classList.add('on'); }, true);
 document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') { e.target.closest('.sl,.av')?.classList.remove('has-img'); e.target.remove(); } }, true); // keep the generated artwork
 
-const menuItem = (path) => (path.startsWith('/artist/') ? '/artists' : path.startsWith('/album/') ? '/albums' : path.startsWith('/history') ? '/history' : path.startsWith('/year') ? '/year' : path === '/charts' ? `/${state.tab}s` : path); // Charts sits in the library: light up the category it shows
+const menuItem = (path) => (path.startsWith('/artist/') ? '/artists' : path.startsWith('/album/') ? '/albums' : path.startsWith('/history') ? '/history' : path.startsWith('/year') ? '/year' : path === '/order' ? '/' : path === '/charts' ? `/${state.tab}s` : path); // Charts sits in the library: light up the category it shows
 const tabItem = (path) => { const cur = menuItem(path); return ['/charts', '/albums', '/tracks', '/foryou'].includes(cur) ? '/artists' : cur; }; // Library = artists, albums, tracks and For you
 /** The tab lights up on the tap itself, also when the page still has to come from the server. */
 function lightTab(path) {
@@ -323,7 +337,7 @@ function leaveView(dir) {
     if (c.matches('.banner')) continue;
     if (!glass.has(c) && [...glass].some((g) => c.contains(g))) walk(c); else c.animate([{ translate: '0 0' }, { /* from its own opacity: the arrows of a row are mostly hidden */ opacity: 0, translate: `${dir * -36}px 0` }], { duration: 110, easing: 'ease-in', fill: 'forwards' }); // picks up speed, the new page slows down
   } })(view);
-  return new Promise((done) => setTimeout(done, 65)); // building the new page takes the rest
+  return new Promise((done) => setTimeout(done, 120)); // all the way: while the new page is built nothing can move, and a half-faded page would stand still
 }
 /** Settings comes in from the right in layers: the title first, the menu after it, the window from furthest away. */
 function enterSettings() {
@@ -395,7 +409,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     if (!ready && small()) sharpen(hero(), small());
     chrome(path, page.title);
     reveal(view);
-    segs(view).forEach((g, k) => place(g, k, prevThumbs?.[k]));
+    placeAll(segs(view), (g, k) => k, (k) => prevThumbs?.[k]);
     rails(opts.pop);
     view.classList.remove('enter', 'slide', 'm', 'nm', 'hold');
     view.classList.toggle('fromleft', Boolean(toCog && path !== '/settings'));
@@ -451,7 +465,8 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     const a = from.getBoundingClientRect();
     const disc = opts.back ? recordAt(from.parentElement) : null; let slide = null; // the record slides into its sleeve on the way back
     from.style.viewTransitionName = 'hero';
-    $('#tabbar').style.viewTransitionName = 'tabbar'; // the cover flies under the bar at the bottom
+    const bars = [[$('.top'), 'topbar'], [$('#tabbar'), 'tabbar']];
+    bars.forEach(([bar, name]) => { bar.style.viewTransitionName = name; }); // the cover flies under the bars at the top and the bottom
     const vt = document.startViewTransition(() => {
       from.style.viewTransitionName = '';
       if (token !== navToken) return;
@@ -474,7 +489,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
         clearPortrait = preparePortrait(image, start, portraitFrame(h, image));
       }
     });
-    flight = vt; vt.finished.catch(() => {}).then(() => { if (flight === vt) { flight = null; $('#tabbar').style.removeProperty('view-transition-name'); } });
+    flight = vt; vt.finished.catch(() => {}).then(() => { if (flight === vt) { flight = null; bars.forEach(([bar]) => bar.style.removeProperty('view-transition-name')); } });
     const rest = vt.updateCallbackDone.then(fill, () => {});
     vt.ready.then(() => medal && document.documentElement.animate({ transform: medal.slice(1) }, { pseudoElement: '::view-transition-group(medal)', duration: 400, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' })).catch(() => {}); // the same flight as group(hero) in app.css
     vt.ready.then(() => slide && document.documentElement.animate({ transform: slide }, { pseudoElement: '::view-transition-group(record)', duration: 400, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' })).catch(() => {});
@@ -710,6 +725,7 @@ document.addEventListener('click', (e) => {
   if (a.classList.contains('ycta')) state.rewindHint = true; // the Year overview then points at its Rewind button
   if (href === location.pathname) { scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' }); return; } // the page you are on (its tab, the logo on Home): back to the top, nothing reloads
   if (isDetail(href) && !a.querySelector('.sl,.av') && trail.at(-1) === href) { history.back(); return; } // album → the artist you came from: the same way back, the cover flies into its tile
+  if (href === '/charts') state.at = ''; // from elsewhere the charts open at now; back and forward keep the chosen period
   if (href === '/charts' && ['/artists', '/albums', '/tracks'].includes(location.pathname)) setRanking(location.pathname.slice(1, -1));
   if (a.closest('.libseg')) segPrev = segs(view).map(measure); // the thumb glides to the new tab
   if (a.hasAttribute('data-back')) {
@@ -806,6 +822,9 @@ document.documentElement.addEventListener('mouseleave', hideTip);
  *  Rows past the tenth share the last delay, so a long list does not keep trickling in but none pops in early. */
 function stagger(root) {
   root.querySelectorAll('.list').forEach((list) => list.querySelectorAll(':scope > .row, :scope > .run, :scope > #nowslot > .row').forEach((r, i) => r.style.setProperty('--i', Math.min(i, 10))));
+  // Recently played on Home waits for its place on the page, or its rows are there before the heading and the parts above
+  const recents = root.querySelector(':scope > .recents');
+  if (recents) recents.style.setProperty('--at', Math.min([...root.children].indexOf(recents), 5) * 40 + 'ms');
   // .st blocks (history, charts) count on through day headings and lists, so they come in as one wave like Tracks
   root.querySelectorAll('.st').forEach((box) => box.querySelectorAll('.dayh, .list > .row, .list > .run').forEach((r, i) => r.style.setProperty('--i', Math.min(i, 10))));
 }
@@ -813,13 +832,14 @@ function stagger(root) {
 /** Whole numbers in the facts and stats count up from 0 when a page opens (not with reduced motion). */
 function countUp(root) {
   if (reduced()) return;
-  root.querySelectorAll('.facts b, .stats b, .lead [data-count]').forEach((b) => {
+  const all = [...root.querySelectorAll('.facts b, .stats b, .lead [data-count]')].map((b) => {
     const t = b.textContent.trim();
-    if (!/^\d{1,3}([.,\s]\d{3})+$|^\d+$/.test(t)) return;
-    const to = Number(t.replace(/[.,\s]/g, ''));
+    return [b, /^\d{1,3}([.,\s]\d{3})+$|^\d+$/.test(t) ? Number(t.replace(/[.,\s]/g, '')) : 0, b.offsetWidth];
+  });
+  all.forEach(([b, to, width]) => { // all measured first (see placeAll)
     if (to < 2) return;
     const t0 = performance.now(), D = Math.min(600, 300 + String(to).length * 60);
-    b.style.minWidth = b.offsetWidth + 'px'; // the words next to it must not shift while counting
+    b.style.minWidth = width + 'px'; // the words next to it must not shift while counting
     b.textContent = '0';
     const step = (now) => {
       const p = Math.min(1, (now - t0) / D);
@@ -1076,7 +1096,7 @@ async function start() {
 onAuth(() => { if (state.me && $('#login').hidden) showLogin(tr('Log in to continue.')); });
 document.addEventListener('playtrail:refresh', () => { forget(); render(location.pathname, scrollY, false, 0, { quiet: true }); });
 let rz; // a resized window moves the segment items, so the thumbs must follow
-addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { segs(view).forEach((g, k) => place(g, k)); place($('#nav'), 'nav'); }, 120); });
+addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { placeAll(segs(view), (g, k) => k); place($('#nav'), 'nav'); }, 120); });
 document.fonts?.ready.then(() => place($('#nav'), 'nav')); // the display font changes the widths once it has loaded
 $('#brand').innerHTML = '<img class="lg-l" src="/icons/logo-light.svg" alt="" width="126" height="26"><img class="lg-d" src="/icons/logo-dark.svg" alt="" width="126" height="26"><img class="lg-m" src="/icons/mark.svg" alt="" width="35" height="22">'; // the logo files; which one shows follows the theme
 $('#skip').addEventListener('click', (e) => { e.preventDefault(); view.tabIndex = -1; view.focus(); }); // not a real jump: that would count as a page change

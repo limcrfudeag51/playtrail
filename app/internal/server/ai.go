@@ -142,7 +142,7 @@ func (s *Server) askAI(w http.ResponseWriter, r *http.Request) {
 // aiPrompt names the most played artists of this year and of all time, and nothing else.
 func (s *Server) aiPrompt(lang string) (string, error) {
 	var lists []string
-	for _, from := range []int64{s.since("year"), 0} {
+	for _, from := range []int64{s.since("year", ""), 0} {
 		top, err := s.St.Top("artist", from, aiNames, 0)
 		if err != nil {
 			return "", err

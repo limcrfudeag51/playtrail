@@ -30,7 +30,7 @@ Find the song you played on repeat last summer, see which artists you keep comin
 
 > You are on the `beta` branch. The stable release is on [`main`](https://github.com/limcrfudeag51/playtrail).
 >
-> **Playtrail 0.6.0 beta** brings a new Year overview, privacy controls, two-step login, single sign-on and following ListenBrainz or Last.fm. Try it with the image tag `v0.6.0-beta.6` or the APK from the [beta release](https://github.com/limcrfudeag51/playtrail/releases/tag/v0.6.0-beta.6). `:latest` stays on the stable release. Found a bug or something that feels off? [Open an issue](https://github.com/limcrfudeag51/playtrail/issues/new/choose).
+> **Playtrail 0.6.0 beta** brings a new Year overview, privacy controls, two-step login, single sign-on and following ListenBrainz or Last.fm. Try it with the image tag `v0.6.0-beta.7` or the APK from the [beta release](https://github.com/limcrfudeag51/playtrail/releases/tag/v0.6.0-beta.7). `:latest` stays on the stable release. Found a bug or something that feels off? [Open an issue](https://github.com/limcrfudeag51/playtrail/issues/new/choose).
 
 ## Why I built Playtrail
 
@@ -66,7 +66,7 @@ Open **Year overview**, pick a year and select **Playtrail Rewind**. From 15 Dec
 | --- | --- |
 | Server or NAS, Intel/AMD or 64-bit ARM | [Docker Compose](#docker-compose) · recommended |
 | Umbrel | [Install from the community store](docs/install.md#umbrel) |
-| Android phone, standalone or connected to your server | [Android guide](docs/android.md) and the APK from the [beta release](https://github.com/limcrfudeag51/playtrail/releases/tag/v0.6.0-beta.6) |
+| Android phone, standalone or connected to your server | [Android guide](docs/android.md) and the APK from the [beta release](https://github.com/limcrfudeag51/playtrail/releases/tag/v0.6.0-beta.7) |
 | From source | [Build it with Go](docs/install.md#build-from-source) |
 
 ### Docker Compose
