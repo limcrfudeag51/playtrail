@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -17,14 +18,13 @@ import (
 	"playtrail/internal/store"
 )
 
-// Genres come from the tags Last.fm listeners give an artist. Off until switched on, as Last.fm gets the names of
-// your artists that way.
+// Genres come from the tags people give an artist on Last.fm or ListenBrainz. Off until switched on, as those get to
+// know your artists that way.
 
 const (
-	genreSwitch  = "follow_fm_genres" // "1" is on
-	genreBatch   = 90                 // per round of RunFollow (two minutes), one a second
-	genreMax     = 5                  // per artist
-	genreWeight  = 10                 // the best fitting tag of an artist has 100
+	genreBatch   = 90 // per round of RunFollow (two minutes), one a second
+	genreMax     = 5  // per artist
+	genreWeight  = 10 // the best fitting tag of an artist has 100
 	genreRefresh = 180 * 24 * time.Hour
 	genreOwnMax  = 20 // that a user can give an artist
 	genreLen     = 40
@@ -51,13 +51,37 @@ var places = func() map[string]bool {
 	return m
 }()
 
-type fmTag struct {
+type genreTag struct {
 	Name  string      `json:"name"`
-	Count json.Number `json:"count"`
+	Count json.Number `json:"count"` // 0 to 100
+}
+
+// genreSource is a service that knows genres. Its switch is the setting <pre>_genres, "1" is on.
+type genreSource struct {
+	follower
+	need func(s *Server) string // what keeps it from being asked, for the user to read; empty when nothing does
+	tags func(s *Server, ctx context.Context, a store.Item) ([]genreTag, error)
+}
+
+// genreSources in the order they are asked; the next one only when the one before does not know the artist.
+var genreSources = []genreSource{{fmFollow, fmGenresNeed, fmTags}, {lbFollow, lbGenresNeed, lbTags}}
+
+func (g genreSource) on(s *Server) bool {
+	return s.St.Setting(g.k("genres"), "") == "1" && g.need(s) == ""
+}
+
+func fmGenresNeed(s *Server) string {
+	if s.fmKey() == "" {
+		return "Enter a Last.fm API key."
+	}
+	if !s.May(fmFollow.path) {
+		return offMsg
+	}
+	return ""
 }
 
 // genresIn picks the genres out of the tags of an artist, which come best fitting first.
-func genresIn(artist string, tags []fmTag) []store.Genre {
+func genresIn(artist string, tags []genreTag) []store.Genre {
 	out, seen := []store.Genre{}, map[string]bool{"": true, store.GenreKey(artist): true}
 	for _, t := range tags {
 		name := strings.ToLower(strings.Join(strings.Fields(t.Name), " "))
@@ -75,18 +99,18 @@ func genresIn(artist string, tags []fmTag) []store.Genre {
 }
 
 func (s *Server) genresOn() bool {
-	return s.St.Setting(genreSwitch, "") == "1" && s.fmKey() != "" && s.May(fmFollow.path)
+	return slices.ContainsFunc(genreSources, func(g genreSource) bool { return g.on(s) })
 }
 
-// lookupGenres looks up the next artists; Last.fm not answering ends the round.
+// lookupGenres looks up the next artists; a service that does not answer ends the round.
 func (s *Server) lookupGenres(ctx context.Context) {
 	if !s.genresOn() {
 		return
 	}
-	if _, busy := s.following.LoadOrStore(genreSwitch, true); busy {
+	if _, busy := s.following.LoadOrStore("genres", true); busy {
 		return
 	}
-	defer s.following.Delete(genreSwitch)
+	defer s.following.Delete("genres")
 	todo, err := s.St.WithoutGenres(time.Now().Add(-genreRefresh).Unix(), genreBatch)
 	if err != nil {
 		s.Log.Error("genres", "err", err)
@@ -97,13 +121,13 @@ func (s *Server) lookupGenres(ctx context.Context) {
 		if !s.genresOn() {
 			break
 		}
-		tags, err := s.fmTags(ctx, a.Title)
+		genres, err := s.findGenres(ctx, a)
 		if err != nil {
 			s.Log.Warn("genres", "err", err)
 			break
 		}
 		s.RestoreMu.RLock()
-		err = s.St.SetGenres(a.ID, a.Title, time.Now().Unix(), genresIn(a.Title, tags))
+		err = s.St.SetGenres(a.ID, a.Title, time.Now().Unix(), genres)
 		s.RestoreMu.RUnlock()
 		if err != nil {
 			s.Log.Error("genres", "err", err)
@@ -118,9 +142,26 @@ func (s *Server) lookupGenres(ctx context.Context) {
 	}
 }
 
+// findGenres asks the services that are switched on, until one knows genres of the artist.
+func (s *Server) findGenres(ctx context.Context, a store.Item) ([]store.Genre, error) {
+	for _, g := range genreSources {
+		if !g.on(s) {
+			continue
+		}
+		tags, err := g.tags(s, ctx, a)
+		if err != nil {
+			return nil, err
+		}
+		if out := genresIn(a.Title, tags); len(out) > 0 {
+			return out, nil
+		}
+	}
+	return []store.Genre{}, nil
+}
+
 // fmTags asks Last.fm for the tags of an artist; none when it does not know the artist.
-func (s *Server) fmTags(ctx context.Context, artist string) ([]fmTag, error) {
-	q := url.Values{"method": {"artist.getTopTags"}, "artist": {artist}, "autocorrect": {"1"}, "api_key": {s.fmKey()}, "format": {"json"}}
+func fmTags(s *Server, ctx context.Context, a store.Item) ([]genreTag, error) {
+	q := url.Values{"method": {"artist.getTopTags"}, "artist": {a.Title}, "autocorrect": {"1"}, "api_key": {s.fmKey()}, "format": {"json"}}
 	res, err := s.getJSON(egress.To(ctx, "lastfm"), fmAPI+"?"+q.Encode())
 	if err != nil {
 		return nil, errors.New("Could not reach Last.fm.") // never the error itself: its URL holds the key
@@ -145,11 +186,11 @@ func (s *Server) fmTags(ctx context.Context, artist string) ([]fmTag, error) {
 		return nil, errFMKey
 	}
 	// Last.fm sends a single tag as an object instead of a list
-	var tags []fmTag
+	var tags []genreTag
 	if raw := body.Top.Tag; strings.HasPrefix(strings.TrimSpace(string(raw)), "{") {
-		var t fmTag
+		var t genreTag
 		err = json.Unmarshal(raw, &t)
-		tags = []fmTag{t}
+		tags = []genreTag{t}
 	} else if len(raw) > 0 {
 		err = json.Unmarshal(raw, &tags)
 	}
@@ -179,37 +220,39 @@ func (s *Server) apiGenre(w http.ResponseWriter, r *http.Request) {
 	s.cachedJSON(w, "genre:"+period+":"+cal+":"+key, func() (any, error) { return s.St.GetGenre(key, s.since(period, cal)) })
 }
 
-func (s *Server) setGenres(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		On bool `json:"on"`
-	}
-	if !decode(w, r, &in) {
-		return
-	}
-	v := "0"
-	if in.On {
-		if s.fmKey() == "" {
-			jsonErr(w, 409, "Enter a Last.fm API key.")
+func (s *Server) setGenres(g genreSource) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			On bool `json:"on"`
+		}
+		if !decode(w, r, &in) {
 			return
 		}
-		if !s.May(fmFollow.path) {
-			jsonErr(w, 409, offMsg)
+		v := "0"
+		if in.On {
+			if msg := g.need(s); msg != "" {
+				jsonErr(w, 409, msg)
+				return
+			}
+			v = "1"
+		}
+		err := s.St.SetSetting(g.k("genres"), v)
+		if err == nil && in.On {
+			err = s.St.ForgetNoGenres() // this service may know them
+		}
+		if err != nil {
+			jsonErr(w, 500, "Saving failed")
 			return
 		}
-		v = "1"
+		s.Changed()
+		if in.On {
+			s.jobs.Go(func() { s.lookupGenres(s.Ctx()) })
+		}
+		jsonOK(w, map[string]any{"ok": true})
 	}
-	if err := s.St.SetSetting(genreSwitch, v); err != nil {
-		jsonErr(w, 500, "Saving failed")
-		return
-	}
-	s.Changed()
-	if in.On {
-		s.jobs.Go(func() { s.lookupGenres(s.Ctx()) })
-	}
-	jsonOK(w, map[string]any{"ok": true})
 }
 
-// setOwnGenres stores the genres the user gives an artist; without names it goes back to those of Last.fm.
+// setOwnGenres stores the genres the user gives an artist; without names it goes back to those that are looked up.
 func (s *Server) setOwnGenres(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Names []string `json:"names"`

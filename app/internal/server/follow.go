@@ -459,7 +459,7 @@ func (s *Server) followNow(f follower) http.HandlerFunc {
 
 func (s *Server) getFollow(f follower) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
-		out := map[string]any{"user": s.St.Setting(f.k("user"), ""), "off": !s.May(f.path)}
+		out := map[string]any{"user": s.St.Setting(f.k("user"), ""), "off": !s.May(f.path), "genres": s.St.Setting(f.k("genres"), "") == "1"}
 		var st followStatus
 		if json.Unmarshal([]byte(s.St.Setting(f.k("status"), "")), &st) == nil && st.At > 0 {
 			out["status"] = st
@@ -470,7 +470,6 @@ func (s *Server) getFollow(f follower) http.HandlerFunc {
 			out["from"], _ = strconv.ParseInt(floor, 10, 64)
 		}
 		if f.pre == fmFollow.pre { // only whether there is a key, never the key
-			out["genres"] = s.St.Setting(genreSwitch, "") == "1"
 			out["hasKey"], out["serverKey"] = s.St.Setting(f.k("key"), "") != "", s.Cfg.LastfmKey != ""
 		}
 		jsonOK(w, out)

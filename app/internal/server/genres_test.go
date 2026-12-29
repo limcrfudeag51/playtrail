@@ -47,7 +47,7 @@ func TestGenresFromLastfm(t *testing.T) {
 		t.Fatalf("asked for %v while switched off", asked)
 	}
 	e.st.SetSetting("follow_fm_key", strings.Repeat("a", 32))
-	e.st.SetSetting(genreSwitch, "1")
+	e.st.SetSetting("follow_fm_genres", "1")
 	e.srv.lookupGenres(context.Background())
 	e.srv.lookupGenres(context.Background())
 	if got := strings.Join(asked, ","); got != "Aster Vale,Oxbow,Nobody" {
@@ -125,7 +125,7 @@ func TestOwnGenres(t *testing.T) {
 		t.Fatalf("genres = %s, want %s", got, want)
 	}
 	e.st.SetSetting("follow_fm_key", strings.Repeat("a", 32))
-	e.st.SetSetting(genreSwitch, "1")
+	e.st.SetSetting("follow_fm_genres", "1")
 	if err := e.st.Rename("artist", id, "Aster Vale Trio"); err != nil {
 		t.Fatal(err)
 	}

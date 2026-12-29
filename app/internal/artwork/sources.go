@@ -300,7 +300,10 @@ type mbGroup struct {
 	Credit    mbCredit `json:"artist-credit"`
 }
 
-type mbCredit []struct{ Name, JoinPhrase string }
+type mbCredit []struct {
+	Name, JoinPhrase string
+	Artist           struct{ ID, Name string }
+}
 
 func (c mbCredit) String() (s string) {
 	for _, a := range c {

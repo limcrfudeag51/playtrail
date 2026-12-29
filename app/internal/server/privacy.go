@@ -96,7 +96,7 @@ func (s *Server) getPrivacy(w http.ResponseWriter, _ *http.Request) {
 		case "relay":
 			set = s.Cfg.RelayURL != ""
 		case "listenbrainz":
-			set = s.St.Setting(lbFollow.k("user"), "") != ""
+			set = s.St.Setting(lbFollow.k("user"), "") != "" || s.St.Setting(lbFollow.k("genres"), "") == "1" // genres need no account
 		case "lastfm":
 			set = s.St.Setting(fmFollow.k("user"), "") != ""
 		}

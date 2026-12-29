@@ -14,8 +14,8 @@ const row = (g, i, top) => html`<a class="row" href="/genre/${g.key}"><span clas
 function none(d) {
   if (!state.me?.authed || state.libPeriod !== 'all') return empty('ear', 'Nothing in this period yet', 'As soon as you listen to something, it shows up here.');
   if (d.on) return empty('music', 'Looking up genres', 'The first ones show up here in a few minutes.');
-  return html`${empty('music', 'No genres yet', d.key ? 'Last.fm knows the genres of your artists. It gets their names when Playtrail asks.' : 'Genres come from Last.fm. Connect it in Settings → Connections first.')}
-    ${d.key ? html`<div class="gon"><button class="btn" type="button" id="genreson">${tr('Look up genres')}</button></div>` : ''}`;
+  return html`${empty('music', 'No genres yet', d.key ? 'Last.fm knows the genres of your artists. It gets their names when Playtrail asks.' : 'ListenBrainz knows the genres of your artists. MusicBrainz gets their names and a few songs when Playtrail asks.')}
+    <div class="gon"><button class="btn" type="button" id="genreson" data-from="${d.key ? 'lastfm' : 'listenbrainz'}">${tr('Look up genres')}</button></div>`;
 }
 
 export async function genresPage(refresh) {
@@ -25,9 +25,10 @@ export async function genresPage(refresh) {
     <div id="tiles">${d.items.length ? html`<div class="list rank">${d.items.map((g, i) => row(g, i, top))}</div>` : none(d)}</div>`,
   after() {
     $('#genreson')?.addEventListener('click', async (e) => {
-      e.currentTarget.disabled = true;
-      try { await api('follow/lastfm/genres', { method: 'POST', body: { on: true } }); refresh(); }
-      catch (err) { e.target.disabled = false; toast(tr(err.message)); }
+      const b = e.currentTarget;
+      b.disabled = true;
+      try { await api(`follow/${b.dataset.from}/genres`, { method: 'POST', body: { on: true } }); refresh(); }
+      catch (err) { b.disabled = false; toast(tr(err.message)); }
     });
   } };
 }
@@ -47,11 +48,11 @@ const chip = (name) => html`<button type="button" data-drop="${name}" aria-label
 
 /** The tab "Genres" of the Edit window. */
 export const genrePane = (a) => html`<form class="sheet-b" data-pane="genres" id="e-genres" role="tabpanel" hidden>
-  <p>${tr('Choose the genres of this artist yourself. Last.fm does not change them after that.')}</p>
+  <p>${tr('Choose the genres of this artist yourself. Lookups do not change them after that.')}</p>
   <div class="genres" data-chips aria-live="polite"></div>
   <div class="inline"><input class="field" name="genre" maxlength="40" list="e-genrelist" placeholder="${tr('Add a genre')}" aria-label="${tr('Add a genre')}" autocomplete="off"><button class="btn ghost" type="button" data-add>${tr('Add')}</button></div>
   <datalist id="e-genrelist"></datalist>
-  <div class="inline"><button class="btn" type="submit">${tr('Save')}</button>${a.genresOwn ? html`<button class="btn ghost" type="button" data-theirs>${tr('Use those of Last.fm')}</button>` : ''}</div></form>`;
+  <div class="inline"><button class="btn" type="submit">${tr('Save')}</button>${a.genresOwn ? html`<button class="btn ghost" type="button" data-theirs>${tr('Look them up instead')}</button>` : ''}</div></form>`;
 
 export function bindGenrePane(a, save) {
   const form = $('#e-genres'), field = form.genre, chips = form.querySelector('[data-chips]');
@@ -76,5 +77,5 @@ export function bindGenrePane(a, save) {
     field.focus();
   });
   form.addEventListener('submit', (e) => { e.preventDefault(); add(); save({ names }, tr('Genres saved'), e.submitter); });
-  form.querySelector('[data-theirs]')?.addEventListener('click', (e) => save({ names: null }, tr('Last.fm is asked again'), e.currentTarget));
+  form.querySelector('[data-theirs]')?.addEventListener('click', (e) => save({ names: null }, tr('The genres are looked up again'), e.currentTarget));
 }

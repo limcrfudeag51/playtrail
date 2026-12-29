@@ -8,7 +8,7 @@ const $ = (s) => document.querySelector(s);
 
 // [name, what it is for and what it gets to see]
 const LOOKUPS = {
-  musicbrainz: ['MusicBrainz', 'Covers, release years and discs. Gets the names of artists and albums.'],
+  musicbrainz: ['MusicBrainz', 'Covers, release years, discs and the genres of ListenBrainz. Gets the names of artists and albums, and for genres songs.'],
   caa: ['Cover Art Archive', 'Covers. Gets the MusicBrainz number of an album.'],
   deezer: ['Deezer', 'Covers and artist photos. Gets the names of artists and albums.'],
   itunes: ['iTunes', 'Covers and release years. Gets the names of artists and albums.'],
@@ -17,7 +17,7 @@ const LOOKUPS = {
   github: ['GitHub', 'Looks for a new version of Playtrail. Gets nothing about you or your music.'],
 };
 const CONNECTIONS = {
-  listenbrainz: ['ListenBrainz', 'Fetches your listens. Gets your user name there.'],
+  listenbrainz: ['ListenBrainz', 'Fetches your listens, and genres if you switch that on. Gets your user name there, and for genres the MusicBrainz numbers of your artists.'],
   lastfm: ['Last.fm', 'Fetches your listens, and genres if you switch that on. Gets your user name and API key there, and for genres the names of your artists.'],
   relay: ['Forwarding', 'Passes on every listen: artist, track, album and time. What you play while it is off is not sent later.'],
 };

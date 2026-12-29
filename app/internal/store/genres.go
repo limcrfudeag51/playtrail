@@ -39,6 +39,34 @@ func (s *Store) WithoutGenres(before int64, limit int) ([]Item, error) {
 		WHERE g.artist_id IS NULL OR g.at<? OR (g.name<>a.name AND g.at<?) GROUP BY a.id ORDER BY c DESC,a.id LIMIT ?`, before, int64(ownGenres), limit)
 }
 
+// ForgetNoGenres makes that artists nothing was found for are looked up again. An empty choice of the user's own stays.
+func (s *Store) ForgetNoGenres() error {
+	_, err := s.DB.Exec(`DELETE FROM genre_tries WHERE at<? AND artist_id NOT IN (SELECT artist_id FROM artist_genres)`, int64(ownGenres))
+	return err
+}
+
+// ArtistClues returns what tells an artist from another with the same name: the MusicBrainz id if an app sent it, and
+// their most played songs.
+func (s *Store) ArtistClues(id int64, songs int) (mbid string, titles []string, err error) {
+	if err := s.DB.QueryRow(`SELECT coalesce(mbid,'') FROM artists WHERE id=?`, id).Scan(&mbid); err != nil {
+		return "", nil, err
+	}
+	rows, err := s.DB.Query(`SELECT t.title FROM track_artists ta JOIN tracks t ON t.id=ta.track_id JOIN track_stats l ON l.track_id=t.id
+		WHERE ta.artist_id=? GROUP BY t.title ORDER BY sum(l.plays) DESC,t.title LIMIT ?`, id, songs)
+	if err != nil {
+		return "", nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var t string
+		if err := rows.Scan(&t); err != nil {
+			return "", nil, err
+		}
+		titles = append(titles, t)
+	}
+	return mbid, titles, rows.Err()
+}
+
 // SetGenres stores what was found for an artist. It does nothing when the artist is gone, has another name by now or
 // genres of the user's own.
 func (s *Store) SetGenres(id int64, name string, at int64, genres []Genre) error {
