@@ -276,4 +276,5 @@ export default {
   'This week': '本週', 'This month': '本月',
   'Heatmap colour': '熱度圖顏色', 'Grey': '灰色', 'Theme colour': '主題色',
   'The days on Home and in the Year overview. Only for the Default theme.': '首頁和年度總覽的日期格。僅適用於預設主題。',
+  'Enter your password to log out this device.': '輸入密碼以登出此裝置。', 'Enter your password to log out all other devices.': '輸入密碼以登出所有其他裝置。', 'Go to artist': '前往藝人', 'Go to album': '前往專輯',
 };

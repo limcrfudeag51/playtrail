@@ -47,7 +47,10 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
     if (a) (pop.querySelector(`${sel}:not(:disabled)`) || pop.querySelector('.calbody button:not(:disabled)'))?.focus({ preventScroll: true });
   };
   const none = (v, i) => (i == null ? counts[v]?.every((n) => !n) : counts[v]?.[i] === 0) === true;
-  const quiet = (d) => d !== today && daily[d.slice(0, 4)]?.[Math.round((new Date(d + 'T12:00:00') - new Date(Number(d.slice(0, 4)), 0, 1, 12)) / 864e5)] === 0; // a day without listens; today can still get one
+  const played = (d) => daily[d.slice(0, 4)]?.[Math.round((new Date(d + 'T12:00:00') - new Date(Number(d.slice(0, 4)), 0, 1, 12)) / 864e5)];
+  /** The day in the colour of the heatmap, against the busiest day of the month in view: against a whole year most days look the same. */
+  const shade = (d, most) => { const n = played(d); return n ? ` style="--h:${Math.round(4 + 38 * n / most)}%" title="${plural(n, 'listen', 'listens')}"` : ''; };
+  const quiet = (d) => d !== today && played(d) === 0; // a day without listens; today can still get one
   const hd = (label, prevOff, nextOff, pickable) => `<div class="calh"><button type="button" data-m="-1" aria-label="${tr('Previous')}"${prevOff ? ' disabled' : ''}>${ic('back').__raw}</button>${pickable ? `<button type="button" class="calt cap" data-pick>${label}</button>` : `<b class="calt">${label}</b>`}<button type="button" data-m="1" aria-label="${tr('Next')}"${nextOff ? ' disabled' : ''}>${ic('next').__raw}</button></div>`;
   /** dir: -1/1 slides the new page in from that side; zoom: -1 out to a bigger unit (day → month → year), 1 back in. */
   const draw = (dir = 0, zoom = 0) => {
@@ -74,9 +77,10 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
         for (let w = weekOf(ymd(start)); w <= end; w = step(w, 7)) rows.push(`<button type="button" data-d="${w}"${w > today || [0, 1, 2, 3, 4, 5, 6].every((i) => quiet(step(w, i))) ? ' disabled' : ''}${same(w) ? ' class="sel"' : w === weekOf(today) ? ' class="td"' : ''}>${tr('Week {n}', { n: weekNo(w) })} <small>${weekDates(w)}</small></button>`);
         pop.innerHTML = hd(title, y < first || (y === first && m === 0), ymd(new Date(y, m + 1, 1)) > today, true) + `<div class="calw calbody">${rows.join('')}</div>`;
       } else {
+      const most = Math.max(1, ...Array.from({ length: n }, (_, i) => played(ymd(new Date(y, m, i + 1))) || 0));
       const cells = Array.from({ length: lead }, () => '<i></i>').concat(Array.from({ length: n }, (_, i) => {
         const d = ymd(new Date(y, m, i + 1));
-        return `<button type="button" data-d="${d}"${d > today || none(y, m) || quiet(d) ? ' disabled' : ''}${same(d) ? ' class="sel"' : d === today ? ' class="td"' : ''}>${i + 1}</button>`;
+        return `<button type="button" data-d="${d}"${d > today || none(y, m) || quiet(d) ? ' disabled' : ''}${same(d) ? ' class="sel"' : d === today ? ' class="td"' : ''}${shade(d, most)}>${i + 1}</button>`;
       }));
       pop.innerHTML = hd(title, y < first || (y === first && m === 0), ymd(new Date(y, m + 1, 1)) > today, true) + `<div class="calg">${WD.map((x) => `<span>${x}</span>`).join('')}</div><div class="calg calbody">${cells.join('')}</div>`;
       }

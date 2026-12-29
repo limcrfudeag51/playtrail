@@ -962,4 +962,5 @@ export default {
   '{name}: {n} of {total}': '{name} : {n} sur {total}',
   'Change': 'Modifier',
   'This week': 'Cette semaine', 'This month': 'Ce mois-ci',
+  'Enter your password to log out this device.': 'Saisis ton mot de passe pour déconnecter cet appareil.', 'Enter your password to log out all other devices.': 'Saisis ton mot de passe pour déconnecter tous les autres appareils.', 'Go to artist': 'Voir l’artiste', 'Go to album': 'Voir l’album',
 };

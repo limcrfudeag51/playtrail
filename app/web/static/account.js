@@ -1,5 +1,5 @@
 // Settings → Account: two-step login, single sign-on and the devices that are logged in.
-import { html, api, ago, fmtDate, toast, morph, plural } from './lib.js';
+import { html, api, ago, fmtDate, toast, morph, plural, confirmModal } from './lib.js';
 import { tr } from './i18n.js';
 import { ic, foldSays } from './ui.js';
 
@@ -55,6 +55,17 @@ export const devicesCard = (list, card, bad) => card('dev-card', 'Logged-in devi
   list.failed ? bad('Logged-in devices', list.failed) : html`<div id="devs">${deviceList(list)}</div>`, list.failed ? 'Not working' : plural(list.length, 'device', 'devices'),
   { note: tr('Where you are logged in'), alarm: Boolean(list.failed) });
 
+/** Asks for your password in a window; '' when you cancel. */
+const askPassword = (msg, name, okLabel) => confirmModal(msg, { okLabel, body: html`<form class="confirm-pw">${pwField({ username: name })}<button type="submit" hidden></button></form>`,
+  read: (dlg) => dlg.querySelector('[name=password]').value,
+  wire: (dlg) => {
+    const ok = dlg.querySelector('[value="ok"]'), field = dlg.querySelector('[name=password]');
+    ok.disabled = true;
+    field.addEventListener('input', () => { ok.disabled = !field.value; });
+    dlg.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); ok.click(); }); // Enter
+    setTimeout(() => field.focus()); // after the window put it on its button
+  } });
+
 export function wireAccount(act, refresh, name) {
   allDevs = false;
   const out = $('#tfaout');
@@ -105,6 +116,9 @@ export function wireAccount(act, refresh, name) {
   $('#devs')?.addEventListener('click', (e) => {
     if (e.target.closest('#alldevs')) { allDevs = true; reload().then(() => $('#devs').querySelectorAll('[data-end]')[FEW - 1]?.focus({ preventScroll: true })).catch((err) => toast(err.message)); return; }
     const b = e.target.closest('[data-end],#endall'); if (!b) return;
-    act(b, async () => { await api(b.dataset.end ? 'sessions/' + b.dataset.end : 'sessions', { method: 'DELETE' }); await reload(); toast(tr('Logged out there')); });
+    const label = b.dataset.end ? tr('Log out') : tr('Log out everywhere else');
+    askPassword(b.dataset.end ? tr('Enter your password to log out this device.') : tr('Enter your password to log out all other devices.'), name, label).then((password) => {
+      if (password) act(b, async () => { await api(b.dataset.end ? 'sessions/' + b.dataset.end : 'sessions', { method: 'DELETE', body: { password } }); await reload(); toast(tr('Logged out there')); });
+    });
   });
 }

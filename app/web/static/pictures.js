@@ -96,8 +96,12 @@ export const linksOff = () => api('privacy').then((p) => { const s = p.services.
 const art = (it, size) => (it.kind === 'artist' ? avatar(it.id, it.title, it.image, size) : sleeve(it.id, it.title, it.image, size));
 const row = (it) => html`<button type="button" class="pi" data-k="${keyOf(it)}" tabindex="-1">${art(it)}<span class="meta"><span class="t">${it.title}</span><span class="s">${it.kind === 'artist' ? tr('Artist') : it.sub || tr('Album')}</span></span></button>`;
 
+let left = null; // the item whose page you went to look at
+/** Back from that page: how the window stood. Only for that same step in the browser history, not when you open Settings again later. */
+export function picturesLeft() { const l = left; left = null; return l && l.i === history.state?.i ? l : null; }
+
 /** Opens the window. `all` starts with everything instead of what is missing; `done` runs after closing when something changed. */
-export function openPictures({ all = false, done } = {}) {
+export function openPictures({ all = false, done, at = null, q = '' } = {}) {
   const box = document.createElement('div'), opener = document.activeElement, app = document.getElementById('app');
   box.className = 'sheet pics'; box.id = 'picbox';
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'picTitle');
@@ -160,7 +164,7 @@ export function openPictures({ all = false, done } = {}) {
       if (focus) search.focus();
       return;
     }
-    detail.innerHTML = html`<div class="pic-s"><div class="pic-h"><button type="button" class="ibtn pic-back" aria-label="${tr('Back to the list')}">${ic('back')}</button>${art(it, 300)}<div class="meta"><h3 tabindex="-1">${it.title}</h3><p>${[it.sub, plural(it.count, 'listen', 'listens')].filter(Boolean).join(' · ')}</p></div></div>
+    detail.innerHTML = html`<div class="pic-s"><div class="pic-h"><button type="button" class="ibtn pic-back" aria-label="${tr('Back to the list')}">${ic('back')}</button>${art(it, 300)}<div class="meta"><h3 tabindex="-1">${it.title}</h3><p>${[it.sub, plural(it.count, 'listen', 'listens')].filter(Boolean).join(' · ')}</p><a class="cplink" href="/${it.kind}/${it.id}">${tr(it.kind === 'artist' ? 'Go to artist' : 'Go to album')} ${ic('next')}</a></div></div>
       ${suggestBox}
       <div class="pic-own"><form class="inline"><input class="field" name="url" type="url" placeholder="${tr('Paste a link to a picture')}" aria-label="${tr('Link to a picture')}" required ${noLinks ? 'disabled' : ''}><button class="btn ghost" type="submit" ${noLinks ? 'disabled' : ''}>${tr('Use')}</button></form>
         <label class="btn ghost filebtn"><input class="vh" type="file" accept="image/png,image/jpeg,image/gif">${ic('upload')}<span>${tr('Choose a file')}</span></label></div>
@@ -242,6 +246,7 @@ export function openPictures({ all = false, done } = {}) {
 
   const ctl = new AbortController(), on = (el, type, fn) => el.addEventListener(type, fn, { signal: ctl.signal });
   on(box, 'click', (e) => {
+    if (e.target.closest('a[href]')) { if (!(e.metaKey || e.ctrlKey || e.shiftKey)) { left = { i: history.state?.i, all, q: search.value, at: { ...cur } }; close(); } return; } // app.js opens the page
     const b = e.target.closest('button');
     if (e.target === box || b?.hasAttribute('data-close')) { close(); return; }
     if (!b) return;
@@ -285,5 +290,6 @@ export function openPictures({ all = false, done } = {}) {
 
   linksOff().then((off) => { noLinks = off; if (off && cur && box.isConnected) detail.querySelectorAll('.pic-own form *').forEach((c) => { c.disabled = true; }); });
   box.querySelector('[data-close]').focus({ preventScroll: true });
-  load(true);
+  search.value = q;
+  load(true).then(() => { if (at && box.isConnected) { show(items.find((x) => keyOf(x) === keyOf(at)) || at); view('item'); } });
 }

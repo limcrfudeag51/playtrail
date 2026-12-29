@@ -5,7 +5,7 @@ import { AMBIENTS, ambient, setAmbientPref } from './ambient.js';
 import { dupesCard, wireDupes } from './dupes.js';
 import { splitsCard, wireSplits } from './splits.js';
 import { wireImport } from './importing.js';
-import { openPictures } from './pictures.js';
+import { openPictures, picturesLeft } from './pictures.js';
 import { mergeList } from './merge.js';
 import { usersCard, wireUsers } from './users.js';
 import { privacyCard, wirePrivacy } from './privacy.js';
@@ -266,7 +266,10 @@ export async function settingsPage() {
     $('#imgretry')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
       const r = await api('images/retry', { method: 'POST', body: {} }); showImages(r);
     }, tr('Searching again')));
-    $('#imgpick')?.addEventListener('click', () => openPictures({ all: !img.albums && !img.artists, done: () => api('images').then((r) => { Object.assign(img, r); showImages(r); }).catch(() => {}) }));
+    const pictures = (more) => openPictures({ all: !img.albums && !img.artists, done: () => api('images').then((r) => { Object.assign(img, r); showImages(r); }).catch(() => {}), ...more });
+    $('#imgpick')?.addEventListener('click', () => pictures());
+    const before = picturesLeft(); // back from the page of an artist or album
+    if (before && $('#imgpick')) pictures(before);
     $('#imgcheck')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
       return api('images/recheck', { method: 'POST', body: {} });
     }, (r) => tr('Checking {n}', { n: plural(r.checking, 'album', 'albums') }))); // the button says how many it checks
