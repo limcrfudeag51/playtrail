@@ -6,7 +6,7 @@ export const step = (day, n) => ymd(new Date(new Date(day + 'T12:00:00').getTime
 /** The first day of the week around a day. */
 export const weekOf = (day) => step(day, -((new Date(day + 'T12:00:00').getDay() + W0) % 7));
 /** The ISO week number: the week belongs to the year its Thursday is in. */
-export const weekNo = (start) => { const t = new Date(step(start, W0 === 6 ? 3 : 4) + 'T12:00:00'); return Math.ceil((Math.round((t - new Date(t.getFullYear(), 0, 1, 12)) / 864e5) + 1) / 7); };
+export const weekNo = (start) => { const t = new Date(step(start, new Date(start + 'T12:00:00').getDay() ? 3 : 4) + 'T12:00:00'); return Math.ceil((Math.round((t - new Date(t.getFullYear(), 0, 1, 12)) / 864e5) + 1) / 7); };
 /** "21 – 27 Sep", with the year only when it is not this one. */
 export const weekDates = (start) => { const a = new Date(start + 'T12:00:00'), z = new Date(step(start, 6) + 'T12:00:00'); return new Intl.DateTimeFormat(LOC, { day: 'numeric', month: 'short', year: z.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }).formatRange(a, z); };
 /** The year only when it is not this one, with a short month so it fits on a phone. */
@@ -20,24 +20,24 @@ const jumpBar = (day, q) => html`<div class="inline jump" style="margin:14px 0 6
   ${day ? html`<a class="btn ghost" href="/history">${tr('All')}</a>` : ''}</div>`;
 
 /** Calendar in the menu: month back and forward, the future is disabled. */
-// What has listens: the first year, and per year the listens of each month. Kept a minute, so an import shows up the next time the menu opens.
+// What has listens: the first year, and per year the listens of each month and day. Kept a minute, so an import shows up the next time the menu opens.
 let known = { ts: 0 };
 const fresh = () => { if (Date.now() - known.ts > 60000) known = { ts: Date.now(), months: {} }; return known; };
 // shortcut: years before 1970 take the cheap path of the year endpoint, which only returns the list of years; a small endpoint of its own if that ever changes
 const firstYear = () => { const k = fresh(); return k.first || (k.first = api('year?y=0').then((d) => Math.min(...d.years, new Date().getFullYear())).catch(() => { k.first = null; return 0; })); };
-const monthsOf = (y) => { const k = fresh(); return k.months[y] || (k.months[y] = api('year?y=' + y).then((d) => d.months || null).catch(() => { delete k.months[y]; return null; })); };
-/** unit: what one click picks, a 'day', the 'week' around it or a 'month'; pick gets a day in it. any: every past day can be picked, also without listens (to fetch them from elsewhere). float: the calendar opens on the page itself, for a menu inside a glass card (blur in blur shows no blur). */
+const yearOf = (y) => { const k = fresh(); return k.months[y] || (k.months[y] = api('year?y=' + y).then((d) => (d.months ? d : null)).catch(() => { delete k.months[y]; return null; })); };
+/** unit: what one click picks, a 'day', the 'week' around it, a 'month' or a 'year'; pick gets a day in it. any: every past day can be picked, also without listens (to fetch them from elsewhere). float: the calendar opens on the page itself, for a menu inside a glass card (blur in blur shows no blur). */
 export function calHook(menu, day, pick, unit = 'day', { any = false, float = false } = {}) {
   const pop = menu.querySelector('.pop'), btn = menu.querySelector('.btn');
   const today = ymd(new Date());
   let [y, m] = (day || today).split('-').map(Number); m -= 1;
-  const top = unit === 'month' ? 'month' : 'day', same = (d) => day && (unit === 'week' ? weekOf(d) === weekOf(day) : d === day);
+  const top = unit === 'month' || unit === 'year' ? unit : 'day', same = (d) => day && (unit === 'week' ? weekOf(d) === weekOf(day) : d === day);
   let level = top; // 'day', 'month' or 'year': what the grid shows
   let first = 0; // years before this one have no listens and cannot be picked
   if (any) first = 2002; // the year Last.fm started; older listens are unlikely anywhere
   else firstYear().then((v) => { first = v; redraw(); });
-  const counts = {}; // year → listens per month, once known; unknown counts as having data
-  const need = (...ys) => !any && ys.forEach((v) => { if (!(v in counts)) { counts[v] = null; monthsOf(v).then((c) => { counts[v] = c; redraw(); }); } });
+  const counts = {}, daily = {}; // year → listens per month and per day, once known; unknown counts as having data
+  const need = (...ys) => !any && ys.forEach((v) => { if (!(v in counts)) { counts[v] = null; yearOf(v).then((d) => { counts[v] = d?.months; daily[v] = d?.days; redraw(); }); } });
   // new counts while the menu is open: draw again, focus staying on the same button (or the first that can still be picked)
   const redraw = () => {
     if (!popIsOpen(pop)) return;
@@ -47,6 +47,10 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
     if (a) (pop.querySelector(`${sel}:not(:disabled)`) || pop.querySelector('.calbody button:not(:disabled)'))?.focus({ preventScroll: true });
   };
   const none = (v, i) => (i == null ? counts[v]?.every((n) => !n) : counts[v]?.[i] === 0) === true;
+  const played = (d) => daily[d.slice(0, 4)]?.[Math.round((new Date(d + 'T12:00:00') - new Date(Number(d.slice(0, 4)), 0, 1, 12)) / 864e5)];
+  /** The day in the colour of the heatmap, against the busiest day of the month in view: against a whole year most days look the same. */
+  const shade = (d, most) => { const n = played(d); return n ? ` style="--h:${Math.round(4 + 38 * n / most)}%" title="${plural(n, 'listen', 'listens')}"` : ''; };
+  const quiet = (d) => d !== today && played(d) === 0; // a day without listens; today can still get one
   const hd = (label, prevOff, nextOff, pickable) => `<div class="calh"><button type="button" data-m="-1" aria-label="${tr('Previous')}"${prevOff ? ' disabled' : ''}>${ic('back').__raw}</button>${pickable ? `<button type="button" class="calt cap" data-pick>${label}</button>` : `<b class="calt">${label}</b>`}<button type="button" data-m="1" aria-label="${tr('Next')}"${nextOff ? ' disabled' : ''}>${ic('next').__raw}</button></div>`;
   /** dir: -1/1 slides the new page in from that side; zoom: -1 out to a bigger unit (day → month → year), 1 back in. */
   const draw = (dir = 0, zoom = 0) => {
@@ -65,15 +69,18 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
     } else {
       const start = new Date(y, m, 1), lead = (start.getDay() + W0) % 7, n = new Date(y, m + 1, 0).getDate(); // not 'first': that is the oldest year with listens
       need(y);
+      if (unit === 'week' && m === 0 && y > first) need(y - 1); // a week over New Year
+      if (unit === 'week' && m === 11 && y < thisYear) need(y + 1);
       const title = start.toLocaleDateString(LOC, { month: 'long', year: 'numeric' });
       if (unit === 'week') { // one row per week that touches this month
-        const rows = [], end = ymd(new Date(y, m + 1, 0)), gone = (d) => none(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1);
-        for (let w = weekOf(ymd(start)); w <= end; w = step(w, 7)) rows.push(`<button type="button" data-d="${w}"${w > today || (gone(w) && gone(step(w, 6))) ? ' disabled' : ''}${same(w) ? ' class="sel"' : w === weekOf(today) ? ' class="td"' : ''}>${tr('Week {n}', { n: weekNo(w) })} <small>${weekDates(w)}</small></button>`);
+        const rows = [], end = ymd(new Date(y, m + 1, 0));
+        for (let w = weekOf(ymd(start)); w <= end; w = step(w, 7)) rows.push(`<button type="button" data-d="${w}"${w > today || [0, 1, 2, 3, 4, 5, 6].every((i) => quiet(step(w, i))) ? ' disabled' : ''}${same(w) ? ' class="sel"' : w === weekOf(today) ? ' class="td"' : ''}>${tr('Week {n}', { n: weekNo(w) })} <small>${weekDates(w)}</small></button>`);
         pop.innerHTML = hd(title, y < first || (y === first && m === 0), ymd(new Date(y, m + 1, 1)) > today, true) + `<div class="calw calbody">${rows.join('')}</div>`;
       } else {
+      const most = Math.max(1, ...Array.from({ length: n }, (_, i) => played(ymd(new Date(y, m, i + 1))) || 0));
       const cells = Array.from({ length: lead }, () => '<i></i>').concat(Array.from({ length: n }, (_, i) => {
         const d = ymd(new Date(y, m, i + 1));
-        return `<button type="button" data-d="${d}"${d > today || none(y, m) ? ' disabled' : ''}${same(d) ? ' class="sel"' : d === today ? ' class="td"' : ''}>${i + 1}</button>`;
+        return `<button type="button" data-d="${d}"${d > today || none(y, m) || quiet(d) ? ' disabled' : ''}${same(d) ? ' class="sel"' : d === today ? ' class="td"' : ''}${shade(d, most)}>${i + 1}</button>`;
       }));
       pop.innerHTML = hd(title, y < first || (y === first && m === 0), ymd(new Date(y, m + 1, 1)) > today, true) + `<div class="calg">${WD.map((x) => `<span>${x}</span>`).join('')}</div><div class="calg calbody">${cells.join('')}</div>`;
       }
@@ -97,7 +104,7 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
     e.stopPropagation();
     const mv = e.target.closest('[data-m]'), d = e.target.closest('[data-d]'), yr = e.target.closest('[data-yr]'), mo = e.target.closest('[data-mo]');
     if (e.target.closest('[data-pick]')) { level = level === 'day' ? 'month' : 'year'; draw(0, -1); pop.querySelector('.sel,.td,.calbody button:not(:disabled)')?.focus({ preventScroll: true }); return; }
-    if (yr && !yr.disabled) { y = Number(yr.dataset.yr); level = 'month'; draw(0, 1); pop.querySelector('.calbody .sel,.calbody .td,.calbody button:not(:disabled)')?.focus({ preventScroll: true }); return; }
+    if (yr && !yr.disabled) { y = Number(yr.dataset.yr); if (unit === 'year') { shut(); pick(y + '-01-01'); return; } level = 'month'; draw(0, 1); pop.querySelector('.calbody .sel,.calbody .td,.calbody button:not(:disabled)')?.focus({ preventScroll: true }); return; }
     if (mo && !mo.disabled) { m = Number(mo.dataset.mo); if (unit === 'month') { shut(); pick(ymd(new Date(y, m, 1))); return; } level = 'day'; draw(0, 1); pop.querySelector('.calbody .sel,.calbody .td,.calbody button:not(:disabled)')?.focus({ preventScroll: true }); return; }
     if (mv && !mv.disabled) {
       const k = Number(mv.dataset.m);

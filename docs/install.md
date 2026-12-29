@@ -14,7 +14,7 @@ The recommended way is Docker Compose, on a server or NAS with an Intel, AMD or 
    ```yaml
    services:
      playtrail:
-       image: ghcr.io/limcrfudeag51/playtrail:v0.6.0-beta.6
+       image: ghcr.io/limcrfudeag51/playtrail:v0.6.0-beta.7
        ports:
          - "4110:4110"
        environment:
@@ -79,7 +79,7 @@ Playtrail is in [dennysubke's community store](https://appstore.subke.cloud/), p
 
 The Android app sends what you play on your phone to your Playtrail server. Without a server, it can keep your history on the phone itself. You need Android 10 or newer on a 64-bit ARM phone.
 
-Download `playtrail.apk` from the [beta release](https://github.com/limcrfudeag51/playtrail/releases/tag/v0.6.0-beta.6) and follow the [Android guide](android.md).
+Download `playtrail.apk` from the [beta release](https://github.com/limcrfudeag51/playtrail/releases/tag/v0.6.0-beta.7) and follow the [Android guide](android.md).
 
 ## Build from source
 
