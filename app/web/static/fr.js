@@ -944,5 +944,11 @@ export default {
   'Full width runs from one side of the window to the other.': 'La pleine largeur va d’un bord à l’autre de la fenêtre.',
   'What Home shows and in which order. On all your devices, and for everyone who can open your page.': 'Ce que l’accueil affiche et dans quel ordre. Sur tous tes appareils, et pour tous ceux qui peuvent ouvrir ta page.',
   'This year': 'Cette année',
+  'Compared with the day before': 'Par rapport à la veille',
+  'Compared with the week before': 'Par rapport à la semaine précédente',
+  'Compared with the month before': 'Par rapport au mois précédent',
+  'Compared with the year before': 'Par rapport à l’année précédente',
+  'Nothing played in this period': 'Rien écouté pendant cette période',
+  'Choose another period.': 'Choisissez une autre période.',
   'This week': 'Cette semaine', 'This month': 'Ce mois-ci',
 };

@@ -250,7 +250,22 @@ func (s *Server) apiHome(w http.ResponseWriter, r *http.Request) {
 func (s *Server) ranked(kind, p, cal string, limit int) ([]store.Item, error) {
 	from := s.since(p, cal)
 	prev, end := periodBefore(time.Unix(from, 0).In(s.loc()), time.Now().In(s.loc()), p, cal)
-	return s.St.Rankings(kind, from, prev.Unix(), end.Unix(), limit)
+	return s.St.Rankings(kind, from, 1<<62, prev.Unix(), end.Unix(), limit)
+}
+
+// chosenPeriod returns the calendar day, week, month or year that day is in, and what to compare it with: all of the
+// one before, or while it is still running that one up to the same moment.
+func chosenPeriod(day, now time.Time, period, cal string) (from, to, prev, prevTo time.Time) {
+	if cal == "" {
+		cal = "mon"
+	}
+	from = periodStart(day, period, cal)
+	years, months, days := map[string]int{"year": 1}[period], map[string]int{"month": 1}[period], map[string]int{"day": 1, "week": 7}[period]
+	to, prev, prevTo = from.AddDate(years, months, days), from.AddDate(-years, -months, -days), from
+	if to.After(now) {
+		prev, prevTo = periodBefore(from, now, period, cal)
+	}
+	return from, to, prev, prevTo
 }
 
 func (s *Server) apiTop(w http.ResponseWriter, r *http.Request) {
@@ -267,6 +282,23 @@ func (s *Server) apiTop(w http.ResponseWriter, r *http.Request) {
 		lim = 15
 	}
 	cal := calendar(r)
+	if day := r.URL.Query().Get("from"); day != "" { // a day in the period the visitor picked: ?period=month&from=2026-11-01
+		now := time.Now().In(s.loc())
+		d, err := time.ParseInLocation("2006-01-02", day, s.loc())
+		if err != nil || d.After(now) || (p != "day" && p != "week" && p != "month" && p != "year") {
+			jsonErr(w, 400, "invalid period")
+			return
+		}
+		from, to, prev, prevTo := chosenPeriod(d, now, p, cal)
+		items, err := s.St.Rankings(kind, from.Unix(), to.Unix(), prev.Unix(), prevTo.Unix(), lim)
+		if err != nil {
+			s.Log.Error("ranking of a chosen period", "err", err)
+			jsonErr(w, 500, "Something went wrong")
+			return
+		}
+		jsonOK(w, items)
+		return
+	}
 	if r.URL.Query().Get("compare") == "1" {
 		s.cachedJSON(w, "ranking:"+kind+":"+p+":"+cal+":"+strconv.Itoa(lim), func() (any, error) { return s.ranked(kind, p, cal, lim) })
 		return

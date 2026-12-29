@@ -522,5 +522,11 @@ export default {
   'Full width runs from one side of the window to the other.': 'Volledige breedte loopt van de ene naar de andere kant van het venster.',
   'What Home shows and in which order. On all your devices, and for everyone who can open your page.': 'Wat Start laat zien en in welke volgorde. Op al je apparaten, en voor iedereen die je pagina kan openen.',
   'This year': 'Dit jaar',
+  'Compared with the day before': 'Positie t.o.v. de dag ervoor',
+  'Compared with the week before': 'Positie t.o.v. de week ervoor',
+  'Compared with the month before': 'Positie t.o.v. de maand ervoor',
+  'Compared with the year before': 'Positie t.o.v. het jaar ervoor',
+  'Nothing played in this period': 'Niets gespeeld in deze periode',
+  'Choose another period.': 'Kies een andere periode.',
   'This week': 'Deze week', 'This month': 'Deze maand',
 };

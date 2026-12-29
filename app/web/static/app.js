@@ -717,6 +717,7 @@ document.addEventListener('click', (e) => {
   if (a.classList.contains('ycta')) state.rewindHint = true; // the Year overview then points at its Rewind button
   if (href === location.pathname) { scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' }); return; } // the page you are on (its tab, the logo on Home): back to the top, nothing reloads
   if (isDetail(href) && !a.querySelector('.sl,.av') && trail.at(-1) === href) { history.back(); return; } // album → the artist you came from: the same way back, the cover flies into its tile
+  if (href === '/charts') state.at = ''; // from elsewhere the charts open at now; back and forward keep the chosen period
   if (href === '/charts' && ['/artists', '/albums', '/tracks'].includes(location.pathname)) setRanking(location.pathname.slice(1, -1));
   if (a.closest('.libseg')) segPrev = segs(view).map(measure); // the thumb glides to the new tab
   if (a.hasAttribute('data-back')) {
