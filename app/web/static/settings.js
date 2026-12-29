@@ -1,20 +1,21 @@
-import { seg, activate, segs, place, bounce } from './seg.js';
+import { seg, activate, segs, placeAll, bounce } from './seg.js';
 import { MODES, appMode, setAppMode, LOGOS, logoMode, setLogoMode, logo, KNOWN, shownApp, setAppName, spell, oneEach } from './apps.js';
-import { SCHEMES, PALETTES, STYLES, style, setStyle, scheme, palette, setScheme, setPalette, banner, setBanner, homeMoves, setHomeMoves, trackTimes, setTrackTimes, clearGlass, setClearGlass, blur, setBlur, FONTS, font, setFont } from './theme.js';
+import { SCHEMES, PALETTES, STYLES, style, setStyle, scheme, palette, setScheme, setPalette, banner, setBanner, homeMoves, setHomeMoves, trackTimes, setTrackTimes, HEATS, heatColor, setHeatColor, clearGlass, setClearGlass, blur, setBlur, FONTS, font, setFont } from './theme.js';
 import { AMBIENTS, ambient, setAmbientPref } from './ambient.js';
 import { dupesCard, wireDupes } from './dupes.js';
 import { splitsCard, wireSplits } from './splits.js';
 import { wireImport } from './importing.js';
-import { openPictures } from './pictures.js';
+import { openPictures, picturesLeft } from './pictures.js';
 import { mergeList } from './merge.js';
 import { usersCard, wireUsers } from './users.js';
 import { privacyCard, wirePrivacy } from './privacy.js';
+import { gridsCard, wireGrids } from './homegrids.js';
 import { twoStepCard, ssoCard, devicesCard, wireAccount } from './account.js';
-import { tr, LANG, LANGS, setLang, WEEK, CLOCK, NUMS, setPref, LOC } from './i18n.js';
+import { tr, LANG, LANGS, setLang, WEEK, CALENDAR, CLOCK, NUMS, setPref, LOC } from './i18n.js';
 import { ic, syncAvatar } from './app.js';
 import { spring, still } from './spring.js';
 import { picker, wirePickers } from './ctxmenu.js';
-import { state, userAvatar, profileName, reveal, ls, ymd, betaTitle, foldSays, rewindYear } from './ui.js';
+import { state, userAvatar, profileName, reveal, ls, ymd, betaTitle, foldSays, rewindYear, addViewObs } from './ui.js';
 import { calHook } from './history.js';
 import { timeHook } from './timepick.js';
 import { html, raw, api, apiDownload, dropPictures, AuthError, fmtNum, plural, fmtDate, ago, toast, confirmModal, checkUpdate, morph, nudge } from './lib.js';
@@ -40,10 +41,10 @@ async function act(btn, fn, done) {
 
 const bad = (what, msg) => html`<div class="warn" role="alert"><div><b>${tr('{what} failed to load.', { what: tr(what) })}</b><div>${msg}</div></div><button class="btn ghost" type="button" data-reload>${tr('Try again')}</button></div>`;
 
-const CARD_IC = { 'tokens-card': 'key', 'nd-card': 'navidrome', 'img-card': 'image', 'imp-card': 'inbox', 'dup-card': 'copy', 'split-card': 'split', 'merged-card': 'clock', 'bk-card': 'box', 'view-card': 'palette', 'lang-card': 'globe', 'upd-card': 'refresh', 'apps-card': 'music', 'users-card': 'users', 'acc-card': 'user', 'priv-card': 'shield', 'look-card': 'search', 'conn-card': 'plug', 'ai-card': 'spark', 'tfa-card': 'lock', 'sso-card': 'link', 'dev-card': 'devices', 'exp-card': 'table', 'res-card': 'upload', 'pw-card': 'key', 'idp-card': 'link' };
+const CARD_IC = { 'tokens-card': 'key', 'nd-card': 'navidrome', 'img-card': 'image', 'imp-card': 'inbox', 'dup-card': 'copy', 'split-card': 'split', 'merged-card': 'clock', 'bk-card': 'box', 'view-card': 'palette', 'grids-card': 'home', 'lang-card': 'globe', 'upd-card': 'refresh', 'apps-card': 'music', 'users-card': 'users', 'acc-card': 'user', 'priv-card': 'shield', 'look-card': 'search', 'conn-card': 'plug', 'ai-card': 'spark', 'tfa-card': 'lock', 'sso-card': 'link', 'dev-card': 'devices', 'exp-card': 'table', 'res-card': 'upload', 'pw-card': 'key', 'idp-card': 'link' };
 /** The menu: per group its parts as [section, title, icon, the cards it shows]. The Android app adds "This phone" to the group 'connect'. */
 const GROUPS = [
-  ['you', 'You', [['account', 'Account', 'user', ['acc-card', 'pw-card', 'tfa-card', 'sso-card', 'dev-card']], ['privacy', 'Privacy', 'shield', ['priv-card', 'look-card', 'conn-card', 'idp-card']], ['display', 'Display', 'palette', ['view-card']], ['language', 'Language and format', 'globe', ['lang-card']]]],
+  ['you', 'You', [['account', 'Account', 'user', ['acc-card', 'pw-card', 'tfa-card', 'sso-card', 'dev-card']], ['privacy', 'Privacy', 'shield', ['priv-card', 'look-card', 'conn-card', 'idp-card']], ['display', 'Display', 'palette', ['view-card']], ['homepage', 'Home page', 'home', ['grids-card']], ['language', 'Language and format', 'globe', ['lang-card']]]],
   ['connect', 'Music', [['connections', 'Connections', 'plug', ['tokens-card', 'nd-card', 'lb-card', 'fm-card', 'ai-card']], ['library', 'Library', 'disc', ['dup-card', 'split-card', 'merged-card', 'img-card', 'apps-card']], ['import', 'Import and backup', 'inbox', ['imp-card', 'exp-card', 'bk-card', 'res-card']]]],
   ['server', 'Server', [['users', 'Users', 'users', ['users-card']], ['updates', 'Updates', 'refresh', ['upd-card']]]]];
 const SEC_OF = Object.fromEntries(GROUPS.flatMap(([, , xs]) => xs.flatMap(([sec, , , cards]) => cards.map((c) => [c, sec]))));
@@ -71,7 +72,7 @@ function card(id, title, intro, body, badge = '', fold = null) {
   const many = MANY.includes(id);
   return html`<section class="${many ? 'part' : 'sec card'}" id="${id}"${many ? '' : raw(` data-s="${SEC_OF[id]}"`)} aria-labelledby="${id}-h"><div class="chead${WINDOW.includes(id) ? ' win' : ''}"><h3 id="${id}-h">${cic(id)}<span>${label}</span></h3>${badge ? html`<span class="badge">${tr(badge)}</span>` : ''}</div>${inner}</section>`;
 }
-const WINDOW = ['acc-card', 'priv-card', 'view-card', 'lang-card', 'users-card', 'upd-card']; // their name is the name of the window
+const WINDOW = ['acc-card', 'priv-card', 'view-card', 'grids-card', 'lang-card', 'users-card', 'upd-card']; // their name is the name of the window
 /** The name on top of a window whose blocks have names of their own; the same name and icon as in the menu. */
 const winHead = (sec) => { const [, t, icon] = GROUPS.flatMap(([, , xs]) => xs).find(([s]) => s === sec); return html`<div class="part"><div class="chead win"><h3><span class="cic">${ic(icon)}</span><span>${tr(t)}</span></h3></div></div>`; };
 /** A small name above a few settings that belong together. */
@@ -127,6 +128,7 @@ export async function settingsPage() {
     ${card('view-card', 'Display', '', html`${gh('Appearance')}${srow('Style', html`<div id="look">${seg(STYLES, style(), { attr: 'data-look', label: tr('Style') })}</div>`, 'Record shelf shows your covers and photos large.', true)}
       ${srow('Light or dark', html`<div id="scheme">${seg(SCHEMES, scheme(), { attr: 'data-scheme', label: tr('Light or dark') })}</div>`)}
       <div class="sub"><h4>${tr('Theme')}</h4><p>${tr('Every theme has a light and a dark side.')}</p><div class="sws" id="pals">${PALETTES.map(swatch)}</div></div>
+      <fieldset class="gboth" id="heatset"${palette() === 'std' ? '' : raw(' disabled')}>${srow('Heatmap colour', html`<div id="heatcolor">${seg(HEATS, heatColor(), { attr: 'data-heat-pick', label: tr('Heatmap colour') })}</div>`, 'The days on Home and in the Year overview. Only for the Default theme.', true)}</fieldset>
       ${srow('Background', html`<div id="ambient">${seg(AMBIENTS, ambient(), { attr: 'data-ambient-pick', label: tr('Background') })}</div>`, 'New: soft colour behind every page. Classic: the glow at the top.', true)}
       ${srow('Font', html`<div id="font">${seg(FONTS, font(), { attr: 'data-font-pick', label: tr('Font') })}</div>`, 'New: Mattone and Ronzino. Classic: Bricolage Grotesque and Inter, as before.', true)}
       ${srow('Blur', html`<button type="button" role="switch" class="tgl" id="blur" aria-checked="${String(blur() === 'on')}" aria-label="${tr('Blur')}"><i></i></button>`, 'Frosted menus and windows, and soft photos in the background. Off: plain solid surfaces.', true)}
@@ -135,8 +137,10 @@ export async function settingsPage() {
       ${gh('History')}${srow('App logos', html`<div id="logos">${seg(LOGOS, logoMode(), { attr: 'data-logo', label: tr('App logos') })}</div>`, 'How the app logos in your history look.')}
       ${srow('Apps in your history', html`<div id="appmode">${seg(MODES, appMode(), { attr: 'data-appmode', label: tr('Show apps as') })}</div>`, 'Shown as an icon, a name or both.')}
       ${srow('Listening dates on albums', html`<button type="button" role="switch" class="tgl" id="tracktimes" aria-checked="${String(trackTimes() === 'on')}" aria-label="${tr('Listening dates on albums')}"><i></i></button>`, 'When you last played each track of an album. Click a track to see every time.', true)}
-      ${gh('Home')}${srow('Rank changes on Home', html`<button type="button" role="switch" class="tgl" id="homemoves" aria-checked="${String(homeMoves() === 'on')}" aria-label="${tr('Rank changes on Home')}"><i></i></button>`, 'The arrows next to Artists and Tracks that show how many places something moved.', true)}
+      ${gh('Home')}${srow('Count week and month as', html`<div data-pref="playtrail-periods">${seg([['rolling', tr('Last 7 and 30 days')], ['calendar', tr('Calendar')]], CALENDAR ? 'calendar' : 'rolling', { attr: 'data-v', label: tr('Count week and month as') })}</div>`, WEEK === 'sun' ? 'Calendar starts on Sunday and on the 1st.' : 'Calendar starts on Monday and on the 1st.')}
+      ${srow('Rank changes on Home', html`<button type="button" role="switch" class="tgl" id="homemoves" aria-checked="${String(homeMoves() === 'on')}" aria-label="${tr('Rank changes on Home')}"><i></i></button>`, 'The arrows next to Artists and Tracks that show how many places something moved.', true)}
       ${rewindYear() ? srow('Rewind on Home', html`<button type="button" role="switch" class="tgl" id="homerewind" aria-checked="${String(ls.get('playtrail-rewind-hidden') !== String(rewindYear()))}" aria-label="${tr('Rewind on Home')}"><i></i></button>`, 'The Playtrail Rewind button on Home from mid-December to mid-January.', true) : ''}`)}
+    ${gridsCard(card, srow, gh)}
     ${card('lang-card', 'Language and format', '', html`${srow('Language', html`<div id="lang">${seg(LANGS, LANG, { attr: 'data-lang', label: tr('Language') })}</div>`)}
       ${srow('Week starts on', html`<div data-pref="playtrail-week">${seg([['mon', tr('Monday')], ['sun', tr('Sunday')]], WEEK, { attr: 'data-v', label: tr('Week starts on') })}</div>`, 'For the calendar and the grid of days on Home.')}
       ${srow('Time', html`<div data-pref="playtrail-clock">${seg([['24', '13:46'], ['12', '1:46 PM']], CLOCK, { attr: 'data-v', label: tr('Time') })}</div>`)}
@@ -198,6 +202,7 @@ export async function settingsPage() {
     if (document.querySelector('#merged')) merged();
     doubles = wireDupes(why, merged);
     wireSplits(why);
+    wireGrids(why, () => gridsCard(card, srow, gh), () => { reveal(root); glide(); });
     wirePickers(root);
     wireUsers(act, refresh);
     wireAccount(act, refresh, me.username);
@@ -262,7 +267,10 @@ export async function settingsPage() {
     $('#imgretry')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
       const r = await api('images/retry', { method: 'POST', body: {} }); showImages(r);
     }, tr('Searching again')));
-    $('#imgpick')?.addEventListener('click', () => openPictures({ all: !img.albums && !img.artists, done: () => api('images').then((r) => { Object.assign(img, r); showImages(r); }).catch(() => {}) }));
+    const pictures = (more) => openPictures({ all: !img.albums && !img.artists, done: () => api('images').then((r) => { Object.assign(img, r); showImages(r); }).catch(() => {}), ...more });
+    $('#imgpick')?.addEventListener('click', () => pictures());
+    const before = picturesLeft(); // back from the page of an artist or album
+    if (before && $('#imgpick')) pictures(before);
     $('#imgcheck')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
       return api('images/recheck', { method: 'POST', body: {} });
     }, (r) => tr('Checking {n}', { n: plural(r.checking, 'album', 'albums') }))); // the button says how many it checks
@@ -440,6 +448,9 @@ export async function settingsPage() {
     $('#font')?.addEventListener('click', (e) => {
       const b = e.target.closest('[data-font-pick]'); if (b && !b.classList.contains('on')) { activate(b.closest('.seg'), b); setFont(b.dataset.fontPick); toast(tr('Saved')); }
     });
+    $('#heatcolor')?.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-heat-pick]'); if (b && !b.classList.contains('on')) { activate(b.closest('.seg'), b); setHeatColor(b.dataset.heatPick); toast(tr('Saved')); }
+    });
     $('#blur')?.addEventListener('click', (e) => {
       const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
       b.setAttribute('aria-checked', String(on)); setBlur(on ? 'on' : 'off'); toast(tr('Saved'));
@@ -474,7 +485,7 @@ export async function settingsPage() {
     });
     $('#pals')?.addEventListener('click', (e) => {
       const b = e.target.closest('[data-skin]'); if (!b || b.classList.contains('on')) return;
-      setPalette(b.dataset.skin);
+      setPalette(b.dataset.skin); $('#heatset').disabled = b.dataset.skin !== 'std'; // the other themes have a heatmap of their own colour
       $('#pals').querySelectorAll('.sw').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
     });
     const paintAvatar = (id) => {
@@ -542,11 +553,12 @@ function wireLayout(root) {
     else pillSpring = spring({ ...bounce(y - pillY), from: pillY, to: y, velocity, onUpdate: set });
   };
   const glide = () => { // the menu highlight moves to the chosen one
-    segs(root).forEach((s) => place(s, s)); // cards that just became visible or changed width were measured at width 0 or at another size
+    placeAll(segs(root)); // cards that just became visible or changed width were measured at width 0 or at another size
     const on = root.querySelector('.snav .on'), pill = root.querySelector('.spill');
     if (on && pill) { movePill(pill, on.offsetTop); pill.style.height = on.offsetHeight + 'px'; const t = on.children[1]; pill.style.setProperty('--x', t.offsetLeft + 'px'); pill.style.setProperty('--w', t.offsetWidth + 'px'); } // --x, --w: the words, for the line under them (shelf.css)
   };
-  document.addEventListener('playtrail:style', function restyle() { if (root.isConnected) glide(); else document.removeEventListener('playtrail:style', restyle); }); // the words have moved
+  const gone = new AbortController();
+  document.addEventListener('playtrail:style', () => { if (root.isConnected) glide(); }, { signal: gone.signal }); // the words have moved
   let growing = null, settle = () => {}; // the running change of part; settle() finishes it at once
   /** Another part: the window itself stays and springs to its new height. The old content fades out, the new one comes in from the side of the menu you go to. */
   const change = (was, height, dir) => {
@@ -598,7 +610,9 @@ function wireLayout(root) {
   paint();
   requestAnimationFrame(() => root.classList.add('ready')); // from now on the highlight glides; not on the first paint
   let width = 0; // only when the width changes: the height moves along with every change of part
-  new ResizeObserver(() => { if (root.offsetWidth !== width) { width = root.offsetWidth; glide(); } }).observe(root);
+  const sized = new ResizeObserver(() => { if (root.isConnected && root.offsetWidth !== width) { width = root.offsetWidth; glide(); } });
+  sized.observe(root);
+  addViewObs({ disconnect() { gone.abort(); sized.disconnect(); } }); // otherwise every visit to Settings stays in memory
   return glide;
 }
 
@@ -729,7 +743,7 @@ function releaseNotes(md) {
   const flush = () => { if (items.length) { blocks.push(html`<ul>${items}</ul>`); items = []; } };
   for (const rawLine of String(md || '').replace(/\r/g, '').split('\n')) {
     const line = rawLine.trim();
-    if (!line || /^full changelog:/i.test(line)) { flush(); continue; }
+    if (!line || /^full changelog:/i.test(line) || /^!\[[^\]]*\]\([^)]*\)$/.test(line)) { flush(); continue; } // a picture is only for GitHub
     if (/^#{1,4}\s+/.test(line)) { flush(); blocks.push(html`<h5>${inline(line.replace(/^#{1,4}\s+/, ''))}</h5>`); continue; }
     if (/^[-*•]\s+/.test(line)) { items.push(html`<li>${inline(line.replace(/^[-*•]\s+/, ''))}</li>`); continue; }
     flush(); blocks.push(html`<p>${inline(line)}</p>`);

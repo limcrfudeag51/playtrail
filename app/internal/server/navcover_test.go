@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -273,5 +274,71 @@ func TestNavidromeArtistPictureSearchFails(t *testing.T) {
 				t.Error("got the picture of Earth after a failed search")
 			}
 		})
+	}
+}
+
+// Navidrome can send covers as WebP, which Playtrail cannot read: it then asks for another form. Its placeholder is a WebP in every form.
+func TestNavidromeAlbumCoverAsWebP(t *testing.T) {
+	const webp = "RIFF\x1a\x00\x00\x00WEBPVP8L\x0d\x00\x00\x00\x2f\x00\x00\x00\x10\x07\x10\x11\x11\x88\x88\xfe\x07\x00"
+	down := false
+	nd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if down {
+			http.Error(w, "down", 500)
+			return
+		}
+		if strings.HasSuffix(r.URL.Path, "/rest/search3") {
+			q := r.FormValue("query")
+			if q == "Not there" {
+				w.Write([]byte(`{"subsonic-response":{"status":"ok","searchResult3":{}}}`))
+				return
+			}
+			fmt.Fprintf(w, `{"subsonic-response":{"status":"ok","searchResult3":{"album":[{"name":%q,"artist":"Band","coverArt":%q}],"song":[{"title":"Tune","artist":"Band","album":%q,"albumId":"a","coverArt":%q}]}}}`, q, q, q, q)
+			return
+		}
+		switch id := r.FormValue("id"); {
+		case id == "Plain", id == "Resized" && r.FormValue("size") == "", id == "Original" && r.FormValue("square") == "true":
+			w.Write(tinyPNG(t))
+		default:
+			w.Write([]byte(webp))
+		}
+	}))
+	defer nd.Close()
+	dir := t.TempDir()
+	st, err := store.Open(filepath.Join(dir, "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	s := New(st, Config{DataDir: dir, TZ: time.UTC, SubsonicURL: nd.URL, SubsonicParams: "u=demo&t=x&s=y", AllowLocalNavidrome: true}, fstest.MapFS{"index.html": {Data: []byte("x")}}, log)
+	s.Art = &artwork.Fetcher{Store: st, Dir: filepath.Join(dir, "images"), Log: log, Library: s.Library()}
+	add := func(album string) (store.Listen, int64) {
+		t.Helper()
+		l := store.Listen{Artists: []string{"Band"}, Track: "Tune", Album: album, TS: int64(100 * (len(album) + 1))}
+		if _, _, err := st.AddListen(l); err != nil {
+			t.Fatal(err)
+		}
+		_, id, _, _, _ := st.FindNowPlaying(l)
+		return l, id
+	}
+	for album, want := range map[string]string{"Plain": "found", "Resized": "found", "Original": "found", "Placeholder": "none", "Not there": "none"} {
+		l, id := add(album)
+		got, err := s.Art.Suggest(t.Context(), "album", id)
+		if err != nil || got.Library != want || (len(got.Offers) == 1) != (want == "found") {
+			t.Errorf("%s: suggestions %+v, %v; want %s", album, got, err, want)
+		}
+		s.navidromeCover(t.Context(), l, album) // the id Navidrome sends with a play
+		if has := st.Image("album", id) != ""; has != (want == "found") {
+			t.Errorf("%s: has a cover after a play: %v", album, has)
+		}
+	}
+	down = true
+	_, id := add("Plain")
+	if got, _ := s.Art.Suggest(t.Context(), "album", id); got.Library != "failed" || !got.Partly {
+		t.Errorf("Navidrome is down: %+v", got)
+	}
+	artist, _, _ := st.FirstArtist(store.Listen{Artists: []string{"Band"}})
+	if got, _ := s.Art.Suggest(t.Context(), "artist", artist); got.Library != "" {
+		t.Errorf("Navidrome is not asked for artists: %+v", got)
 	}
 }

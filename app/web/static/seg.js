@@ -26,12 +26,14 @@ export const bounce = (distance) => {
   const f = Math.log(Math.min(0.04, 5 / (Math.abs(distance) || 1))); // the overshoot as a part of the way
   return { response: 0.38, damping: -f / Math.hypot(Math.PI, f) };
 };
+const spotOf = (g) => { const b = g.querySelector('.on'), t = g.querySelector('.thumb'); return b && t ? { t, toW: b.offsetWidth || 1, toL: b.offsetLeft } : null; };
+/** Many at once: measures them all before it moves any. One by one the browser works out the whole page again for each of them, and Settings has over twenty: everything that moved stood still meanwhile. */
+export const placeAll = (gs, key = (g) => g, from = () => null) => gs.map((g) => [g, spotOf(g)]).forEach(([g, spot], i) => place(g, key(g, i), from(i), spot));
 const running = new Map(); // key -> springs, so a new click inherits the speed of the one before
 /** Puts the thumb under the active item; when `from` is given it glides there from the old spot. */
-export function place(g, key, from) {
-  const b = g.querySelector('.on'), t = g.querySelector('.thumb');
-  if (!b || !t) return;
-  const toW = b.offsetWidth || 1, toL = b.offsetLeft;
+export function place(g, key, from, spot = spotOf(g)) {
+  if (!spot) return;
+  const { t, toW, toL } = spot;
   t.style.transformOrigin = 'left center';
   t.style.width = toW + 'px';
   const set = (l, w) => { t.style.transform = `translateX(${l - 2}px) scaleX(${w / toW})`; };
@@ -47,7 +49,7 @@ export function place(g, key, from) {
 }
 
 // A font that arrives late changes the label widths: put the thumbs back under their items.
-document.fonts.addEventListener('loadingdone', () => segs(document).forEach((g) => place(g, g)));
+document.fonts.addEventListener('loadingdone', () => placeAll(segs(document)));
 
 // Arrow keys move along a tablist, as screen-reader users expect; the edit window handles its own tabs.
 document.addEventListener('keydown', (e) => {

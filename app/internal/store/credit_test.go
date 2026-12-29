@@ -169,3 +169,119 @@ func TestBandNamesStayWhole(t *testing.T) {
 		ts += 1000
 	}
 }
+
+// Each case is a library of its own: tracks with their artists. want is what is suggested, "+" for sure and "?" for a guess.
+func TestStoredCreditRules(t *testing.T) {
+	run := func(st *Store, name string) string {
+		t.Helper()
+		found, err := st.StoredCredits()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range found {
+			if c.Name == name {
+				return map[bool]string{true: "+ ", false: "? "}[c.Sure] + strings.Join(c.Names, " | ")
+			}
+		}
+		return ""
+	}
+	fill := func(tracks [][]string) *Store {
+		t.Helper()
+		st := creditStore(t)
+		for i, artists := range tracks {
+			title := strings.Join(artists, "/")
+			play(t, st, int64(i+1), Listen{Artists: artists, Exact: true, Track: title, Album: title})
+		}
+		return st
+	}
+	pair := []string{"North", "South"}
+	for what, c := range map[string]struct {
+		name   string
+		others [][]string
+		want   string
+	}{
+		"&":                       {"North & South", [][]string{pair}, "+ North | South"},
+		"and":                     {"North and South", [][]string{pair}, "+ North | South"},
+		"+":                       {"North + South", [][]string{pair}, "+ North | South"},
+		"x":                       {"North x South", [][]string{pair}, "+ North | South"},
+		"feat.":                   {"North feat. South", [][]string{pair}, "+ North | South"},
+		"comma and &":             {"North, South & West", [][]string{{"North", "South", "West"}}, "+ North | South | West"},
+		"known apart":             {"North & South", [][]string{{"North"}, {"South"}}, "? North | South"},
+		"comma, one unknown":      {"North, Nobody", [][]string{{"North"}}, "? North | Nobody"},
+		"comma, all unknown":      {"Nobody, Noone", nil, "? Nobody | Noone"},
+		"&, one unknown":          {"North & The Bad Winds", [][]string{{"North"}}, ""},
+		"&, all unknown":          {"Nobody & Noone", nil, ""},
+		"unknown duo after comma": {"North, Nobody & Noone", [][]string{{"North"}}, "? North | Nobody & Noone"},
+		"longest known name":      {"North & South & West", [][]string{{"North & South", "West"}, {"North"}, {"South"}}, "+ North & South | West"},
+		"credit inside a credit":  {"North & South & West", [][]string{{"North & South"}, {"North", "South", "West"}}, "+ North | South | West"},
+		"an act beside another":   {"North & South", [][]string{pair, {"North & South", "West"}}, ""},
+		"The, unknown":            {"Tyler, The Creator", nil, ""},
+		"The, known together":     {"Tyler, The Creator", [][]string{{"Tyler", "The Creator"}}, "? Tyler | The Creator"},
+		"band, unknown":           {"Earth, Wind & Fire", nil, ""},
+		"band, known together":    {"Earth, Wind & Fire", [][]string{{"Earth", "Wind & Fire"}}, "? Earth | Wind & Fire"},
+		"comma in brackets":       {"North (East, West)", [][]string{{"North"}}, ""},
+		"slash":                   {"North / South", [][]string{pair}, ""},
+	} {
+		if got := run(fill(append([][]string{{c.name}}, c.others...)), c.name); got != c.want {
+			t.Errorf("%s: %q gave %q, want %q", what, c.name, got, c.want)
+		}
+	}
+
+	// what someone decided stays
+	id := func(st *Store, name string) int64 {
+		id, _ := findAlias(st.DB, "artist", name)
+		return id
+	}
+	for what, c := range map[string]struct {
+		change func(*Store) error
+		want   string
+	}{
+		"nothing":                   {func(st *Store) error { return nil }, "+ North | South"},
+		"kept":                      {func(st *Store) error { return st.KeepWhole(id(st, "North & South"), false) }, ""},
+		"merged":                    {func(st *Store) error { return st.MergeArtists(id(st, "Duo"), id(st, "North & South")) }, ""},
+		"renamed":                   {func(st *Store) error { return st.Rename("artist", id(st, "North & South"), "South & North") }, ""},
+		"renamed to another joiner": {func(st *Store) error { return st.Rename("artist", id(st, "North & South"), "North and South") }, ""},
+		"merged with a spelling": {func(st *Store) error {
+			play(t, st, 9, Listen{Artists: []string{"North + South"}, Exact: true, Album: "Spelling"})
+			return st.MergeArtists(id(st, "North + South"), id(st, "North & South"))
+		}, ""},
+		"old merge": {func(st *Store) error {
+			return addAlias(st.DB, "artist", id(st, "North & South"), "Duo of North", "scrobble", false)
+		}, ""},
+		"spelling": {func(st *Store) error {
+			return addAlias(st.DB, "artist", id(st, "North & South"), "North, South", "Canonical", false)
+		}, "+ North | South"},
+		"an id of its own": {func(st *Store) error {
+			_, err := st.DB.Exec(`UPDATE artists SET mbid='duo' WHERE id=?`, id(st, "North & South"))
+			return err
+		}, "? North | South"},
+		"picture": {func(st *Store) error {
+			_, err := st.DB.Exec(`INSERT INTO settings VALUES(?,'chosen')`, ownPictureKey("artist", id(st, "North & South")))
+			return err
+		}, ""},
+	} {
+		st := fill([][]string{{"North & South"}, pair, {"Duo"}})
+		if err := c.change(st); err != nil {
+			t.Fatal(what, err)
+		}
+		var now string
+		st.DB.QueryRow(`SELECT name FROM artists WHERE id=?`, id(st, "North & South")).Scan(&now)
+		if got := run(st, now); got != c.want {
+			t.Errorf("%s: got %q, want %q", what, got, c.want)
+		}
+	}
+}
+
+// Suggesting is wider than splitting by itself: a new listen with "A & B" stays whole, also when A and B are a pair.
+func TestSuggestedCreditStaysWholeForNewListens(t *testing.T) {
+	st := creditStore(t)
+	play(t, st, 1, Listen{Artists: []string{"North", "South"}, Album: "Pair"})
+	for i, name := range []string{"North & South", "North feat. South", "North, Nobody"} {
+		if got := play(t, st, int64(2+i), Listen{Artists: []string{name}, Album: name}); got != name {
+			t.Errorf("%q went to %q", name, got)
+		}
+	}
+	if found, err := st.StoredCredits(); err != nil || len(found) != 3 || !found[0].Sure || !found[1].Sure || found[2].Sure {
+		t.Errorf("suggested: %+v %v", found, err)
+	}
+}
