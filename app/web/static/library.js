@@ -3,7 +3,7 @@ import { html, get, plural, ago, sleeve } from './lib.js';
 import { seg } from './seg.js';
 import { heart } from './loved.js';
 import { tr } from './i18n.js';
-import { $, PERIODS, state, ls, ic, empty, by, tile, filterMenu, bindFilterMenu, addViewObs, reveal, swapAnimated } from './ui.js';
+import { $, PERIODS, periodQuery, state, ls, ic, empty, by, tile, filterMenu, bindFilterMenu, addViewObs, reveal, swapAnimated } from './ui.js';
 
 const SORTS = [['plays', tr('Most played')], ['recent', tr('Recently played')], ['least', tr('Least played')], ['oldest', tr('Not played for longest')], ['new', tr('Newly added')], ['az', 'A–Z']];
 const KIND_WORD = { artist: ['artist', 'artists'], album: ['album', 'albums'], track: ['track', 'tracks'] };
@@ -43,7 +43,7 @@ function endless({ path, want, query, part, cell, keep }) {
 }
 
 export async function libraryPage(kind, title) {
-  const period=state.libPeriod, per=period==='all'?'':'period='+period+'&'; // all: the plain library lists, no counting per period
+  const period=state.libPeriod, per=period==='all'?'':periodQuery(period)+'&'; // all: the plain library lists, no counting per period
   const searches=state.librarySearch??={};
   const query=searches[kind]||'';
   let sort = ls.get('playtrail-sort-' + kind) || 'plays';

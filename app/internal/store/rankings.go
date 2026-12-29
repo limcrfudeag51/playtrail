@@ -60,8 +60,9 @@ func (s *Store) PeriodList(kind, q, sort string, from int64, limit, offset int) 
 	return items, err
 }
 
-func (s *Store) Rankings(kind string, from, prevFrom, prevTo int64, limit int) ([]Item, error) {
-	items, err := s.Top(kind, from, limit, 0)
+// Rankings lists what was played most from from up to to, with how far each moved since the period [prevFrom, prevTo).
+func (s *Store) Rankings(kind string, from, to, prevFrom, prevTo int64, limit int) ([]Item, error) {
+	items, err := s.TopBetween(kind, from, to, limit, 0)
 	if err != nil || from == 0 || len(items) == 0 {
 		return items, err
 	}

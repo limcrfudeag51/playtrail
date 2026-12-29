@@ -47,6 +47,7 @@ type Server struct {
 	hearts     atomic.Int64 // when a heart last changed
 	lovedNext  atomic.Int64 // Last.fm is not asked about hearts before this (loved.go)
 	cacheMu    sync.RWMutex
+	gridsMu    sync.Mutex // see setHomeGrids
 	wallMu     sync.Mutex
 	wall       []string
 	wallAt     time.Time
@@ -320,7 +321,7 @@ func isKnownSPARoute(p string) bool {
 	}
 	p = strings.TrimSuffix(p, "/")
 	switch p {
-	case "artists", "albums", "tracks", "loved", "history", "charts", "settings", "year":
+	case "artists", "albums", "tracks", "loved", "history", "charts", "settings", "year", "order":
 		return true
 	}
 	parts := strings.Split(p, "/")
