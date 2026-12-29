@@ -423,7 +423,7 @@ func (s *Server) RunFollow(stop <-chan struct{}) {
 		for _, f := range followers {
 			s.followOnce(ctx, f)
 		}
-		s.lookupGenres(ctx)
+		s.jobs.Go(func() { s.lookupGenres(ctx) }) // it can take longer than the next round of listens can wait
 		select {
 		case <-ctx.Done():
 			return

@@ -2,11 +2,15 @@ package artwork
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 )
+
+const longest = 2 * time.Minute // a pause of MusicBrainz that is sat out
 
 var version = regexp.MustCompile(`\s+[(\[].*$|\s+-\s.*$`) // "(Live)", " - 2011 Remaster"
 
@@ -41,7 +45,18 @@ func (f *Fetcher) ArtistMBID(ctx context.Context, artist string, songs []string)
 			Credit mbCredit `json:"artist-credit"`
 		}
 	}
-	if err := c.mb(f.gated(ctx), "/recording?fmt=json&limit=50&query="+url.QueryEscape(q), &r); err == errNone {
+	ask := func() error {
+		return c.mb(f.gated(ctx), "/recording?fmt=json&limit=50&query="+url.QueryEscape(q), &r)
+	}
+	err := ask()
+	var busy *later
+	if errors.As(err, &busy) { // the other lookups ask at the same moments, so without waiting it would never be its turn
+		if d := time.Until(busy.until); d > longest || !sleepCtx(ctx, d) {
+			return "", err
+		}
+		err = ask()
+	}
+	if err == errNone {
 		return "", nil
 	} else if err != nil {
 		return "", err

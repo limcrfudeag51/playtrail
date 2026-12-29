@@ -87,7 +87,7 @@ Your apps do not send genres, so Playtrail asks Last.fm or ListenBrainz for them
 
 With both on, ListenBrainz only fills in the artists Last.fm has no genres for.
 
-Playtrail asks for one artist a second, your most played artists first, and fills the page **Genres**. Looking up 5 000 artists takes about 2 hours. New artists follow within minutes.
+Your most played artists go first, and new artists follow within minutes. Looking up 5 000 artists takes about 2 hours with Last.fm and 4 with ListenBrainz, longer when MusicBrainz is busy.
 
 ## Check your first play
 
