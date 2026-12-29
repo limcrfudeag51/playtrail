@@ -70,7 +70,7 @@ export function wireSplits(why) {
       const r = await api('splits', { method: 'POST', body: { items: chosen.map(({ id, name }) => ({ id, name })) } });
       for (const [old, now] of Object.entries(r.moved)) movedPages.set(`/artist/${old}`, `/artist/${now}`);
       toast(r.skipped ? tr('{a} split, {b} skipped.', { a: fmtNum(r.split), b: fmtNum(r.skipped) }) : tr('{a} split.', { a: fmtNum(r.split) }));
-      if (r.split) doubles = await api('duplicates').then((d) => d.albums.length + d.tracks.length > 0, () => false); // only a hint: the split itself is done
+      doubles ||= r.doubles; // also after an earlier split on this page
       await show(true); // what was left out stays left out
     } catch (err) { fail(err); btn.disabled = false; }
   });

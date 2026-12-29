@@ -64,6 +64,11 @@ func (s *Server) splitChosen(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	joined := make([]int64, len(todo))
+	for i, c := range todo {
+		joined[i] = c.ID
+	}
+	albums, tracks, dupErr := s.St.Credited(joined)
 	for _, c := range todo {
 		ids, err := s.St.SplitArtist(c.ID, c.Names)
 		if err != nil {
@@ -80,7 +85,17 @@ func (s *Server) splitChosen(w http.ResponseWriter, r *http.Request) {
 	if split > 0 {
 		s.Changed()
 	}
-	jsonOK(w, map[string]any{"split": split, "skipped": len(in.Items) - split, "moved": moved})
+	doubles := false // whether something was also stored under the separate artists; only a hint, the split itself is done
+	if split > 0 && dupErr == nil {
+		var d store.Dupes
+		if d, dupErr = s.St.FindDuplicates(); dupErr == nil {
+			doubles = d.Meets(albums, tracks)
+		}
+	}
+	if dupErr != nil {
+		s.Log.Warn("looking for duplicates after splitting failed", "err", dupErr)
+	}
+	jsonOK(w, map[string]any{"split": split, "skipped": len(in.Items) - split, "moved": moved, "doubles": doubles})
 }
 
 // keepWhole remembers that such a name is one artist, or with undo forgets it again.

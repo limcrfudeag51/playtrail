@@ -415,3 +415,47 @@ func TestSplitStoredCredits(t *testing.T) {
 		t.Fatal("not suggested again")
 	}
 }
+
+// The hint about duplicates is only for what the split made double, not for what was already there twice.
+func TestSplitTellsOnlyNewDuplicates(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	ts := int64(1000)
+	add := func(track, album string, artists ...string) {
+		t.Helper()
+		ts += 1000
+		if _, _, err := e.st.AddListen(store.Listen{Artists: artists, Exact: true, Track: track, Album: album, TS: ts}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	split := func(name string) bool {
+		t.Helper()
+		var id int64
+		e.st.DB.QueryRow(`SELECT id FROM artists WHERE name=?`, name).Scan(&id)
+		rr := e.do("POST", "/api/v1/splits", strings.NewReader(fmt.Sprintf(`{"items":[{"id":%d,"name":%q}]}`, id, name)), jsonHdr)
+		var in struct {
+			Split   int
+			Doubles *bool
+		}
+		if json.Unmarshal(rr.Body.Bytes(), &in); in.Split != 1 || in.Doubles == nil {
+			t.Fatalf("%s: %d %s", name, rr.Code, rr.Body)
+		}
+		return *in.Doubles
+	}
+	add("Tune", "Record", "Band")
+	add("Tune", "Record!", "Band") // twice before anyone split anything
+	if d, err := e.st.FindDuplicates(); err != nil || len(d.Albums) != 1 {
+		t.Fatalf("this test needs a duplicate: %+v %v", d, err)
+	}
+	add("One", "Alone", "East, West")
+	add("One", "Alone!", "East, West") // twice, but not because of the separate artists
+	add("Two", "Other", "East", "West")
+	if split("East, West") {
+		t.Fatal("nothing new is double, so no hint")
+	}
+	add("One", "Shared", "North, South")
+	add("One", "Shared!", "North", "South") // the same title would become one album by itself
+	if !split("North, South") {
+		t.Fatal("Shared is there twice now, in two spellings")
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"maps"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -26,6 +27,41 @@ type Dupes struct {
 	Albums  [][]DupeItem `json:"albums"`
 	Tracks  [][]DupeItem `json:"tracks"`
 	Hidden  int          `json:"hidden"` // groups left out because someone said they are not the same
+}
+
+// Credited returns the albums and tracks of these artists.
+func (s *Store) Credited(artists []int64) (albums, tracks map[int64]bool, err error) {
+	albums, tracks = map[int64]bool{}, map[int64]bool{}
+	for _, artist := range artists {
+		for q, out := range map[string]map[int64]bool{`SELECT album_id FROM album_artists WHERE artist_id=?`: albums, `SELECT track_id FROM track_artists WHERE artist_id=?`: tracks} {
+			rows, err := s.DB.Query(q, artist)
+			if err != nil {
+				return nil, nil, err
+			}
+			for rows.Next() {
+				var id int64
+				if err := rows.Scan(&id); err != nil {
+					rows.Close()
+					return nil, nil, err
+				}
+				out[id] = true
+			}
+			if err := rows.Err(); err != nil {
+				return nil, nil, err
+			}
+		}
+	}
+	return albums, tracks, nil
+}
+
+// Meets reports whether one of these albums or tracks is the same as one that is not among them.
+func (d Dupes) Meets(albums, tracks map[int64]bool) bool {
+	mixed := func(groups [][]DupeItem, own map[int64]bool) bool {
+		return slices.ContainsFunc(groups, func(g []DupeItem) bool {
+			return slices.ContainsFunc(g, func(it DupeItem) bool { return own[it.ID] }) && slices.ContainsFunc(g, func(it DupeItem) bool { return !own[it.ID] })
+		})
+	}
+	return mixed(d.Albums, albums) || mixed(d.Tracks, tracks)
 }
 
 var (
