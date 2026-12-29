@@ -8,7 +8,7 @@ import { setAmbient } from './ambient.js';
 import { seg, segs, measure, place } from './seg.js';
 import { syncMeta, homeMoves } from './theme.js';
 import { tr, LOC, TIME, translateStatic, softIn } from './i18n.js';
-import { albumRail, $, PERIODS, WHEN, anim, ls, state, reduced, ic, userAvatar, profileName, empty, runs, recentRow, bindRuns, topList, tile, nowCard, notNow, heatmap, clearObs, menuClear, reveal, riseIn, rewindYear } from './ui.js';
+import { albumRail, $, PERIODS, WHEN, periodQuery, anim, ls, state, reduced, ic, userAvatar, profileName, empty, runs, recentRow, bindRuns, topList, tile, nowCard, notNow, heatmap, clearObs, menuClear, reveal, riseIn, rewindYear } from './ui.js';
 import { chartsPage, chartsFromUrl, setRanking, comparisonLabel } from './rankings.js';
 import { libraryPage } from './library.js';
 import { historyPage, bindDelete } from './history.js';
@@ -42,14 +42,14 @@ let nowAsked = null; // the question what plays now, while it is under way
 const askNow = () => (nowAsked ||= api('now').then((r) => { state.now = r.now; return r; }).finally(() => { nowAsked = null; }));
 async function home() {
   const wy = rewindYear(), wanted = wy && ls.get('playtrail-rewind-hidden') !== String(wy);
-  const url = 'home?period=' + state.period;
+  const url = 'home?' + periodQuery(state.period);
   const [nowRes, d, heat, wrap] = await Promise.all([inMemory(url) && !nowAsked ? { now: state.now } : askNow(), get(url), get('heatmap'),
     wanted ? get('year?y=' + wy).catch((e) => { if (e instanceof AuthError) throw e; return null; }) : null]);
   const moves = homeMoves() === 'on', rewind = wrap?.year === wy && wrap.total > 0;
   const comparison = moves && d.period!=='all' && d.total ? html`<p class="rankhint">${comparisonLabel(d.period)}</p>` : '';
   const chartsLink = html`<a class="cplink" href="/charts">${ic('chart')}${tr("All charts")} ${ic('next')}</a>`;
-  const sentence = d.total === 0 ? html`${tr(d.period === 'all' ? 'Nothing played yet.' : 'Nothing played yet ' + WHEN[d.period].toLowerCase() + '.')}`
-    : html`${tr(WHEN[d.period] + ' you listened')} <span class="num cnt" data-count="${d.total}">${fmtNum(d.total)}</span> ${tr(d.total === 1 ? 'time' : 'times')}${d.topArtists[0] ? tr(', mostly to {name}', { name: d.topArtists[0].title }) : ''}.`;
+  const sentence = d.total === 0 ? html`${tr(WHEN[d.period][1])}`
+    : html`${tr(WHEN[d.period][0])} <span class="num cnt" data-count="${d.total}">${fmtNum(d.total)}</span> ${tr(d.total === 1 ? 'time' : 'times')}${d.topArtists[0] ? tr(', mostly to {name}', { name: d.topArtists[0].title }) : ''}.`;
   const now = nowRes.now;
   state.now = now;
   const n = state.recentN = state.kept['/'] || 8, limit = state.recentLimit = Math.min(200, 40 + (n - 8) * 6); // "Load more" raises both; the server gives 200 at most
