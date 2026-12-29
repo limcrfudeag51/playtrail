@@ -226,7 +226,7 @@ export default {
   'Display week and month as': '週與月的顯示方式',
   'Last 7 and 30 days': '過去 7 天與 30 天',
   'Calendar': '日曆',
-  'For Home, your library and the charts. Calendar counts from the first day of the week and the month.': '用於首頁、音樂庫和排行榜。日曆會從每週和每月的第一天開始計算。',
+  'For Home, your library and the charts.': '用於首頁、音樂庫和排行榜。',
   'Week starts on': '一週的開始日', 'Monday': '星期一', 'Sunday': '星期日', 'For the calendar and the grid of days on Home.': '用於行事曆和首頁的日期格線。', 'Time': '時間', 'Numbers': '數字',
   'Check for updates': '檢查更新', 'Your server asks GitHub every few hours whether a newer Playtrail is out.': '你的伺服器每隔幾小時會向 GitHub 確認是否有新版 Playtrail。', '{v} is available': '{v} 已推出', 'Update available': '有可用更新', 'Up to date': '已是最新版本', "What's new in {v}": '{v} 的新功能', 'View on GitHub': '在 GitHub 上查看', 'Read more': '閱讀更多', 'Show less': '顯示較少', 'You have the newest version ({v}).': '你使用的是最新版本（{v}）。', 'Could not check for updates.': '無法檢查更新。', 'Could not reach GitHub': '無法連線到 GitHub', 'Updates': '更新', 'Check now': '立即檢查', 'Checking…': '正在檢查…', 'Automatic checks are off.': '自動檢查已關閉。', 'New update found: {v}': '找到新更新：{v}', 'No new update': '沒有新更新', 'Give this artist another name.': '為這位藝人取另一個名稱。', 'Give this album or its tracks another name.': '為這張專輯或其歌曲取另一個名稱。', 'New scrobbles with the old spelling still end up here.': '以舊拼法新增的 scrobble 仍會歸到這裡。', 'New name for {x}': '{x} 的新名稱', 'Another album by this artist already has this name; use Merge instead': '這位藝人的另一張專輯已有這個名稱；請改用合併', 'Another track on this album already has this name': '這張專輯的另一首歌曲已有這個名稱', 'Save': '儲存', 'Enter a new name': '請輸入新名稱', 'Renamed': '已重新命名', 'Enter a name of 1 to 120 characters': '請輸入 1 到 120 個字元的名稱', 'Another artist already has this name; use Merge instead': '另一位藝人已有這個名稱；請改用合併', 'Artist not found': '找不到藝人', 'Show an app under another name, for example history from Last.fm as Tidal. Only how it looks changes; your listens stay the same.': '以另一個名稱顯示 App，例如將 Last.fm 的聆聽紀錄顯示為 Tidal。只有外觀會改變，你的聆聽紀錄維持不變。', 'No apps in your history yet.': '你的聆聽紀錄中尚無 App。', 'Show {app} as': '將 {app} 顯示為', 'Its own name': '其本身的名稱', 'Names': '名稱',
   'Open in new tab': '在新分頁中開啟', 'Open': '開啟', 'Copy name': '複製名稱', 'Name copied': '名稱已複製', 'Copying failed': '複製失敗', 'Copy link': '複製連結', 'Link copied': '連結已複製', 'Delete listen': '刪除聆聽紀錄', 'Remove "{title}" from your history? This can\'t be undone.': '要將「{title}」從聆聽紀錄中移除嗎？此操作無法復原。',
@@ -264,5 +264,5 @@ export default {
   'Choose a period': '選擇期間', 'Choose what to compare with': '選擇要比較的期間', 'Last 7 days': '最近 7 天', 'Last 30 days': '最近 30 天', 'This year': '今年',
   'This week': '本週', 'This month': '本月',
   'Heatmap colour': '熱度圖顏色', 'Grey': '灰色', 'Theme colour': '主題色',
-  'The days on Home and in the Year overview, in the Default theme. Other themes always use their own colour.': '首頁和年度總覽中的日期格，適用於預設主題。其他主題一律使用自己的顏色。',
+  'The days on Home and in the Year overview. Only for the Default theme.': '首頁和年度總覽的日期格。僅適用於預設主題。',
 };
