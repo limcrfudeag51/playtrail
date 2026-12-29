@@ -40,6 +40,9 @@ func bare(title string) string {
 	return title
 }
 
+// Bare is bare, for a library that only finds literal text.
+func Bare(title string) string { return bare(title) }
+
 // same compares names the way plain and bare read them.
 func same(a, b string) bool {
 	p := plain(bare(a))

@@ -22,14 +22,15 @@ type Config struct {
 	RelayURL                    string
 	RelayToken                  string
 	SubsonicURL, SubsonicParams string                    // optional: Navidrome, to learn which app plays (Arpeggi, Sonora)
+	JellyfinURL, JellyfinKey    string                    // optional: Jellyfin, for album covers
 	ImageSrc                    map[string]bool           // enabled image sources
 	SpotifyID, SpotifySecret    string                    // optional: Spotify as picture source
 	LastfmKey                   string                    // optional: a Last.fm API key (Pro) for everyone on this server
 	OIDC                        OIDCConfig                // optional: log in through the owner's own login service
 	Secure                      bool                      // set the Secure flag on cookies (behind https)
 	TrustedProxies              []*net.IPNet              // CIDRs whose X-Forwarded-For / X-Forwarded-Proto headers are trusted
-	AllowPrivateNavidrome       bool                      // allow RFC1918 LAN addresses for Subsonic/Navidrome
-	AllowLocalNavidrome         bool                      // allow loopback addresses for Subsonic/Navidrome (dev/testing)
+	AllowPrivateAddresses       bool                      // allow RFC1918 LAN addresses for Navidrome and Jellyfin
+	AllowLocalAddresses         bool                      // allow loopback addresses for Navidrome and Jellyfin (dev/testing)
 	DisableUpdates              bool                      // disable outbound GitHub update checks
 	Offline                     bool                      // contact no other service at all, whatever Settings → Privacy says
 	ResetTwoFactor              bool                      // switch two-step login of the main user off at every start
@@ -115,14 +116,15 @@ func LoadConfig() (Config, error) {
 		LoginGate: envBool("PLAYTRAIL_LOGIN_GATE", true), Secure: envBool("PLAYTRAIL_SECURE_COOKIES", false),
 		RelayURL: strings.TrimRight(env("PLAYTRAIL_LBZ_RELAY_URL", ""), "/"), RelayToken: env("PLAYTRAIL_LBZ_RELAY_TOKEN", ""),
 		SubsonicURL: strings.TrimRight(env("PLAYTRAIL_SUBSONIC_URL", ""), "/"), SubsonicParams: env("PLAYTRAIL_SUBSONIC_PARAMS", ""),
+		JellyfinURL: strings.TrimRight(env("PLAYTRAIL_JELLYFIN_URL", ""), "/"), JellyfinKey: env("PLAYTRAIL_JELLYFIN_API_KEY", ""),
 		SpotifyID: env("PLAYTRAIL_SPOTIFY_CLIENT_ID", ""), SpotifySecret: env("PLAYTRAIL_SPOTIFY_CLIENT_SECRET", ""),
 		LastfmKey: strings.TrimSpace(env("PLAYTRAIL_LASTFM_API_KEY", "")),
 		OIDC: OIDCConfig{Issuer: strings.TrimSpace(env("PLAYTRAIL_OIDC_ISSUER", "")), // as it is: a slash at the end counts
 			ClientID: strings.TrimSpace(env("PLAYTRAIL_OIDC_CLIENT_ID", "")), ClientSecret: strings.TrimSpace(env("PLAYTRAIL_OIDC_CLIENT_SECRET", "")),
 			Name: cut(strings.TrimSpace(env("PLAYTRAIL_OIDC_NAME", "SSO")), 40)},
 		TrustedProxies:        proxies,
-		AllowPrivateNavidrome: envBool("PLAYTRAIL_ALLOW_PRIVATE_NAVIDROME", true),
-		AllowLocalNavidrome:   envBool("PLAYTRAIL_ALLOW_LOCAL_NAVIDROME", false),
+		AllowPrivateAddresses: envBool("PLAYTRAIL_ALLOW_PRIVATE_ADDRESSES", envBool("PLAYTRAIL_ALLOW_PRIVATE_NAVIDROME", true)), // the old names still work,
+		AllowLocalAddresses:   envBool("PLAYTRAIL_ALLOW_LOCAL_ADDRESSES", envBool("PLAYTRAIL_ALLOW_LOCAL_NAVIDROME", false)),
 		DisableUpdates:        envBool("PLAYTRAIL_DISABLE_UPDATES", false),
 		Offline:               envBool("PLAYTRAIL_OFFLINE", false),
 		ResetTwoFactor:        envBool("PLAYTRAIL_RESET_2FA", false),
@@ -153,6 +155,14 @@ func LoadConfig() (Config, error) {
 	}
 	if c.SubsonicURL != "" {
 		if err := validateHTTPURL(c.SubsonicURL, "PLAYTRAIL_SUBSONIC_URL"); err != nil {
+			return c, err
+		}
+	}
+	if (c.JellyfinURL == "") != (c.JellyfinKey == "") {
+		return c, errors.New("PLAYTRAIL_JELLYFIN_URL and PLAYTRAIL_JELLYFIN_API_KEY must be set together")
+	}
+	if c.JellyfinURL != "" {
+		if err := validateHTTPURL(c.JellyfinURL, "PLAYTRAIL_JELLYFIN_URL"); err != nil {
 			return c, err
 		}
 	}

@@ -36,7 +36,7 @@ func startUser(parent context.Context, cfg server.Config, sources []artwork.Sour
 		log.Error("keeping the covers failed", "err", err)
 	}
 	srv.Tidy()
-	fetcher := &artwork.Fetcher{Store: st, Dir: filepath.Join(cfg.DataDir, "images"), Log: log, Sources: sources, Gate: srv, OnSaved: srv.Changed, Library: srv.Library()}
+	fetcher := &artwork.Fetcher{Store: st, Dir: filepath.Join(cfg.DataDir, "images"), Log: log, Sources: sources, Gate: srv, OnSaved: srv.Changed, Libraries: srv.Libraries()}
 	// New sources or new search rules: retry everything once, not on every restart.
 	sig := fetcher.Signature()
 	if !cfg.ImageSrc["musicbrainz"] {

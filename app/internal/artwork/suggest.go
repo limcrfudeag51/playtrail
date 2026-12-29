@@ -96,9 +96,9 @@ func rank(kind string, m store.Missing, title, artist string) int {
 
 // Suggestions is what Suggest found.
 type Suggestions struct {
-	Offers  []Offer
-	Partly  bool   // not every source answered
-	Library string // what the user's own library said: "found", "none", "failed", or "" when it was not asked
+	Offers    []Offer
+	Partly    bool              // not every source answered
+	Libraries map[string]string // what each of the user's own libraries said: "found", "none" or "failed"; only the ones that were asked
 }
 
 // Suggest returns up to maxOffered different pictures, the best first.
@@ -108,12 +108,12 @@ func (f *Fetcher) Suggest(ctx context.Context, kind string, id int64) (out Sugge
 	if err != nil {
 		return out, err
 	}
-	found, partly, library := f.candidates(ctx, kind, m)
-	out.Partly, out.Library = partly, library
+	found, partly, libraries := f.candidates(ctx, kind, m)
+	out.Partly, out.Libraries = partly, libraries
 	epoch := f.epoch.Load()
 	for _, c := range f.previews(ctx, found) {
-		if c.source == "navidrome" {
-			out.Library = "found"
+		if _, own := libraries[c.source]; own {
+			libraries[c.source] = "found"
 		}
 		out.Offers = append(out.Offers, Offer{ID: uuid.NewString(), Title: c.title, Artist: c.artist, Source: c.source, Sure: c.rank == 0,
 			kind: kind, item: id, epoch: epoch, full: c.full, raw: c.raw, preview: c.preview})
@@ -123,7 +123,7 @@ func (f *Fetcher) Suggest(ctx context.Context, kind string, id int64) (out Sugge
 }
 
 // candidates asks all sources at the same time.
-func (f *Fetcher) candidates(ctx context.Context, kind string, m store.Missing) (out []candidate, partly bool, library string) {
+func (f *Fetcher) candidates(ctx context.Context, kind string, m store.Missing) (out []candidate, partly bool, libraries map[string]string) {
 	ctx, cancel := context.WithTimeout(ctx, askTime)
 	defer cancel()
 	type asked struct {
@@ -131,10 +131,11 @@ func (f *Fetcher) candidates(ctx context.Context, kind string, m store.Missing) 
 		ask    func(context.Context) ([]candidate, error)
 	}
 	var all []asked
-	if f.hasLibrary(kind) {
-		library = "none"
-		all = append(all, asked{"navidrome", func(ctx context.Context) ([]candidate, error) {
-			raw, _, err := f.Library.Cover(ctx, m)
+	libraries = map[string]string{}
+	for _, l := range f.libraries(kind) {
+		libraries[l.ID()] = "none"
+		all = append(all, asked{l.ID(), func(ctx context.Context) ([]candidate, error) {
+			raw, _, err := l.Cover(ctx, m)
 			if err != nil || raw == nil {
 				return nil, err
 			}
@@ -172,8 +173,8 @@ func (f *Fetcher) candidates(ctx context.Context, kind string, m store.Missing) 
 	for i, err := range errs {
 		if err != nil && err != errNone {
 			partly = true
-			if all[i].source == "navidrome" {
-				library = "failed"
+			if _, own := libraries[all[i].source]; own {
+				libraries[all[i].source] = "failed"
 			}
 			if !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, context.Canceled) {
 				f.why(err, all[i].source, kind, m.Name)
@@ -190,7 +191,7 @@ func (f *Fetcher) candidates(ctx context.Context, kind string, m store.Missing) 
 			more = true
 			c := list[n]
 			c.source, c.rank = all[i].source, rank(kind, m, c.title, c.artist)
-			if c.source == "navidrome" { // matched already, and what people have themselves goes first
+			if _, own := libraries[c.source]; own { // matched already, and what people have themselves goes first
 				c.rank = 0
 			}
 			if c.rank < 0 || c.raw == nil && (c.full == "" || seen[c.full]) {
@@ -204,7 +205,7 @@ func (f *Fetcher) candidates(ctx context.Context, kind string, m store.Missing) 
 	if kind == "artist" && len(out) > 0 && out[0].rank < 2 { // other names only help when nothing looks like it, such as after a typing error
 		out = slices.DeleteFunc(out, func(c candidate) bool { return c.rank == 2 })
 	}
-	return out, partly, library
+	return out, partly, libraries
 }
 
 type seenCandidate struct {

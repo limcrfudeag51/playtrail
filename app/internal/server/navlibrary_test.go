@@ -33,8 +33,8 @@ func TestLibraryCoverForAlbumsNotPlaying(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	s := New(st, Config{DataDir: dir, TZ: time.UTC, SubsonicURL: nd.URL, SubsonicParams: "u=demo&t=x&s=y", AllowLocalNavidrome: true}, web.FS(), slog.New(slog.NewTextHandler(io.Discard, nil)))
-	lib := s.Library()
+	s := New(st, Config{DataDir: dir, TZ: time.UTC, SubsonicURL: nd.URL, SubsonicParams: "u=demo&t=x&s=y", AllowLocalAddresses: true}, web.FS(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	lib := s.Libraries()[0]
 	if !lib.Connected() {
 		t.Fatal("Navidrome is set up")
 	}

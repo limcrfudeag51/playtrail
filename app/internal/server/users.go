@@ -131,12 +131,13 @@ func (h *Hub) userDir(name string) string {
 	return filepath.Join(h.main.srv.Cfg.DataDir, "users", name)
 }
 
-// open starts one added user. The relay and Navidrome account from the environment belong to the main user only,
+// open starts one added user. The relay, Navidrome and Jellyfin account from the environment belong to the main user only,
 // and PLAYTRAIL_LOGIN_GATE=false makes only the main user's history public.
 func (h *Hub) open(name string) error {
 	cfg := h.main.srv.Cfg
 	cfg.DataDir, cfg.Username, cfg.Password, cfg.LoginGate = h.userDir(name), name, "", true
 	cfg.RelayURL, cfg.RelayToken, cfg.SubsonicURL, cfg.SubsonicParams = "", "", "", ""
+	cfg.JellyfinURL, cfg.JellyfinKey = "", ""
 	cfg.Barred = h.main.srv.offForAll // in the config, so it counts before the background jobs make their first request
 	srv, stop, err := h.start(cfg)
 	if err != nil {

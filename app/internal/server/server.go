@@ -56,7 +56,7 @@ type Server struct {
 	discMu     sync.Mutex
 	discFlight map[int64]bool
 	ctx        context.Context
-	nd         *http.Client   // Navidrome client (blocked addresses checked on every dial)
+	own        *http.Client   // for Navidrome and Jellyfin (blocked addresses checked on every dial)
 	jobs       sync.WaitGroup // short background jobs (Navidrome covers); Wait before closing the store
 	following  sync.Map       // services being fetched right now, one run each (follow.go)
 	outMu      sync.Mutex
@@ -88,8 +88,8 @@ func New(st *store.Store, cfg Config, web fs.FS, log *slog.Logger) *Server {
 	}
 	s.HTTP = &http.Client{Timeout: 20 * time.Second, Transport: egress.Transport{Gate: s}}
 	s.Players = players.New(s.subsonic)
-	s.nd = s.subsonicClient()
-	s.Players.SetHTTPClient(s.nd)
+	s.own = s.ownClient()
+	s.Players.SetHTTPClient(s.own)
 	s.Players.OnPlay = s.recordPlay
 	return s
 }

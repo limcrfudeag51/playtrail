@@ -41,11 +41,11 @@ async function act(btn, fn, done) {
 
 const bad = (what, msg) => html`<div class="warn" role="alert"><div><b>${tr('{what} failed to load.', { what: tr(what) })}</b><div>${msg}</div></div><button class="btn ghost" type="button" data-reload>${tr('Try again')}</button></div>`;
 
-const CARD_IC = { 'tokens-card': 'key', 'nd-card': 'navidrome', 'img-card': 'image', 'imp-card': 'inbox', 'dup-card': 'copy', 'split-card': 'split', 'merged-card': 'clock', 'bk-card': 'box', 'view-card': 'palette', 'grids-card': 'home', 'lang-card': 'globe', 'upd-card': 'refresh', 'apps-card': 'music', 'users-card': 'users', 'acc-card': 'user', 'priv-card': 'shield', 'look-card': 'search', 'conn-card': 'plug', 'tfa-card': 'lock', 'sso-card': 'link', 'dev-card': 'devices', 'exp-card': 'table', 'res-card': 'upload', 'pw-card': 'key', 'idp-card': 'link' };
+const CARD_IC = { 'tokens-card': 'key', 'nd-card': 'navidrome', 'jf-card': 'music', 'img-card': 'image', 'imp-card': 'inbox', 'dup-card': 'copy', 'split-card': 'split', 'merged-card': 'clock', 'bk-card': 'box', 'view-card': 'palette', 'grids-card': 'home', 'lang-card': 'globe', 'upd-card': 'refresh', 'apps-card': 'music', 'users-card': 'users', 'acc-card': 'user', 'priv-card': 'shield', 'look-card': 'search', 'conn-card': 'plug', 'tfa-card': 'lock', 'sso-card': 'link', 'dev-card': 'devices', 'exp-card': 'table', 'res-card': 'upload', 'pw-card': 'key', 'idp-card': 'link' };
 /** The menu: per group its parts as [section, title, icon, the cards it shows]. The Android app adds "This phone" to the group 'connect'. */
 const GROUPS = [
   ['you', 'You', [['account', 'Account', 'user', ['acc-card', 'pw-card', 'tfa-card', 'sso-card', 'dev-card']], ['privacy', 'Privacy', 'shield', ['priv-card', 'look-card', 'conn-card', 'idp-card']], ['display', 'Display', 'palette', ['view-card']], ['homepage', 'Home page', 'home', ['grids-card']], ['language', 'Language and format', 'globe', ['lang-card']]]],
-  ['connect', 'Music', [['connections', 'Connections', 'plug', ['tokens-card', 'nd-card', 'lb-card', 'fm-card']], ['library', 'Library', 'disc', ['dup-card', 'split-card', 'merged-card', 'img-card', 'apps-card']], ['import', 'Import and backup', 'inbox', ['imp-card', 'exp-card', 'bk-card', 'res-card']]]],
+  ['connect', 'Music', [['connections', 'Connections', 'plug', ['tokens-card', 'nd-card', 'jf-card', 'lb-card', 'fm-card']], ['library', 'Library', 'disc', ['dup-card', 'split-card', 'merged-card', 'img-card', 'apps-card']], ['import', 'Import and backup', 'inbox', ['imp-card', 'exp-card', 'bk-card', 'res-card']]]],
   ['server', 'Server', [['users', 'Users', 'users', ['users-card']], ['updates', 'Updates', 'refresh', ['upd-card']]]]];
 const SEC_OF = Object.fromEntries(GROUPS.flatMap(([, , xs]) => xs.flatMap(([sec, , , cards]) => cards.map((c) => [c, sec]))));
 const BETA = ['priv-card', 'tfa-card', 'sso-card', 'dev-card', 'lb-card', 'fm-card', 'exp-card']; // these cards say Beta behind their name
@@ -56,7 +56,7 @@ export function openSettings(sec, go) {
   if (sec === 'sso') { sec = 'account'; openPart = 'sso-card'; }
   cur = sec; ls.set('playtrail-settings', cur); jumped = true; go();
 }
-const LOGO_CARD = { 'nd-card': 'navidrome', 'lb-card': 'listenbrainz', 'fm-card': 'Last.fm' };
+const LOGO_CARD = { 'nd-card': 'navidrome', 'jf-card': 'Jellyfin', 'lb-card': 'listenbrainz', 'fm-card': 'Last.fm' };
 const cic = (id) => (LOGO_CARD[id] ? html`<span class="cic">${raw(logo(LOGO_CARD[id], 'i'))}</span>` : CARD_IC[id] ? html`<span class="cic">${ic(CARD_IC[id])}</span>` : '');
 const MANY = GROUPS.flatMap(([, , xs]) => xs.map(([, , , cards]) => cards)).filter((c) => c.length > 1).flat(); // these share one surface: stack()
 let openPart = ''; // the part that is unfolded, so it stays open when the page is drawn again
@@ -91,7 +91,7 @@ function appRow(a) {
 const group = (id, title, cards) => html`<section class="sgroup" id="${id}" aria-labelledby="${id}-h"><h2 class="grp" id="${id}-h">${tr(title)}</h2><div class="sgrid">${cards}</div></section>`;
 
 export async function settingsPage() {
-  const [privacy, twoStep, sso, sessions, tokens, importers, nd, img, me, appList, lb, fm] = await Promise.all([load('privacy'), load('2fa'), load('oidc'), load('sessions'), load('tokens'), load('importers'), load('navidrome'), load('images'), load('me'), load('apps'), load('follow/listenbrainz'), load('follow/lastfm')]);
+  const [privacy, twoStep, sso, sessions, tokens, importers, nd, jf, img, me, appList, lb, fm] = await Promise.all([load('privacy'), load('2fa'), load('oidc'), load('sessions'), load('tokens'), load('importers'), load('navidrome'), load('jellyfin'), load('images'), load('me'), load('apps'), load('follow/listenbrainz'), load('follow/lastfm')]);
   const apps = Array.isArray(appList) ? oneEach(appList) : appList;
   for (const [id, d] of [['listenbrainz', lb], ['lastfm', fm]]) d.locked = connLocked(privacy, id);
   if (!me.failed) { state.me = me; syncAvatar(); }
@@ -156,6 +156,7 @@ export async function settingsPage() {
         <p id="ndhint" class="note">${tr('Create a key in Navidrome under Players & API keys. For older servers, choose Username and password.')}</p>
         <p id="ndpw" class="note">${tr(PW_GOES)}</p>
         <div class="inline"><button class="btn" type="submit" ${nd.on && nd.off ? 'disabled' : ''}>${ic('plug')}${tr(nd.on ? 'Reconnect' : 'Connect')}</button>${nd.on ? html`<button class="btn ghost" type="button" id="ndoff">${tr('Disconnect')}</button>` : ''}</div></form>`)}`, ...ndHead(nd))}
+      ${jfCard(jf)}
       ${followCard(FOLLOW[0], lb)}
       ${followCard(FOLLOW[1], fm)}
       ${card('tokens-card', 'API keys', html`${tr('Use a key to send what you listen to to Playtrail (for example with multi-scrobbler). Address:')} <span class="code">${url}</span>`, Array.isArray(tokens) ? html`
@@ -175,7 +176,7 @@ export async function settingsPage() {
         ${filePick('multiple', 'Choose files')}<button class="btn" type="submit">${ic('search')}${tr('Preview')}</button></div>
         <p id="hint" class="note">${tr(imp[0].hint)}</p><p class="note droptip">${tr('You can also drop the files here.')}</p><div id="impout" class="muted" aria-live="polite"></div></form>` : bad('Import sources', importers.failed || tr('No sources found.')))}
       ${card('exp-card', 'Export', 'All your listens in an open format, for a spreadsheet, another app or simply to keep.', html`<form id="exp"><div class="inline">${picker('name="format"', tr('Format'), [['csv', tr('Table (CSV)')], ['json', 'ListenBrainz (JSON)']])}<button class="btn ghost" type="submit">${ic('download')}${tr('Download')}</button></div></form>`)}
-      ${card('bk-card', 'Backup', 'One file with your listens, settings and pictures. Navidrome, API keys and the look of this browser, such as the theme, are left out.', html`
+      ${card('bk-card', 'Backup', 'One file with your listens, settings and pictures. Navidrome, Jellyfin, API keys and the look of this browser, such as the theme, are left out.', html`
       <form id="backup">${srow('Protect with a password', html`<button type="button" role="switch" class="tgl" id="bklock" aria-checked="false" aria-controls="bkpw" aria-label="${tr('Protect with a password')}"><i></i></button>`, 'Nobody can open the file without it, on your computer or in the cloud.', true)}
         <div id="bkpw" hidden><div class="sfields"><input class="field" type="password" name="password" placeholder="${tr('Password for this backup')}" aria-label="${tr('Password for this backup')}" autocomplete="new-password"><input class="field" type="password" name="again" placeholder="${tr('The same password again')}" aria-label="${tr('The same password again')}" autocomplete="new-password"></div>
           <p class="note">${tr('Keep it somewhere safe: without this password nobody can restore the backup, not even you.')}</p></div>
@@ -238,31 +239,33 @@ export async function settingsPage() {
         toast(tr('Copying does not work here; the key is selected, copy it yourself'));
       }
     });
-    const ndForm = $('#nd');
-    if (ndForm) {
-      const mode = ndForm.elements.authMode;
+    for (const [id, path] of [['nd', 'navidrome'], ['jf', 'jellyfin']]) { // both sign in with a key, or with a username and password
+      const form = $(`form#${id}`);
+      if (!form) continue;
+      const mode = form.elements.authMode;
       const syncMode = () => {
         const key = mode.value === 'key';
         for (const name of ['apiKey', 'user', 'password']) {
-          const field = ndForm.elements[name];
+          const field = form.elements[name];
           field.disabled = field.hidden = (name === 'apiKey') !== key;
           if (field.disabled && name !== 'user') field.value = '';
         }
-        $('#ndhint').hidden = !key; $('#ndpw').hidden = key;
+        $(`#${id}hint`).hidden = !key;
+        const pw = $(`#${id}pw`); if (pw) pw.hidden = key;
       };
       mode.addEventListener('change', syncMode);
       syncMode();
+      form.addEventListener('submit', (e) => {
+        e.preventDefault(); const f = e.target;
+        act(f.querySelector('button[type=submit]'), async () => {
+          const credentials = f.elements.authMode.value === 'key'
+            ? { apiKey: f.elements.apiKey.value.trim() }
+            : { user: f.user.value, password: f.password.value };
+          await api(path, { method: 'POST', body: { url: f.url.value, ...credentials } });
+          f.elements.apiKey.value = f.password.value = '';
+        }, tr('Connected')).then((ok) => { if (ok) refresh(); });
+      });
     }
-    ndForm?.addEventListener('submit', (e) => {
-      e.preventDefault(); const f = e.target;
-      act(f.querySelector('button[type=submit]'), async () => {
-        const credentials = f.elements.authMode.value === 'key'
-          ? { apiKey: f.elements.apiKey.value.trim() }
-          : { user: f.user.value, password: f.password.value };
-        await api('navidrome', { method: 'POST', body: { url: f.url.value, ...credentials } });
-        f.elements.apiKey.value = f.password.value = '';
-      }, tr('Connected')).then((ok) => { if (ok) refresh(); });
-    });
     $('#imgretry')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
       const r = await api('images/retry', { method: 'POST', body: {} }); showImages(r);
     }, tr('Searching again')));
@@ -273,6 +276,10 @@ export async function settingsPage() {
     $('#imgcheck')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
       return api('images/recheck', { method: 'POST', body: {} });
     }, (r) => tr('Checking {n}', { n: plural(r.checking, 'album', 'albums') }))); // the button says how many it checks
+    $('#jfoff')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
+      const r = await api('jellyfin', { method: 'DELETE' }); refresh();
+      if (!r.revoked) toast(tr('Disconnected, but Jellyfin did not answer. Remove Playtrail there under Devices.'));
+    }));
     $('#ndoff')?.addEventListener('click', (e) => act(e.currentTarget, async () => { await api('navidrome', { method: 'DELETE' }); refresh(); }));
     for (const v of FOLLOW) {
       const cal = $(`#${v.id}cal`), clr = $(`#${v.id}clr`);
@@ -612,11 +619,12 @@ const connLocked = (p, id) => Boolean(p.offline || p.by || p.services?.find((s) 
 /** The switch on the line of a connection pauses it (the same one as in Privacy). */
 const connSw = (service, name, d) => html`<button type="button" role="switch" class="tgl" data-conn="${service}" aria-checked="${String(!d.off)}" aria-label="${tr('Use {name}', { name })}" ${d.locked ? 'disabled' : ''}><i></i></button>`;
 /** Connected: how it is doing and what you can do; the form only opens with Edit. Not connected yet: just the form. */
-const connBody = (id, d, on, stateText, form) => !on ? form : html`<div class="cstate" id="${id}state" aria-live="polite">${stateText}</div>
-      <div class="inline"><button class="btn" type="button" data-now ${d.off ? 'disabled' : ''}>${ic('refresh')}${tr('Fetch now')}</button>${form ? html`<button class="btn ghost" type="button" data-edit aria-expanded="false" aria-controls="${id}edit">${tr('Edit')}</button>` : ''}</div>
+const connBody = (id, d, on, stateText, form, now = true) => !on ? form : html`<div class="cstate" id="${id}state" aria-live="polite">${stateText}</div>
+      <div class="inline">${now ? html`<button class="btn" type="button" data-now ${d.off ? 'disabled' : ''}>${ic('refresh')}${tr('Fetch now')}</button>` : ''}${form ? html`<button class="btn ghost" type="button" data-edit aria-expanded="false" aria-controls="${id}edit">${tr('Edit')}</button>` : ''}</div>
       ${form ? html`<div class="cedit" id="${id}edit"><div>${form}</div></div>` : ''}`;
 const CONNS = () => [...FOLLOW.map((v) => ({ card: v.card, id: v.id, path: 'follow/' + v.path, service: v.path, state: (d) => followState(v, d), head: (d) => followHead(v, d) })),
-  { card: 'nd-card', id: 'nd', path: 'navidrome', service: 'navidrome', state: ndState, head: ndHead }];
+  { card: 'nd-card', id: 'nd', path: 'navidrome', service: 'navidrome', state: ndState, head: ndHead },
+  { card: 'jf-card', id: 'jf', path: 'jellyfin', service: 'jellyfin', state: jfState, head: jfHead }];
 function wireConns(paintPrivacy) {
   for (const c of CONNS()) {
     const box = $('#' + c.card), sw = box?.querySelector('[data-conn]'), now = box?.querySelector('[data-now]');
@@ -646,7 +654,7 @@ function wireConns(paintPrivacy) {
       }
       delete sw.dataset.busy;
     });
-    now.addEventListener('click', () => act(now, async () => {
+    now?.addEventListener('click', () => act(now, async () => {
       const r = await api(c.path + '/now', { method: 'POST', body: {} });
       if (r.user) paint(r);
       now.disabled = true; // until the button has told how it went
@@ -690,6 +698,20 @@ const ndHead = (nd) => [nd.failed ? 'Not working' : !nd.on && !nd.env ? 'Not con
     : { note: nd.failed || (!nd.on && !nd.env) ? tr('Shows which app is playing') : nd.off ? tr('Paused') : nd.env ? tr('Set on the server') : tr('Connected as {user}', { user: nd.user }), alarm: Boolean(nd.failed) }),
   sw: nd.on || nd.env ? connSw('navidrome', 'Navidrome', nd) : '' }];
 const ndState = (nd) => html`<p>${nd.off ? tr('Paused. What Navidrome sends itself with an API key still comes in.') : nd.env ? tr('Shows which app is playing. Set through the server\'s environment variables.') : tr('Shows which app is playing, from {url}.', { url: nd.url })}</p>${nd.on && !nd.env && !nd.usesKey ? html`<p>${tr(PW_GOES)}</p>` : ''}`;
+
+/** Jellyfin: only for album covers, so there is nothing to fetch by hand. */
+const jfHead = (jf) => [jf.failed ? 'Not working' : !jf.on && !jf.env ? 'Not connected' : jf.off ? 'Paused' : jf.env ? 'Set on the server' : 'Connected',
+  { note: jf.failed || (!jf.on && !jf.env) ? tr('Album covers from your own library') : jf.off ? tr('Paused') : jf.env ? tr('Set on the server') : jf.user ? tr('Connected as {user}', { user: jf.user }) : tr('Connected'), alarm: Boolean(jf.failed),
+    sw: jf.on || jf.env ? connSw('jellyfin', 'Jellyfin', jf) : '' }];
+const jfState = (jf) => html`<p>${jf.off ? tr('Paused. The covers you have stay.') : jf.env ? tr('Finds covers for albums that have none. Set through the server\'s environment variables.') : tr('Finds covers for albums that have none, from {url}.', { url: jf.url })}</p>`;
+const jfCard = (jf) => card('jf-card', 'Jellyfin', jf.on || jf.env ? '' : 'Playtrail stores a login token or the API key on your server, not your password.', jf.failed ? bad('Jellyfin', jf.failed) : html`
+      ${connBody('jf', jf, jf.on || jf.env, jfState(jf), jf.env ? '' : html`<form id="jf"><div class="sfields"><input class="field" name="url" value="${jf.url || 'http://' + location.hostname + ':8096'}" placeholder="${tr('Jellyfin address')}" required aria-label="${tr('Jellyfin address')}" autocomplete="off" inputmode="url" autocapitalize="off" spellcheck="false">
+        ${picker('name="authMode"', tr('Jellyfin sign-in method'), [['password', tr('Username and password')], ['key', tr('API key')]], jf.usesKey ? 'key' : 'password')}
+        <input class="field" name="apiKey" type="password" placeholder="${tr('Jellyfin API key')}" required aria-label="${tr('Jellyfin API key')}" autocomplete="off" spellcheck="false">
+        <input class="field" name="user" value="${jf.user}" placeholder="${tr('Username')}" required aria-label="${tr('Jellyfin username')}" autocomplete="off" autocapitalize="off">
+        <input class="field" name="password" type="password" placeholder="${tr('Password')}" required aria-label="${tr('Jellyfin password')}" autocomplete="new-password"></div>
+        <p id="jfhint" class="note">${tr('An API key gives access to your whole Jellyfin server. With a username and password, Playtrail only gets the rights of that user.')}</p>
+        <div class="inline"><button class="btn" type="submit" ${jf.on && jf.off ? 'disabled' : ''}>${ic('plug')}${tr(jf.on ? 'Reconnect' : 'Connect')}</button>${jf.on ? html`<button class="btn ghost" type="button" id="jfoff">${tr('Disconnect')}</button>` : ''}</div></form>`, false)}`, ...jfHead(jf));
 
 /** Turns simple GitHub release notes (headings, bullets, **bold**, `code`) into escaped HTML. */
 function releaseNotes(md) {

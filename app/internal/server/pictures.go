@@ -50,7 +50,7 @@ func (s *Server) suggestions(w http.ResponseWriter, r *http.Request) {
 	if found.Offers == nil {
 		found.Offers = []artwork.Offer{}
 	}
-	jsonOK(w, map[string]any{"items": found.Offers, "partly": found.Partly, "library": found.Library, "off": !s.Art.Searching()})
+	jsonOK(w, map[string]any{"items": found.Offers, "partly": found.Partly, "libraries": found.Libraries, "off": !s.Art.Searching()})
 }
 
 // suggested serves the small version of a suggestion, so the browser never contacts the source itself.

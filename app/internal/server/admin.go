@@ -26,6 +26,9 @@ func (s *Server) routesAdmin(mux *http.ServeMux) {
 	w("POST /api/v1/navidrome", s.setNavidrome)
 	w("POST /api/v1/navidrome/now", s.navidromeNow)
 	w("DELETE /api/v1/navidrome", s.clearNavidrome)
+	mux.HandleFunc("GET /api/v1/jellyfin", s.requireLogin(s.getJellyfin, false))
+	w("POST /api/v1/jellyfin", s.setJellyfin)
+	w("DELETE /api/v1/jellyfin", s.clearJellyfin)
 	for _, f := range followers {
 		mux.HandleFunc("GET /api/v1/follow/"+f.path, s.requireLogin(s.getFollow(f), false))
 		w("POST /api/v1/follow/"+f.path, s.setFollow(f))
@@ -214,7 +217,7 @@ var optionalTables = []string{"artist_splits", "album_years", "merges", "merge_i
 var resetTables = []string{"playing", "image_tries", "relay_queue", "unplayed"}
 
 // Private settings stay on this server: a backup leaves them out, and a restore keeps the ones that are here.
-const privateSettings = `(k LIKE 'subsonic\_%' ESCAPE '\' OR k='follow_fm_key' OR k LIKE 'out\_last:%' ESCAPE '\')`
+const privateSettings = `(k LIKE 'subsonic\_%' ESCAPE '\' OR k IN ('jellyfin_url','jellyfin_user','jellyfin_user_id','jellyfin_token') OR k='follow_fm_key' OR k LIKE 'out\_last:%' ESCAPE '\')`
 
 func scrubBackupDB(path string) error {
 	db, err := sql.Open("sqlite", "file:"+path)

@@ -42,7 +42,7 @@ func TestNavidromeCoverWins(t *testing.T) {
 	}
 	defer st.Close()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	s := New(st, Config{DataDir: dir, TZ: time.UTC, SubsonicURL: nd.URL, SubsonicParams: "u=demo&t=x&s=y", AllowLocalNavidrome: true}, fstest.MapFS{"index.html": {Data: []byte("x")}}, log)
+	s := New(st, Config{DataDir: dir, TZ: time.UTC, SubsonicURL: nd.URL, SubsonicParams: "u=demo&t=x&s=y", AllowLocalAddresses: true}, fstest.MapFS{"index.html": {Data: []byte("x")}}, log)
 	s.Art = &artwork.Fetcher{Store: st, Dir: filepath.Join(dir, "images"), Log: log}
 	l := store.Listen{Artists: []string{"Gorillaz"}, Track: "Tune", Album: "Record", TS: 100}
 	if _, _, err := st.AddListen(l); err != nil {
@@ -115,7 +115,7 @@ func TestNavidromeArtistPicture(t *testing.T) {
 	}
 	defer st.Close()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	s := New(st, Config{DataDir: dir, TZ: time.UTC, SubsonicURL: nd.URL, SubsonicParams: "u=demo&t=x&s=y", AllowLocalNavidrome: true}, fstest.MapFS{"index.html": {Data: []byte("x")}}, log)
+	s := New(st, Config{DataDir: dir, TZ: time.UTC, SubsonicURL: nd.URL, SubsonicParams: "u=demo&t=x&s=y", AllowLocalAddresses: true}, fstest.MapFS{"index.html": {Data: []byte("x")}}, log)
 	s.Art = &artwork.Fetcher{Store: st, Dir: filepath.Join(dir, "images"), Log: log}
 
 	play := func(name string) int64 {
@@ -166,7 +166,7 @@ func TestNavidromePlayFetchesCoverAndArtistPicture(t *testing.T) {
 	}
 	defer st.Close()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	s := New(st, Config{DataDir: dir, TZ: time.UTC, SubsonicURL: nd.URL, SubsonicParams: "u=demo&t=x&s=y", AllowLocalNavidrome: true}, fstest.MapFS{"index.html": {Data: []byte("x")}}, log)
+	s := New(st, Config{DataDir: dir, TZ: time.UTC, SubsonicURL: nd.URL, SubsonicParams: "u=demo&t=x&s=y", AllowLocalAddresses: true}, fstest.MapFS{"index.html": {Data: []byte("x")}}, log)
 	s.Art = &artwork.Fetcher{Store: st, Dir: filepath.Join(dir, "images"), Log: log}
 
 	s.recordPlay(players.Play{Artist: "椎名林檎", Title: "Tune", Album: "Record", CoverArt: "al-1", Start: time.Unix(100, 0)})
@@ -211,7 +211,7 @@ func TestNavidromeArtistPictureFollowsScrobble(t *testing.T) {
 			}
 			defer st.Close()
 			log := slog.New(slog.NewTextHandler(io.Discard, nil))
-			s := New(st, Config{DataDir: dir, TZ: time.UTC, SubsonicURL: nd.URL, SubsonicParams: "u=demo&t=x&s=y", AllowLocalNavidrome: true}, fstest.MapFS{"index.html": {Data: []byte("x")}}, log)
+			s := New(st, Config{DataDir: dir, TZ: time.UTC, SubsonicURL: nd.URL, SubsonicParams: "u=demo&t=x&s=y", AllowLocalAddresses: true}, fstest.MapFS{"index.html": {Data: []byte("x")}}, log)
 			s.Art = &artwork.Fetcher{Store: st, Dir: filepath.Join(dir, "images"), Log: log}
 
 			l := store.Listen{Artists: []string{c.stored}, ArtistMBIDs: c.mbids, Track: "Tune", Album: "Record", TS: 100}
@@ -262,7 +262,7 @@ func TestNavidromeArtistPictureSearchFails(t *testing.T) {
 			}
 			defer st.Close()
 			log := slog.New(slog.NewTextHandler(io.Discard, nil))
-			s := New(st, Config{DataDir: dir, TZ: time.UTC, SubsonicURL: nd.URL, SubsonicParams: "u=demo&t=x&s=y", AllowLocalNavidrome: true}, fstest.MapFS{"index.html": {Data: []byte("x")}}, log)
+			s := New(st, Config{DataDir: dir, TZ: time.UTC, SubsonicURL: nd.URL, SubsonicParams: "u=demo&t=x&s=y", AllowLocalAddresses: true}, fstest.MapFS{"index.html": {Data: []byte("x")}}, log)
 			s.Art = &artwork.Fetcher{Store: st, Dir: filepath.Join(dir, "images"), Log: log}
 
 			l := store.Listen{Artists: []string{"Earth, Wind & Fire"}, Track: "Tune", Album: "Record", TS: 100}
@@ -310,8 +310,8 @@ func TestNavidromeAlbumCoverAsWebP(t *testing.T) {
 	}
 	defer st.Close()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	s := New(st, Config{DataDir: dir, TZ: time.UTC, SubsonicURL: nd.URL, SubsonicParams: "u=demo&t=x&s=y", AllowLocalNavidrome: true}, fstest.MapFS{"index.html": {Data: []byte("x")}}, log)
-	s.Art = &artwork.Fetcher{Store: st, Dir: filepath.Join(dir, "images"), Log: log, Library: s.Library()}
+	s := New(st, Config{DataDir: dir, TZ: time.UTC, SubsonicURL: nd.URL, SubsonicParams: "u=demo&t=x&s=y", AllowLocalAddresses: true}, fstest.MapFS{"index.html": {Data: []byte("x")}}, log)
+	s.Art = &artwork.Fetcher{Store: st, Dir: filepath.Join(dir, "images"), Log: log, Libraries: s.Libraries()}
 	add := func(album string) (store.Listen, int64) {
 		t.Helper()
 		l := store.Listen{Artists: []string{"Band"}, Track: "Tune", Album: album, TS: int64(100 * (len(album) + 1))}
@@ -324,7 +324,7 @@ func TestNavidromeAlbumCoverAsWebP(t *testing.T) {
 	for album, want := range map[string]string{"Plain": "found", "Resized": "found", "Original": "found", "Placeholder": "none", "Not there": "none"} {
 		l, id := add(album)
 		got, err := s.Art.Suggest(t.Context(), "album", id)
-		if err != nil || got.Library != want || (len(got.Offers) == 1) != (want == "found") {
+		if err != nil || got.Libraries["navidrome"] != want || (len(got.Offers) == 1) != (want == "found") {
 			t.Errorf("%s: suggestions %+v, %v; want %s", album, got, err, want)
 		}
 		s.navidromeCover(t.Context(), l, album) // the id Navidrome sends with a play
@@ -334,11 +334,11 @@ func TestNavidromeAlbumCoverAsWebP(t *testing.T) {
 	}
 	down = true
 	_, id := add("Plain")
-	if got, _ := s.Art.Suggest(t.Context(), "album", id); got.Library != "failed" || !got.Partly {
+	if got, _ := s.Art.Suggest(t.Context(), "album", id); got.Libraries["navidrome"] != "failed" || !got.Partly {
 		t.Errorf("Navidrome is down: %+v", got)
 	}
 	artist, _, _ := st.FirstArtist(store.Listen{Artists: []string{"Band"}})
-	if got, _ := s.Art.Suggest(t.Context(), "artist", artist); got.Library != "" {
+	if got, _ := s.Art.Suggest(t.Context(), "artist", artist); len(got.Libraries) != 0 {
 		t.Errorf("Navidrome is not asked for artists: %+v", got)
 	}
 }

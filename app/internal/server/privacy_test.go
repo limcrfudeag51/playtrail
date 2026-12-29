@@ -212,7 +212,7 @@ func TestBackupHoldsNoSecrets(t *testing.T) {
 	e := newEnv(t)
 	e.login()
 	e.token()
-	for k := range map[string]bool{"subsonic_token": true, "subsonic_api_key": true, "follow_fm_key": true} {
+	for k := range map[string]bool{"subsonic_token": true, "subsonic_api_key": true, "jellyfin_token": true, "follow_fm_key": true} {
 		e.st.SetSetting(k, "very-secret-value")
 	}
 	e.st.DB.Exec(`INSERT INTO users(name,hash) VALUES('anna','x'); INSERT INTO twofactor(name,secret) VALUES('anna','x'); INSERT INTO recovery_codes(name,hash) VALUES('anna','x')`)
