@@ -294,6 +294,8 @@ export async function openWrap(y) {
     });
     document.head.append(l);
   }
+  // its own letters are there before it opens, unless the connection is slow
+  css = css.then(() => Promise.race([Promise.all(['800 40px "Bricolage Grotesque"', '600 16px Inter'].map((f) => document.fonts.load(f).catch(() => {}))), new Promise((r) => setTimeout(r, 1200))]));
   const [d, w] = await Promise.all([api('year?y=' + y), api('wrapped?y=' + y), css]); // never shown without its styling
   if (document.querySelector('.wr')) return;
   if (!d.total) {
