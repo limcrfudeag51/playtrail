@@ -869,7 +869,7 @@ let glassSel;
 function glassIn(root) {
   if (!glassSel) {
     const found = new Set(), read = (rules) => { for (const r of rules) { if (r.selectorText && /blur|var/.test(r.style.backdropFilter || r.style.webkitBackdropFilter || '') && !r.selectorText.includes('::')) found.add(r.selectorText); if (r.cssRules) read(r.cssRules); } };
-    for (const s of document.styleSheets) read(s.cssRules);
+    for (const s of document.styleSheets) { try { read(s.cssRules); } catch { /* added by a browser extension: not ours to read */ } }
     glassSel = [...found].join(',');
   }
   return [...root.querySelectorAll(glassSel)].filter(isGlass);
