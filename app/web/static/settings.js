@@ -117,8 +117,7 @@ export async function settingsPage() {
         <button class="btn ghost danger-t" type="button" id="avdel"${me.avatar ? '' : raw(' hidden')}>${tr('Remove')}</button>
       </div>
     </div>
-      <form class="sub" id="pname"><h4>${tr('Profile name')}</h4><p>${tr('How Playtrail calls you. You still log in as {name}.', { name: me.username })}</p>
-        <div class="inline"><input class="field" name="name" value="${me.name || ''}" placeholder="${me.username}" maxlength="40" aria-label="${tr('Profile name')}" autocomplete="nickname" enterkeyhint="done"><button class="btn" type="submit">${tr('Save name')}</button></div></form>${gh('Logging in')}` : ''}`)}
+      ${gh('Logging in')}` : ''}`)}
     ${me.authed && !me.admin ? card('pw-card', 'Change password', '', html`<form id="ownpw"><input type="text" name="username" value="${me.username}" autocomplete="username" hidden>
         <div class="sfields"><input class="field" name="current" type="password" placeholder="${tr('Current password')}" required aria-label="${tr('Current password')}" autocomplete="current-password">
         <input class="field" name="password" type="password" placeholder="${tr('New password')}" required minlength="8" aria-label="${tr('New password')}" autocomplete="new-password"></div><div class="inline"><button class="btn" type="submit">${tr('Save password')}</button></div></form>`, '', { note: tr('This logs you out on your other devices.') }) : ''}
@@ -496,15 +495,6 @@ export async function settingsPage() {
       paintAvatar('');
       toast(tr('Profile picture removed'));
     }));
-    $('#pname')?.addEventListener('submit', (e) => {
-      e.preventDefault(); const f = e.target;
-      act(f.querySelector('button'), async () => {
-        me.name = f.elements.name.value = (await api('profile', { method: 'POST', body: { name: f.elements.name.value } })).name;
-        if (state.me) state.me.name = me.name;
-        $('#accname').textContent = profileName(me);
-        paintAvatar(me.avatar); // without a picture it shows the first letter
-      }, tr('Saved'));
-    });
     $('#ownpw')?.addEventListener('submit', (e) => {
       e.preventDefault(); const f = e.target;
       act(f.querySelector('button'), async () => {

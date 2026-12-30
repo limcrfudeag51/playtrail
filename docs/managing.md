@@ -13,7 +13,6 @@ Once there is more than one account, the sign-in screen also asks for a username
 | Task | Where to do it |
 | --- | --- |
 | Change the main password | Update `PLAYTRAIL_PASSWORD` in the server configuration and restart with the new setting. |
-| Choose the name Playtrail shows for you | Open **Settings → Account → Profile name**. The name you log in with stays the same. |
 | Change your own password as an added user | Open **Settings → Account**. |
 | Reset another user's password or remove their account | Sign in as the main user and open **Settings → Users**. |
 | Log out a device you no longer use | Open **Settings → Account → Logged-in devices**. Playtrail asks for your password. |

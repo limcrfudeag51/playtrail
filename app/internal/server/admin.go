@@ -70,7 +70,6 @@ func (s *Server) routesAdmin(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/sessions", s.requireLogin(s.listSessions, false))
 	w("DELETE /api/v1/sessions", s.endOtherSessions)
 	w("DELETE /api/v1/sessions/{id}", s.endSession)
-	w("POST /api/v1/profile", s.setProfileName)
 	w("POST /api/v1/home-grids", s.setHomeGrids)
 	w("DELETE /api/v1/home-grids", s.clearHomeGrids)
 	w("POST /api/v1/avatar", s.setAvatar)

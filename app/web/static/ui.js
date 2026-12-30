@@ -89,7 +89,7 @@ const CHEVRONS = ['down', 'next', 'back']; // drawn a little firmer, see svg.i.c
 export const ic = (n) => raw(`<svg class="i${CHEVRONS.includes(n) ? ' cv' : ''}" aria-hidden="true" viewBox="0 0 24 24">${IC[n]}</svg>`);
 
 /** The name someone chose for themselves, else the name they log in with. */
-export const profileName = (me) => me?.name || me?.username || '';
+export const profileName = (me) => me?.username || '';
 /** Logged-in user's circular avatar: uploaded picture, else their initial or a person icon. */
 export function userAvatar(me, size = 128) {
   const ch = [...profileName(me).trim()][0]?.toUpperCase() || '';
