@@ -56,7 +56,8 @@ type Summary struct {
 	Left                          map[string]int // lines the importer left out, by reason
 }
 
-// Run feeds an export file into the store in transaction batches, skipping duplicates within 2 minutes
+// Run feeds an export file into the store in transaction batches, skipping duplicates within 2 minutes,
+// or only on the same second in an export of Playtrail itself (store.Listen.Own)
 // (or per day, see perDay; such an importer must emit its listens in order of time, never two of a track at one moment).
 // see, when set, gets every listen in the file that can be stored, also those that are already there.
 func Run(st *store.Store, imp Importer, r io.Reader, see func(store.Listen)) (Summary, error) {

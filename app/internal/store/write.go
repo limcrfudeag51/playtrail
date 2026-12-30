@@ -20,7 +20,8 @@ type Listen struct {
 	AlbumMBID   string
 	TS          int64
 	Client      string
-	Duration    int // seconds, 0 = unknown
+	Duration    int  // seconds, 0 = unknown
+	Own         bool // from an export of Playtrail itself: its times are exact, so only the same second is the same listen
 }
 
 type execer interface {
@@ -323,7 +324,11 @@ func (s *Store) AddListensBatch(listens []Listen, window int64) (added, invalid 
 			invalid++
 			continue
 		}
-		ok, _, err := storeListen(tx, l, window, window > 0)
+		near := window
+		if l.Own {
+			near = 0
+		}
+		ok, _, err := storeListen(tx, l, near, window > 0 || l.Own)
 		if err != nil {
 			return 0, 0, err
 		}
