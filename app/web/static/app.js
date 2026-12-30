@@ -305,7 +305,9 @@ addEventListener('click', async (e) => {
 }, true);
 let clearPortrait;
 /** A named group paints above the flying photo; the root snapshot would sit below it. */
-const titleAbove = () => view.querySelector('.hero h1')?.style.setProperty('view-transition-name', 'hero-title');
+const titleAbove = () => flyAs(view.querySelector('.hero h1'), 'hero-title');
+/** Names a part of the flight from page to page; without a name it is over. The class is for shelf.css: a :has() that looks inside style would have the browser go over the whole page again at every style that changes, also of what merely moves. */
+function flyAs(el, name = '') { if (!el) return; el.style.viewTransitionName = name; el.classList.toggle('vt', Boolean(name)); }
 /** The rest of an early page. The banner, the cover (it may still be flying) and the title element stay as they are. */
 function fillEarly(page) {
   const t = document.createElement('template'); t.innerHTML = page.body.__raw;
@@ -454,25 +456,25 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
   if (from && flies) {
     const big = !opts.back && page.tint && new Image();
     if (big) { big.src = `/img/${encodeURIComponent(page.tint)}/640`; ready = await Promise.race([big.decode().then(() => true, () => false), new Promise((r) => setTimeout(r, small() ? 30 : 250, false))]); if (token !== navToken) return; } // the small one can fly (sharpen); without it the sharp one must be ready when it lands
-    document.querySelectorAll('[style*="view-transition-name"]').forEach((x) => x.style.removeProperty('view-transition-name')); // a quick second click left one behind
+    document.querySelectorAll('.vt').forEach((x) => flyAs(x)); // a quick second click left one behind
     const image = from.querySelector('img');
     const start = image?.naturalWidth && (from.closest('.yposter') || (opts.back && path.startsWith('/year'))) ?
       portraitFrame(from, image) : null;
-    if (start && from.closest('.yposter')) from.nextElementSibling.style.viewTransitionName = 'month-caption';
+    if (start && from.closest('.yposter')) flyAs(from.nextElementSibling, 'month-caption');
     if (start && opts.back) titleAbove(); // the shrinking photo passes under the artist name, not over it
     const a = from.getBoundingClientRect();
     const disc = opts.back ? recordAt(from.parentElement) : null; let slide = null; // the record slides into its sleeve on the way back
-    from.style.viewTransitionName = 'hero';
+    flyAs(from, 'hero');
     const bars = [[$('.top'), 'topbar'], [$('#tabbar'), 'tabbar']];
-    if (!from.closest('#picbox')) bars.forEach(([bar, name]) => { bar.style.viewTransitionName = name; }); // the cover flies under the bars at the top and the bottom
+    if (!from.closest('#picbox')) bars.forEach(([bar, name]) => { flyAs(bar, name); }); // the cover flies under the bars at the top and the bottom
     const vt = document.startViewTransition(() => {
-      from.style.viewTransitionName = '';
+      flyAs(from);
       if (token !== navToken) return;
       commit();
       const h = landing();
       if (!h) return;
-      h.style.viewTransitionName = 'hero';
-      if (h.closest('#picbox')) bars.forEach(([bar]) => bar.style.removeProperty('view-transition-name')); // they lie behind that window
+      flyAs(h, 'hero');
+      if (h.closest('#picbox')) bars.forEach(([bar]) => flyAs(bar)); // they lie behind that window
       if (disc) {
         const c = h.getBoundingClientRect(), at = (x, y, k) => `translate(${x - disc.size / 2}px,${y - disc.size / 2}px) scale(${k})`;
         slide = [at(disc.x, disc.y, 1), at(c.x + c.width / 2, c.y + c.height / 2, c.width / a.width)];
@@ -480,25 +482,25 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
       const no = opts.back && h.parentElement.matches('.cpimage') && h.parentElement.querySelector(':scope>b');
       if (no) {
         const c = h.getBoundingClientRect(), m = no.getBoundingClientRect(), k = a.width / c.width; // as far below the big cover as below the small one
-        no.style.viewTransitionName = 'medal';
+        flyAs(no, 'medal');
         medal = [no, `translate(${a.x + a.width / 2 + (m.x + m.width / 2 - c.x - c.width / 2) * k - m.width / 2}px,${a.y + a.height / 2 + (m.y + m.height / 2 - c.y - c.height / 2) * k - m.height / 2}px) scale(${k})`, `translate(${m.x}px,${m.y}px)`];
       }
       if (start && (!opts.back || h.closest('.yposter')) && h.querySelector('img')?.src === image.src) {
-        if (opts.back) h.nextElementSibling.style.viewTransitionName = 'month-caption'; else titleAbove();
+        if (opts.back) flyAs(h.nextElementSibling, 'month-caption'); else titleAbove();
         clearPortrait = preparePortrait(image, start, portraitFrame(h, image));
       }
     });
-    flight = vt; vt.finished.catch(() => {}).then(() => { if (flight === vt) { flight = null; bars.forEach(([bar]) => bar.style.removeProperty('view-transition-name')); } });
+    flight = vt; vt.finished.catch(() => {}).then(() => { if (flight === vt) { flight = null; bars.forEach(([bar]) => flyAs(bar)); } });
     const rest = vt.updateCallbackDone.then(fill, () => {});
     vt.ready.then(() => medal && document.documentElement.animate({ transform: medal.slice(1) }, { pseudoElement: '::view-transition-group(medal)', duration: 400, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' })).catch(() => {}); // the same flight as group(hero) in app.css
     vt.ready.then(() => slide && document.documentElement.animate({ transform: slide }, { pseudoElement: '::view-transition-group(record)', duration: 400, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' })).catch(() => {});
     await vt.finished.catch(() => {});
-    medal?.[0].style.removeProperty('view-transition-name');
+    flyAs(medal?.[0]);
     if (token === navToken) {
       const target = landing();
-      target?.style.removeProperty('view-transition-name');
-      if (target?.closest('.yposter')) target.nextElementSibling.style.removeProperty('view-transition-name');
-      view.querySelector('.hero h1')?.style.removeProperty('view-transition-name');
+      flyAs(target);
+      if (target?.closest('.yposter')) flyAs(target.nextElementSibling);
+      flyAs(view.querySelector('.hero h1'));
       clearPortrait?.(); clearPortrait = null;
     }
     await rest;

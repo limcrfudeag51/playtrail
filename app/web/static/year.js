@@ -312,12 +312,18 @@ export async function yearPage(y, onYear, onMonth) {
       else put(active.offsetLeft);
       pill = null;
       const light = (box) => { // one light that runs on from month to month or tile to tile, each shows its part of it
+        let at = null; // where the pointer is; drawn once per frame, however often the mouse reports
+        const draw = () => {
+          const spots = [...box.children].map((b) => [b, b.getBoundingClientRect()]); // measure them all before changing one: in turns the browser works out the page again for each
+          for (const [b, r] of spots) { b.style.setProperty('--x', `${at.x - r.left}px`); b.style.setProperty('--y', `${at.y - r.top}px`); }
+          box.classList.add('lit'); at = null;
+        };
         box.onpointermove = (e) => {
           if (e.pointerType !== 'mouse') return;
-          for (const b of box.children) { const r = b.getBoundingClientRect(); b.style.setProperty('--x', `${e.clientX - r.left}px`); b.style.setProperty('--y', `${e.clientY - r.top}px`); }
-          box.classList.add('lit');
+          if (!at) requestAnimationFrame(() => { if (at) draw(); });
+          at = { x: e.clientX, y: e.clientY };
         };
-        box.onpointerleave = () => box.classList.remove('lit');
+        box.onpointerleave = () => { at = null; box.classList.remove('lit'); };
       };
       light(strip);
       const heat = $('.yheatx');
