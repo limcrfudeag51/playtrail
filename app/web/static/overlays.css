@@ -78,7 +78,6 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 .pop.cal{width:296px;padding:12px;touch-action:none;outline:0} /* a swipe turns its pages (scrollPages) */
 .calh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 .calh b{font:650 15px var(--text-f)}
-.calh.updown{gap:2px;& .calt{order:-1;margin-right:auto} & [data-m="-1"] .i{rotate:180deg}} /* weeks: the month above them, up and down at the end of the line */
 .pop.cal .calh button{width:32px;height:32px;padding:0;justify-content:center}
 .pop.cal .calh button:disabled{opacity:.3;pointer-events:none}
 .calh .i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
@@ -93,6 +92,7 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 .calg span{font:600 11.5px var(--text-f);color:var(--text-3);padding:4px 0}
 .pop.cal .calg button{justify-content:center;padding:0;width:36px;height:36px;margin:0 auto;border-radius:50%;font:500 14px var(--text-f)}
 .calw button{min-height:42px}
+.calweeks{position:relative;max-height:min(315px,50vh);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;margin-right:-6px;padding:0 6px 16px 0;box-sizing:border-box;-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent);scrollbar-width:thin;scrollbar-color:var(--line) transparent} .calweeks button{height:42px;outline-offset:-2px} /* seven and a half weeks: you see that it goes on */
 .calw small{font:500 12.5px var(--text-f);color:var(--text-2)}
 .pop.cal .calw button:disabled{opacity:.3;pointer-events:none}
 .pop.cal .calw button.td{color:var(--accent-text);font-weight:700}

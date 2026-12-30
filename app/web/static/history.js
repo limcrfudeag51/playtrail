@@ -29,8 +29,9 @@ const yearOf = (y) => { const k = fresh(); return k.months[y] || (k.months[y] = 
 /** Scrolling or swiping over the calendar turns its pages, and the page behind it stays where it is. turn gets -1 or 1 and the direction of the movement. */
 function scrollPages(pop, turn) {
   let sum = 0, last = 0, turned = 0, held = null;
+  const own = (e) => e.target.closest('.calweeks'); // that list scrolls by itself
   pop.addEventListener('wheel', (e) => {
-    if (e.ctrlKey) return; // zooming in on the page
+    if (e.ctrlKey || own(e)) return; // zooming in on the page
     e.preventDefault();
     const axis = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? 'Y' : 'X', d = e['delta' + axis] * (e.deltaMode ? 40 : 1), now = performance.now();
     if (now - last > 200 || d * sum < 0) { sum = 0; if (now - last > 200) turned = 0; } // a new movement
@@ -41,7 +42,7 @@ function scrollPages(pop, turn) {
     if (!click && Math.abs(sum) < (turned ? 160 : 30)) return;
     turn(Math.sign(sum), axis); turned = now; sum = 0;
   }, { passive: false });
-  pop.addEventListener('pointerdown', (e) => { held = e.pointerType === 'mouse' ? null : { x: e.clientX, y: e.clientY }; });
+  pop.addEventListener('pointerdown', (e) => { held = e.pointerType === 'mouse' || own(e) ? null : { x: e.clientX, y: e.clientY }; });
   pop.addEventListener('pointermove', (e) => {
     if (!held) return;
     const dx = held.x - e.clientX, dy = held.y - e.clientY, axis = Math.abs(dy) >= Math.abs(dx) ? 'Y' : 'X', d = axis === 'Y' ? dy : dx;
@@ -64,6 +65,7 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
   // new counts while the menu is open: draw again, focus staying on the same button (or the first that can still be picked)
   const redraw = () => {
     if (!popIsOpen(pop)) return;
+    if (weeks()?.dataset.first === oldest()) { fade(); return; } // the list stays as it is while you scroll
     const a = pop.contains(document.activeElement) ? document.activeElement : null;
     const sel = a && ['data-d', 'data-mo', 'data-yr', 'data-m', 'data-pick'].filter((n) => a.hasAttribute(n)).map((n) => `[${n}="${a.getAttribute(n)}"]`).join('');
     draw();
@@ -75,12 +77,37 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
    *  you played, half by its place among them. By the count alone most days look the same. Above 42% the number is hard to read in some themes. */
   const shade = (d, all) => { const n = played(d), place = all.length > 1 ? all.indexOf(n) / (all.length - 1) : 1; return n ? ` style="--h:${Math.round(3 + 39 * (n / all.at(-1) + place) / 2)}%" title="${plural(n, 'listen', 'listens')}"` : ''; };
   const quiet = (d) => d !== today && played(d) === 0; // a day without listens; today can still get one
-  const down = unit === 'week'; // weeks stand below each other, so the months go up and down as well
-  const hd = (label, prevOff, nextOff, pickable) => `<div class="calh${down ? ' updown' : ''}"><button type="button" data-m="-1" aria-label="${tr('Previous')}"${prevOff ? ' disabled' : ''}>${ic(down ? 'down' : 'back').__raw}</button>${pickable ? `<button type="button" class="calt cap" data-pick>${label}</button>` : `<b class="calt">${label}</b>`}<button type="button" data-m="1" aria-label="${tr('Next')}"${nextOff ? ' disabled' : ''}>${ic(down ? 'down' : 'next').__raw}</button></div>`;
+  const hd = (label, prevOff, nextOff, pickable) => `<div class="calh"><button type="button" data-m="-1" aria-label="${tr('Previous')}"${prevOff ? ' disabled' : ''}>${ic('back').__raw}</button>${pickable ? `<button type="button" class="calt cap" data-pick>${label}</button>` : `<b class="calt">${label}</b>`}<button type="button" data-m="1" aria-label="${tr('Next')}"${nextOff ? ' disabled' : ''}>${ic('next').__raw}</button></div>`;
+  /** All weeks in one list, this week at the top. The month above it follows what you scroll to, and opens the months to jump further. */
+  const weeks = () => pop.querySelector('.calweeks'), oldest = () => { // the first day with listens, as far as that is known
+    if (!first) return `${Math.min(y, new Date().getFullYear() - 1)}-01-01`;
+    need(first); const i = daily[first]?.findIndex((n) => n) ?? 0;
+    return step(first + '-01-01', Math.max(0, i));
+  };
+  const monthOf = (w) => step(w, 3).slice(0, 7);
+  const fade = () => weeks().querySelectorAll('button').forEach((b) => { if (b !== document.activeElement) b.disabled = [0, 1, 2, 3, 4, 5, 6].every((i) => quiet(step(b.dataset.d, i))); });
+  const atWeek = () => {
+    const list = weeks(), rows = list.children, b = rows[Math.min(rows.length - 1, Math.max(0, Math.round(list.scrollTop / rows[0].offsetHeight)))], ym = monthOf(b.dataset.d);
+    [y, m] = ym.split('-').map(Number); m -= 1;
+    pop.querySelector('.calt').textContent = new Date(y, m, 1).toLocaleDateString(LOC, { month: 'long', year: 'numeric' });
+    need(...[Number(b.dataset.d.slice(0, 4)), Number(step(b.dataset.d, -70).slice(0, 4))].filter((v) => v >= first)); // the year you are about to reach as well
+  };
+  const drawWeeks = () => {
+    const was = weeks()?.scrollTop, now = weekOf(today), from = oldest(), end = weekOf(from), rows = [];
+    for (let w = now; w >= end; w = step(w, -7)) rows.push(`<button type="button" tabindex="-1" data-d="${w}"${same(w) ? ' class="sel"' : w === now ? ' class="td"' : ''}>${tr('Week {n}', { n: weekNo(w) })} <small>${weekDates(w)}</small></button>`);
+    const at = `${y}-${String(m + 1).padStart(2, '0')}`;
+    pop.innerHTML = `<div class="calh"><button type="button" class="calt cap" data-pick></button></div><div class="calw calbody calweeks" data-first="${from}">${rows.join('')}</div>`;
+    const list = weeks(), sel = list.querySelector('.sel'), go = sel && monthOf(sel.dataset.d) === at ? sel : [...list.children].find((b) => monthOf(b.dataset.d) <= at) || list.lastElementChild;
+    (sel || list.firstElementChild).tabIndex = 0; // Tab goes to one week, the arrow keys to the others
+    list.scrollTop = was ?? go.offsetTop - (go === sel ? go.offsetHeight : 0);
+    atWeek(); fade();
+    list.addEventListener('scroll', atWeek, { passive: true });
+  };
   /** dir: -1/1 slides the new page in from that side; zoom: -1 out to a bigger unit (day → month → year), 1 back in. */
-  const draw = (dir = 0, zoom = 0, axis = down ? 'Y' : 'X') => {
+  const draw = (dir = 0, zoom = 0, axis = 'X') => {
     const now = new Date(), thisYear = now.getFullYear();
-    if (level === 'year') {
+    if (level === 'day' && unit === 'week') drawWeeks();
+    else if (level === 'year') {
       const top = thisYear - Math.floor((thisYear - Math.min(y, thisYear)) / 12) * 12, from = top - 11; // pages of twelve years, the newest ends at this year
       if (first) need(...Array.from({ length: 12 }, (_, i) => from + i).filter((v) => v >= first && v <= thisYear));
       const years = Array.from({ length: 12 }, (_, i) => from + i).map((v) => `<button type="button" data-yr="${v}"${v > thisYear || v < first || none(v) ? ' disabled' : ''}${v === Number((day || '').slice(0, 4)) ? ' class="sel"' : v === thisYear ? ' class="td"' : ''}>${v}</button>`).join('');
@@ -94,21 +121,13 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
     } else {
       const start = new Date(y, m, 1), lead = (start.getDay() + W0) % 7, n = new Date(y, m + 1, 0).getDate(); // not 'first': that is the oldest year with listens
       need(y);
-      if (unit === 'week' && m === 0 && y > first) need(y - 1); // a week over New Year
-      if (unit === 'week' && m === 11 && y < thisYear) need(y + 1);
       const title = start.toLocaleDateString(LOC, { month: 'long', year: 'numeric' });
-      if (unit === 'week') { // one row per week that touches this month
-        const rows = [], end = ymd(new Date(y, m + 1, 0));
-        for (let w = weekOf(ymd(start)); w <= end; w = step(w, 7)) rows.push(`<button type="button" data-d="${w}"${w > today || [0, 1, 2, 3, 4, 5, 6].every((i) => quiet(step(w, i))) ? ' disabled' : ''}${same(w) ? ' class="sel"' : w === weekOf(today) ? ' class="td"' : ''}>${tr('Week {n}', { n: weekNo(w) })} <small>${weekDates(w)}</small></button>`);
-        pop.innerHTML = hd(title, y < first || (y === first && m === 0), ymd(new Date(y, m + 1, 1)) > today, true) + `<div class="calw calbody">${rows.join('')}</div>`;
-      } else {
       const all = [...new Set(Array.from({ length: n }, (_, i) => played(ymd(new Date(y, m, i + 1)))).filter(Boolean))].sort((a, b) => a - b);
       const cells = Array.from({ length: lead }, () => '<i></i>').concat(Array.from({ length: n }, (_, i) => {
         const d = ymd(new Date(y, m, i + 1));
         return `<button type="button" data-d="${d}"${d > today || none(y, m) || quiet(d) ? ' disabled' : ''}${same(d) ? ' class="sel"' : d === today ? ' class="td"' : ''}${shade(d, all)}>${i + 1}</button>`;
       }));
       pop.innerHTML = hd(title, y < first || (y === first && m === 0), ymd(new Date(y, m + 1, 1)) > today, true) + `<div class="calg">${WD.map((x) => `<span>${x}</span>`).join('')}</div><div class="calg calbody">${cells.join('')}</div>`;
-      }
     }
     if (reduced() || (!dir && !zoom)) return;
     const body = pop.querySelector('.calbody'), title = pop.querySelector('.calt'), ease = 'cubic-bezier(.2,.8,.2,1)';
@@ -118,7 +137,7 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
     } else {
       body.animate([{ opacity: 0, transform: `scale(${zoom < 0 ? 1.08 : 0.92})` }, { opacity: 1, transform: 'none' }], { duration: 280, easing: ease });
       title.animate([{ opacity: 0, transform: `translateY(${zoom < 0 ? 6 : -6}px)` }, { opacity: 1, transform: 'none' }], { duration: 220, easing: ease });
-      [...body.children].forEach((c, i) => c.animate([{ opacity: 0, offset: 0 }], { duration: 200, delay: Math.min(i * 12, 160), easing: 'ease-out', fill: 'backwards' })); // the new grid comes in as a quick ripple; no end value, so days you cannot pick stop at their own faded look
+      if (!weeks()) [...body.children].forEach((c, i) => c.animate([{ opacity: 0, offset: 0 }], { duration: 200, delay: Math.min(i * 12, 160), easing: 'ease-out', fill: 'backwards' })); // the new grid comes in as a quick ripple; no end value, so days you cannot pick stop at their own faded look
     }
   };
   /** One page earlier (-1) or later (1), when there is one. */
@@ -134,8 +153,17 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
   scrollPages(pop, page);
   const shut = () => { if (!popIsOpen(pop)) return; const inside = pop.contains(document.activeElement); popShut(pop); btn.setAttribute('aria-expanded', 'false'); if (inside) btn.focus({ preventScroll: true }); };
   const place = float ? floatPop(menu, btn, pop, shut) : () => {};
-  btn.addEventListener('click', (e) => { e.stopPropagation(); if (popIsOpen(pop)) { shut(); return; } level = top; draw(); popOpen(pop); place(); btn.setAttribute('aria-expanded', 'true'); (pop.querySelector('.sel,.td') || pop.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true }); }); // focus goes into the calendar
+  btn.addEventListener('click', (e) => { e.stopPropagation(); if (popIsOpen(pop)) { shut(); return; } level = top; if (unit === 'week') { pop.innerHTML = ''; [y, m] = monthOf(weekOf(day || today)).split('-').map(Number); m -= 1; } popOpen(pop); draw(); place(); btn.setAttribute('aria-expanded', 'true'); (pop.querySelector('.sel,.td') || pop.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true }); }); // focus goes into the calendar
   if (!float) document.addEventListener('click', (e) => { if (!menu.contains(e.target)) shut(); }, { capture: true, signal: menuSignal() }); // capture: another menu's button keeps its click to itself
+  pop.addEventListener('keydown', (e) => {
+    const b = e.target.closest('.calweeks button'), all = b && [...weeks().children], to = b && { ArrowDown: all.indexOf(b) + 1, ArrowUp: all.indexOf(b) - 1, Home: 0, End: all.length - 1 }[e.key];
+    if (to === undefined || to === null) return;
+    e.preventDefault();
+    const dir = e.key === 'ArrowUp' || e.key === 'End' ? -1 : 1; let i = to;
+    while (all[i]?.disabled) i += dir;
+    if (!all[i]) return;
+    b.tabIndex = -1; all[i].tabIndex = 0; all[i].focus({ preventScroll: true }); all[i].scrollIntoView({ block: 'nearest' });
+  });
   pop.addEventListener('click', (e) => {
     e.stopPropagation();
     const mv = e.target.closest('[data-m]'), d = e.target.closest('[data-d]'), yr = e.target.closest('[data-yr]'), mo = e.target.closest('[data-mo]');
