@@ -474,6 +474,9 @@ body.tinted .chart .b.z{background:var(--line)}
 .btn.pri{background:var(--accent-fill);color:var(--on-accent)}
 @media (hover:hover){.btn:hover:not(:disabled){opacity:.88} .btn.ghost:hover:not(:disabled){opacity:1;background:var(--fill-h)} .find:hover{background:var(--fill-h);color:var(--text)}}
 .btn.danger{background:none;color:var(--accent-text);padding:6px 10px;min-height:44px}
+/* everything red you can click (All charts, Load more, Log out) lights up under the pointer; in light it gets deeper, where lighter would fade away */
+:is(.cplink,.stats a,.stats button,.tkmore,.tbtn,.updnotes-gh,.updnotes-more,.sset p.note a){transition:color var(--fast)}
+@media (hover:hover){html :is(.cplink,.stats a,.stats button,.tkmore,.tbtn,.updnotes-gh,.updnotes-more,.sset p.note a,.btn.danger,.btn.danger-t):hover:not(:disabled){color:color-mix(in srgb,var(--accent-text) 50%,var(--text));opacity:1}}
 .btn .br{width:18px;height:18px;margin-right:7px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
 .err{color:var(--accent-text);font-size:14px;min-height:20px}
 .inline{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
