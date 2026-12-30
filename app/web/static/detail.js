@@ -76,7 +76,7 @@ export async function albumPage(id, editHooks) {
   return { title: a.title, tint: a.image, back: ['/albums', tr('Albums')], body: html`
     ${a.image ? html`<div class="banner" aria-hidden="true">${raw(imgTag(a.image, 640))}</div>` : ''}
     <div class="hero">${sleeve(a.id, a.title, a.image, 640)}<div><h1 class="ttl" style="font-size:clamp(32px,5.5vw,52px)">${a.title}</h1>
-      <div style="margin-top:6px">${a.artists.map((x, i) => html`${i ? ', ' : ''}<a href="/artist/${x.id}" class="by muted" data-artist="${x.id}" style="font-size:20px;font-weight:600">${x.title}</a>`)}</div>
+      <div style="margin-top:6px">${a.artists.map((x, i) => html`${i ? ', ' : ''}<a href="/artist/${x.id}" class="muted" style="font-size:20px;font-weight:600">${x.title}</a>`)}</div>
       ${facts([[fmtNum(a.plays), a.plays === 1 ? 'listen' : 'listens'], [hours(a.seconds), 'listening time'], [fmtNum(a.tracks.length), a.tracks.length === 1 ? 'track' : 'tracks'], [a.last ? ago(a.last) : '-', 'last played']])}${ed ? html`<div class="inline actions">${ed.editButton()}</div>` : ''}</div></div>
     ${ed ? ed.editPanel('album', a) : ''}
     <h2>${tr('Tracks')}</h2>${discList(a)}`,
