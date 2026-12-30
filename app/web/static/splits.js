@@ -1,5 +1,5 @@
 // Settings → Library → Split artists: names like "A, B" or "A & B" that look like several artists. Someone picks, then they are split.
-import { html, api, AuthError, fmtNum, plural, toast, confirmModal, nudge, avatar, movedPages } from './lib.js';
+import { html, api, AuthError, fmtNum, plural, toast, confirmModal, nudge, seek, avatar, movedPages } from './lib.js';
 import { tr } from './i18n.js';
 import { ic } from './app.js';
 
@@ -20,20 +20,21 @@ export function wireSplits(why) {
   let items = [], doubles = false, asking = false; // doubles: after a split, something is in the library twice. a double click must not ask twice
   const fail = (e) => { if (!(e instanceof AuthError)) out.textContent = why(e); };
   /** Looks again. quiet: the list stays where it is, with what was ticked in it. */
-  async function show(quiet) {
-    if (!quiet) out.textContent = tr('Searching…');
+  async function show(quiet, ready) {
     const next = (await api('splits')).items, ticked = new Map(), tops = new Map();
     if (quiet) {
       out.querySelectorAll('[data-s]').forEach((c) => ticked.set(items[c.dataset.s].id, c.checked));
       out.querySelectorAll('.duplist').forEach((l) => tops.set(items[l.querySelector('[data-s]').dataset.s].sure, l.scrollTop));
     }
     items = next;
-    out.innerHTML = (items.length ? html`${groups(items)}<button class="btn" type="button" data-split>${tr('Split selected')}</button>` : html`<p style="margin-top:12px">${tr('No joined artists found.')}</p>`).__raw
+    ready?.();
+    if (!items.length && (!quiet || ticked.size)) nudge(find, tr('No joined artists found.'), 4000);
+    out.innerHTML = (items.length ? html`${groups(items)}<button class="btn" type="button" data-split>${tr('Split selected')}</button>` : html``).__raw
       + (doubles ? html`<div class="splitdup" role="status"><p>${tr('Some of your library is now there twice, because it was also stored under the separate artists.')}</p><button class="btn ghost" type="button" data-doubles>${ic('search')}${tr('Find duplicates')}</button></div>`.__raw : '');
     items.forEach((it, i) => { if (ticked.has(it.id)) out.querySelector(`[data-s="${i}"]`).checked = ticked.get(it.id); });
     out.querySelectorAll('.duplist').forEach((l) => { l.scrollTop = tops.get(items[l.querySelector('[data-s]').dataset.s].sure) || 0; });
   }
-  find.addEventListener('click', () => { find.disabled = true; doubles = false; show().catch(fail).finally(() => { find.disabled = false; }); });
+  find.addEventListener('click', () => { doubles = false; seek(find, (ready) => show(false, ready)).catch(fail); });
   out.addEventListener('click', async (e) => {
     const no = e.target.closest('[data-whole]'), btn = e.target.closest('[data-split]');
     if (no && !no.disabled) {

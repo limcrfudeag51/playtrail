@@ -223,19 +223,28 @@ function unnudge(btn) {
   if (btn.isConnected) relabel(btn, n.was);
 }
 /** What is still missing ("Choose a file first"), said for a moment by the button you pressed. */
-export function nudge(btn, text) {
+export function nudge(btn, text, ms = 2200) {
   const on = nudged.get(btn), was = on ? on.was : label(btn);
   clearTimeout(on?.timer);
   if (on?.text !== text) {
     const { offsetTop: top, offsetWidth: w, offsetHeight: h } = btn;
     btn.classList.add('done');
     relabel(btn, '<span>' + esc(text) + '</span>', () => {
-      if (btn.offsetTop === top) return; // else too wide to stay beside its neighbour (phone): it keeps its size, with the text on two lines, so the page stays still
+      if (btn.offsetTop === top && btn.offsetHeight <= h) return; // else too wide for its line (phone): it keeps its size, with the text on two lines, so the page stays still
       btn.classList.add('tight'); btn.style.flex = `0 0 ${w}px`; btn.style.height = h + 'px';
     });
   }
   say(text);
-  nudged.set(btn, { was, text, timer: setTimeout(unnudge, 2200, btn) });
+  nudged.set(btn, { was, text, timer: setTimeout(unnudge, ms, btn) });
+}
+/** A search button: spins while `fn` looks. `fn` says itself what it found, or with nudge() that there is nothing. */
+export async function seek(btn, fn) {
+  unnudge(btn);
+  btn.style.minWidth = btn.offsetWidth + 'px'; btn.disabled = true;
+  btn.classList.add('busy'); btn.setAttribute('aria-busy', 'true');
+  say(tr('Searching…'));
+  const stop = () => { btn.classList.remove('busy'); btn.removeAttribute('aria-busy'); btn.style.minWidth = ''; btn.disabled = false; };
+  try { return await fn(stop); } finally { stop(); }
 }
 /** New label, with the width eased from the old one to the new one. */
 const label = (btn) => [...btn.childNodes].filter((n) => n.nodeName !== 'INPUT').map((n) => n.outerHTML ?? esc(n.textContent)).join('');
