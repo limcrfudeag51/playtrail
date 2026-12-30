@@ -17,11 +17,12 @@
 .morelink{margin-top:8px;padding:0;border:0;background:none;font-family:inherit;cursor:pointer} .morelink[hidden]{display:none}
 .wide .hgrows{margin-inline:calc(50% - var(--page,100%) / 2);border-radius:0} .wide.gap .hgrows{padding-inline:var(--space)}
 .cols.one{grid-template-columns:minmax(0,1fr)}
-.gord{display:flex;gap:4px} .gord .ibtn:first-child .i{rotate:180deg} .gord .ibtn:disabled{opacity:.3;cursor:default}
+.gord{position:absolute;right:30px;top:50%;display:flex;gap:2px;translate:0 -50%} .gord .ibtn .i{width:18px;height:18px} .gord .ibtn:disabled{opacity:.25;cursor:default} .gparts .fs.room{width:88px}
+.gparts{border-block:.5px solid var(--line);margin-top:16px} .gparts .fb{padding-left:4px} .gparts .fb>.srow:first-child{padding-top:4px} .gall{margin:0;font-size:14px;color:var(--text-2)} .gdev{margin-top:28px}
 .gnum{width:104px!important} [data-gmore]>.srow:first-child{border-top:.5px solid var(--line)} .gper{width:220px}
-.gboth{margin:0;padding:0;border:0;min-width:0;transition:opacity var(--mid) var(--ease)} .gboth>.srow:first-child{padding-top:12px} .gboth+.srow{border-top:.5px solid var(--line)}
-.gboth:disabled{opacity:.45} .gboth:disabled :is(.tgl,.seg button){opacity:1;cursor:default;pointer-events:none} .gwhy{margin:4px 0 0;font-size:14px;color:var(--text-2)}
-@media (max-width:860px){.hgtop{margin-top:36px;gap:4px} .hgset{gap:0} .hgset .picker{padding:7px 6px} .gap .hgrows{--space:8px} .gper,.gnum{width:100%!important}}
+.gboth:not([hidden]){margin-block:16px} .gboth:not([hidden])+.srow{border-top:.5px solid var(--line)}
+@media (max-width:860px){.srow:has(>[href="/order"]),.gboth[hidden]+.srow+.srow{border-top:0} .srow:has(>[href="/order"]){display:none} .gparts .seg button{padding-inline:9px}
+  .hgtop{margin-top:36px;gap:4px} .hgset{gap:0} .hgset .picker{padding:7px 6px} .gap .hgrows{--space:8px} .gper,.gnum{width:100%!important}}
 
 /* The order of Home (homemove.js): every part a card you can drag. */
 .mvhead{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:10px 0 20px} .mvhead p{margin:6px 0 0} .mvhead .btn{flex:none;display:inline-flex;align-items:center}

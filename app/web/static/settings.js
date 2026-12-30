@@ -79,6 +79,9 @@ const gh = (title) => html`<h4 class="gh">${tr(title)}</h4>`;
 const stack = (sec, ...parts) => html`<div class="sec card stack" data-s="${sec}">${parts}</div>`;
 /** A setting with its name on the left and the control on the right (wraps under it on a phone). */
 const srow = (title, control, note = '') => html`<div class="srow"><div><h4>${tr(title)}</h4>${note ? html`<p>${tr(note)}</p>` : ''}</div>${control}</div>`;
+/** What Home shows on this device only; it stands with the rest of the home page. */
+const onHome = () => html`${srow('Rank changes on Home', html`<button type="button" role="switch" class="tgl" id="homemoves" aria-checked="${String(homeMoves() === 'on')}" aria-label="${tr('Rank changes on Home')}"><i></i></button>`, 'The arrows next to Artists and Tracks that show how many places something moved.')}
+      ${rewindYear() ? srow('Rewind on Home', html`<button type="button" role="switch" class="tgl" id="homerewind" aria-checked="${String(ls.get('playtrail-rewind-hidden') !== String(rewindYear()))}" aria-label="${tr('Rewind on Home')}"><i></i></button>`, 'The Playtrail Rewind button on Home from mid-December to mid-January.') : ''}`;
 /** A file picker that looks like a button; the chosen file name replaces the label. */
 const filePick = (attrs, label) => html`<label class="btn ghost filebtn"><input class="vh" type="file" name="file" ${raw(attrs)}>${ic('clip')}<span data-fname>${tr(label)}</span></label>`;
 /** One app from the history with the name it is shown as. */
@@ -133,13 +136,11 @@ export async function settingsPage() {
       ${srow('Picture banner', html`<button type="button" role="switch" class="tgl" id="banner" aria-checked="${String(banner() === 'on')}" aria-label="${tr('Picture banner')}"><i></i></button>`, 'A large cover or artist photo on artist and album pages.')}
       ${gh('History')}${srow('App logos', html`<div id="logos">${seg(LOGOS, logoMode(), { attr: 'data-logo', label: tr('App logos') })}</div>`, 'How the app logos in your history look.')}
       ${srow('Apps in your history', html`<div id="appmode">${seg(MODES, appMode(), { attr: 'data-appmode', label: tr('Show apps as') })}</div>`, 'Shown as an icon, a name or both.')}
-      ${srow('Listening dates on albums', html`<button type="button" role="switch" class="tgl" id="tracktimes" aria-checked="${String(trackTimes() === 'on')}" aria-label="${tr('Listening dates on albums')}"><i></i></button>`, 'When you last played each track of an album. Click a track to see every time.')}
-      ${gh('Home')}${srow('Count week and month as', html`<div data-pref="playtrail-periods">${seg([['rolling', tr('Last 7 and 30 days')], ['calendar', tr('Calendar')]], CALENDAR ? 'calendar' : 'rolling', { attr: 'data-v', label: tr('Count week and month as') })}</div>`, WEEK === 'sun' ? 'Calendar starts on Sunday and on the 1st.' : 'Calendar starts on Monday and on the 1st.')}
-      ${srow('Rank changes on Home', html`<button type="button" role="switch" class="tgl" id="homemoves" aria-checked="${String(homeMoves() === 'on')}" aria-label="${tr('Rank changes on Home')}"><i></i></button>`, 'The arrows next to Artists and Tracks that show how many places something moved.')}
-      ${rewindYear() ? srow('Rewind on Home', html`<button type="button" role="switch" class="tgl" id="homerewind" aria-checked="${String(ls.get('playtrail-rewind-hidden') !== String(rewindYear()))}" aria-label="${tr('Rewind on Home')}"><i></i></button>`, 'The Playtrail Rewind button on Home from mid-December to mid-January.') : ''}`)}
-    ${gridsCard(card, srow, gh)}
+      ${srow('Listening dates on albums', html`<button type="button" role="switch" class="tgl" id="tracktimes" aria-checked="${String(trackTimes() === 'on')}" aria-label="${tr('Listening dates on albums')}"><i></i></button>`, 'When you last played each track of an album. Click a track to see every time.')}`)}
+    ${gridsCard(card, srow, gh, onHome())}
     ${card('lang-card', 'Language and format', '', html`${srow('Language', html`<div id="lang">${seg(LANGS, LANG, { attr: 'data-lang', label: tr('Language') })}</div>`)}
       ${srow('Week starts on', html`<div data-pref="playtrail-week">${seg([['mon', tr('Monday')], ['sun', tr('Sunday')]], WEEK, { attr: 'data-v', label: tr('Week starts on') })}</div>`, 'For the calendar and the grid of days on Home.')}
+      ${srow('Count week and month as', html`<div data-pref="playtrail-periods">${seg([['rolling', tr('Last 7 and 30 days')], ['calendar', tr('Calendar')]], CALENDAR ? 'calendar' : 'rolling', { attr: 'data-v', label: tr('Count week and month as') })}</div>`, WEEK === 'sun' ? 'Calendar starts on Sunday and on the 1st.' : 'Calendar starts on Monday and on the 1st.')}
       ${srow('Time', html`<div data-pref="playtrail-clock">${seg([['24', '13:46'], ['12', '1:46 PM']], CLOCK, { attr: 'data-v', label: tr('Time') })}</div>`)}
       ${srow('Numbers', html`<div data-pref="playtrail-nums">${seg([['dot', '1.044'], ['comma', '1,044'], ['space', '1 044'], ['none', '1044']], NUMS, { attr: 'data-v', label: tr('Numbers') })}</div>`)}`)}`)}
     ${group('connect', 'Music', html`
@@ -202,7 +203,7 @@ export async function settingsPage() {
     merged(merges);
     doubles = wireDupes(why, merged);
     wireSplits(why);
-    wireGrids(why, () => gridsCard(card, srow, gh), () => { reveal(root); glide(); });
+    wireGrids(why, () => gridsCard(card, srow, gh, ''), () => { reveal(root); glide(); });
     wirePickers(root);
     wireUsers(act, refresh);
     wireAccount(act, refresh, me.username);

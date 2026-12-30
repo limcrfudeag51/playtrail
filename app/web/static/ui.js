@@ -56,6 +56,7 @@ const IC = {
   moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
   down: '<path d="m6 9.5 6 6 6-6"/>',
+  up: '<path d="M12 19V5M6 11l6-6 6 6"/>', under: '<path d="M12 5v14M6 13l6 6 6-6"/>', // arrows that move something
   next: '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>',
   back: '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3"/>',
