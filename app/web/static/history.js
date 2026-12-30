@@ -94,7 +94,7 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
   };
   const drawWeeks = () => {
     const was = weeks()?.scrollTop, now = weekOf(today), from = oldest(), end = weekOf(from), rows = [];
-    for (let w = now; w >= end; w = step(w, -7)) rows.push(`<button type="button" tabindex="-1" data-d="${w}"${same(w) ? ' class="sel"' : w === now ? ' class="td"' : ''}>${tr('Week {n}', { n: weekNo(w) })} <small>${weekDates(w)}</small></button>`);
+    for (let w = now; w >= end; w = step(w, -7)) rows.push(`<button type="button" tabindex="-1" data-d="${w}"${same(w) ? ' class="sel" aria-current="true"' : w === now ? ' class="td"' : ''}>${tr('Week {n}', { n: weekNo(w) })} <small>${weekDates(w)}</small></button>`);
     const at = `${y}-${String(m + 1).padStart(2, '0')}`;
     pop.innerHTML = `<div class="calh"><button type="button" class="calt cap" data-pick></button></div><div class="calw calbody calweeks" data-first="${from}">${rows.join('')}</div>`;
     const list = weeks(), sel = list.querySelector('.sel'), go = sel && monthOf(sel.dataset.d) === at ? sel : [...list.children].find((b) => monthOf(b.dataset.d) <= at) || list.lastElementChild;
@@ -110,13 +110,13 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
     else if (level === 'year') {
       const top = thisYear - Math.floor((thisYear - Math.min(y, thisYear)) / 12) * 12, from = top - 11; // pages of twelve years, the newest ends at this year
       if (first) need(...Array.from({ length: 12 }, (_, i) => from + i).filter((v) => v >= first && v <= thisYear));
-      const years = Array.from({ length: 12 }, (_, i) => from + i).map((v) => `<button type="button" data-yr="${v}"${v > thisYear || v < first || none(v) ? ' disabled' : ''}${v === Number((day || '').slice(0, 4)) ? ' class="sel"' : v === thisYear ? ' class="td"' : ''}>${v}</button>`).join('');
+      const years = Array.from({ length: 12 }, (_, i) => from + i).map((v) => `<button type="button" data-yr="${v}"${v > thisYear || v < first || none(v) ? ' disabled' : ''}${v === Number((day || '').slice(0, 4)) ? ' class="sel" aria-current="true"' : v === thisYear ? ' class="td"' : ''}>${v}</button>`).join('');
       pop.innerHTML = hd(`${from} – ${top}`, from <= first, top >= thisYear, false) + `<div class="calm calbody">${years}</div>`;
       pop.dataset.top = top;
     } else if (level === 'month') {
       const cur = ymd(now).slice(0, 7);
       need(y);
-      const months = MONTHS.map((n, i) => { const k = `${y}-${String(i + 1).padStart(2, '0')}`; return `<button type="button" data-mo="${i}"${k > cur || none(y, i) ? ' disabled' : ''}${k === (day || '').slice(0, 7) ? ' class="sel"' : k === cur ? ' class="td"' : ''}>${n}</button>`; }).join('');
+      const months = MONTHS.map((n, i) => { const k = `${y}-${String(i + 1).padStart(2, '0')}`; return `<button type="button" data-mo="${i}"${k > cur || none(y, i) ? ' disabled' : ''}${k === (day || '').slice(0, 7) ? ' class="sel" aria-current="true"' : k === cur ? ' class="td"' : ''}>${n}</button>`; }).join('');
       pop.innerHTML = hd(String(y), y <= first, y >= thisYear, true) + `<div class="calm calbody">${months}</div>`;
     } else {
       const start = new Date(y, m, 1), lead = (start.getDay() + W0) % 7, n = new Date(y, m + 1, 0).getDate(); // not 'first': that is the oldest year with listens
@@ -125,7 +125,7 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
       const all = [...new Set(Array.from({ length: n }, (_, i) => played(ymd(new Date(y, m, i + 1)))).filter(Boolean))].sort((a, b) => a - b);
       const cells = Array.from({ length: lead }, () => '<i></i>').concat(Array.from({ length: n }, (_, i) => {
         const d = ymd(new Date(y, m, i + 1));
-        return `<button type="button" data-d="${d}"${d > today || none(y, m) || quiet(d) ? ' disabled' : ''}${same(d) ? ' class="sel"' : d === today ? ' class="td"' : ''}${shade(d, all)}>${i + 1}</button>`;
+        return `<button type="button" data-d="${d}"${d > today || none(y, m) || quiet(d) ? ' disabled' : ''}${same(d) ? ' class="sel" aria-current="true"' : d === today ? ' class="td"' : ''}${shade(d, all)}>${i + 1}</button>`;
       }));
       pop.innerHTML = hd(title, y < first || (y === first && m === 0), ymd(new Date(y, m + 1, 1)) > today, true) + `<div class="calg">${WD.map((x) => `<span>${x}</span>`).join('')}</div><div class="calg calbody">${cells.join('')}</div>`;
     }
