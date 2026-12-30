@@ -77,7 +77,10 @@ async function home(moving = false) {
     ${!now && !d.recent.length ? empty('clock', 'Nothing played yet', 'Your listens show up here as soon as they come in.') : ''}`,
   };
   if (moving) return { title: tr('Order of Home'), tint: d.topArtists[0]?.image || d.topAlbums[0]?.image, body: orderBody(lists, blocks),
-    after: () => bindOrder(view, () => { history.replaceState(history.state, '', '/'); navigate('/', false); }) };
+    after: () => bindOrder(view, () => {
+      if (trail.at(-1) === '/settings') { history.back(); return; } // where you came from, at the same spot
+      import('./settings.js').then((m) => m.openSettings('homepage', () => { history.replaceState(history.state, '', '/settings'); navigate('/settings', false); }));
+    }) };
   return { title: tr('Home'), tint: d.topArtists[0]?.image || d.topAlbums[0]?.image, body: html`
     <div class="top2"><div class="col-l">
       <div class="date" data-clock>${clock()}</div>
