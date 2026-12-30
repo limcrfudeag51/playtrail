@@ -18,10 +18,10 @@
 .wide .hgrows{margin-inline:calc(50% - var(--page,100%) / 2);border-radius:0} .wide.gap .hgrows{padding-inline:var(--space)}
 .cols.one{grid-template-columns:minmax(0,1fr)}
 .gord{position:absolute;right:30px;top:50%;display:flex;gap:2px;translate:0 -50%} .gord .ibtn .i{width:18px;height:18px} .gord .ibtn:disabled{opacity:.25;cursor:default} .gparts .fs.room{width:88px}
-.gparts{border-block:.5px solid var(--line);margin-top:16px} .gparts .fb{padding-left:4px} .gparts .fb>.srow:first-child{padding-top:4px} .gall{margin:0;font-size:14px;color:var(--text-2)} .gdev{margin-top:28px}
+.gparts{border-block:.5px solid var(--line)} .gparts .fb{padding-left:4px} .gparts .fb>.srow:first-child{padding-top:4px} .gall{margin:0;font-size:14px;color:var(--text-2)} .gdev{margin-top:28px}
 .gnum{width:104px!important} [data-gmore]>.srow:first-child{border-top:.5px solid var(--line)} .gper{width:220px}
 .gboth:not([hidden]){margin-block:16px} .gboth:not([hidden])+.srow{border-top:.5px solid var(--line)}
-@media (max-width:860px){.srow:has(>[href="/order"]),.gboth[hidden]+.srow+.srow{border-top:0} .srow:has(>[href="/order"]){display:none} .gparts .seg button{padding-inline:9px}
+@media (max-width:860px){.gparts .seg button{padding-inline:9px}
   .hgtop{margin-top:36px;gap:4px} .hgset{gap:0} .hgset .picker{padding:7px 6px} .gap .hgrows{--space:8px} .gper,.gnum{width:100%!important}}
 
 /* The order of Home (homemove.js): every part a card you can drag. */

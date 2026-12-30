@@ -152,11 +152,11 @@ export function gridsCard(card, srow, gh, device) {
   const arrow = (kind, by, off) => html`<button type="button" class="ibtn" data-move="${kind}" data-by="${by}"${off ? raw(' disabled') : ''} aria-label="${tr(by < 0 ? '{name}: move up' : '{name}: move down', { name: partName(kind) })}">${ic(by < 0 ? 'up' : 'under')}</button>`;
   const line = (kind, i) => html`<section class="part fold" id="gp-${kind}" data-part="${kind}" aria-labelledby="gp-${kind}-h"><div class="fh"><button type="button" aria-expanded="false" aria-controls="gp-${kind}-b"><span class="ft"><span id="gp-${kind}-h">${partName(kind)}</span><small>${says(kind)}</small></span><span class="fs room"></span>${ic('down')}</button><div class="gord">${arrow(kind, -1, !i)}${arrow(kind, 1, i === g.order.length - 1)}</div></div>
       <div class="fw"><div class="fb" id="gp-${kind}-b">${inside[kind]()}</div></div></section>`;
-  return card('grids-card', 'Home page', 'Your Home from top to bottom. Move a part with the arrows, or open it for its settings.', html`<div class="gparts">${g.order.map(line)}</div>
+  return card('grids-card', 'Home page', 'What you see on Home, from top to bottom. Open a part for its settings.', html`${srow('Order', html`<a class="btn pri" href="/order">${tr('Drag the parts')}</a>`, phone.matches ? 'Drag the parts to where you want them.' : 'Drag the parts of Home to where you want them, also two next to each other.')}
+    <div class="gparts">${g.order.map(line)}</div>
     <div class="gboth"${anyGrid() ? '' : raw(' hidden')}>${gh('All picture grids')}${srow('Names on the pictures', tgl('names', g.names, tr('Names on the pictures')))}
     ${srow('Space between the pictures', tgl('gap', g.gap, tr('Space between the pictures')))}
     ${srow('Width', pick('wide', WIDTHS, g.wide ? 'full' : 'page', tr('Width')), 'Full width runs from one side of the window to the other. Not for a grid next to another part.')}</div>
-    ${srow('Next to each other', html`<a class="btn ghost" href="/order">${tr('Drag')}</a>`, 'Drag the parts of Home to where you want them, also two next to each other.')}
     ${srow('Back to default', html`<button class="btn ghost" type="button" data-greset>${tr('Reset')}</button>`, 'The parts, their order and their settings.')}
     <p class="gall">${tr('Everything above counts on all your devices, and for everyone who can open your page.')}</p>
     <div class="gdev">${gh('Only on this device')}${device}</div>
