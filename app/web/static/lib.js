@@ -201,11 +201,12 @@ const CHECK = '<svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="m5
 export async function morph(btn, fn, done) {
   if (!btn) return fn();
   unnudge(btn);
-  const was = label(btn);
+  let was = label(btn);
   btn.style.minWidth = btn.offsetWidth + 'px'; // the spinner keeps the button's width
   btn.classList.add('busy'); btn.setAttribute('aria-busy', 'true');
   try {
     const r = await fn(), text = typeof done === 'function' ? done(r) : done;
+    was = label(btn); // fn may have given the button a new text ("Change photo"): that one comes back
     btn.classList.remove('busy'); btn.removeAttribute('aria-busy'); btn.style.minWidth = '';
     relabel(btn, CHECK + '<span>' + esc(text) + '</span>'); btn.classList.add('done');
     say(text);

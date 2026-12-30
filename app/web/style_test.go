@@ -53,3 +53,17 @@ func TestOnlyCoversInViewFly(t *testing.T) {
 		t.Errorf("%d places let a cover fly, want 2: check that the new one asks inSight first", n)
 	}
 }
+
+// Choosing a photo turns "Choose photo" into "Change photo" while the button is busy; putting the old text back undid that.
+func TestBusyButtonKeepsItsNewText(t *testing.T) {
+	b, err := os.ReadFile("static/lib.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, body, _ := strings.Cut(string(b), "export async function morph(")
+	body, _, _ = strings.Cut(body, "\n}")
+	done, read := strings.Index(body, "await fn()"), strings.LastIndex(body, "was = label(btn)")
+	if show := strings.Index(body, "relabel(btn, CHECK"); done < 0 || read < done || show < read {
+		t.Error("morph() must read the text of the button again after fn() and before it says it is done")
+	}
+}

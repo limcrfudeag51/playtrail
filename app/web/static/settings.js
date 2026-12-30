@@ -466,14 +466,14 @@ export async function settingsPage() {
       setPalette(b.dataset.skin); $('#heatset').disabled = b.dataset.skin !== 'std'; // the other themes have a heatmap of their own colour
       $('#pals').querySelectorAll('.sw').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
     });
+    const avText = () => { const l = root.querySelector('#avlabel'); if (l) l.textContent = tr(me.avatar ? 'Change photo' : 'Choose photo'); };
     const paintAvatar = (id) => {
       me.avatar = id || '';
       if (state.me) state.me.avatar = me.avatar;
       syncAvatar();
       const prev = root.querySelector('#avprev');
       if (prev) { prev.innerHTML = userAvatar(me, 300).__raw; reveal(prev); }
-      const lbl = root.querySelector('#avlabel');
-      if (lbl) lbl.textContent = tr(me.avatar ? 'Change photo' : 'Choose photo');
+      avText();
       const del = root.querySelector('#avdel');
       if (del) del.hidden = !me.avatar;
     };
@@ -488,7 +488,7 @@ export async function settingsPage() {
           paintAvatar((await api('avatar', { method: 'POST', body })).avatar);
         }, tr('Updated'));
       } catch (err) { if (!(err instanceof AuthError)) toast(why(err)); }
-      finally { input.value = ''; input.disabled = false; }
+      finally { input.value = ''; input.disabled = false; avText(); } // removed again while the button still said "Updated"
     });
     const avFile = root.querySelector('#avfile');
     if (avFile) dropZone(avFile.closest('.avrow'), { text: 'Drop your picture here', ready: () => !avFile.disabled, drop: (dt) => { // a dropped photo goes the way of a chosen one
