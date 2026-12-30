@@ -28,7 +28,7 @@ export function wireSplits(why) {
     }
     items = next;
     ready?.();
-    if (!items.length && (!quiet || ticked.size)) nudge(find, tr('No joined artists found.'), 4000);
+    if (!items.length && (!quiet || ticked.size)) nudge(find, tr('Nothing to split'), 4000);
     out.innerHTML = (items.length ? html`${groups(items)}<button class="btn" type="button" data-split>${tr('Split selected')}</button>` : html``).__raw
       + (doubles ? html`<div class="splitdup" role="status"><p>${tr('Some of your library is now there twice, because it was also stored under the separate artists.')}</p><button class="btn ghost" type="button" data-doubles>${ic('search')}${tr('Find duplicates')}</button></div>`.__raw : '');
     items.forEach((it, i) => { if (ticked.has(it.id)) out.querySelector(`[data-s="${i}"]`).checked = ticked.get(it.id); });

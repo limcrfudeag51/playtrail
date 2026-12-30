@@ -28,7 +28,7 @@ export function wireDupes(why, onMerge) {
     found = next;
     const parts = KINDS.filter(([, k]) => found[k].length);
     ready?.();
-    if (!parts.length && (!quiet || was.size)) nudge(find, tr('No duplicate artists, albums or tracks found.'), 4000);
+    if (!parts.length && (!quiet || was.size)) nudge(find, tr('No duplicates found'), 4000);
     out.innerHTML = html`${parts.map(([kind, k, label]) => html`<div class="sub"><h4>${tr(label)} <span class="muted">${fmtNum(found[k].length)}</span></h4>
       <p class="muted">${tr('Choose the name to keep; the rest is merged into it with all listens.')}</p>
       <div class="duplist">${found[k].map(group(kind))}</div><button class="btn" type="button" data-merge="${kind}">${tr('Merge selected')}</button></div>`)}`.__raw

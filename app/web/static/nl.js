@@ -191,7 +191,7 @@ export default {
   'Remove "{name}"? They can no longer log in. Their data is kept in a separate folder on the server.': '"{name}" verwijderen? Die kan dan niet meer inloggen. De gegevens blijven bewaard in een aparte map op de server.',
   'User removed': 'Gebruiker verwijderd',
   'Find duplicates': 'Zoek dubbelen', 'Searching…': 'Bezig met zoeken…', 'Choose the name to keep; the rest is merged into it with all listens.': 'Kies welke naam blijft; de rest wordt erin samengevoegd, met alles wat je luisterde.', 'Name to keep': 'Naam die blijft',
-  'Merge selected': 'Selectie samenvoegen', 'No duplicate artists, albums or tracks found.': 'Geen dubbele artiesten, albums of nummers gevonden.', 'Select something first': 'Selecteer eerst iets',
+  'Merge selected': 'Selectie samenvoegen', 'No duplicates found': 'Geen dubbelen gevonden', 'Select something first': 'Selecteer eerst iets',
     '{a} merged, {b} skipped.': '{a} samengevoegd, {b} overgeslagen.', '{a} merged.': '{a} samengevoegd.',
   // Playtrail Rewind before 2026 (wrapclassic.js, as in v0.4.5)
   'Your {y}': 'Jouw {y}', 'Share your year': 'Deel je jaar', 'Your year {y}': 'Jouw jaar {y}', 'Close your year': 'Sluit je jaar', 'My {y} in music': 'Mijn {y} in muziek',
@@ -456,7 +456,7 @@ export default {
   'Some of your library is now there twice, because it was also stored under the separate artists.': 'Er staat nu iets dubbel in je bibliotheek, omdat het ook al bij de losse artiesten stond.',
   'Almost certain': 'Vrijwel zeker', 'Another track names them as separate artists.': 'Een ander nummer noemt ze als losse artiesten.',
   'Maybe': 'Misschien', 'No track proves these, so they are not selected. A duo or band can look the same.': 'Hier is geen bewijs voor, dus ze zijn niet aangevinkt. Een duo of band kan er net zo uitzien.',
-  'Becomes: {x}': 'Wordt: {x}', 'No joined artists found.': 'Geen artiesten gevonden om te splitsen.', '"{x}" stays one artist': '"{x}" blijft één artiest',
+  'Becomes: {x}': 'Wordt: {x}', 'Nothing to split': 'Niets om te splitsen', '"{x}" stays one artist': '"{x}" blijft één artiest',
   'Split {n}? There is no undo button for this. Playtrail first saves a copy of your library in the folder "backups".': '{n} splitsen? Dit kun je niet met een knop terugdraaien. Playtrail bewaart eerst een kopie van je bibliotheek in de map "backups".',
   '{a} split, {b} skipped.': '{a} gesplitst, {b} overgeslagen.', '{a} split.': '{a} gesplitst.', 'Creating the safety copy failed, nothing was split': 'De veiligheidskopie maken mislukte, er is niets gesplitst',
   "An older version of Playtrail was used after this merge, so it can't be undone": 'Na deze samenvoeging is een oudere versie van Playtrail gebruikt, dus dit kan niet meer ongedaan worden gemaakt',

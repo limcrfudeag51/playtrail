@@ -192,7 +192,7 @@ export default {
   'Remove "{name}"? They can no longer log in. Their data is kept in a separate folder on the server.': '要移除「{name}」嗎？對方將無法再登入，其資料會保留在伺服器的獨立資料夾中。',
   'User removed': '已移除使用者',
   'Find duplicates': '尋找重複項目', 'Searching…': '正在搜尋…', 'The one in bold stays; the rest is merged into it with all listens.': '粗體的那一項會保留，其餘項目連同所有聆聽紀錄都會合併進去。',
-  'Merge selected': '合併所選項目', 'No duplicate artists, albums or tracks found.': '找不到重複的藝人、專輯或歌曲。', 'Select something first.': '請先選擇項目。',
+  'Merge selected': '合併所選項目', 'No duplicates found': '找不到重複項目', 'Select something first.': '請先選擇項目。',
   'Merge {n} of {kind}? This can\'t be undone. A safety copy of your database is put in the backups folder first.': '要合併 {n} 個{kind}嗎？此操作無法復原。系統會先將資料庫的安全副本放入 backups 資料夾。',
   '{a} merged, {b} skipped.': '已合併 {a} 個，略過 {b} 個。', '{a} merged.': '已合併 {a} 個。',
   // Playtrail Rewind before 2026 (wrapclassic.js, as in v0.4.5)
@@ -252,7 +252,7 @@ export default {
   'Some of your library is now there twice, because it was also stored under the separate artists.': '音樂庫中現在有部分內容重複，因為它們先前也已儲存在各別藝人之下。',
   'Almost certain': '幾乎確定', 'Another track names them as separate artists.': '另一首歌曲將他們列為不同的藝人。',
   'Maybe': '可能', 'No track proves these, so they are not selected. A duo or band can look the same.': '沒有歌曲能證明，因此未選取。雙人組合或樂團的名稱也可能是這種寫法。',
-  'Becomes: {x}': '將變成：{x}', 'No joined artists found.': '找不到需要拆分的藝人。', '"{x}" stays one artist': '「{x}」維持為同一位藝人',
+  'Becomes: {x}': '將變成：{x}', 'Nothing to split': '沒有需要拆分的藝人', '"{x}" stays one artist': '「{x}」維持為同一位藝人',
   'Split {n}? There is no undo button for this. Playtrail first saves a copy of your library in the folder "backups".': '要拆分 {n} 嗎？此操作沒有復原按鈕。Playtrail 會先在「backups」資料夾中儲存一份音樂庫副本。',
   '{a} split, {b} skipped.': '已拆分 {a} 個，略過 {b} 個。', '{a} split.': '已拆分 {a} 個。', 'Select something first': '請先選擇項目',
   'Navidrome has no cover for this album.': 'Navidrome 沒有這張專輯的封面。', 'Navidrome did not answer.': 'Navidrome 沒有回應。',
