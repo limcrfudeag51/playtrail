@@ -490,6 +490,11 @@ export async function settingsPage() {
       } catch (err) { if (!(err instanceof AuthError)) toast(why(err)); }
       finally { input.value = ''; input.disabled = false; }
     });
+    const avFile = root.querySelector('#avfile');
+    if (avFile) dropZone(avFile.closest('.avrow'), { text: 'Drop your picture here', ready: () => !avFile.disabled, drop: (dt) => { // a dropped photo goes the way of a chosen one
+      if (!/^image\/(png|jpeg|gif)$/.test(dt.files[0]?.type)) { toast(tr('Choose a JPEG, PNG or GIF')); return; }
+      avFile.files = dt.files; avFile.dispatchEvent(new Event('change'));
+    } });
     root.querySelector('#avdel')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
       await api('avatar', { method: 'DELETE' });
       paintAvatar('');

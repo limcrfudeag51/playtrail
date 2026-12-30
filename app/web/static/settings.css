@@ -93,7 +93,7 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .sset .card .chead.win h3,#phone-card.card .chead h3{font:650 20px/1.2 var(--text-f);letter-spacing:-.015em}
 .gh{margin:30px 0 0;font:600 12px/1.35 var(--text-f);letter-spacing:.04em;text-transform:uppercase;color:var(--text-3)} /* as in the menu */
 .chead + .gh,.srow + .gh{margin-top:16px}
-.gh + .srow{padding-top:12px} .gh + .avrow{margin-top:12px}
+.gh + .srow{padding-top:12px} .gh + .avrow{margin-top:-2px}
 .part:has(> .gh:last-child){padding-bottom:0} .part:has(> .gh:last-child) + .part{border-top:0}
 
 /* several blocks on one surface, with a line between them; a .fold is one line that opens */
@@ -211,7 +211,8 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .sset.has-upd [data-go=updates] .udot{display:inline-block}
 
 /* account profile picture */
-.avrow{display:flex;align-items:center;gap:18px;margin-top:14px}
+.avrow{display:flex;align-items:center;gap:18px;margin:0 0 -14px;padding:14px 0} /* room for the box you drop a photo on */
+.avrow>.dz{left:-12px;right:-12px;flex-direction:row}
 .avprev{flex:none}
 .avprev .uav{width:56px;height:56px;font-size:22px}
 .avact{flex:1;min-width:0}
