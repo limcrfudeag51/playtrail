@@ -3,7 +3,7 @@
 import { html, api, AuthError, fmtNum, plural, toast, sleeve, avatar, nudge } from './lib.js';
 import { dropZone } from './drop.js';
 import { tr } from './i18n.js';
-import { ic, empty, reduced } from './ui.js';
+import { ic, empty, reduced, reveal } from './ui.js';
 import { seg, place, activate } from './seg.js';
 
 const SOURCE = { navidrome: 'Navidrome', spotify: 'Spotify', caa: 'Cover Art Archive', deezer: 'Deezer', itunes: 'Apple Music' };
@@ -96,14 +96,15 @@ export const linksOff = () => api('privacy').then((p) => { const s = p.services.
 const art = (it, size) => (it.kind === 'artist' ? avatar(it.id, it.title, it.image, size) : sleeve(it.id, it.title, it.image, size));
 const row = (it) => html`<button type="button" class="pi" data-k="${keyOf(it)}" tabindex="-1">${art(it)}<span class="meta"><span class="t">${it.title}</span><span class="s">${it.kind === 'artist' ? tr('Artist') : it.sub || tr('Album')}</span></span></button>`;
 
-let left = null; // the item whose page you went to look at
-/** Back from that page: how the window stood. Only for that same step in the browser history, not when you open Settings again later. */
+let left = null; // how the window stood when you went to look at the page of an artist or album
+/** Back from that page. Only for that same step in the browser history, not when you open Settings again later. */
 export function picturesLeft() { const l = left; left = null; return l && l.i === history.state?.i ? l : null; }
 
-/** Opens the window. `all` starts with everything instead of what is missing; `done` runs after closing when something changed. */
-export function openPictures({ all = false, done, at = null, q = '' } = {}) {
-  const box = document.createElement('div'), opener = document.activeElement, app = document.getElementById('app');
-  box.className = 'sheet pics'; box.id = 'picbox';
+/** Opens the window. `all` starts with everything instead of what is missing; `done` runs after closing when something changed.
+ *  `at`: back from a page. The window then stands there at once as it was (`had`, `sum`, `top`), so the picture can fly back into it (app.js). */
+export function openPictures({ all = false, done, at = null, q = '', had = [], sum = 0, top = 0 } = {}) {
+  const box = document.createElement('div'), opener = at ? document.getElementById('imgpick') : document.activeElement, step = history.state?.i, app = document.getElementById('app');
+  box.className = 'sheet pics' + (at ? ' here' : ''); box.id = 'picbox';
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'picTitle');
   box.innerHTML = html`<div class="sheet-card" data-view="list">
     <div class="sheet-h"><h2 id="picTitle">${tr('Pictures')}</h2>${seg([['missing', tr('Missing')], ['all', tr('All')]], all ? 'all' : 'missing', { attr: 'data-show', label: tr('Which pictures') })}<button class="ibtn" type="button" data-close aria-label="${tr('Close')}">${ic('close')}</button></div>
@@ -164,7 +165,7 @@ export function openPictures({ all = false, done, at = null, q = '' } = {}) {
       if (focus) search.focus();
       return;
     }
-    detail.innerHTML = html`<div class="pic-s"><div class="pic-h"><button type="button" class="ibtn pic-back" aria-label="${tr('Back to the list')}">${ic('back')}</button><a class="pic-a" href="/${it.kind}/${it.id}" tabindex="-1" aria-hidden="true" draggable="false">${art(it, 300)}</a><div class="meta"><h3 tabindex="-1"><a href="/${it.kind}/${it.id}">${it.title}</a></h3><p>${it.artistId ? html`<a href="/artist/${it.artistId}">${it.sub}</a> · ` : ''}${plural(it.count, 'listen', 'listens')}</p></div></div>
+    detail.innerHTML = html`<div class="pic-s"><div class="pic-h"><button type="button" class="ibtn pic-back" aria-label="${tr('Back to the list')}">${ic('back')}</button><a class="pic-a" href="/${it.kind}/${it.id}" tabindex="-1" aria-hidden="true" draggable="false">${art(it, 300)}</a><div class="meta"><h3 tabindex="-1"><a href="/${it.kind}/${it.id}">${it.title}</a></h3><p>${it.artistId ? html`<a class="by" data-artist="${it.artistId}" href="/artist/${it.artistId}">${it.sub}</a> · ` : ''}${plural(it.count, 'listen', 'listens')}</p></div></div>
       ${suggestBox}
       <div class="pic-own"><form class="inline"><input class="field" name="url" type="url" placeholder="${tr('Paste a link to a picture')}" aria-label="${tr('Link to a picture')}" required ${noLinks ? 'disabled' : ''}><button class="btn ghost" type="submit" ${noLinks ? 'disabled' : ''}>${tr('Use')}</button></form>
         <label class="btn ghost filebtn"><input class="vh" type="file" accept="image/png,image/jpeg,image/gif">${ic('upload')}<span>${tr('Choose a file')}</span></label></div>
@@ -235,6 +236,28 @@ export function openPictures({ all = false, done, at = null, q = '' } = {}) {
       if (box.isConnected) { waiting.delete(k); comeBack(was, at); }
     } finally { waiting.delete(k); }
   }
+  /** To the page of an artist or album. The window stays on screen until that page is there: its picture flies along (render() in app.js takes the window away). */
+  function leaveFor() {
+    left = { i: step, all, q: search.value, at: cur, had: items, sum: total, top: list.scrollTop };
+    ctl.abort(); eye.disconnect(); app.inert = false;
+  }
+  /** Back in the window: what changed meanwhile, without moving what is on screen. */
+  async function renew() {
+    const mine = asked, n = items.length, r = await api(`images/items?limit=${Math.min(Math.max(n, PAGE), 200)}&offset=0${all ? '&all' : ''}${q ? '&q=' + encodeURIComponent(q) : ''}`);
+    if (mine !== asked || more || waiting.size || items.length !== n || !box.isConnected) return; // you are busy already
+    const old = new Map(items.map((it) => [keyOf(it), it])), same = r.total === total && JSON.stringify(r.items) === JSON.stringify(items.slice(0, r.items.length)), was = items.indexOf(cur), image = cur?.image || '';
+    if (same) return;
+    const now = r.items.map((it) => { const o = old.get(keyOf(it)); if (o) delete o.image; return o ? Object.assign(o, it) : it; }), seen = new Set(now);
+    items = r.items.length < Math.min(n, 200) ? now : [...now, ...items.slice(200).filter((it) => !seen.has(it))];
+    total = Math.max(r.total, items.length);
+    const y = list.scrollTop, focus = detail.contains(document.activeElement);
+    rows(); list.scrollTop = y; says();
+    if (!items.includes(cur)) show(items[Math.min(Math.max(was, 0), items.length - 1)] || null, focus); else if ((cur.image || '') !== image) show(cur, focus); else mark(cur);
+  }
+  function rows() {
+    list.innerHTML = html`${items.map(row)}`.__raw;
+    if (items.length < total) { list.append(end); eye.observe(end); }
+  }
   function close() {
     if (box.classList.contains('out')) return;
     ctl.abort(); eye.disconnect(); app.inert = false; found.clear();
@@ -246,7 +269,12 @@ export function openPictures({ all = false, done, at = null, q = '' } = {}) {
 
   const ctl = new AbortController(), on = (el, type, fn) => el.addEventListener(type, fn, { signal: ctl.signal });
   on(box, 'click', (e) => {
-    if (e.target.closest('a[href]')) { if (!(e.metaKey || e.ctrlKey || e.shiftKey)) { left = { i: history.state?.i, all, q: search.value, at: { ...cur } }; close(); } return; } // app.js opens the page
+    const a = e.target.closest('a[href]');
+    if (a) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      if (a.closest('h3')) { e.preventDefault(); e.stopPropagation(); detail.querySelector('.pic-a').click(); return; } // the name does what the picture does, so that one flies
+      leaveFor(); return; // app.js opens the page
+    }
     const b = e.target.closest('button');
     if (e.target === box || b?.hasAttribute('data-close')) { close(); return; }
     if (!b) return;
@@ -256,7 +284,7 @@ export function openPictures({ all = false, done, at = null, q = '' } = {}) {
     } else if (b.classList.contains('pi')) {
       const it = items.find((x) => keyOf(x) === b.dataset.k);
       if (it) { show(it, e.detail === 0); view('item'); }
-    } else if (b.classList.contains('pic-back')) { view('list'); rowOf(cur)?.focus({ preventScroll: true }); }
+    } else if (b.classList.contains('pic-back')) { view('list'); rowOf(cur)?.scrollIntoView({ block: 'nearest' }); rowOf(cur)?.focus({ preventScroll: true }); }
     else if (b.hasAttribute('data-keep')) use(cur, { keep: true });
     else if (b.hasAttribute('data-skip')) { const n = after(cur); if (n) show(n, e.detail === 0); else nudge(b, tr('This is the only one')); }
   });
@@ -282,7 +310,7 @@ export function openPictures({ all = false, done, at = null, q = '' } = {}) {
       if (card.dataset.view === 'item' && !wide()) { view('list'); rowOf(cur)?.focus(); } else close();
     } else if (e.key.toLowerCase() === 'z' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.target.matches?.('input') && undos.length) { e.preventDefault(); undos.at(-1)(); }
   });
-  on(window, 'popstate', close); // the back button of a phone goes to another page
+  on(window, 'popstate', () => { if (cur && history.state?.i > step) leaveFor(); else close(); }); // forward to the page you came back from; the back button of a phone goes to another page
   const { file: useFile, link: useLink } = takePictures(box, {
     mark: detail, ready: () => Boolean(cur), noLinks: () => noLinks, signal: ctl.signal,
     give: (body, file) => { const url = file ? URL.createObjectURL(file) : ''; use(cur, body, url).finally(() => URL.revokeObjectURL(url)); },
@@ -291,5 +319,9 @@ export function openPictures({ all = false, done, at = null, q = '' } = {}) {
   linksOff().then((off) => { noLinks = off; if (off && cur && box.isConnected) detail.querySelectorAll('.pic-own form *').forEach((c) => { c.disabled = true; }); });
   box.querySelector('[data-close]').focus({ preventScroll: true });
   search.value = q;
-  load(true).then(() => { if (at && box.isConnected) { show(items.find((x) => keyOf(x) === keyOf(at)) || at); view('item'); } });
+  if (!at) { load(true); return; }
+  items = had; total = sum;
+  rows(); says(); show(at, true); view('item'); reveal(box);
+  list.scrollTop = top;
+  setTimeout(() => { if (box.isConnected && !ctl.signal.aborted) renew().catch(() => { /* the list from before stays */ }); }, 500); // not while the picture flies
 }

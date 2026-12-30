@@ -366,7 +366,7 @@ let segPrev = null;
 /** opts.quiet: stay on the current page while loading (no skeleton); opts.morph: the cover element that grows into the detail page. */
 let tinted; // the picture the page colour comes from
 async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
-  const token = ++navToken, asks = track();
+  const token = ++navToken, asks = track(), win = path !== shown ? pictures() : null; // win goes when the new page is there
   lightTab(path);
   clearPortrait?.(); clearPortrait = null;
   const prevThumbs = segPrev; segPrev = null; // belongs to this render only; a render that gets overtaken must not leave it behind
@@ -384,7 +384,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     } else page = hit ? await load : { title: tr('Not found'), body: html`<h1 class="ttl">${tr('Not found')}</h1><p class="muted">${tr('This page does not exist.')} <a href="/" style="text-decoration:underline">${tr('Back to home')}</a></p>` };
   } catch (e) {
     clearTimeout(wait);
-    if (e instanceof AuthError) return; // the login screen is already open (see onAuth)
+    if (e instanceof AuthError) { win?.remove(); return; } // the login screen is already open (see onAuth)
     page = failed(e);
   }
   clearTimeout(wait);
@@ -401,6 +401,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     const was = shown; shown = path; if (page.title) titles.set(path, page.title);
     if (path !== was && !opts.swiped) farewell(view.querySelector(':scope>.banner'));
     const prev = cameFrom.get(path), back = page.back && prev && prev !== path ? [prev, titles.get(prev) || page.back[1]] : page.back;
+    win?.remove();
     document.querySelectorAll('#app > :not(#view)').forEach((el) => { el.inert = false; }); // the edit window may have been left open
     view.innerHTML = (back ? html`<a class="back" href="${back[0]}" data-back>${ic('back')}${back[1]}</a>`.__raw : '') + page.body.__raw;
     if (!ready && small()) sharpen(hero(), small());
@@ -463,7 +464,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     const disc = opts.back ? recordAt(from.parentElement) : null; let slide = null; // the record slides into its sleeve on the way back
     from.style.viewTransitionName = 'hero';
     const bars = [[$('.top'), 'topbar'], [$('#tabbar'), 'tabbar']];
-    bars.forEach(([bar, name]) => { bar.style.viewTransitionName = name; }); // the cover flies under the bars at the top and the bottom
+    if (!from.closest('#picbox')) bars.forEach(([bar, name]) => { bar.style.viewTransitionName = name; }); // the cover flies under the bars at the top and the bottom
     const vt = document.startViewTransition(() => {
       from.style.viewTransitionName = '';
       if (token !== navToken) return;
@@ -471,6 +472,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
       const h = landing();
       if (!h) return;
       h.style.viewTransitionName = 'hero';
+      if (h.closest('#picbox')) bars.forEach(([bar]) => bar.style.removeProperty('view-transition-name')); // they lie behind that window
       if (disc) {
         const c = h.getBoundingClientRect(), at = (x, y, k) => `translate(${x - disc.size / 2}px,${y - disc.size / 2}px) scale(${k})`;
         slide = [at(disc.x, disc.y, 1), at(c.x + c.width / 2, c.y + c.height / 2, c.width / a.width)];
@@ -593,15 +595,17 @@ const isDetail = (p) => /^\/(album|artist)\/\d+$/.test(p);
 const cameFrom = new Map(); // detail page -> page that opened it, for the back link
 const titles = new Map(); // path -> page title, for the back link's label
 const picked = new Map(); // "from|to" -> which of the covers linking to "to" was clicked on "from"
+/** The window Settings → Pictures, when it is open: its covers and names fly to their page and back, like those on a page. */
+const pictures = () => document.getElementById('picbox');
 /** The cover on the current page that leads to href: the one clicked last time, else the first. */
 function coverIn(href, from) {
-  const links = [...view.querySelectorAll(`a[href="${href}"]`)].filter((a) => a.querySelector('.sl,.av'));
+  const links = [...(pictures() || view).querySelectorAll(`a[href="${href}"]`)].filter((a) => a.querySelector('.sl,.av'));
   return (links[picked.get(from + '|' + href)] || links[0])?.querySelector('.sl,.av') || null;
 }
 const viaName = new Set(); // "from|to": the artist page was opened from a name, so back and forward fly to that name
 /** The artist name on the current page that leads to href: the one clicked last time, else the first. */
 function nameIn(href, from) {
-  const spans = view.querySelectorAll(`.by[data-artist="${href.split('/').pop()}"]`);
+  const spans = (pictures() || view).querySelectorAll(`.by[data-artist="${href.split('/').pop()}"]`);
   return spans[picked.get(from + '|' + href + '|n')] || spans[0] || null;
 }
 let hIdx = history.state?.i ?? 0; // position in the browser history: tells back from forward on popstate
