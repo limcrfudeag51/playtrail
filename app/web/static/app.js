@@ -107,7 +107,8 @@ async function home(moving = false) {
       state.kept['/'] = state.recentN += 10; state.recentLimit = Math.min(200, state.recentLimit + 60);
       try {
         const end = await addFresh($('#nowslot'), true, false);
-        const rows = $('#nowslot').parentElement.querySelectorAll(':scope > .row, :scope > .run');
+        if (!recent.isConnected) return; // on another page meanwhile
+        const rows = recent.querySelectorAll(':scope > .row, :scope > .run');
         riseIn([...rows].slice(had), 0);
         if (end) more.hidden = true;
       } finally { more.disabled = false; }
@@ -123,6 +124,9 @@ function changeChartLimit(value) {
 function changeSpan(which, change, dir) {
   switchView(change).then(() => { $(`[data-cal=${which}] .btn`)?.focus({ preventScroll: true }); slideIn(dir); });
 }
+
+/** The ranking changed while a next part came in: the same list again, where you are. */
+const redrawList = () => render(location.pathname, scrollY, false, 0, { quiet: true, still: true });
 
 /* ---------- router ---------- */
 const editHooks = { refresh: () => { forget(); return render(location.pathname, scrollY, false, 0, { quiet: true }); }, go: (p, gone) => (gone && gone === location.pathname ? makeWay(gone, p) : navigate(p)) };
@@ -162,7 +166,7 @@ function switchYear(to, from) {
 
 const ROUTES = [
   [/^\/$/, () => home()], [/^\/order$/, () => home(Boolean(state.me?.authed && state.me.grids))], [/^\/artists$/, () => libraryPage('artist', tr('Artists'))], [/^\/albums$/, () => libraryPage('album', tr('Albums'))],
-  [/^\/tracks$/, () => libraryPage('track', tr('Tracks'))], [/^\/history(?:\/(\d{4}-\d{2}-\d{2}))?$/, (m) => historyPage(m[1], navigate)], [/^\/charts$/, () => chartsPage(changeChartLimit, changeSpan)],
+  [/^\/tracks$/, () => libraryPage('track', tr('Tracks'))], [/^\/history(?:\/(\d{4}-\d{2}-\d{2}))?$/, (m) => historyPage(m[1], navigate)], [/^\/charts$/, () => chartsPage(changeChartLimit, changeSpan, redrawList)],
   [/^\/settings$/, async () => (await import('./settings.js')).settingsPage()], [/^\/year(?:\/(\d{4}))?$/, (m) => yearPage(m[1], switchYear, switchMonth)],
   [/^\/artist\/(\d+)$/, (m) => artistPage(m[1], editHooks)], [/^\/album\/(\d+)$/, (m) => albumPage(m[1], editHooks)],
 ];
@@ -375,8 +379,10 @@ let shown = location.pathname; // the page on screen: going back flies its cover
 let segPrev = null;
 /** opts.quiet: stay on the current page while loading (no skeleton); opts.morph: the cover element that grows into the detail page. */
 let tinted; // the picture the page colour comes from
+let leaving = null; // the window Settings → Pictures, on the way to another page
 async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
-  const token = ++navToken, asks = track(), win = path !== shown ? pictures() : null; // win goes when the new page is there
+  const token = ++navToken, asks = track();
+  if (path !== shown) leaving = pictures(); // goes when the new page is there, also when you are back before that
   lightTab(path);
   clearPortrait?.(); clearPortrait = null;
   const prevThumbs = segPrev; segPrev = null; // belongs to this render only; a render that gets overtaken must not leave it behind
@@ -394,7 +400,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     } else page = hit ? await load : { title: tr('Not found'), body: html`<h1 class="ttl">${tr('Not found')}</h1><p class="muted">${tr('This page does not exist.')} <a href="/" style="text-decoration:underline">${tr('Back to home')}</a></p>` };
   } catch (e) {
     clearTimeout(wait);
-    if (e instanceof AuthError) { win?.remove(); return; } // the login screen is already open (see onAuth)
+    if (e instanceof AuthError) { leaving?.remove(); leaving = null; return; } // the login screen is already open (see onAuth)
     page = failed(e);
   }
   clearTimeout(wait);
@@ -411,7 +417,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     const was = shown; shown = path; if (page.title) titles.set(path, page.title);
     if (path !== was && !opts.swiped) farewell(view.querySelector(':scope>.banner'));
     const prev = cameFrom.get(path), back = page.back && prev && prev !== path ? [prev, titles.get(prev) || page.back[1]] : page.back;
-    win?.remove();
+    leaving?.remove(); leaving = null;
     document.querySelectorAll('#app > :not(#view)').forEach((el) => { el.inert = false; }); // the edit window may have been left open
     view.innerHTML = (back ? html`<a class="back" href="${back[0]}" data-back>${ic('back')}${back[1]}</a>`.__raw : '') + page.body.__raw;
     if (!ready && small()) sharpen(hero(), small());
@@ -428,6 +434,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     else if (enter && !opts.still) { void view.offsetWidth; view.classList.add('enter'); if (opts.morph) view.classList.add('m'); } // 'm': the hero must not fade in while the cover flies to it
     if (before) slideDay(before, dir);
     anim.still = Boolean(opts.still); page.after?.(); anim.still = false;
+    keepList(path);
     if (toCog && path === '/settings') enterSettings();
     if ((enter || dir) && !opts.still && !opts.hold) { countUp(view); stagger(view); } // hold: the totals did not change, so they do not count up again
     glassSafe(view);
@@ -637,6 +644,14 @@ function navigate(path, push = true, opts = {}) {
   return render(path, 0, true, dir, dir ? { ...opts, quiet: true } : opts);
 }
 
+/** Home and the charts share the chosen period. Each step in the history remembers its own, so back shows the one you left there. */
+const listed = (path) => path === '/' || path === '/charts';
+const keepList = (path) => { if (listed(path) && path === location.pathname) history.replaceState({ ...history.state, list: { period: state.period, tab: state.tab } }, ''); };
+function ownList() {
+  const l = listed(location.pathname) && history.state?.list;
+  if (l && PERIODS.some(([k]) => k === l.period)) { state.period = l.period; state.tab = l.tab; }
+}
+
 /** What builds this page; it also puts its answers in memory. Never for the settings: those must be up to date. */
 const pageFor = (path) => { const [m, fn] = ROUTES.map(([re, f]) => [path.match(re), f]).find(([x]) => x) || []; return m && path !== '/settings' ? async () => fn(m) : null; };
 /** A finger on a link: its page is fetched while the tap still goes on. On a cover it waits a moment, because a scroll starts there too. */
@@ -756,6 +771,7 @@ document.addEventListener('click', (e) => {
   navigate(href, true, cover ? { morph: cover } : {}).then(() => { if (a.dataset.to) document.getElementById(a.dataset.to)?.scrollIntoView(); });
 });
 addEventListener('popstate', (e) => { // back/forward: the same intro animations as a click, at the old scroll position
+  ownList();
   const now = movedPages.get(location.pathname);
   if (now) { trail.forEach((p, k) => { if (p === location.pathname) trail[k] = now; }); history.replaceState(history.state, '', now); }
   chartsFromUrl();

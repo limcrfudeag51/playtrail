@@ -1,6 +1,6 @@
 import { html, raw, api, get, inMemory, AuthError, plural, dayLabel, toast, confirmModal } from './lib.js';
 import { tr, LOC } from './i18n.js';
-import { $, state, MONTHS, W0, WD, ymd, ic, empty, runs, histRow, refreshRun, bindRuns, popIsOpen, popShut, popOpen, menuSignal, floatPop, reveal, riseIn, goneRow, reduced } from './ui.js';
+import { $, state, MONTHS, W0, WD, ymd, ic, empty, runs, histRow, refreshRun, bindRuns, popIsOpen, popShut, popOpen, menuSignal, floatPop, reveal, riseIn, goneRow, reduced, trouble } from './ui.js';
 
 export const step = (day, n) => ymd(new Date(new Date(day + 'T12:00:00').getTime() + n * 864e5));
 /** The first day of the week around a day. */
@@ -151,9 +151,11 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
     (pop.querySelector(`[data-m="${k}"]:not(:disabled)`) || pop.querySelector('[data-m]:not(:disabled)'))?.focus({ preventScroll: true }); // the same arrow, to go on
   };
   scrollPages(pop, page);
+  /** Focus goes to what is chosen, else to now, else to the first one you can choose. One by one: in the week list this week stands above the chosen one. */
+  const land = () => ['.calbody .sel', '.calbody .td', '.calbody button:not(:disabled)', 'button:not(:disabled)'].map((s) => pop.querySelector(s)).find((b) => b && !b.disabled)?.focus({ preventScroll: true });
   const shut = () => { if (!popIsOpen(pop)) return; const inside = pop.contains(document.activeElement); popShut(pop); btn.setAttribute('aria-expanded', 'false'); if (inside) btn.focus({ preventScroll: true }); };
   const place = float ? floatPop(menu, btn, pop, shut) : () => {};
-  btn.addEventListener('click', (e) => { e.stopPropagation(); if (popIsOpen(pop)) { shut(); return; } level = top; if (unit === 'week') { pop.innerHTML = ''; [y, m] = monthOf(weekOf(day || today)).split('-').map(Number); m -= 1; } popOpen(pop); draw(); place(); btn.setAttribute('aria-expanded', 'true'); (pop.querySelector('.sel,.td') || pop.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true }); }); // focus goes into the calendar
+  btn.addEventListener('click', (e) => { e.stopPropagation(); if (popIsOpen(pop)) { shut(); return; } level = top; if (unit === 'week') { pop.innerHTML = ''; [y, m] = monthOf(weekOf(day || today)).split('-').map(Number); m -= 1; } popOpen(pop); draw(); place(); btn.setAttribute('aria-expanded', 'true'); land(); }); // focus goes into the calendar
   if (!float) document.addEventListener('click', (e) => { if (!menu.contains(e.target)) shut(); }, { capture: true, signal: menuSignal() }); // capture: another menu's button keeps its click to itself
   pop.addEventListener('keydown', (e) => {
     const b = e.target.closest('.calweeks button'), all = b && [...weeks().children], to = b && { ArrowDown: all.indexOf(b) + 1, ArrowUp: all.indexOf(b) - 1, Home: 0, End: all.length - 1 }[e.key];
@@ -167,9 +169,9 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
   pop.addEventListener('click', (e) => {
     e.stopPropagation();
     const mv = e.target.closest('[data-m]'), d = e.target.closest('[data-d]'), yr = e.target.closest('[data-yr]'), mo = e.target.closest('[data-mo]');
-    if (e.target.closest('[data-pick]')) { level = level === 'day' ? 'month' : 'year'; draw(0, -1); pop.querySelector('.sel,.td,.calbody button:not(:disabled)')?.focus({ preventScroll: true }); return; }
-    if (yr && !yr.disabled) { y = Number(yr.dataset.yr); if (unit === 'year') { shut(); pick(y + '-01-01'); return; } level = 'month'; draw(0, 1); pop.querySelector('.calbody .sel,.calbody .td,.calbody button:not(:disabled)')?.focus({ preventScroll: true }); return; }
-    if (mo && !mo.disabled) { m = Number(mo.dataset.mo); if (unit === 'month') { shut(); pick(ymd(new Date(y, m, 1))); return; } level = 'day'; draw(0, 1); pop.querySelector('.calbody .sel,.calbody .td,.calbody button:not(:disabled)')?.focus({ preventScroll: true }); return; }
+    if (e.target.closest('[data-pick]')) { level = level === 'day' ? 'month' : 'year'; draw(0, -1); land(); return; }
+    if (yr && !yr.disabled) { y = Number(yr.dataset.yr); if (unit === 'year') { shut(); pick(y + '-01-01'); return; } level = 'month'; draw(0, 1); land(); return; }
+    if (mo && !mo.disabled) { m = Number(mo.dataset.mo); if (unit === 'month') { shut(); pick(ymd(new Date(y, m, 1))); return; } level = 'day'; draw(0, 1); land(); return; }
     if (mv) page(Number(mv.dataset.m));
     if (d && !d.disabled) { shut(); pick(d.dataset.d); }
   });
@@ -262,22 +264,21 @@ export async function historyPage(day, navigate) {
       if (!box.querySelector('.row') && $('#more').hidden) box.innerHTML = nothing(q);
     });
     const more = $('#more');
-    let t, seq = 0;
-    $('#histq').addEventListener('input', (e) => {
-      clearTimeout(t);
-      t = setTimeout(async () => {
-        const to = e.target.value.trim(), mine = ++seq;
-        if (to === q || !box.isConnected) return;
-        let d;
-        try { d = await get('history?limit=60' + asks(to), true); } catch { return; /* offline: what is there stays */ }
-        if (mine !== seq || !box.isConnected) return; // a slower answer to an older term
-        q = state.historyQ = to; state.kept['/history'] = 60;
-        total = d.total; $('#cnt').textContent = plural(total, 'listen', 'listens');
-        last = ''; tail = cursor = list = null;
-        box.innerHTML = d.items.length ? '' : nothing(q); box.classList.toggle('st', d.items.length > 0);
-        add(d.items); more.hidden = d.items.length < 60;
-      }, 150);
-    });
+    let t, seq = 0, failed = false;
+    const find = async (to) => {
+      const mine = ++seq;
+      if ((to === q && !failed) || !box.isConnected) return;
+      let d, err;
+      try { d = await get('history?limit=60' + asks(to), true); } catch (e) { err = e; }
+      if (mine !== seq || !box.isConnected || err instanceof AuthError) return; // a slower answer to an older term
+      q = state.historyQ = to; state.kept['/history'] = 60;
+      last = ''; tail = cursor = list = null; failed = Boolean(err);
+      if (err) { $('#cnt').textContent = '\u00a0'; box.classList.remove('st'); more.hidden = true; trouble(box, err, () => find(to)); return; }
+      total = d.total; $('#cnt').textContent = plural(total, 'listen', 'listens');
+      box.innerHTML = d.items.length ? '' : nothing(q); box.classList.toggle('st', d.items.length > 0);
+      add(d.items); more.hidden = d.items.length < 60;
+    };
+    $('#histq').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => find(e.target.value.trim()), 150); });
     more.addEventListener('click', async () => {
       if (loading) return; // a double click would fetch the same page twice
       loading = true; more.disabled = true;

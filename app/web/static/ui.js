@@ -100,6 +100,12 @@ export function userAvatar(me, size = 128) {
 /* ---------- small building blocks ---------- */
 export const empty = (icon, title, sub = '') => html`<div class="void"><span class="ring">${ic(icon)}</span><b>${tr(title)}</b>${sub ? html`<span>${tr(sub)}</span>` : ''}</div>`;
 
+/** What was asked did not come: says so in place of the old answer, with a button to ask again. */
+export function trouble(box, e, again) {
+  box.innerHTML = html`<div class="void" role="alert"><span class="ring">${ic('search')}</span><b>${tr('Something went wrong')}</b><span>${e.message}</span><button class="btn" type="button" style="margin-top:8px">${tr('Try again')}</button></div>`.__raw;
+  box.querySelector('button').addEventListener('click', again);
+}
+
 export function bars(counts, labelAt, opts = {}) {
   const max = Math.max(...counts, 0), top = max || 1, last = counts.length - 1, hi = opts.hi ?? last;
   const mid = max >= 2 ? Math.round(max / 2) : ''; // with 0 or 1 plays a middle number would only repeat the top one

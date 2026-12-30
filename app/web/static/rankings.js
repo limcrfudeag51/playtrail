@@ -74,7 +74,7 @@ export function chartsFromUrl(){
  if(categories.some(([k])=>k===q.get('kind')))state.tab=q.get('kind')
 }
 chartsFromUrl()
-export async function chartsPage(changeLimit,change){
+export async function chartsPage(changeLimit,change,redraw){
  const {tab,limit,rise}=state, artist=tab==='artist'
  const units=rise?PERIODS.filter(([k])=>['day','week','month'].includes(k)):PERIODS
  const period=units.some(([k])=>k===state.period)?state.period:'month',today=ymd(new Date())
@@ -82,7 +82,9 @@ export async function chartsPage(changeLimit,change){
  const at=rise?'':chosen(period,today),vs=rise?{...state.vs[period]}:null,running=rise&&[vs.a,vs.b].some(x=>last(period,x)>=today)
  const ask=rise?`climbers?kind=${tab}&unit=${period}&from=${vs.a}&than=${vs.b}`:at?`top?kind=${tab}&period=${period}&from=${at}&calendar=${period==='week'?weekFrom(at):WEEK}`:`top?compare=1&kind=${tab}&${periodQuery(period)}`
  const from=(offset,fresh)=>get(`${ask}&limit=${part}&offset=${offset}`,fresh),want=limit?0:state.kept[shown]||part // back from an artist or album: as far as you had loaded
- const items=limit?await get(`${ask}&limit=${limit}`):(await Promise.all(Array.from({length:want/part},(_,i)=>from(i*part)))).flat()
+ const all=async fresh=>(await Promise.all(Array.from({length:want/part},(_,i)=>from(i*part,fresh)))).flat(),twice=list=>new Set(list.map(x=>x.id)).size<list.length
+ let items=limit?await get(`${ask}&limit=${limit}`):await all()
+ if(!limit&&twice(items))items=await all(true) // the parts are from before and after a listen: one stands there twice and another is missing
  const rest=!limit&&items.length>=want // there may be more than is on the page
  const was=x=>html`<span class="cpwas">${fmtNum(x.count-x.up)}× → ${fmtNum(x.count)}×</span>`
  function row(x,i,hero){
@@ -121,6 +123,8 @@ export async function chartsPage(changeLimit,change){
    try{
     const next=await from(offset,true)
     if(!more.isConnected)return
+    if(twice([...items,...next])){state.kept[shown]=offset+part;await redraw();return} // moved over the edge of a part meanwhile
+    items.push(...next)
     list.insertAdjacentHTML('beforeend',next.map((x,i)=>row(x,offset+i,false).__raw).join(''))
     offset+=part;state.kept[shown]=offset;more.hidden=next.length<part
     reveal(list)

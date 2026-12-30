@@ -204,6 +204,7 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .updnotes-b ul{margin:4px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
 .updnotes-b b{color:var(--text);font-weight:600}
 .updnotes-b code{font-family:var(--mono);font-size:12.5px;padding:1px 5px;border-radius:5px;background:var(--fill-2);color:var(--text)}
+.updnotes-b pre{margin:8px 0;padding:10px 12px;border-radius:var(--r-s);background:var(--fill-2);overflow-x:auto} .updnotes-b pre code{padding:0;background:none} .updnotes-b a{color:var(--accent-text);text-underline-offset:2px;overflow-wrap:anywhere} .updnotes-b a:hover{text-decoration:underline}
 .updnotes-more{display:inline-flex;align-items:center;gap:4px;margin-top:10px;padding:4px 0;border:0;background:none;font:600 14px var(--text-f);color:var(--accent-text);cursor:pointer}
 .updnotes-more .i{width:14px;height:14px;transition:transform var(--mid) var(--ease)}
 .updnotes-more.open .i{transform:rotate(180deg)}
@@ -223,8 +224,8 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 
 /* mobile & reduced motion */
 @media (max-width:860px){
-  :is(#view-card,#lang-card) .srow:not(:has(> .tgl)){flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:10px} /* choices always sit under their name, full width */
-  :is(#view-card,#lang-card) .srow .seg{display:flex} :is(#view-card,#lang-card) .srow .seg button{flex:1;justify-content:center}
+  :is(#view-card,#lang-card,#grids-card) .srow:not(:has(> .tgl)){flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:10px} /* choices always sit under their name, full width */
+  :is(#view-card,#lang-card,#grids-card) .srow .seg{display:flex;gap:2px} :is(#view-card,#lang-card,#grids-card) .srow .seg button{flex:1 1 auto;justify-content:center;padding-inline:4px;white-space:nowrap}
   #users .row,#gone .row{flex-wrap:wrap;gap:8px 10px} #users .row .meta,#gone .row .meta{flex:1 1 100%} /* the name gets the whole line */
   /* the languages do not fit side by side: two per row. The page reloads on a choice, so the thumb has nothing to slide to */
   #lang-card #lang .seg{display:grid;grid-template-columns:1fr 1fr;gap:2px} #lang .thumb{display:none} #lang button{white-space:nowrap} #lang button.on{background:var(--raise);box-shadow:0 .5px 1px rgba(0,0,0,.12),0 1px 4px rgba(0,0,0,.08)}

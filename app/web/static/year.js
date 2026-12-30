@@ -270,7 +270,7 @@ export async function yearPage(y, onYear, onMonth) {
     yearNav(d,onYear);
     if ($('#sortmenu')) bindFilterMenu((y) => { if (Number(y) !== d.year) onYear(Number(y), d.year); }); // the same menu as sorting the library
   }
-  if (!d.total) return { title, body: html`${header}${empty('ear', tr('Nothing played in {y} yet', { y: d.year }), 'Choose another year, or come back later.')}`, after: bindYear };
+  if (!d.total) return { title, body: html`${header}${empty('ear', tr('Nothing played in {y} yet', { y: d.year }), d.years.some((x) => x !== d.year) ? 'Choose another year, or come back later.' : 'As soon as you listen to something, it shows up here.')}`, after: bindYear };
   const requested = history.state?.yearMonth;
   const m = d.months[requested] ? requested : YEAR; // opens on the whole year; a month is something you pick
   const key = d.year + ':' + d.total; // new listens make a new key, so nothing stale stays
@@ -290,7 +290,7 @@ export async function yearPage(y, onYear, onMonth) {
       <div class="ybfaces">${d.artists.slice(0, 3).map((a, i) => html`<a href="/artist/${a.id}" style="--i:${i}" data-tip="${a.title}" aria-label="${a.title}">${avatar(a.id, a.title, a.image, 256)}</a>`)}</div></div>
     <div class="yannual"><div class="ystats">
       <div><b>${fmtNum(d.total)}</b>${tr(d.total===1?'listen':'listens')}</div>
-      ${d.seconds ? html`<div><b>${hours(d.seconds)}</b>${tr('Listening time')}</div>` : ''}
+      ${d.seconds ? html`<div><b>${hours(d.seconds)}</b>${tr('listening time')}</div>` : ''}
       <div><b>${fmtNum(d.activeDays)}</b>${tr(d.activeDays===1?'active day':'active days')}</div>
     </div><button class="yplay" data-wrap="${d.year}" data-edition="${editionOf(d.year)}" aria-label="Playtrail Rewind">${rewindInner(editionOf(d.year))}</button></div>
     </section>

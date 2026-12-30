@@ -52,7 +52,7 @@ async function ask(path, opts) {
    app.js asks again behind it (recheck). Pages use get(); everything that must be up to date uses api(). */
 const seen = new Map(), SEEN_MAX = 80; // path -> { at, data: promise }
 export let era = 0; // goes up when that may be old: something changed
-let asked = new Set();
+let asked = new Set(), turn = 0;
 export const forget = () => { era++; seen.clear(); };
 export const inMemory = (path) => seen.has(path);
 /** From here on get() notes what the next page asks for; returns that list. */
@@ -61,11 +61,11 @@ export async function get(path, fresh = false) {
   asked.add(path);
   const had = seen.get(path);
   if (had && !fresh) return structuredClone(await had.data); // a copy: a page may change what it gets
-  const now = { at: Date.now(), data: ask(path, {}) }, mine = era;
+  const now = { at: Date.now(), n: ++turn, data: ask(path, {}) }, mine = era;
   if (!had) seen.set(path, now); // the same question meanwhile waits for this answer
   try {
     const data = await now.data;
-    if (mine === era) { seen.delete(path); seen.set(path, now); if (seen.size > SEEN_MAX) seen.delete(seen.keys().next().value); }
+    if (mine === era && !(seen.get(path)?.n > now.n)) { seen.delete(path); seen.set(path, now); if (seen.size > SEEN_MAX) seen.delete(seen.keys().next().value); } // a slow answer never replaces the one to a later question
     return structuredClone(data);
   } catch (e) { if (seen.get(path) === now) seen.delete(path); throw e; }
 }

@@ -306,7 +306,7 @@ export async function settingsPage() {
       act(e.target.querySelector('[type=submit]'), () => apiDownload('export/listens', 'playtrail-listens.' + format, { format }), tr('Downloaded'));
     });
     /** Files dropped on a card are chosen, as with its button; importing or restoring still takes a click. */
-    const dropFiles = (f, many) => { if (f) dropZone(f.closest('.part'), { text: many ? 'Drop your files here' : 'Drop your backup here', ready: () => !f.file.disabled, drop: (dt) => {
+    const dropFiles = (f, many) => { if (f) dropZone(f.closest('.part'), { signal: leaves(), text: many ? 'Drop your files here' : 'Drop your backup here', ready: () => !f.file.disabled, drop: (dt) => {
       if ([...dt.items].some((i) => i.webkitGetAsEntry?.()?.isDirectory)) { toast(tr('Drop the files themselves, not the folder')); return; }
       if (!many && dt.files.length > 1) { toast(tr('Drop one file')); return; }
       f.file.files = dt.files; f.file.dispatchEvent(new Event('change'));
@@ -491,7 +491,7 @@ export async function settingsPage() {
       finally { input.value = ''; input.disabled = false; avText(); } // removed again while the button still said "Updated"
     });
     const avFile = root.querySelector('#avfile');
-    if (avFile) dropZone(avFile.closest('.avrow'), { text: 'Drop your picture here', ready: () => !avFile.disabled, drop: (dt) => { // a dropped photo goes the way of a chosen one
+    if (avFile) dropZone(avFile.closest('.avrow'), { signal: leaves(), text: 'Drop your picture here', ready: () => !avFile.disabled, drop: (dt) => { // a dropped photo goes the way of a chosen one
       if (!/^image\/(png|jpeg|gif)$/.test(dt.files[0]?.type)) { toast(tr('Choose a JPEG, PNG or GIF')); return; }
       avFile.files = dt.files; avFile.dispatchEvent(new Event('change'));
     } });
@@ -551,6 +551,7 @@ function wireLayout(root) {
       { duration: 280, delay: 70 + Math.min(k, 6) * 20, easing: EASE, fill: 'backwards' })));
     growing = spring({ ...bounce(full - height), from: height, to: full, velocity: speed, onUpdate: (h) => { now.style.height = h + 'px'; }, onDone: () => Promise.allSettled(moves.map((m) => m.finished)).then(() => { if (settle === mine) settle(); }) });
   };
+  root.addEventListener('click', (e) => { if (growing && e.target.closest('.sec [aria-expanded]')) settle(); }, true); // what unfolds needs a height that is free
   const paint = () => {
     root.querySelectorAll('[data-go]').forEach((b) => {
       const on = b.dataset.go === cur; b.classList.toggle('on', on);
@@ -681,27 +682,34 @@ const ndHead = (nd) => [nd.failed ? 'Not working' : !nd.on && !nd.env ? 'Not con
   sw: nd.on || nd.env ? connSw('navidrome', 'Navidrome', nd) : '' }];
 const ndState = (nd) => html`<p>${nd.off ? tr('Paused. What Navidrome sends itself with an API key still comes in.') : nd.env ? tr('Shows which app is playing. Set through the server\'s environment variables.') : tr('Shows which app is playing, from {url}.', { url: nd.url })}</p>${nd.on && !nd.env && !nd.usesKey ? html`<p>${tr(PW_GOES)}</p>` : ''}`;
 
-/** Turns simple GitHub release notes (headings, bullets, **bold**, `code`) into escaped HTML. */
+/** Goes off when you leave the page, so a drop zone does not keep its card in memory. */
+const leaves = () => { const c = new AbortController(); addViewObs({ disconnect: () => c.abort() }); return c.signal; };
+
+/** Turns simple GitHub release notes (headings, bullets, code blocks, links, **bold**, `code`) into escaped HTML. */
 function releaseNotes(md) {
   const inline = (s) => {
     const out = []; let i = 0;
-    for (const m of s.matchAll(/\*\*([^*\n]+)\*\*|`([^`\n]+)`/g)) {
+    for (const m of s.matchAll(/\*\*([^*\n]+)\*\*|`([^`\n]+)`|\[([^\]\n]+)\]\((https:\/\/[^)\s]+)\)/g)) { // another kind of link stays text
       if (m.index > i) out.push(html`${s.slice(i, m.index)}`);
-      out.push(m[1] ? html`<b>${m[1]}</b>` : html`<code>${m[2]}</code>`);
+      out.push(m[1] ? html`<b>${inline(m[1])}</b>` : m[2] ? html`<code>${m[2]}</code>` : html`<a href="${m[4]}" target="_blank" rel="noopener">${m[3]}</a>`);
       i = m.index + m[0].length;
     }
     if (i < s.length) out.push(html`${s.slice(i)}`);
     return out;
   };
-  const blocks = []; let items = [];
+  const blocks = []; let items = [], code = null;
   const flush = () => { if (items.length) { blocks.push(html`<ul>${items}</ul>`); items = []; } };
+  const endCode = () => { blocks.push(html`<pre><code>${code.join('\n')}</code></pre>`); code = null; };
   for (const rawLine of String(md || '').replace(/\r/g, '').split('\n')) {
     const line = rawLine.trim();
+    if (line.startsWith('```')) { flush(); if (code) endCode(); else code = []; continue; }
+    if (code) { code.push(rawLine); continue; }
     if (!line || /^full changelog:/i.test(line) || /^!\[[^\]]*\]\([^)]*\)$/.test(line)) { flush(); continue; } // a picture is only for GitHub
     if (/^#{1,4}\s+/.test(line)) { flush(); blocks.push(html`<h5>${inline(line.replace(/^#{1,4}\s+/, ''))}</h5>`); continue; }
     if (/^[-*•]\s+/.test(line)) { items.push(html`<li>${inline(line.replace(/^[-*•]\s+/, ''))}</li>`); continue; }
     flush(); blocks.push(html`<p>${inline(line)}</p>`);
   }
+  if (code) endCode();
   flush();
   return blocks;
 }
