@@ -297,6 +297,11 @@ function recordAt(hero) {
 /** While a cover flies the browser gives every click to <html>. Such a click ends the flight and goes to what is under it.
  *  The second click of a double click does not: that one was still meant for the page before. */
 let flight = null;
+/** Enough of it in view to fly from or to: a cover that is scrolled away would drop in from above, right across the page. */
+function inSight(el) {
+  const r = el.getBoundingClientRect(), top = $('.top')?.getBoundingClientRect().bottom || 0, bar = $('#tabbar')?.getBoundingClientRect(), low = bar?.height ? bar.top : innerHeight;
+  return Math.min(r.bottom, low) - Math.max(r.top, top) > r.height / 3;
+}
 addEventListener('click', async (e) => {
   if (!flight || !e.isTrusted || e.target !== document.documentElement || e.detail > 1 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   const { clientX, clientY } = e, vt = flight;
@@ -460,14 +465,14 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     const big = !opts.back && page.tint && new Image();
     if (big) { big.src = `/img/${encodeURIComponent(page.tint)}/640`; ready = await Promise.race([big.decode().then(() => true, () => false), new Promise((r) => setTimeout(r, small() ? 30 : 250, false))]); if (token !== navToken) return; } // the small one can fly (sharpen); without it the sharp one must be ready when it lands
     document.querySelectorAll('.vt').forEach((x) => flyAs(x)); // a quick second click left one behind
-    const image = from.querySelector('img');
-    const start = image?.naturalWidth && (from.closest('.yposter') || (opts.back && path.startsWith('/year'))) ?
+    const image = from.querySelector('img'), near = inSight(from); // out of view: only the other end is named, and that one comes up in its own place (app.css)
+    const start = near && image?.naturalWidth && (from.closest('.yposter') || (opts.back && path.startsWith('/year'))) ?
       portraitFrame(from, image) : null;
     if (start && from.closest('.yposter')) flyAs(from.nextElementSibling, 'month-caption');
     if (start && opts.back) titleAbove(); // the shrinking photo passes under the artist name, not over it
     const a = from.getBoundingClientRect();
-    const disc = opts.back ? recordAt(from.parentElement) : null; let slide = null; // the record slides into its sleeve on the way back
-    flyAs(from, 'hero');
+    const disc = near && opts.back ? recordAt(from.parentElement) : null; let slide = null; // the record slides into its sleeve on the way back
+    if (near) flyAs(from, 'hero');
     const bars = [[$('.top'), 'topbar'], [$('#tabbar'), 'tabbar']];
     if (!from.closest('#picbox')) bars.forEach(([bar, name]) => { flyAs(bar, name); }); // the cover flies under the bars at the top and the bottom
     const vt = document.startViewTransition(() => {
@@ -475,14 +480,14 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
       if (token !== navToken) return;
       commit();
       const h = landing();
-      if (!h) return;
+      if (!h || !inSight(h)) return;
       flyAs(h, 'hero');
       if (h.closest('#picbox')) bars.forEach(([bar]) => flyAs(bar)); // they lie behind that window
       if (disc) {
         const c = h.getBoundingClientRect(), at = (x, y, k) => `translate(${x - disc.size / 2}px,${y - disc.size / 2}px) scale(${k})`;
         slide = [at(disc.x, disc.y, 1), at(c.x + c.width / 2, c.y + c.height / 2, c.width / a.width)];
       }
-      const no = opts.back && h.parentElement.matches('.cpimage') && h.parentElement.querySelector(':scope>b');
+      const no = near && opts.back && h.parentElement.matches('.cpimage') && h.parentElement.querySelector(':scope>b');
       if (no) {
         const c = h.getBoundingClientRect(), m = no.getBoundingClientRect(), k = a.width / c.width; // as far below the big cover as below the small one
         flyAs(no, 'medal');

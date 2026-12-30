@@ -36,3 +36,20 @@ func TestNoHasLooksInsideStyle(t *testing.T) {
 		}
 	}
 }
+
+// A cover that is scrolled out of view may not fly: it would drop in from above, right across the page.
+func TestOnlyCoversInViewFly(t *testing.T) {
+	b, err := os.ReadFile("static/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	for _, want := range []string{"if (near) flyAs(from, 'hero')", "if (!h || !inSight(h)) return;\n      flyAs(h, 'hero')"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("app.js no longer looks whether a cover is in view: %q", want)
+		}
+	}
+	if n := strings.Count(s, ", 'hero')"); n != 2 {
+		t.Errorf("%d places let a cover fly, want 2: check that the new one asks inSight first", n)
+	}
+}
