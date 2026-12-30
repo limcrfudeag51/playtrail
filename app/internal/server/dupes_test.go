@@ -193,3 +193,37 @@ func TestMergeTracksOnAnAlbum(t *testing.T) {
 		t.Fatalf("after undo %d and %d listens, want 2 and 2", plays(keep), plays(gone))
 	}
 }
+
+// The list opens short; "Load more" and undoing further down ask for the number they need.
+func TestMergeListComesInParts(t *testing.T) {
+	e, _, _ := curateEnv(t)
+	for i := range 45 {
+		for _, name := range []string{"Old", "New"} {
+			if _, _, err := e.st.AddListen(store.Listen{Artists: []string{name + id64(int64(i))}, Track: "Tune " + name, TS: int64(1000 + i*10)}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		id := func(name string) (id int64) {
+			e.st.DB.QueryRow(`SELECT id FROM artists WHERE name=?`, name+id64(int64(i))).Scan(&id)
+			return id
+		}
+		if _, err := e.st.Merge("artist", id("Old"), id("New"), store.MergeOptions{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		ask   string
+		items int
+		more  bool
+	}{{"", 10, true}, {"?offset=10&limit=30", 30, true}, {"?offset=40&limit=30", 5, false}, {"?limit=45", 45, false}, {"?limit=-3", 1, true}} {
+		rr := e.do("GET", "/api/v1/merges"+c.ask, nil, map[string]string{"X-Playtrail": "1"})
+		var list struct {
+			Items []store.MergeRow
+			More  bool
+			Total int
+		}
+		if err := json.Unmarshal(rr.Body.Bytes(), &list); err != nil || len(list.Items) != c.items || list.More != c.more || list.Total != 45 {
+			t.Errorf("%q: %d items, more %v, total %d, %v", c.ask, len(list.Items), list.More, list.Total, err)
+		}
+	}
+}
