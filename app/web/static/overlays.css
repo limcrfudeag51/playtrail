@@ -161,12 +161,13 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 .sug{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 10px}
 .sg{display:block;min-width:0;padding:0;border:0;background:none;text-align:left;color:inherit;border-radius:var(--r-s)} button.sg{cursor:pointer}
 .sg .sk,.sg-p{display:block;aspect-ratio:1;border-radius:var(--r-s);overflow:hidden} .sg.round :is(.sk,.sg-p),.sg.round .sg-p::after{border-radius:50%}
-.sg>.sk{margin-bottom:38px} /* the two lines of text that will be there, so nothing moves */
-.sg-p{position:relative;background:var(--fill);margin-bottom:6px;transition:transform var(--mid) var(--ease),box-shadow var(--mid)}
+.sg>.sk{margin-bottom:38px} .sg.round>.sk{margin-bottom:22px} /* the lines of text that will be there, so nothing moves */
+.sg-p{position:relative;overflow:visible;background:var(--fill);margin-bottom:6px;transition:transform var(--mid) var(--ease),box-shadow var(--mid)}
 .sg-p::after{content:"";position:absolute;inset:0;border-radius:var(--r-s);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent)}
-.sg-p img{display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity var(--mid)} .sg-p img.on{opacity:1}
+.sg-p>img{display:block;width:100%;height:100%;border-radius:inherit;object-fit:cover;opacity:0;transition:opacity var(--mid)} .sg-p>img.on{opacity:1}
 .sg :is(.t,.s){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;line-height:16px} .sg .t{font-weight:600} .sg .s{color:var(--text-2)}
-.sg.round{text-align:center}
+.sg-from{position:absolute;right:4px;bottom:4px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:rgba(20,20,22,.82);color:#fff} .sg .sg-from .i{width:12px;height:12px;filter:none} /* where it comes from; dark in every theme, because it lies on a picture */
+.sg.round{text-align:center} .sg.round .sg-from{right:4%;bottom:4%}
 .sg:focus-visible{outline-offset:4px}
 @media (hover:hover){button.sg:not(:disabled):hover .sg-p{transform:translateY(-3px);box-shadow:0 4px 16px rgba(0,0,0,.16)}} button.sg:active .sg-p{transform:scale(.97)}
 .sg-none{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:44px} .sg-none .btn{margin:0}

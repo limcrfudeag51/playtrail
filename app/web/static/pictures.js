@@ -1,12 +1,15 @@
 // Settings → Library → Pictures: choose a picture for everything that has none (or has the wrong one), one after the other.
 // The suggestions are also in the Edit window (edit.js). They come from this server; the browser never contacts the sources.
-import { html, api, AuthError, fmtNum, plural, toast, sleeve, avatar, nudge } from './lib.js';
+import { html, raw, api, AuthError, fmtNum, plural, toast, sleeve, avatar, nudge } from './lib.js';
 import { dropZone } from './drop.js';
 import { tr } from './i18n.js';
 import { ic, empty, reduced, reveal } from './ui.js';
 import { seg, place, activate } from './seg.js';
+import { logo } from './apps.js';
 
 const SOURCE = { navidrome: 'Navidrome', spotify: 'Spotify', caa: 'Cover Art Archive', deezer: 'Deezer', itunes: 'Apple Music' };
+/** Where a suggestion comes from: a small logo on the picture; the name is in the tooltip and the label of the button. */
+const origin = (from) => html`<span class="sg-from" aria-hidden="true">${from === SOURCE.caa ? ic('image') : raw(logo(from, 'i ap', true))}</span>`;
 const PAGE = 60;
 const keyOf = (it) => `${it.kind}/${it.id}`;
 const small = (id) => `/api/v1/images/suggested/${encodeURIComponent(id)}`;
@@ -42,7 +45,7 @@ export async function suggest(box, it) {
   const own = r.library === 'none' ? html`<p class="sg-none">${tr('Navidrome has no cover for this album.')}</p>` : r.library === 'failed' ? html`<p class="sg-none">${tr('Navidrome did not answer.')}</p>` : '';
   put(r.items.length
     ? html`${r.items.map((s) => { const what = [s.title, s.artist].filter(Boolean).join(' · '), from = SOURCE[s.source] || s.source;
-      return html`<button type="button" class="sg${round}" data-sg="${s.id}" title="${what} (${from})" aria-label="${tr('Use {x}', { x: `${what}, ${from}` })}"><span class="sg-p"><img src="${small(s.id)}" alt="" decoding="async"></span><span class="t">${s.title}</span><span class="s">${s.source === 'navidrome' ? from : s.artist || from}</span></button>`; })}${r.partly && !r.items.some((s) => s.sure) ? html`<p class="sg-none">${tr('Not every source answered.')} <button type="button" class="btn ghost" data-again>${tr('Try again')}</button></p>` : ''}${own}`
+      return html`<button type="button" class="sg${round}" data-sg="${s.id}" title="${from}: ${what}" aria-label="${tr('Use {x}', { x: `${what}, ${from}` })}"><span class="sg-p"><img src="${small(s.id)}" alt="" decoding="async">${origin(from)}</span><span class="t">${s.title}</span>${s.artist ? html`<span class="s">${s.artist}</span>` : ''}</button>`; })}${r.partly && !r.items.some((s) => s.sure) ? html`<p class="sg-none">${tr('Not every source answered.')} <button type="button" class="btn ghost" data-again>${tr('Try again')}</button></p>` : ''}${own}`
     : html`<p class="sg-none">${none}${r.partly ? html` <button type="button" class="btn ghost" data-again>${tr('Try again')}</button>` : ''}</p>${own}`);
   return true;
 }
@@ -173,7 +176,7 @@ export function openPictures({ all = false, done, at = null, q = '', had = [], s
       <div class="pic-f">${it.image ? '' : html`<button type="button" class="btn ghost" data-keep>${tr('Keep it like this')}</button>`}<button type="button" class="btn ghost" data-skip>${tr('Skip')}${ic('next')}</button></div>`.__raw;
     if (focus) detail.querySelector('h3').focus({ preventScroll: true });
     const sug = detail.querySelector('.sug');
-    bindSuggest(sug, () => it, (id, b) => use(it, { suggestion: id }, b.querySelector('img').src));
+    bindSuggest(sug, () => it, (id, b) => use(it, { suggestion: id }, b.querySelector('.sg-p>img')?.src));
     if (!await suggest(sug, it) || cur !== it) return;
     if (focus && detail.contains(document.activeElement)) sug.querySelector('[data-sg]')?.focus({ preventScroll: true });
     const next = after(it); // looked up while you choose this one
