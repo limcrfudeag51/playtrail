@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -260,5 +261,49 @@ func TestTopOfAChosenPeriod(t *testing.T) {
 	now := at(2026, 12, 29, 15)
 	if from, to, prev, prevTo := chosenPeriod(at(2026, 12, 3, 0), now, "month", ""); from != at(2026, 12, 1, 0) || to != at(2027, 1, 1, 0) || prev != at(2026, 11, 1, 0) || prevTo != at(2026, 11, 29, 15) {
 		t.Errorf("running month: %v %v %v %v", from, to, prev, prevTo)
+	}
+}
+
+// "Everything" in Charts loads a part at a time: the parts follow each other, and a place is counted from the top of the whole chart.
+func TestChartsComeInParts(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	loc := e.srv.loc()
+	for i := range 6 { // Artist 0 is played most in February, Artist 5 in January
+		name := "Artist " + strconv.Itoa(i)
+		for n := range 12 {
+			month := time.February
+			if n >= 12-i {
+				month = time.January
+			}
+			ts := time.Date(2021, month, 1+i, n, 0, 0, 0, loc).Unix()
+			if ok, _, err := e.st.AddListen(store.Listen{Artists: []string{name}, Album: name, Track: name, TS: ts, Client: "Player"}); !ok || err != nil {
+				t.Fatalf("listen: %v", err)
+			}
+		}
+	}
+	get := func(q string) []store.Item {
+		t.Helper()
+		var list []store.Item
+		r := e.do("GET", "/api/v1/"+q, nil, nil)
+		if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &list) != nil || list == nil {
+			t.Fatalf("%s: %d %s", q, r.Code, r.Body.String())
+		}
+		return list
+	}
+	for _, q := range []string{"top?kind=artist&period=month&from=2021-02-01", "top?kind=album&period=all", "top?compare=1&kind=track&period=all", "climbers?kind=artist&unit=month&from=2021-02-01&than=2021-01-01"} {
+		whole, parts := get(q+"&limit=100"), []store.Item{}
+		if len(whole) < 5 {
+			t.Fatalf("%s: %d items", q, len(whole))
+		}
+		for off := 0; off < len(whole); off += 2 {
+			parts = append(parts, get(q+"&limit=2&offset="+strconv.Itoa(off))...)
+		}
+		if !reflect.DeepEqual(whole, parts) {
+			t.Fatalf("%s: the parts differ from the whole\n%+v\n%+v", q, whole, parts)
+		}
+		if l := get(q + "&limit=2&offset=100"); len(l) != 0 {
+			t.Fatalf("%s: past the end: %+v", q, l)
+		}
 	}
 }

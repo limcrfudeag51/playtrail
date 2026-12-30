@@ -44,7 +44,7 @@
 .yfoot h2:first-child{margin:0}
 @media(max-width:930px){.ymain{grid-template-columns:1fr;margin:18px 0 30px}.yposter{min-height:330px;padding:22px;border-radius:22px}}
 @media(max-width:560px){.yearhead .ttl{font-size:24px}.yearhead .seg button{padding-inline:10px}.ystats b{font-size:21px}.ystats{font-size:12px}.yannual,.yearhead{margin-bottom:16px}.ymain .rank .row{min-height:58px}.ydays{gap:4px}}
-@media(hover:hover){.ydays>:is(a,i):hover{outline-color:var(--text)}.yplay:hover{background:var(--fill-2)}}
+@media(hover:hover){.ydays>:is(a,i):hover{outline-color:var(--text)}.yplay:hover{background:var(--fill-h)}}
 @media(prefers-reduced-motion:no-preference){#view:not(.still):not(.m) .yposter>div{animation:cpup .4s ease-out backwards}.ystrip button{transition:background .22s,color .22s}}
 @media(max-width:390px){.ystats{width:100%;gap:8px;justify-content:space-between;font-size:11px}.ystats b{font-size:clamp(16px,5.25vw,20px)}}
 @media(prefers-reduced-motion:no-preference){#view:not(.still):not(.m) .yposter>.av img{animation:monthPhoto .64s cubic-bezier(.2,.8,.2,1) backwards}}

@@ -281,7 +281,7 @@ func (s *Server) apiTop(w http.ResponseWriter, r *http.Request) {
 	if lim < 1 || lim > 200 {
 		lim = 15
 	}
-	cal := calendar(r)
+	off, cal := chartOffset(r), calendar(r)
 	if day := r.URL.Query().Get("from"); day != "" { // a day in the period the visitor picked: ?period=month&from=2026-11-01
 		now := time.Now().In(s.loc())
 		d, err := time.ParseInLocation("2006-01-02", day, s.loc())
@@ -290,21 +290,34 @@ func (s *Server) apiTop(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		from, to, prev, prevTo := chosenPeriod(d, now, p, cal)
-		items, err := s.St.Rankings(kind, from.Unix(), to.Unix(), prev.Unix(), prevTo.Unix(), lim)
+		items, err := s.St.Rankings(kind, from.Unix(), to.Unix(), prev.Unix(), prevTo.Unix(), off+lim)
 		if err != nil {
 			s.Log.Error("ranking of a chosen period", "err", err)
 			jsonErr(w, 500, "Something went wrong")
 			return
 		}
-		jsonOK(w, items)
+		jsonOK(w, after(items, off))
 		return
 	}
+	part := kind + ":" + p + ":" + cal + ":" + strconv.Itoa(off) + "+" + strconv.Itoa(lim)
 	if r.URL.Query().Get("compare") == "1" {
-		s.cachedJSON(w, "ranking:"+kind+":"+p+":"+cal+":"+strconv.Itoa(lim), func() (any, error) { return s.ranked(kind, p, cal, lim) })
+		s.cachedJSON(w, "ranking:"+part, func() (any, error) {
+			items, err := s.ranked(kind, p, cal, off+lim)
+			return after(items, off), err
+		})
 		return
 	}
-	s.cachedJSON(w, "top:"+kind+":"+p+":"+cal+":"+strconv.Itoa(lim), func() (any, error) { return s.St.Top(kind, s.since(p, cal), lim, 0) })
+	s.cachedJSON(w, "top:"+part, func() (any, error) {
+		items, err := s.St.Top(kind, s.since(p, cal), off+lim, 0)
+		return after(items, off), err
+	})
 }
+
+// chartOffset reads ?offset=, for charts that load a part at a time.
+func chartOffset(r *http.Request) int { return min(max(qInt(r, "offset", 0), 0), 10_000_000) }
+
+// after drops the first n of a chart. They are counted first, because a place in the chart depends on all above it.
+func after(items []store.Item, n int) []store.Item { return items[min(n, len(items)):] }
 
 // apiClimbers compares two days, weeks or months that the visitor picked: ?unit=month&from=2026-12-01&than=2026-11-01.
 func (s *Server) apiClimbers(w http.ResponseWriter, r *http.Request) {
@@ -339,13 +352,14 @@ func (s *Server) apiClimbers(w http.ResponseWriter, r *http.Request) {
 	if lim < 1 || lim > 200 {
 		lim = 25
 	}
-	items, err := s.St.Climbers(kind, from.Unix(), end.Unix(), than.Unix(), thanEnd.Unix(), lim)
+	off := chartOffset(r)
+	items, err := s.St.Climbers(kind, from.Unix(), end.Unix(), than.Unix(), thanEnd.Unix(), off+lim)
 	if err != nil {
 		s.Log.Error("climbers", "err", err)
 		jsonErr(w, 500, "Something went wrong")
 		return
 	}
-	jsonOK(w, items)
+	jsonOK(w, after(items, off))
 }
 
 // apiHistory lists listens, newest first: everything, ?q= for a song, artist or album, or ?of= for one track.

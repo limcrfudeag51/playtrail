@@ -286,7 +286,7 @@ dialog.confirm-dlg.wide{width:min(480px,calc(100vw - 32px));max-height:calc(100d
 .mpics{display:flex;gap:12px} .mpic{position:relative;cursor:pointer;padding:4px;border-radius:calc(var(--r-cover) + 4px)} .mpic:has(.av){border-radius:50%} :root[data-style=shelf] .mpic:has(.av){border-radius:calc(var(--r-cover) + 4px)} .mpic :is(.sl,.av){width:56px}
 :is(.mside,.mpic){box-shadow:inset 0 0 0 1.5px transparent} :is(.mside,.mpic):has(:checked){box-shadow:inset 0 0 0 1.5px var(--accent)} .mside:has(:checked){background:var(--fill-2)}
 :is(.mside,.mpic):has(:focus-visible){outline:2px solid var(--text);outline-offset:2px}
-@media (hover:hover){.mside:hover{background:var(--fill-2)}}
+@media (hover:hover){.mside:hover{background:var(--fill-h)}}
 .malb{align-items:flex-start} .malb input{margin-top:1px} .malb small{display:block;margin-top:2px;font-size:13px;color:var(--text-2);overflow-wrap:anywhere}
 .msum{margin:0 0 18px;font-size:14px;line-height:1.45;color:var(--text-2)}
 .mrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:.5px solid var(--line)} .mrow:last-child{border-bottom:0} .mrow :is(.sl,.av){width:44px}

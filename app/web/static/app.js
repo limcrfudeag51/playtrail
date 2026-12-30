@@ -651,6 +651,7 @@ function switchView(change) {
   segPrev = segs(view).map(measure);
   const f = document.activeElement?.closest?.('.seg :is([data-per],[data-tab],[data-rise])'), at = f && ['per', 'tab', 'rise'].find((k) => k in f.dataset), refocus = f && `[data-${at}="${f.dataset[at]}"]`;
   change?.();
+  delete state.kept['/charts']; // another list starts at the top again
   anim.charts = false;
   return render(location.pathname, scrollY, false, 0, { quiet: true }).finally(() => { anim.charts = true; if (refocus) view.querySelector(refocus)?.focus({ preventScroll: true }); }); // keyboard focus stays on the chosen tab
 }

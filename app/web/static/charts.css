@@ -27,10 +27,10 @@
 .cpcontrols{flex-wrap:wrap;margin-bottom:26px}
 .cpcontrols .seg{margin:0}
 .cpright{display:flex;align-items:center;gap:10px}
-.cpvs{display:flex;align-items:center;gap:10px;margin:-10px 0 26px;position:relative;z-index:3} /* under the Top 25 menu, over the podium */
+.cptime{display:flex;align-items:center;gap:10px;position:relative;z-index:5} /* the unit and which one, together; over what wraps below it */
 .cpshort{display:none}
 .cpweek small{margin-left:8px;font-size:12.5px;color:var(--text-2)}
-.cpvs>span{color:var(--text-2);font-size:14px;white-space:nowrap}
+.cptime>span{color:var(--text-2);font-size:14px;white-space:nowrap}
 .cphint{font-size:13px;color:var(--text-2);margin:-12px 0 18px}
 .cppodium{display:flex;align-items:start;justify-content:center;position:relative;margin:0 auto 28px;gap:clamp(24px,calc(22% - 124px),116px);isolation:isolate;padding:30px 12px 26px;border-radius:26px;background:radial-gradient(ellipse at 50% 12%,color-mix(in srgb,var(--accent-fill) 18%,transparent),transparent 70%),var(--fill)}
 .cphero,.cpline{text-decoration:none;color:inherit;min-width:0}
@@ -54,7 +54,7 @@
 .cpno{min-width:25px;text-align:center;color:var(--text-2)}
 .cpline b{min-width:40px;text-align:right;font-size:14px}
 .cpwrap{font-variant-numeric:tabular-nums}
-@media(max-width:860px){.libperiod .cplink{display:none}.seg.libseg,.cpcontrols .seg,.libperiod .seg{width:100%}.cpcontrols .seg button,.seg.libseg a,.libperiod .seg button{flex:1;justify-content:center;padding-inline:2px;min-height:38px}.cpcontrols{gap:10px;margin-bottom:18px}.cpright{width:100%}.cpright .seg{flex:1;width:auto}.cphint{margin-top:-6px}.cptitle{margin-bottom:14px}.seg.libseg{margin-bottom:10px}.cpentry{margin-top:18px}}
+@media(max-width:860px){.cptime{width:100%;flex-wrap:wrap}.libperiod .cplink{display:none}.seg.libseg,.cpcontrols .seg,.libperiod .seg{width:100%}.cpcontrols .seg button,.seg.libseg a,.libperiod .seg button{flex:1;justify-content:center;padding-inline:2px;min-height:38px}.cpcontrols{gap:10px;margin-bottom:18px}.cpright{width:100%}.cpright .seg{flex:1;width:auto}.cphint{margin-top:-6px}.cptitle{margin-bottom:14px}.seg.libseg{margin-bottom:10px}.cpentry{margin-top:18px}}
 @media(max-width:550px){.cppodium{gap:0;padding:24px 10px 20px;border-radius:19px}.cphero:not(.p1) .cpimage{width:84%}.cphero{margin-top:42px;padding:0 5px}.cphero strong{font-size:16px}.cpimage b{width:25px;height:25px;font-size:15px}.p1 .cpimage b{width:30px;height:30px;font-size:18px}.cpstat,.cpstat .rankchange,.cphero small{font-size:12px}.cpline{gap:9px}.cpname strong{font-size:14px}.cpline b{min-width:29px;font-size:13px}.cpno{min-width:20px;font-size:13px}.seg.libseg a{font-size:12px}.cpline :is(.av,.sl){width:40px;height:40px}}
 @media(max-width:370px){.seg.libseg a{font-size:11px}.cpstat{gap:3px}.cphero{padding:0 3px}.cpline{gap:6px}}
 @media(prefers-reduced-motion:no-preference){.enter .cpimage{animation:cpup .46s cubic-bezier(.2,.8,.2,1) backwards}.enter .p2 .cpimage{animation-delay:60ms}.enter .p3 .cpimage{animation-delay:110ms}.enter .cpresults{animation:cpup .32s ease-out backwards}} /* only when the page opens: another period or category slides in (slideIn in app.js) */
@@ -110,11 +110,11 @@
 @media(max-width:600px){
   .cpstat:has(.cpwas){flex-direction:column;gap:0} /* all three the same, also where it would just fit */
   .cplong{display:none}.cpshort{display:inline}
-  .cpvs{flex-wrap:wrap;gap:8px;margin-top:-4px} /* side by side; what does not fit wraps */
-  .cpvs .menu{position:static;flex:1 1 0;min-width:max-content}
-  .cpvs .menu .btn{width:100%;justify-content:space-between;padding-inline:12px;font-size:14px;white-space:nowrap}
-  .cpvs>span{font-size:13px}
+  .cptime{gap:10px 8px} /* the periods side by side under the unit; what does not fit wraps */
+  .cptime .menu{position:static;flex:1 1 0;min-width:max-content}
+  .cptime .menu .btn{width:100%;justify-content:space-between;padding-inline:12px;font-size:14px;white-space:nowrap}
+  .cptime>span{font-size:13px}
   .cpweek{text-align:left;line-height:1.25}
   .cpweek small{display:block;margin:0;font-size:11.5px}
-  .cpvs .pop{left:50%;translate:-50% 0;transform-origin:top center}
+  .cptime .pop{left:50%;translate:-50% 0;transform-origin:top center}
 }

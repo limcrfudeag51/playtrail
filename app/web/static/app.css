@@ -38,7 +38,7 @@
 :root[data-heat=color][data-theme=dark]:not([data-palette]){--heat0:rgba(255,77,104,.1);--heat1:rgba(255,77,104,.26);--heat2:rgba(255,77,104,.4);--heat3:rgba(255,77,104,.55);--heat4:rgba(255,77,104,.7);--heat5:rgba(255,77,104,.85);--heat6:#ff4d68;}
 /* the one grey of everything you can click that is not open or hovered: the menu, tabs, Day/Week/Month, the settings list, back links, and the hint in an empty field.
    Where --text changes, it is worked out again. */
-:root,.ybanner,.wr{--quiet:color-mix(in srgb,var(--text) 10%,var(--text-2))}
+:root,.ybanner,.wr{--quiet:color-mix(in srgb,var(--text) 10%,var(--text-2));--fill-h:light-dark(color-mix(in srgb,var(--text) 17%,transparent),color-mix(in srgb,var(--text) 30%,transparent))} /* --fill-h: a button with --fill under the pointer */
 ::placeholder{color:var(--quiet);opacity:1}
 @property --tint{syntax:'<color>';inherits:false;initial-value:#e61942} /* only body::before reads it, so fading it does not restyle the page */
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
@@ -69,7 +69,7 @@ h1,h2,.lead,.ttl{text-wrap:balance}
 .nav::-webkit-scrollbar{display:none}
 .nav a{display:inline-flex;align-items:center;padding:7px 14px;border-radius:999px;background:var(--fill);color:var(--quiet);font-weight:500;font-size:14px;white-space:nowrap;transition:background var(--mid),color var(--mid),transform var(--mid) var(--ease)}
 .nav a:active,.find:active,.back:active,.rail-b:active,.del:active,.pop button:active,.seg button:active,.seg a:active,.jump a:active,.pal .clr:active,.lg-eye:active,.btn:active,.step:active{transform:scale(.97)}
-@media (hover:hover){.nav a:hover{background:var(--fill-2);color:var(--text)}}
+@media (hover:hover){.nav a:hover{background:var(--fill-h);color:var(--text)}}
 .nav a.on{background:var(--accent-fill);color:var(--on-accent)}
 .topright{margin-left:auto;display:flex;align-items:center;gap:6px;flex:none}
 .btn.loginbtn{min-height:36px;padding:0 13px;border-radius:999px;font-size:13.5px;font-weight:500}
@@ -175,7 +175,7 @@ i.mono{display:inline-block;width:18px;height:18px;flex:none;vertical-align:midd
 .rng{display:flex;flex-direction:column;line-height:1.25;font-size:12px;white-space:nowrap;overflow:visible}
 .runbtn{flex:none;margin-left:6px;display:flex;align-items:center;gap:2px;height:32px;padding:0 7px 0 11px;border:0;border-radius:999px;background:var(--fill);color:var(--quiet);font:inherit;font-size:13px;cursor:pointer;transition:background var(--mid),transform var(--fast) var(--ease)}
 .runbtn b{color:var(--text);font-weight:600}
-@media (hover:hover){.runbtn:hover{background:var(--fill-2)}} .runbtn:active{transform:scale(.97)}
+@media (hover:hover){.runbtn:hover{background:var(--fill-h)}} .runbtn:active{transform:scale(.97)}
 .runbtn .i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;transition:transform var(--slow) var(--ease)}
 .run.open .runbtn .i{transform:rotate(180deg)}
 .subs{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows var(--slow) var(--ease),opacity var(--mid)}
@@ -261,7 +261,7 @@ a.tile{display:block;position:relative}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
 .actions .btn{display:inline-flex;align-items:center;min-height:34px;padding:0 14px;border-radius:var(--r-s);font:500 13.5px var(--text-f);background:var(--glass-2);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 0 0 .5px var(--line);color:var(--text);border:0;transition:background var(--mid),transform var(--mid) var(--ease)} /* the same glass and shape as the period tabs and the top bar */
 .actions .btn .br{width:16px;height:16px;margin:0 6px 0 -2px}
-@media (hover:hover){.actions .btn:hover{background:var(--fill-2)}}
+@media (hover:hover){.actions .btn:hover{background:var(--fill-h)}}
 .disc{font:600 14px var(--text-f);color:var(--text-2);margin:22px 0 2px;letter-spacing:0}
 .disc:first-of-type{margin-top:8px}
 /* artist names under a title open the artist */
@@ -322,7 +322,7 @@ main.enter>.banner{animation:bannerin .7s var(--out) backwards}
 .stats .num > .i{width:15px;height:15px;stroke-width:2;vertical-align:-2px;margin-right:5px;color:var(--rc,var(--accent-text))} /* coloured like the records on the Year overview (year.css) */
 .perrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:22px 0 6px} .top2 .stats{margin-top:18px} .perrow .seg{margin:0}
 .yrlink{color:var(--text);font-weight:600;font-size:14.5px;display:inline-flex;align-items:center;gap:1px;padding:6px 8px;margin-left:-8px;border-radius:var(--r-s);transition:color var(--mid)} .yrlink .i{width:16px;height:16px;stroke:var(--text-3);transition:transform var(--mid) var(--ease),stroke var(--mid)}
-@media (hover:hover){.seg button:not(.on):hover,.seg a:not(.on):hover{color:var(--text);background:none} .yrlink:hover .i{transform:translateX(3px);stroke:var(--accent)}}
+@media (hover:hover){.seg button:not(.on):hover,.seg a:not(.on):hover{color:var(--text);background:var(--fill)} .yrlink:hover .i{transform:translateX(3px);stroke:var(--accent)}}
 
 /* onboarding steps & ghost rows on empty Home */
 #welcome{margin-top:14px;max-width:440px}
@@ -464,15 +464,15 @@ body.tinted .chart .b.z{background:var(--line)}
 .picker [data-value]{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .picker .i{flex:none;width:16px;height:16px;color:var(--text-2);transition:transform var(--mid) var(--ease)}
 .picker[aria-expanded=true] .i{transform:rotate(180deg)}
-@media (hover:hover){.picker:hover:not(:disabled){background:var(--fill-2)}}
+@media (hover:hover){.picker:hover:not(:disabled){background:var(--fill-h)}}
 .lbar{flex-wrap:nowrap} .lbar .field{flex:1 1 0;min-width:0;max-width:320px;width:auto}
 .field[type=file]{padding:6px 8px;font-size:14px;color:var(--text-2)}
 .field[type=file]::file-selector-button{border:0;border-radius:var(--r-cover);background:var(--fill);color:var(--text);font:500 13.5px var(--text-f);padding:6px 12px;margin-right:10px;cursor:pointer}
-.btn{border:0;border-radius:var(--r-btn);padding:10px 16px;font-weight:600;background:var(--text);color:var(--bg);cursor:pointer;min-height:44px;transition:transform var(--mid) var(--ease),opacity var(--fast)}
+.btn{border:0;border-radius:var(--r-btn);padding:10px 16px;font-weight:600;background:var(--text);color:var(--bg);cursor:pointer;min-height:44px;transition:transform var(--mid) var(--ease),opacity var(--fast),background var(--fast)}
 .btn:active:not(:disabled){transform:scale(.97)} .btn:disabled{opacity:.5;cursor:default}
 .btn.ghost{background:var(--fill);color:var(--text)}
 .btn.pri{background:var(--accent-fill);color:var(--on-accent)}
-@media (hover:hover){.btn:hover:not(:disabled){opacity:.88} .btn.ghost:hover:not(:disabled){opacity:1;background:var(--fill-2)} .find:hover{background:var(--fill-2);color:var(--text)}}
+@media (hover:hover){.btn:hover:not(:disabled){opacity:.88} .btn.ghost:hover:not(:disabled){opacity:1;background:var(--fill-h)} .find:hover{background:var(--fill-h);color:var(--text)}}
 .btn.danger{background:none;color:var(--accent-text);padding:6px 10px;min-height:44px}
 .btn .br{width:18px;height:18px;margin-right:7px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
 .err{color:var(--accent-text);font-size:14px;min-height:20px}
@@ -497,7 +497,7 @@ body.tinted .chart .b.z{background:var(--line)}
 /* history: day bar & days as cards */
 .jump{display:flex;gap:8px;margin:18px 0 4px;flex-wrap:wrap}
 .jump a{position:relative;padding:7px 14px;border-radius:999px;background:var(--fill);font:500 14px var(--text-f);color:var(--quiet);transition:transform var(--mid) var(--ease)}
-@media (hover:hover){.jump a:hover{color:var(--text);background:var(--fill-2)}}
+@media (hover:hover){.jump a:hover{color:var(--text);background:var(--fill-h)}}
 .jump a::after{content:"";position:absolute;inset:-7px -2px}
 #calbtn>span{white-space:nowrap} .jump .e-find{flex:0 1 320px;min-width:0} .jump .e-find .field{width:100%} .jump .e-find .i{z-index:1}
 @media (max-width:600px){.jump{flex-wrap:nowrap;gap:8px}.jump .menu{flex:1;min-width:0}.jump .e-find{flex:1.3}.jump .menu>.btn{width:100%}.jump .menu>.btn>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}} /* day bar stays on one line on a phone */
