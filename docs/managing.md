@@ -54,7 +54,7 @@ Playtrail running on its own on an Android phone has no two-step login, because 
 
 ## Single sign-on
 
-Beta. If the server has a [login service set up](configuration.md#single-sign-on), such as Pocket ID, you can use it instead of your password.
+If the server has a [login service set up](configuration.md#single-sign-on), such as Pocket ID, you can use it instead of your password.
 
 1. Log in with your password and open **Settings → Account**.
 2. Open the part with the name of your login service, enter your password and select **Link**.

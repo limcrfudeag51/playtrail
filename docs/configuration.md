@@ -35,7 +35,7 @@ Read [Running it safely](SECURITY.md#running-it-safely) before setting up remote
 
 ## Single sign-on
 
-Beta. Let people log in through your own login service: Pocket ID, Authentik, Authelia, Keycloak or another one that supports OpenID Connect (OIDC).
+Let people log in through your own login service: Pocket ID, Authentik, Authelia, Keycloak or another one that supports OpenID Connect (OIDC).
 
 | Variable | Default | Purpose |
 | --- | --- | --- |

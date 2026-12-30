@@ -343,8 +343,6 @@ export function bindFilterMenu(select) {
   });
 }
 
-/** A settings title with Beta behind it; the label stays on the line of the last word. */
-export const betaTitle = (title, on = true) => { const at = title.lastIndexOf(' ') + 1; return on ? html`${title.slice(0, at)}<span class="nb">${title.slice(at)}<span class="badge">Beta</span></span>` : title; };
 /** What a folded settings card says: its explanation and its status. On a phone the status sits before the explanation (data-st, settings.css). */
 export function foldSays(card, note, status) {
   const small = card.querySelector('.ft small');

@@ -1,6 +1,6 @@
 import { seg, activate, segs, placeAll, bounce } from './seg.js';
 import { MODES, appMode, setAppMode, LOGOS, logoMode, setLogoMode, logo, KNOWN, shownApp, setAppName, spell, oneEach } from './apps.js';
-import { SCHEMES, PALETTES, STYLES, style, setStyle, scheme, palette, setScheme, setPalette, banner, setBanner, homeMoves, setHomeMoves, trackTimes, setTrackTimes, HEATS, heatColor, setHeatColor, clearGlass, setClearGlass, blur, setBlur, FONTS, font, setFont } from './theme.js';
+import { SCHEMES, PALETTES, STYLES, style, setStyle, scheme, palette, setScheme, setPalette, banner, setBanner, homeMoves, setHomeMoves, trackTimes, setTrackTimes, HEATS, heatColor, setHeatColor, blur, setBlur } from './theme.js';
 import { AMBIENTS, ambient, setAmbientPref } from './ambient.js';
 import { dupesCard, wireDupes } from './dupes.js';
 import { splitsCard, wireSplits } from './splits.js';
@@ -15,7 +15,7 @@ import { tr, LANG, LANGS, setLang, WEEK, CALENDAR, CLOCK, NUMS, setPref, LOC } f
 import { ic, syncAvatar } from './app.js';
 import { spring, still } from './spring.js';
 import { picker, wirePickers } from './ctxmenu.js';
-import { state, userAvatar, profileName, reveal, ls, ymd, betaTitle, foldSays, rewindYear, addViewObs } from './ui.js';
+import { state, userAvatar, profileName, reveal, ls, ymd, foldSays, rewindYear, addViewObs } from './ui.js';
 import { calHook } from './history.js';
 import { timeHook } from './timepick.js';
 import { html, raw, api, apiDownload, dropPictures, AuthError, fmtNum, plural, fmtDate, ago, toast, confirmModal, checkUpdate, morph, nudge } from './lib.js';
@@ -48,7 +48,6 @@ const GROUPS = [
   ['connect', 'Music', [['connections', 'Connections', 'plug', ['tokens-card', 'nd-card', 'lb-card', 'fm-card']], ['library', 'Library', 'disc', ['dup-card', 'split-card', 'merged-card', 'img-card', 'apps-card']], ['import', 'Import and backup', 'inbox', ['imp-card', 'exp-card', 'bk-card', 'res-card']]]],
   ['server', 'Server', [['users', 'Users', 'users', ['users-card']], ['updates', 'Updates', 'refresh', ['upd-card']]]]];
 const SEC_OF = Object.fromEntries(GROUPS.flatMap(([, , xs]) => xs.flatMap(([sec, , , cards]) => cards.map((c) => [c, sec]))));
-const BETA = ['priv-card', 'tfa-card', 'sso-card', 'dev-card', 'lb-card', 'fm-card', 'exp-card']; // these cards say Beta behind their name
 let cur = ls.get('playtrail-settings') || 'display'; // the open part is remembered on this device
 /** Opens settings on one part. */
 export function openSettings(sec, go) {
@@ -62,7 +61,7 @@ const MANY = GROUPS.flatMap(([, , xs]) => xs.map(([, , , cards]) => cards)).filt
 let openPart = ''; // the part that is unfolded, so it stays open when the page is drawn again
 /** One block of settings. In a stack it is a part of the shared surface; with `fold` ({ note, alarm }) that part is one line that unfolds. */
 function card(id, title, intro, body, badge = '', fold = null) {
-  const label = betaTitle(tr(title), BETA.includes(id));
+  const label = tr(title);
   const inner = html`${intro ? html`<p>${typeof intro === 'string' ? tr(intro) : intro}</p>` : ''}${body}`;
   if (fold) {
     const on = id === openPart;
@@ -78,8 +77,8 @@ const winHead = (sec) => { const [, t, icon] = GROUPS.flatMap(([, , xs]) => xs).
 /** A small name above a few settings that belong together. */
 const gh = (title) => html`<h4 class="gh">${tr(title)}</h4>`;
 const stack = (sec, ...parts) => html`<div class="sec card stack" data-s="${sec}">${parts}</div>`;
-/** A setting with its name on the left and the control on the right (wraps under it on a phone). beta: still being fine-tuned, says so behind the name. */
-const srow = (title, control, note = '', beta = false) => html`<div class="srow"><div><h4>${betaTitle(tr(title), beta)}</h4>${note ? html`<p>${tr(note)}</p>` : ''}</div>${control}</div>`;
+/** A setting with its name on the left and the control on the right (wraps under it on a phone). */
+const srow = (title, control, note = '') => html`<div class="srow"><div><h4>${tr(title)}</h4>${note ? html`<p>${tr(note)}</p>` : ''}</div>${control}</div>`;
 /** A file picker that looks like a button; the chosen file name replaces the label. */
 const filePick = (attrs, label) => html`<label class="btn ghost filebtn"><input class="vh" type="file" name="file" ${raw(attrs)}>${ic('clip')}<span data-fname>${tr(label)}</span></label>`;
 /** One app from the history with the name it is shown as. */
@@ -115,7 +114,7 @@ export async function settingsPage() {
         <button class="btn ghost danger-t" type="button" id="avdel"${me.avatar ? '' : raw(' hidden')}>${tr('Remove')}</button>
       </div>
     </div>
-      <form class="sub" id="pname"><h4>${betaTitle(tr('Profile name'))}</h4><p>${tr('How Playtrail calls you. You still log in as {name}.', { name: me.username })}</p>
+      <form class="sub" id="pname"><h4>${tr('Profile name')}</h4><p>${tr('How Playtrail calls you. You still log in as {name}.', { name: me.username })}</p>
         <div class="inline"><input class="field" name="name" value="${me.name || ''}" placeholder="${me.username}" maxlength="40" aria-label="${tr('Profile name')}" autocomplete="nickname" enterkeyhint="done"><button class="btn" type="submit">${tr('Save name')}</button></div></form>${gh('Logging in')}` : ''}`)}
     ${me.authed && !me.admin ? card('pw-card', 'Change password', '', html`<form id="ownpw"><input type="text" name="username" value="${me.username}" autocomplete="username" hidden>
         <div class="sfields"><input class="field" name="current" type="password" placeholder="${tr('Current password')}" required aria-label="${tr('Current password')}" autocomplete="current-password">
@@ -125,21 +124,19 @@ export async function settingsPage() {
     ${me.authed ? devicesCard(sessions, card, bad) : ''}
     <section class="part"><div class="inline"><button class="btn ghost danger-t" id="logout" type="button">${ic('logout')}${tr('Log out')}</button></div></section>`)}
     ${stack('privacy', privacyCard(privacy, card, bad))}
-    ${card('view-card', 'Display', '', html`${gh('Appearance')}${srow('Style', html`<div id="look">${seg(STYLES, style(), { attr: 'data-look', label: tr('Style') })}</div>`, 'Record shelf shows your covers and photos large.', true)}
+    ${card('view-card', 'Display', '', html`${gh('Appearance')}${srow('Style', html`<div id="look">${seg(STYLES, style(), { attr: 'data-look', label: tr('Style') })}</div>`, 'Record shelf shows your covers and photos large.')}
       ${srow('Light or dark', html`<div id="scheme">${seg(SCHEMES, scheme(), { attr: 'data-scheme', label: tr('Light or dark') })}</div>`)}
       <div class="sub"><h4>${tr('Theme')}</h4><p>${tr('Every theme has a light and a dark side.')}</p><div class="sws" id="pals">${PALETTES.map(swatch)}</div></div>
-      <fieldset class="gboth" id="heatset"${palette() === 'std' ? '' : raw(' disabled')}>${srow('Heatmap colour', html`<div id="heatcolor">${seg(HEATS, heatColor(), { attr: 'data-heat-pick', label: tr('Heatmap colour') })}</div>`, 'The days on Home and in the Year overview. Only for the Default theme.', true)}</fieldset>
-      ${srow('Background', html`<div id="ambient">${seg(AMBIENTS, ambient(), { attr: 'data-ambient-pick', label: tr('Background') })}</div>`, 'New: soft colour behind every page. Classic: the glow at the top.', true)}
-      ${srow('Font', html`<div id="font">${seg(FONTS, font(), { attr: 'data-font-pick', label: tr('Font') })}</div>`, 'New: Mattone and Ronzino. Classic: Bricolage Grotesque and Inter, as before.', true)}
-      ${srow('Blur', html`<button type="button" role="switch" class="tgl" id="blur" aria-checked="${String(blur() === 'on')}" aria-label="${tr('Blur')}"><i></i></button>`, 'Frosted menus and windows, and soft photos in the background. Off: plain solid surfaces.', true)}
-      ${srow('Clear glass', html`<button type="button" role="switch" class="tgl" id="clearglass" aria-checked="${String(clearGlass() === 'on')}" aria-label="${tr('Clear glass')}"><i></i></button>`, 'Menus, windows and bars let more of the page show through. Off: the frosted glass of before.', true)}
+      <fieldset class="gboth" id="heatset"${palette() === 'std' ? '' : raw(' disabled')}>${srow('Heatmap colour', html`<div id="heatcolor">${seg(HEATS, heatColor(), { attr: 'data-heat-pick', label: tr('Heatmap colour') })}</div>`, 'The days on Home and in the Year overview. Only for the Default theme.')}</fieldset>
+      ${srow('Background', html`<div id="ambient">${seg(AMBIENTS, ambient(), { attr: 'data-ambient-pick', label: tr('Background') })}</div>`, 'New: soft colour behind every page. Classic: the glow at the top.')}
+      ${srow('Blur', html`<button type="button" role="switch" class="tgl" id="blur" aria-checked="${String(blur() === 'on')}" aria-label="${tr('Blur')}"><i></i></button>`, 'Frosted menus and windows, and soft photos in the background. Off: plain solid surfaces.')}
       ${srow('Picture banner', html`<button type="button" role="switch" class="tgl" id="banner" aria-checked="${String(banner() === 'on')}" aria-label="${tr('Picture banner')}"><i></i></button>`, 'A large cover or artist photo on artist and album pages.')}
       ${gh('History')}${srow('App logos', html`<div id="logos">${seg(LOGOS, logoMode(), { attr: 'data-logo', label: tr('App logos') })}</div>`, 'How the app logos in your history look.')}
       ${srow('Apps in your history', html`<div id="appmode">${seg(MODES, appMode(), { attr: 'data-appmode', label: tr('Show apps as') })}</div>`, 'Shown as an icon, a name or both.')}
-      ${srow('Listening dates on albums', html`<button type="button" role="switch" class="tgl" id="tracktimes" aria-checked="${String(trackTimes() === 'on')}" aria-label="${tr('Listening dates on albums')}"><i></i></button>`, 'When you last played each track of an album. Click a track to see every time.', true)}
+      ${srow('Listening dates on albums', html`<button type="button" role="switch" class="tgl" id="tracktimes" aria-checked="${String(trackTimes() === 'on')}" aria-label="${tr('Listening dates on albums')}"><i></i></button>`, 'When you last played each track of an album. Click a track to see every time.')}
       ${gh('Home')}${srow('Count week and month as', html`<div data-pref="playtrail-periods">${seg([['rolling', tr('Last 7 and 30 days')], ['calendar', tr('Calendar')]], CALENDAR ? 'calendar' : 'rolling', { attr: 'data-v', label: tr('Count week and month as') })}</div>`, WEEK === 'sun' ? 'Calendar starts on Sunday and on the 1st.' : 'Calendar starts on Monday and on the 1st.')}
-      ${srow('Rank changes on Home', html`<button type="button" role="switch" class="tgl" id="homemoves" aria-checked="${String(homeMoves() === 'on')}" aria-label="${tr('Rank changes on Home')}"><i></i></button>`, 'The arrows next to Artists and Tracks that show how many places something moved.', true)}
-      ${rewindYear() ? srow('Rewind on Home', html`<button type="button" role="switch" class="tgl" id="homerewind" aria-checked="${String(ls.get('playtrail-rewind-hidden') !== String(rewindYear()))}" aria-label="${tr('Rewind on Home')}"><i></i></button>`, 'The Playtrail Rewind button on Home from mid-December to mid-January.', true) : ''}`)}
+      ${srow('Rank changes on Home', html`<button type="button" role="switch" class="tgl" id="homemoves" aria-checked="${String(homeMoves() === 'on')}" aria-label="${tr('Rank changes on Home')}"><i></i></button>`, 'The arrows next to Artists and Tracks that show how many places something moved.')}
+      ${rewindYear() ? srow('Rewind on Home', html`<button type="button" role="switch" class="tgl" id="homerewind" aria-checked="${String(ls.get('playtrail-rewind-hidden') !== String(rewindYear()))}" aria-label="${tr('Rewind on Home')}"><i></i></button>`, 'The Playtrail Rewind button on Home from mid-December to mid-January.') : ''}`)}
     ${gridsCard(card, srow, gh)}
     ${card('lang-card', 'Language and format', '', html`${srow('Language', html`<div id="lang">${seg(LANGS, LANG, { attr: 'data-lang', label: tr('Language') })}</div>`)}
       ${srow('Week starts on', html`<div data-pref="playtrail-week">${seg([['mon', tr('Monday')], ['sun', tr('Sunday')]], WEEK, { attr: 'data-v', label: tr('Week starts on') })}</div>`, 'For the calendar and the grid of days on Home.')}
@@ -177,7 +174,7 @@ export async function settingsPage() {
         <p id="hint" class="note">${tr(imp[0].hint)}</p><p class="note droptip">${tr('You can also drop the files here.')}</p><div id="impout" class="muted" aria-live="polite"></div></form>` : bad('Import sources', importers.failed || tr('No sources found.')))}
       ${card('exp-card', 'Export', 'All your listens in an open format, for a spreadsheet, another app or simply to keep.', html`<form id="exp"><div class="inline">${picker('name="format"', tr('Format'), [['csv', tr('Table (CSV)')], ['json', 'ListenBrainz (JSON)']])}<button class="btn ghost" type="submit">${ic('download')}${tr('Download')}</button></div></form>`)}
       ${card('bk-card', 'Backup', 'One file with your listens, settings and pictures. Navidrome, API keys and the look of this browser, such as the theme, are left out.', html`
-      <form id="backup">${srow('Protect with a password', html`<button type="button" role="switch" class="tgl" id="bklock" aria-checked="false" aria-controls="bkpw" aria-label="${tr('Protect with a password')}"><i></i></button>`, 'Nobody can open the file without it, on your computer or in the cloud.', true)}
+      <form id="backup">${srow('Protect with a password', html`<button type="button" role="switch" class="tgl" id="bklock" aria-checked="false" aria-controls="bkpw" aria-label="${tr('Protect with a password')}"><i></i></button>`, 'Nobody can open the file without it, on your computer or in the cloud.')}
         <div id="bkpw" hidden><div class="sfields"><input class="field" type="password" name="password" placeholder="${tr('Password for this backup')}" aria-label="${tr('Password for this backup')}" autocomplete="new-password"><input class="field" type="password" name="again" placeholder="${tr('The same password again')}" aria-label="${tr('The same password again')}" autocomplete="new-password"></div>
           <p class="note">${tr('Keep it somewhere safe: without this password nobody can restore the backup, not even you.')}</p></div>
         <div class="inline"><button class="btn ghost" id="expbtn" type="submit">${ic('download')}${tr('Download backup')}</button></div></form>`)}
@@ -433,19 +430,12 @@ export async function settingsPage() {
     $('#ambient')?.addEventListener('click', (e) => {
       const b = e.target.closest('[data-ambient-pick]'); if (b && !b.classList.contains('on')) { activate(b.closest('.seg'), b); setAmbientPref(b.dataset.ambientPick); toast(tr('Saved')); }
     });
-    $('#font')?.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-font-pick]'); if (b && !b.classList.contains('on')) { activate(b.closest('.seg'), b); setFont(b.dataset.fontPick); toast(tr('Saved')); }
-    });
     $('#heatcolor')?.addEventListener('click', (e) => {
       const b = e.target.closest('[data-heat-pick]'); if (b && !b.classList.contains('on')) { activate(b.closest('.seg'), b); setHeatColor(b.dataset.heatPick); toast(tr('Saved')); }
     });
     $('#blur')?.addEventListener('click', (e) => {
       const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
       b.setAttribute('aria-checked', String(on)); setBlur(on ? 'on' : 'off'); toast(tr('Saved'));
-    });
-    $('#clearglass')?.addEventListener('click', (e) => {
-      const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
-      b.setAttribute('aria-checked', String(on)); setClearGlass(on ? 'on' : 'off'); toast(tr('Saved'));
     });
     $('#homemoves')?.addEventListener('click', (e) => {
       const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';

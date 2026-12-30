@@ -44,7 +44,7 @@
   /* the library: the first one is only larger when it is the most played */
   & #tiles[data-sort=plays]>.tile:first-child:not(:only-child){grid-area:span 2/span 2;& .t{font:700 26px/1.1 var(--display);white-space:normal;letter-spacing:-.02em} & .s{font-size:14px;line-height:20px} & .t{left:16px;right:16px;bottom:38px} & .s{left:16px;bottom:14px;right:16px} & .badge.badge{left:12px;top:12px;font-size:13px}}
   & #tiles.tiles>.tile{& .t{position:absolute;z-index:2;left:10px;right:10px;bottom:24px} & .s{position:absolute;z-index:2;left:10px;right:10px;bottom:8px} & .badge{z-index:2;left:8px;right:auto;transform:none}}
-  & .badge{-webkit-backdrop-filter:none;backdrop-filter:none} & .badge:not(.fh *,.chead *,.srow *,.sub *){border-radius:3px}
+  & .badge{-webkit-backdrop-filter:none;backdrop-filter:none} & .badge:not(.chead *){border-radius:3px}
 
   /* ===== a shelf of singles: sleeve, title, artist ===== */
   & :is(#tiles.list:has(>.row),#hist .list,#view:has(>.top2) .recents){display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:0 14px;margin:0;padding:0;border:0;background:none;box-shadow:none;grid-auto-flow:row dense;-webkit-backdrop-filter:none;backdrop-filter:none}
