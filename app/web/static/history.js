@@ -26,6 +26,29 @@ const fresh = () => { if (Date.now() - known.ts > 60000) known = { ts: Date.now(
 // shortcut: years before 1970 take the cheap path of the year endpoint, which only returns the list of years; a small endpoint of its own if that ever changes
 const firstYear = () => { const k = fresh(); return k.first || (k.first = api('year?y=0').then((d) => Math.min(...d.years, new Date().getFullYear())).catch(() => { k.first = null; return 0; })); };
 const yearOf = (y) => { const k = fresh(); return k.months[y] || (k.months[y] = api('year?y=' + y).then((d) => (d.months ? d : null)).catch(() => { delete k.months[y]; return null; })); };
+/** Scrolling or swiping over the calendar turns its pages, and the page behind it stays where it is. turn gets -1 or 1 and the direction of the movement. */
+function scrollPages(pop, turn) {
+  let sum = 0, last = 0, turned = 0, held = null;
+  pop.addEventListener('wheel', (e) => {
+    if (e.ctrlKey) return; // zooming in on the page
+    e.preventDefault();
+    const axis = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? 'Y' : 'X', d = e['delta' + axis] * (e.deltaMode ? 40 : 1), now = performance.now();
+    if (now - last > 200 || d * sum < 0) { sum = 0; if (now - last > 200) turned = 0; } // a new movement
+    last = now;
+    if (now - turned < 260) return; // one push on a trackpad goes on by itself for a while: that is still the same page
+    sum += d;
+    const click = e['wheelDelta' + axis] && e['wheelDelta' + axis] % 120 === 0; // a notch of a mouse wheel
+    if (!click && Math.abs(sum) < (turned ? 160 : 30)) return;
+    turn(Math.sign(sum), axis); turned = now; sum = 0;
+  }, { passive: false });
+  pop.addEventListener('pointerdown', (e) => { held = e.pointerType === 'mouse' ? null : { x: e.clientX, y: e.clientY }; });
+  pop.addEventListener('pointermove', (e) => {
+    if (!held) return;
+    const dx = held.x - e.clientX, dy = held.y - e.clientY, axis = Math.abs(dy) >= Math.abs(dx) ? 'Y' : 'X', d = axis === 'Y' ? dy : dx;
+    if (Math.abs(d) < 44) return;
+    held = null; turn(Math.sign(d), axis); // one swipe, one page
+  });
+}
 /** unit: what one click picks, a 'day', the 'week' around it, a 'month' or a 'year'; pick gets a day in it. any: every past day can be picked, also without listens (to fetch them from elsewhere). float: the calendar opens on the page itself, for a menu inside a glass card (blur in blur shows no blur). */
 export function calHook(menu, day, pick, unit = 'day', { any = false, float = false } = {}) {
   const pop = menu.querySelector('.pop'), btn = menu.querySelector('.btn');
@@ -55,7 +78,7 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
   const down = unit === 'week'; // weeks stand below each other, so the months go up and down as well
   const hd = (label, prevOff, nextOff, pickable) => `<div class="calh${down ? ' updown' : ''}"><button type="button" data-m="-1" aria-label="${tr('Previous')}"${prevOff ? ' disabled' : ''}>${ic(down ? 'down' : 'back').__raw}</button>${pickable ? `<button type="button" class="calt cap" data-pick>${label}</button>` : `<b class="calt">${label}</b>`}<button type="button" data-m="1" aria-label="${tr('Next')}"${nextOff ? ' disabled' : ''}>${ic(down ? 'down' : 'next').__raw}</button></div>`;
   /** dir: -1/1 slides the new page in from that side; zoom: -1 out to a bigger unit (day → month → year), 1 back in. */
-  const draw = (dir = 0, zoom = 0) => {
+  const draw = (dir = 0, zoom = 0, axis = down ? 'Y' : 'X') => {
     const now = new Date(), thisYear = now.getFullYear();
     if (level === 'year') {
       const top = thisYear - Math.floor((thisYear - Math.min(y, thisYear)) / 12) * 12, from = top - 11; // pages of twelve years, the newest ends at this year
@@ -90,14 +113,25 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
     if (reduced() || (!dir && !zoom)) return;
     const body = pop.querySelector('.calbody'), title = pop.querySelector('.calt'), ease = 'cubic-bezier(.2,.8,.2,1)';
     if (dir) {
-      body.animate([{ opacity: 0, transform: `translate${down ? 'Y' : 'X'}(${dir * 22}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: ease });
-      title.animate([{ opacity: 0, transform: `translate${down ? 'Y' : 'X'}(${dir * 10}px)` }, { opacity: 1, transform: 'none' }], { duration: 220, easing: ease });
+      body.animate([{ opacity: 0, transform: `translate${axis}(${dir * 22}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: ease });
+      title.animate([{ opacity: 0, transform: `translate${axis}(${dir * 10}px)` }, { opacity: 1, transform: 'none' }], { duration: 220, easing: ease });
     } else {
       body.animate([{ opacity: 0, transform: `scale(${zoom < 0 ? 1.08 : 0.92})` }, { opacity: 1, transform: 'none' }], { duration: 280, easing: ease });
       title.animate([{ opacity: 0, transform: `translateY(${zoom < 0 ? 6 : -6}px)` }, { opacity: 1, transform: 'none' }], { duration: 220, easing: ease });
       [...body.children].forEach((c, i) => c.animate([{ opacity: 0, offset: 0 }], { duration: 200, delay: Math.min(i * 12, 160), easing: 'ease-out', fill: 'backwards' })); // the new grid comes in as a quick ripple; no end value, so days you cannot pick stop at their own faded look
     }
   };
+  /** One page earlier (-1) or later (1), when there is one. */
+  const page = (k, axis) => {
+    if (pop.querySelector(`[data-m="${k}"]`)?.disabled !== false) return;
+    if (level === 'year') y = Number(pop.dataset.top) + k * 12; // twelve years
+    else if (level === 'month') y += k;
+    else { const t = new Date(y, m + k, 1); y = t.getFullYear(); m = t.getMonth(); }
+    draw(k, 0, axis);
+    if (axis) { pop.tabIndex = -1; pop.focus({ preventScroll: true }); return; } // scrolled: no button lights up, and Tab still starts in here
+    (pop.querySelector(`[data-m="${k}"]:not(:disabled)`) || pop.querySelector('[data-m]:not(:disabled)'))?.focus({ preventScroll: true }); // the same arrow, to go on
+  };
+  scrollPages(pop, page);
   const shut = () => { if (!popIsOpen(pop)) return; const inside = pop.contains(document.activeElement); popShut(pop); btn.setAttribute('aria-expanded', 'false'); if (inside) btn.focus({ preventScroll: true }); };
   const place = float ? floatPop(menu, btn, pop, shut) : () => {};
   btn.addEventListener('click', (e) => { e.stopPropagation(); if (popIsOpen(pop)) { shut(); return; } level = top; draw(); popOpen(pop); place(); btn.setAttribute('aria-expanded', 'true'); (pop.querySelector('.sel,.td') || pop.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true }); }); // focus goes into the calendar
@@ -108,14 +142,7 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
     if (e.target.closest('[data-pick]')) { level = level === 'day' ? 'month' : 'year'; draw(0, -1); pop.querySelector('.sel,.td,.calbody button:not(:disabled)')?.focus({ preventScroll: true }); return; }
     if (yr && !yr.disabled) { y = Number(yr.dataset.yr); if (unit === 'year') { shut(); pick(y + '-01-01'); return; } level = 'month'; draw(0, 1); pop.querySelector('.calbody .sel,.calbody .td,.calbody button:not(:disabled)')?.focus({ preventScroll: true }); return; }
     if (mo && !mo.disabled) { m = Number(mo.dataset.mo); if (unit === 'month') { shut(); pick(ymd(new Date(y, m, 1))); return; } level = 'day'; draw(0, 1); pop.querySelector('.calbody .sel,.calbody .td,.calbody button:not(:disabled)')?.focus({ preventScroll: true }); return; }
-    if (mv && !mv.disabled) {
-      const k = Number(mv.dataset.m);
-      if (level === 'year') y = Number(pop.dataset.top) + k * 12; // the next or previous page of twelve
-      else if (level === 'month') y += k;
-      else { const t = new Date(y, m + k, 1); y = t.getFullYear(); m = t.getMonth(); }
-      draw(k);
-      (pop.querySelector(`[data-m="${k}"]:not(:disabled)`) || pop.querySelector('[data-m]:not(:disabled)'))?.focus({ preventScroll: true }); // the same arrow, to go on
-    }
+    if (mv) page(Number(mv.dataset.m));
     if (d && !d.disabled) { shut(); pick(d.dataset.d); }
   });
 }

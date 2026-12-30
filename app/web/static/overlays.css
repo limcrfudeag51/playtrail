@@ -75,7 +75,7 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 .pop button[aria-checked=true]::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}
 
 /* calendar popup */
-.pop.cal{width:296px;padding:12px}
+.pop.cal{width:296px;padding:12px;touch-action:none;outline:0} /* a swipe turns its pages (scrollPages) */
 .calh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 .calh b{font:650 15px var(--text-f)}
 .calh.updown{gap:2px;& .calt{order:-1;margin-right:auto} & [data-m="-1"] .i{rotate:180deg}} /* weeks: the month above them, up and down at the end of the line */
