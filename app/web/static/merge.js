@@ -63,14 +63,15 @@ const row = (m, brief) => html`<div class="mrow" data-merge="${m.id}">${pic(m.ki
   ${m.why ? html`<div class="s why">${m.first ? tr('First undo: {x}', { x: m.first }) : tr(m.why)}</div>` : ''}</div>
   <button class="btn ghost" type="button" data-undo ${m.why ? 'disabled' : ''} aria-label="${tr('Undo')}: ${m.name} → ${m.into}">${tr('Undo')}</button></div>`;
 
-/** Fills box with earlier merges: all, or those that went into one item (of). done runs after one was undone, with what came back. */
-export async function mergeList(box, { of, done, head = '' }) {
+/** Fills box with earlier merges: all, or those that went into one item (of). done runs after one was undone, with what came back.
+ *  first: the start of the list, when it is here already. count gets how many there are in all, also after an undo. */
+export async function mergeList(box, { of, done, head = '', first, count }) {
   let items = [], more = false, q = '', turn = 0;
-  const load = async (add) => {
+  const load = async (add, here) => {
     const mine = ++turn;
-    const d = await api(`merges?offset=${add ? items.length : 0}&q=${encodeURIComponent(q)}${of ? `&kind=${of.kind}&into=${of.id}` : ''}`);
+    const d = here || await api(`merges?offset=${add ? items.length : 0}&q=${encodeURIComponent(q)}${of ? `&kind=${of.kind}&into=${of.id}` : ''}`);
     if (mine !== turn) return;
-    items = add ? [...items, ...d.items] : d.items; more = d.more;
+    items = add ? [...items, ...d.items] : d.items; more = d.more; count?.(d.total);
     box.querySelector('.mrows').innerHTML = (items.length ? html`${items.map((m) => row(m, Boolean(of)))}${more ? html`<button class="btn ghost mmore" type="button">${tr('Load more')}</button>` : ''}` : html`<p class="muted">${tr(q ? 'No results found.' : 'Nothing merged yet.')}</p>`).__raw;
     const find = box.querySelector('.e-find');
     if (find && (more || q)) find.hidden = false;
@@ -91,5 +92,5 @@ export async function mergeList(box, { of, done, head = '' }) {
     try { const back = await undoMerge(m.id); toast(tr('Merge undone')); if (done) done(back); if (box.isConnected) await load(); }
     catch (err) { btn.disabled = false; oops(err); }
   };
-  await load();
+  await load(false, first);
 }

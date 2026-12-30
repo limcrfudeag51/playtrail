@@ -91,7 +91,7 @@ function appRow(a) {
 const group = (id, title, cards) => html`<section class="sgroup" id="${id}" aria-labelledby="${id}-h"><h2 class="grp" id="${id}-h">${tr(title)}</h2><div class="sgrid">${cards}</div></section>`;
 
 export async function settingsPage() {
-  const [privacy, twoStep, sso, sessions, tokens, importers, nd, img, me, appList, lb, fm] = await Promise.all([load('privacy'), load('2fa'), load('oidc'), load('sessions'), load('tokens'), load('importers'), load('navidrome'), load('images'), load('me'), load('apps'), load('follow/listenbrainz'), load('follow/lastfm')]);
+  const [privacy, twoStep, sso, sessions, tokens, importers, nd, img, me, appList, lb, fm, merges] = await Promise.all([load('privacy'), load('2fa'), load('oidc'), load('sessions'), load('tokens'), load('importers'), load('navidrome'), load('images'), load('me'), load('apps'), load('follow/listenbrainz'), load('follow/lastfm'), load('merges')]);
   const apps = Array.isArray(appList) ? oneEach(appList) : appList;
   for (const [id, d] of [['listenbrainz', lb], ['lastfm', fm]]) d.locked = connLocked(privacy, id);
   if (!me.failed) { state.me = me; syncAvatar(); }
@@ -165,7 +165,8 @@ export async function settingsPage() {
     ${stack('library', html`${winHead('library')}
       ${card('dup-card', 'Duplicates', '', dupesCard)}
       ${card('split-card', 'Split artists', '', splitsCard)}
-      ${card('merged-card', 'Merged earlier', 'Every merge from version 0.6 on can be undone, also much later.', html`<div id="merged"></div>`)}
+      ${card('merged-card', 'Merged earlier', 'Every merge from version 0.6 on can be undone, also much later.', merges.failed ? bad('Merged earlier', merges.failed) : html`<div id="merged"></div>`,
+    merges.failed ? 'Not working' : tr('{n} merged', { n: fmtNum(merges.total) }), { note: tr('See what you merged and undo it'), alarm: Boolean(merges.failed) })}
       ${card('img-card', 'Pictures', '', img.failed ? bad('Pictures', img.failed) : html`<p id="imgstate" aria-live="polite">${imgText(img)}</p>
       <div class="inline"><button class="btn" id="imgpick" type="button">${ic('image')}<span>${pickText(img)}</span></button><button class="btn ghost" id="imgretry" type="button">${ic('refresh')}${tr('Search again')}</button><button class="btn ghost" id="imgcheck" type="button">${ic('search')}${tr('Check covers')}</button></div>
       <p class="note">${tr('Runs in the background. "Check covers" looks for better covers for singles.')}</p>`)}
@@ -197,8 +198,11 @@ export async function settingsPage() {
     reveal(root);
     const glide = wireLayout(root);
     let doubles;
-    const merged = () => mergeList(document.querySelector('#merged'), { done: () => doubles?.() }).catch((e) => { if (!(e instanceof AuthError)) document.querySelector('#merged').textContent = why(e); });
-    if (document.querySelector('#merged')) merged();
+    const merged = async (first) => {
+      const box = root.querySelector('#merged'); if (!box) return; // it failed to load
+      await mergeList(box, { first, done: () => doubles?.(), count: (n) => foldSays(root.querySelector('#merged-card'), null, tr('{n} merged', { n: fmtNum(n) })) }).catch((e) => { if (!(e instanceof AuthError)) box.textContent = why(e); });
+    };
+    merged(merges);
     doubles = wireDupes(why, merged);
     wireSplits(why);
     wireGrids(why, () => gridsCard(card, srow, gh), () => { reveal(root); glide(); });

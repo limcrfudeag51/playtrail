@@ -52,9 +52,14 @@ func (s *Server) suggestMerges(w http.ResponseWriter, r *http.Request) {
 const mergePage = 30
 
 // listMerges lists earlier merges, newest first: all of them, or with kind and into those that went into one item.
+// total counts all of them, whatever is asked for.
 func (s *Server) listMerges(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	rows, err := s.St.Merges(q.Get("kind"), int64(qInt(r, "into", 0)), q.Get("q"), mergePage+1, max(0, qInt(r, "offset", 0)))
+	total := 0
+	if err == nil {
+		total, err = s.St.MergeCount()
+	}
 	if err != nil {
 		s.Log.Error("listing merges", "err", err)
 		jsonErr(w, 500, "Loading failed")
@@ -64,7 +69,7 @@ func (s *Server) listMerges(w http.ResponseWriter, r *http.Request) {
 	if more {
 		rows = rows[:mergePage]
 	}
-	jsonOK(w, map[string]any{"items": rows, "more": more})
+	jsonOK(w, map[string]any{"items": rows, "more": more, "total": total})
 }
 
 func (s *Server) undoMerge(w http.ResponseWriter, r *http.Request) {

@@ -109,16 +109,25 @@ func TestMergeListAndUndoSurviveABackup(t *testing.T) {
 	var list struct {
 		Items []store.MergeRow
 		More  bool
+		Total int
 	}
 	call("GET", "merges?kind=artist&into="+id64(into), "", 200, &list)
 	if len(list.Items) != 1 || list.More || list.Items[0].ID != done.Merge || list.Items[0].Albums != 1 {
 		t.Fatalf("list %+v", list)
+	}
+	// the total counts what someone merged, not the albums that came along, and stays the same while searching
+	call("GET", "merges?q=nothing-like-it", "", 200, &list)
+	if len(list.Items) != 0 || list.Total != 1 {
+		t.Fatalf("total while searching %+v", list)
 	}
 	if rr := e.do("POST", "/api/v1/merges/"+id64(done.Merge)+"/undo", nil, nil); rr.Code != 403 {
 		t.Fatalf("without the app header: %d", rr.Code)
 	}
 	call("POST", "merges/"+id64(done.Merge)+"/undo", "{}", 200, nil)
 	call("POST", "merges/"+id64(done.Merge)+"/undo", "{}", 400, nil)
+	if call("GET", "merges", "", 200, &list); list.Total != 0 {
+		t.Fatalf("total after undoing %+v", list)
+	}
 	var plays int
 	e.st.DB.QueryRow(`SELECT sum(s.plays) FROM track_artists x JOIN track_stats s ON s.track_id=x.track_id WHERE x.artist_id=?`, from).Scan(&plays)
 	if plays != 2 || id("Old") != from {

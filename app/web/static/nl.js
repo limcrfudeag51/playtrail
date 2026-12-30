@@ -449,6 +449,7 @@ export default {
   'Undo merge': 'Terugdraaien',
   'Merge these artists?': 'Deze artiesten samenvoegen?',
   'Merge these albums?': 'Deze albums samenvoegen?',
+  '{n} merged': '{n} samengevoegd', 'See what you merged and undo it': 'Bekijk wat je hebt samengevoegd en draai het terug',
   'Merged earlier': 'Eerder samengevoegd',
   'Split artists': 'Artiesten splitsen', 'Find joined artists': 'Zoek artiesten', 'Split selected': 'Selectie splitsen', 'Is one artist': 'Is één artiest',
   'Finds artists that are stored as one name, such as "A & B" or "A, B", but are probably several. Nothing is split until you choose.': 'Vindt artiesten die als één naam zijn opgeslagen, zoals "A & B" of "A, B", maar waarschijnlijk los horen. Er wordt niets gesplitst tot jij kiest.',

@@ -872,6 +872,7 @@ export default {
   'Undo merge': 'Annuler la fusion',
   'Merge these artists?': 'Fusionner ces artistes ?',
   'Merge these albums?': 'Fusionner ces albums ?',
+  '{n} merged': 'Fusions : {n}', 'See what you merged and undo it': 'Voir tes fusions et les annuler',
   'Merged earlier': 'Fusions précédentes',
   'Split artists': 'Séparer des artistes', 'Find joined artists': 'Rechercher les artistes à séparer', 'Split selected': 'Séparer la sélection', 'Is one artist': 'C’est un seul artiste',
   'Finds artists that are stored as one name, such as "A & B" or "A, B", but are probably several. Nothing is split until you choose.': 'Trouve les artistes enregistrés sous un seul nom, comme « A & B » ou « A, B », mais qui sont sans doute plusieurs. Rien n’est séparé tant que tu n’as pas choisi.',

@@ -641,6 +641,7 @@ export default {
   'Undo merge': '復原合併',
   'Merge these artists?': '要合併這些藝人嗎？',
   'Merge these albums?': '要合併這些專輯嗎？',
+  '{n} merged': '已合併 {n} 次', 'See what you merged and undo it': '查看合併過的項目並復原',
   'Merged earlier': '先前的合併',
   'Creating the safety copy failed, nothing was split': '建立安全副本失敗，未拆分任何項目',
   'An older version of Playtrail was used after this merge, so it can\'t be undone': '此次合併後曾使用較舊版本的 Playtrail，因此無法復原',

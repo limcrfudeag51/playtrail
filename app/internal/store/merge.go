@@ -1408,6 +1408,11 @@ type MergeRow struct {
 	First   string `json:"first,omitempty"` // the merge that has to be undone first
 }
 
+// MergeCount is how many lines Merges has without a limit or a search.
+func (s *Store) MergeCount() (n int, err error) {
+	return n, s.DB.QueryRow(`SELECT count(*) FROM merges WHERE id=grp`).Scan(&n)
+}
+
 // Merges lists what was merged, newest first. into limits it to what went into one item; for an album that includes its tracks.
 func (s *Store) Merges(kind string, into int64, q string, limit, offset int) ([]MergeRow, error) {
 	rows, err := s.DB.Query(`SELECT m.id,m.kind,m.at,m.from_name,m.sub,
