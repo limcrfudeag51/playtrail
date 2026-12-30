@@ -283,6 +283,7 @@ export default {
   'Longest streak': '最長連續紀錄',
   'All charts': '所有排行榜',
   'Compare': '比較',
+  'Stop comparing': '停止比較',
   'Nothing went up': '沒有上升的項目',
   'Nothing was played more than in the other period.': '沒有任何項目的播放次數比另一段期間多。',
   'vs': '對比',

@@ -6,7 +6,7 @@ export default {
   'On repeat': 'En boucle',
   'Longest streak': 'Plus longue série',
   'All charts': 'Tous les classements',
-  'Compare': 'Comparer',
+  'Compare': 'Comparer', 'Stop comparing': 'Arrêter la comparaison',
   'Nothing went up': 'Rien en hausse',
   'Nothing was played more than in the other period.': 'Rien n’a été plus écouté que pendant l’autre période.',
   'vs': 'vs',

@@ -146,7 +146,7 @@
     & :is(#tiles.list:has(>.row),#hist .list,#view:has(>.top2) .recents,.cpresults){grid-template-columns:repeat(3,minmax(0,1fr));column-gap:12px}
     & .rail{margin-inline:-16px} & .rail::after{bottom:52px} & .rail .scroll{padding:6px 16px 8px;scroll-padding:0 16px} & .scroll-in .tile{width:150px} & .scroll-in{gap:12px} & .rail .tile .sl{margin:0 0 22px} & .rail .tile .t{line-height:18px} & .rail .tile .s{line-height:16px}
     & .rail-b{display:none}
-    & .seg{gap:18px} & .seg.libseg,& .cpcontrols .seg,& .libperiod .seg{gap:0}
+    & .seg{gap:18px} & .seg.libseg,& :is(.cpcontrols,.cpright) .seg,& .libperiod .seg{gap:0}
     & .cppodium{grid-template-columns:repeat(2,minmax(0,1fr));margin-inline:-16px;--gap:2px} & .cppodium .cphero.p1{grid-column:1/-1} & .cphero .cpname{left:14px;right:14px} & .cphero .cpstat{left:14px}
     /* a long name stays under the medal and the count */
     & #view :is(.hcols,.ymain:not(:has(.yposter))) .list.rank>.row:first-child:nth-last-child(n+5) .t,& .cphero strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;padding-bottom:.14em;margin-bottom:-.14em} & .cphero small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

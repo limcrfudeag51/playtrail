@@ -21,13 +21,14 @@
 .cptitle,.cpcontrols,.cpstat{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .cptitle{margin-bottom:20px}
 .cptitle{flex-wrap:wrap}
-.cptitle .ttl,.cptitle .seg{margin:0}
+.cptitle .ttl,.cptitle .seg{margin:0} /* what the list is about beside the name; everything about the time in the row below, up to Compare */
 .cpwas{color:var(--text-2);font-weight:400;font-size:13px;white-space:nowrap}
 .cpline .up{min-width:48px}
-.cpcontrols{flex-wrap:wrap;margin-bottom:26px}
+.cpcontrols{justify-content:flex-start;margin-bottom:26px}
 .cpcontrols .seg{margin:0}
 .cpright{display:flex;align-items:center;gap:10px}
-.cptime{display:flex;align-items:center;gap:10px;position:relative;z-index:5} /* the unit and which one, together; over what wraps below it */
+.cptime{position:relative;z-index:5} /* over what comes below it */
+:is(.cpright,.cptime) .btn.ghost{height:36px;min-height:36px;padding-block:0;border:.5px solid var(--line);font-weight:500;border-radius:calc(var(--r-s) + 2px);font-size:13.5px} :is(.cpright,.cptime) .btn.ghost.sq{width:36px} /* as high and as round as the switches beside them */
 .cpshort{display:none}
 .cpweek small{margin-left:8px;font-size:12.5px;color:var(--text-2)}
 .cptime>span{color:var(--text-2);font-size:14px;white-space:nowrap}
@@ -54,13 +55,13 @@
 .cpno{min-width:25px;text-align:center;color:var(--text-2)}
 .cpline b{min-width:40px;text-align:right;font-size:14px}
 .cpwrap{font-variant-numeric:tabular-nums}
-@media(max-width:860px){.cptime{width:100%;flex-wrap:wrap}.libperiod .cplink{display:none}.seg.libseg,.cpcontrols .seg,.libperiod .seg{width:100%}.cpcontrols .seg button,.seg.libseg a,.libperiod .seg button{flex:1;justify-content:center;padding-inline:2px;min-height:38px}.cpcontrols{gap:10px;margin-bottom:18px}.cpright{width:100%}.cpright .seg{flex:1;width:auto}.cphint{margin-top:-6px}.cptitle{margin-bottom:14px}.seg.libseg{margin-bottom:10px}.cpentry{margin-top:18px}}
+@media(max-width:860px){.cptime{width:100%;flex-wrap:wrap}.cpvs .seg{flex:1 1 calc(100% - 60px);width:auto}.cpvs [data-rise]{order:1}.cpvs>:is(.menu,span){order:2}.libperiod .cplink{display:none}.seg.libseg,.cpcontrols:not(.cpvs) .seg,.libperiod .seg{width:100%}.cpcontrols .seg button,.cpright .seg button,.seg.libseg a,.libperiod .seg button{flex:1;justify-content:center;padding-inline:2px;min-height:38px}:is(.cpright,.cptime) .btn.ghost{height:42px;min-height:42px}:is(.cpright,.cptime) .btn.ghost.sq{width:42px}.cpcontrols{gap:10px;margin-bottom:18px}.cpright{width:100%}.cpright .seg{flex:1;width:auto}.cphint{margin-top:-6px}.cptitle{margin-bottom:14px}.seg.libseg{margin-bottom:10px}.cpentry{margin-top:18px}}
 @media(max-width:550px){.cppodium{gap:0;padding:24px 10px 20px;border-radius:19px}.cphero:not(.p1) .cpimage{width:84%}.cphero{margin-top:42px;padding:0 5px}.cphero strong{font-size:16px}.cpimage b{width:25px;height:25px;font-size:15px}.p1 .cpimage b{width:30px;height:30px;font-size:18px}.cpstat,.cpstat .rankchange,.cphero small{font-size:12px}.cpline{gap:9px}.cpname strong{font-size:14px}.cpline b{min-width:29px;font-size:13px}.cpno{min-width:20px;font-size:13px}.seg.libseg a{font-size:12px}.cpline :is(.av,.sl){width:40px;height:40px}}
 @media(max-width:370px){.seg.libseg a{font-size:11px}.cpstat{gap:3px}.cphero{padding:0 3px}.cpline{gap:6px}}
 @media(prefers-reduced-motion:no-preference){.enter .cpimage{animation:cpup .46s cubic-bezier(.2,.8,.2,1) backwards}.enter .p2 .cpimage{animation-delay:60ms}.enter .p3 .cpimage{animation-delay:110ms}.enter .cpresults{animation:cpup .32s ease-out backwards}} /* only when the page opens: another period or category slides in (slideIn in app.js) */
 @keyframes cpup{from{opacity:0;translate:0 12px}}
 @media(max-width:370px){.cpstat,.cpstat .rankchange{font-size:11px}}
-.cpright{position:relative;z-index:4}
+.cpright{position:relative;z-index:6} /* its menu opens over the row of the time */
 .cpright .pop{min-width:170px;right:0;left:auto}
 .cpright .pop button{min-height:44px}
 .cpline{position:relative;isolation:isolate}

@@ -3,7 +3,7 @@ export default {
   'Favourite app': 'Favoriete app',
   'On repeat': 'Op repeat',
   'Longest streak': 'Langste reeks',
-  'All charts': 'Alle toplijsten', 'Compare': 'Vergelijken', 'Nothing went up': 'Niets gestegen', 'Nothing was played more than in the other period.': 'Niets is vaker gespeeld dan in de andere periode.', 'vs': 'vs', 'Week {n}': 'Week {n}', 'Choose a period': 'Kies een periode', 'Choose what to compare with': 'Kies waarmee je vergelijkt', 'Both counted up to the same moment': 'Beide geteld tot hetzelfde moment',
+  'All charts': 'Alle toplijsten', 'Compare': 'Vergelijken', 'Stop comparing': 'Stoppen met vergelijken', 'Nothing went up': 'Niets gestegen', 'Nothing was played more than in the other period.': 'Niets is vaker gespeeld dan in de andere periode.', 'vs': 'vs', 'Week {n}': 'Week {n}', 'Choose a period': 'Kies een periode', 'Choose what to compare with': 'Kies waarmee je vergelijkt', 'Both counted up to the same moment': 'Beide geteld tot hetzelfde moment',
   'Compared with last week so far': 'Positie t.o.v. vorige week tot dit tijdstip',
   'Compared with last month so far': 'Positie t.o.v. vorige maand tot dit tijdstip',
   'Compared with yesterday so far': 'Positie t.o.v. gisteren tot dit tijdstip',

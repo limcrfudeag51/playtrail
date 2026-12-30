@@ -649,7 +649,7 @@ addEventListener('pointercancel', () => clearTimeout(aheadTimer), { passive: tru
 /** Day/Week/Month and Artists/Tracks/Albums: same page, the scroll position stays, no intro animation. */
 function switchView(change) {
   segPrev = segs(view).map(measure);
-  const f = document.activeElement?.closest?.('.seg :is([data-per],[data-tab],[data-rise])'), at = f && ['per', 'tab', 'rise'].find((k) => k in f.dataset), refocus = f && `[data-${at}="${f.dataset[at]}"]`;
+  const f = document.activeElement?.closest?.('.seg :is([data-per],[data-tab]),[data-rise]'), at = f && ['per', 'tab', 'rise'].find((k) => k in f.dataset), refocus = f && (at === 'rise' ? '[data-rise]' : `[data-${at}="${f.dataset[at]}"]`); // Compare turns into its ✕, and back
   change?.();
   delete state.kept['/charts']; // another list starts at the top again
   anim.charts = false;
