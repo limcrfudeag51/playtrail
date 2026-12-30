@@ -164,7 +164,7 @@ export function openPictures({ all = false, done, at = null, q = '' } = {}) {
       if (focus) search.focus();
       return;
     }
-    detail.innerHTML = html`<div class="pic-s"><div class="pic-h"><button type="button" class="ibtn pic-back" aria-label="${tr('Back to the list')}">${ic('back')}</button>${art(it, 300)}<div class="meta"><h3 tabindex="-1">${it.title}</h3><p>${[it.sub, plural(it.count, 'listen', 'listens')].filter(Boolean).join(' · ')}</p><a class="cplink" href="/${it.kind}/${it.id}">${tr(it.kind === 'artist' ? 'Go to artist' : 'Go to album')} ${ic('next')}</a></div></div>
+    detail.innerHTML = html`<div class="pic-s"><div class="pic-h"><button type="button" class="ibtn pic-back" aria-label="${tr('Back to the list')}">${ic('back')}</button><a class="pic-a" href="/${it.kind}/${it.id}" tabindex="-1" aria-hidden="true" draggable="false">${art(it, 300)}</a><div class="meta"><h3 tabindex="-1"><a href="/${it.kind}/${it.id}">${it.title}</a></h3><p>${it.artistId ? html`<a href="/artist/${it.artistId}">${it.sub}</a> · ` : ''}${plural(it.count, 'listen', 'listens')}</p></div></div>
       ${suggestBox}
       <div class="pic-own"><form class="inline"><input class="field" name="url" type="url" placeholder="${tr('Paste a link to a picture')}" aria-label="${tr('Link to a picture')}" required ${noLinks ? 'disabled' : ''}><button class="btn ghost" type="submit" ${noLinks ? 'disabled' : ''}>${tr('Use')}</button></form>
         <label class="btn ghost filebtn"><input class="vh" type="file" accept="image/png,image/jpeg,image/gif">${ic('upload')}<span>${tr('Choose a file')}</span></label></div>

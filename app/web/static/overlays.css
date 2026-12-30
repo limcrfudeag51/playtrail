@@ -201,6 +201,8 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 @media (prefers-reduced-transparency:reduce){.dz,.dz.on{background:#0a0a0c} .blurred>:not(.dz){filter:none}}
 @media (prefers-reduced-motion:reduce){.dz,.dz .i,.dropping>:not(.dz){transition:none} .dz.on .i{transform:none}}
 .pic-h{display:flex;align-items:center;gap:16px} .pic-h :is(.sl,.av){width:76px} .pic-h .meta{flex:1;min-width:0} .pic-h h3{margin:0;font:650 20px/1.2 var(--display);letter-spacing:-.02em;outline:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden} .pic-h p{margin:4px 0 0;color:var(--text-2);font-size:14px}
+.pic-h a{color:inherit;text-decoration:none;transition:color var(--mid),opacity var(--mid)} .pic-a{flex:none} .pic-h p a{padding:6px 0} .pic-h h3 a:focus-visible{outline-offset:-2px} /* the title cuts off what is around it */
+@media (hover:hover){.pic-h p a:hover{color:var(--text)} .pic-h h3 a:hover,.pic-a:hover{opacity:.75}}
 .pics .pic-back{display:none}
 .pic-own{display:flex;gap:10px;margin-top:auto;padding-top:4px} .pic-own .inline{flex:1;flex-wrap:nowrap;margin:0} .pic-own .field{flex:1;min-width:0} .pic-own .btn{flex:none;min-height:44px}
 .pic-tip{margin:-8px 0 0;font-size:13px;color:var(--text-2)}

@@ -53,12 +53,13 @@ func (s *Store) KeepCovers() error {
 
 // PictureItem is an artist or album in the list.
 type PictureItem struct {
-	Kind  string `json:"kind"`
-	ID    int64  `json:"id"`
-	Title string `json:"title"`
-	Sub   string `json:"sub,omitempty"` // the artist of an album
-	Image string `json:"image,omitempty"`
-	Count int    `json:"count"`
+	Kind     string `json:"kind"`
+	ID       int64  `json:"id"`
+	Title    string `json:"title"`
+	Sub      string `json:"sub,omitempty"` // the artist of an album
+	ArtistID int64  `json:"artistId,omitempty"`
+	Image    string `json:"image,omitempty"`
+	Count    int    `json:"count"`
 }
 
 // PictureItems lists artists and albums together, most listened first: the ones without a picture, or with all every one.
@@ -80,11 +81,11 @@ func (s *Store) PictureItems(all bool, q string, limit, offset int) (items []Pic
 		return w
 	}
 	rows, err := s.DB.Query(`SELECT *, count(*) OVER () FROM (
-		SELECT 'artist' kind, x.id id, x.name title, '' sub, coalesce(x.image,'') image, coalesce(p.c,0) c FROM artists x
+		SELECT 'artist' kind, x.id id, x.name title, '' sub, 0 artist, coalesce(x.image,'') image, coalesce(p.c,0) c FROM artists x
 			LEFT JOIN (SELECT ta.artist_id i, sum(ts.plays) c FROM track_artists ta JOIN track_stats ts ON ts.track_id=ta.track_id GROUP BY 1) p ON p.i=x.id
 			WHERE `+where("artist")+`
 		UNION ALL
-		SELECT 'album', x.id, x.title, `+albumArtist+`, coalesce(x.image,''), coalesce(p.c,0) FROM albums x
+		SELECT 'album', x.id, x.title, `+albumArtist+`, `+albumArtistID+`, coalesce(x.image,''), coalesce(p.c,0) FROM albums x
 			LEFT JOIN (SELECT t.album_id i, sum(ts.plays) c FROM tracks t JOIN track_stats ts ON ts.track_id=t.id GROUP BY 1) p ON p.i=x.id
 			WHERE `+where("album")+`
 		) ORDER BY c DESC, title COLLATE LGFOLD, kind, id LIMIT ?2 OFFSET ?3`,
@@ -96,7 +97,7 @@ func (s *Store) PictureItems(all bool, q string, limit, offset int) (items []Pic
 	items = []PictureItem{}
 	for rows.Next() {
 		var it PictureItem
-		if err := rows.Scan(&it.Kind, &it.ID, &it.Title, &it.Sub, &it.Image, &it.Count, &total); err != nil {
+		if err := rows.Scan(&it.Kind, &it.ID, &it.Title, &it.Sub, &it.ArtistID, &it.Image, &it.Count, &total); err != nil {
 			return nil, 0, err
 		}
 		items = append(items, it)

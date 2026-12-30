@@ -541,5 +541,5 @@ export default {
   '{name}: {n} of {total}': '{name}: {n} van {total}',
   'Change': 'Aanpassen',
   'This week': 'Deze week', 'This month': 'Deze maand',
-  'Enter your password to log out this device.': 'Vul je wachtwoord in om dit apparaat uit te loggen.', 'Enter your password to log out all other devices.': 'Vul je wachtwoord in om alle andere apparaten uit te loggen.', 'Go to artist': 'Naar artiest', 'Go to album': 'Naar album',
+  'Enter your password to log out this device.': 'Vul je wachtwoord in om dit apparaat uit te loggen.', 'Enter your password to log out all other devices.': 'Vul je wachtwoord in om alle andere apparaten uit te loggen.', 
 };
