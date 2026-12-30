@@ -1,4 +1,4 @@
-// Ambient background in the colour of the theme: soft blobs, one aurora band and record grooves in the top right, with grain.
+// Ambient background in the colour of the theme: soft blobs, one aurora band and record grooves in the top right.
 // It follows the scroll a little late, so it eases into place. Classic in Settings, or with reduced transparency: the glow of 0.4.5
 // (data-ambient="off"), and then no layer, listener or frame loop at all.
 import { tr } from './i18n.js';
@@ -17,21 +17,7 @@ export function setAmbientPref(v) {
   setAmbient();
 }
 
-let layer, move, grain;
-// grain on a canvas (the CSP blocks data: and blob: images): one 256px tile of noise, repeated, one dot per screen pixel
-let tile;
-function paintGrain() {
-  if (!tile) {
-    tile = document.createElement('canvas'); tile.width = tile.height = 256;
-    const x = tile.getContext('2d'), im = x.createImageData(256, 256);
-    for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
-    x.putImageData(im, 0, 0);
-  }
-  const d = Math.min(2, devicePixelRatio || 1);
-  grain.width = Math.ceil(innerWidth * d); grain.height = Math.ceil(innerHeight * d);
-  const x = grain.getContext('2d');
-  x.fillStyle = x.createPattern(tile, 'repeat'); x.fillRect(0, 0, grain.width, grain.height);
-}
+let layer, move;
 
 // The blur of the shapes, worked out once as gradients: a real filter:blur(200px) on sixteen of them made phones hold still for a moment.
 const BLUR = 200, EDGE = 520, STOPS = 20; // EDGE: --edge in ambient.css
@@ -73,7 +59,7 @@ function step(t) {
   if (!raf) last = 0;
 }
 const kick = () => { if (!raf) raf = requestAnimationFrame(step); };
-const resize = () => { clearTimeout(rt); rt = setTimeout(() => { paintGrain(); soften(); }, 200); };
+const resize = () => { clearTimeout(rt); rt = setTimeout(soften, 200); };
 
 document.addEventListener('playtrail:style', () => { if (layer && move.offsetWidth) soften(); }); // hidden in the Record shelf style, so nothing could be measured there
 
@@ -93,10 +79,10 @@ export function setAmbient() {
     layer = document.createElement('div');
     layer.id = 'mist'; // not 'ambient': that is the switch in Settings
     layer.setAttribute('aria-hidden', 'true');
-    layer.innerHTML = '<div class="mv"><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="au"></i><i class="gv"></i></div><canvas class="gn"></canvas>';
+    layer.innerHTML = '<div class="mv"><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="au"></i><i class="gv"></i></div>';
     document.body.prepend(layer);
   }
-  move = layer.firstChild; grain = layer.lastChild;
+  move = layer.firstChild;
   // further down a long page: about every screen and a half a soft blob somewhere across the width, so a long list is not only black
   for (let k = 1; k <= 12 && !kept; k++) {
     const b = document.createElement('i'); b.className = 'bd';
@@ -104,7 +90,7 @@ export function setAmbient() {
     if (k % 3 === 2) b.style.setProperty('--c', 'var(--mist-deep)');
     move.append(b);
   }
-  paintGrain(); soften(); s = scrollY; step(0);
+  soften(); s = scrollY; step(0);
   addEventListener('scroll', kick, { passive: true });
   addEventListener('resize', resize);
 }
