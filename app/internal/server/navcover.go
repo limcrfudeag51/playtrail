@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -64,17 +65,19 @@ func (s *Server) navidromeCover(ctx context.Context, l store.Listen, coverID str
 	base = strings.TrimRight(base, "/")
 	hc := s.nd
 	key := store.NavidromeCoverKey(album)
+	blurry := s.blurryCover(album)
 	if coverID == "" {
-		if s.St.Setting(key, "") != "" && s.St.Image("album", album) != "" {
+		if s.St.Setting(key, "") != "" && s.St.Image("album", album) != "" && !blurry {
 			return // already has its Navidrome cover; a changed cover arrives with the next now-playing play
 		}
 		coverID = findCoverID(ctx, hc, base, params, l)
 	}
-	if coverID == "" || (s.St.Setting(key, "") == coverID && s.St.Image("album", album) != "") {
+	if coverID == "" || (s.St.Setting(key, "") == coverID && s.St.Image("album", album) != "" && !blurry) {
 		return
 	}
 	raw, err := coverPicture(ctx, hc, base, params, coverID)
 	if err == nil {
+		s.fullCover.Store(album, true)
 		var id string
 		if id, err = s.Art.FromBytes(raw); err == nil {
 			m.Image = s.St.Image("album", album) // Navidrome's cover replaces whatever is there now
@@ -91,6 +94,16 @@ func (s *Server) navidromeCover(ctx context.Context, l store.Listen, coverID str
 		}
 	}
 	s.Log.Info("navidrome cover", "album", l.Album, "track", l.Track, "err", err)
+}
+
+// blurryCover: up to 0.6.0-beta.7 a cover from Navidrome was stored at 300 pixels. Such an album gets it again with its next play,
+// once per start of the server, because Navidrome itself may have nothing larger.
+func (s *Server) blurryCover(album int64) bool {
+	if _, tried := s.fullCover.Load(album); tried {
+		return false
+	}
+	p := imageFile(s.Cfg.DataDir, s.St.Image("album", album), 640)
+	return p != "" && strings.HasPrefix(filepath.Base(p), "300x")
 }
 
 // findCoverID searches Navidrome for the song and returns the cover id of the hit with the same title and artist.
@@ -248,10 +261,10 @@ func coverArt(ctx context.Context, hc *http.Client, base, params, id, as string)
 	return subsonicGet(ctx, hc, base+"/rest/getCoverArt", params+"&id="+url.QueryEscape(id)+"&v=1.13.0&c=playtrail"+as)
 }
 
-// coverPicture downloads a picture in a form Playtrail can read. WebP is not supported: Navidrome can send any resized
+// coverPicture downloads a picture in a form Playtrail can read: the original when it can, else one as large as Playtrail stores. WebP is not supported: Navidrome can send any resized
 // picture as WebP, but not a JPEG original; a WebP original can come as PNG when it is made square. Its placeholder is always a WebP.
 func coverPicture(ctx context.Context, hc *http.Client, base, params, id string) (raw []byte, err error) {
-	for _, as := range []string{"&size=600", "", "&size=600&square=true"} {
+	for _, as := range []string{"", "&size=640", "&size=640&square=true"} {
 		if raw, err = coverArt(ctx, hc, base, params, id, as); err != nil || artwork.Readable(raw) {
 			break
 		}
