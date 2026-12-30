@@ -5,11 +5,11 @@ import { dropZone } from './drop.js';
 import { tr } from './i18n.js';
 import { ic, empty, reduced, reveal } from './ui.js';
 import { seg, place, activate } from './seg.js';
-import { logo } from './apps.js';
+import { logo, logoMode } from './apps.js';
 
 const SOURCE = { navidrome: 'Navidrome', spotify: 'Spotify', caa: 'Cover Art Archive', deezer: 'Deezer', itunes: 'Apple Music' };
-/** Where a suggestion comes from: a small logo on the picture; the name is in the tooltip and the label of the button. */
-const origin = (from) => html`<span class="sg-from" aria-hidden="true">${from === SOURCE.caa ? ic('image') : raw(logo(from, 'i ap', true))}</span>`;
+/** Where a suggestion comes from: a small logo on the picture, drawn or original as chosen in Settings → Display; the name is in the tooltip and the label of the button. */
+const origin = (from) => html`<span class="sg-from" aria-hidden="true">${from === SOURCE.caa ? ic('image') : raw(logo(from, 'i ap', logoMode() === 'real'))}</span>`;
 const PAGE = 60;
 const keyOf = (it) => `${it.kind}/${it.id}`;
 const small = (id) => `/api/v1/images/suggested/${encodeURIComponent(id)}`;
