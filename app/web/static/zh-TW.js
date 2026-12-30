@@ -183,7 +183,7 @@ export default {
   'Choose files': '選擇檔案', 'Choose backup': '選擇備份',
   'One file with your listens, settings and pictures. Navidrome and API keys are left out.': '一個檔案包含你的聆聽紀錄、設定和圖片。不包含 Navidrome 和 API 金鑰。',
   'Replaces your current data. A copy is saved first.': '會取代你目前的資料。系統會先儲存一份副本。',
-  'Shown as an icon, a name or both.': '以圖示、名稱或兩者一起顯示。', 'Picture banner': '圖片橫幅', 'App logos': 'App 標誌', 'Drawn': '手繪', 'Original': '原始', 'How the app logos in your history look.': '你聆聽紀錄中 App 標誌的外觀。', 'Settings layout': '設定版面', 'How this page is laid out.': '此頁面的版面配置方式。', 'Sidebar': '側邊欄', 'List': '清單', 'Window': '視窗', 'Access': '存取權限', 'The gear now opens the settings in a window': '齒輪圖示現在會在視窗中開啟設定', 'On': '開啟', 'Off': '關閉', 'A large cover or artist photo on artist and album pages.': '在藝人和專輯頁面上顯示大型封面或藝人照片。',
+  'Shown as an icon, a name or both.': '以圖示、名稱或兩者一起顯示。', 'Picture banner': '圖片橫幅', 'App logos': 'App 標誌', 'Drawn': '手繪', 'Original': '原始', 'How app logos look in your history and on suggested pictures.': 'App 標誌在聆聽紀錄和建議圖片上的外觀。', 'Settings layout': '設定版面', 'How this page is laid out.': '此頁面的版面配置方式。', 'Sidebar': '側邊欄', 'List': '清單', 'Window': '視窗', 'Access': '存取權限', 'The gear now opens the settings in a window': '齒輪圖示現在會在視窗中開啟設定', 'On': '開啟', 'Off': '關閉', 'A large cover or artist photo on artist and album pages.': '在藝人和專輯頁面上顯示大型封面或藝人照片。',
   'Finds artists, albums and tracks that are in your library twice. You choose what gets merged.': '找出音樂庫中重複的藝人、專輯和歌曲，由你決定要合併哪些。',
   // users and duplicates
   'Users': '使用者', 'Everyone has their own history, settings and API keys. Others cannot see yours.': '每個人都有自己的聆聽紀錄、設定和 API 金鑰，其他人看不到你的。',

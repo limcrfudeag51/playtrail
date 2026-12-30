@@ -404,7 +404,7 @@ export default {
   'App logos': 'Logos des apps',
   'Drawn': 'Dessinés',
   'Original': 'Originaux',
-  'How the app logos in your history look.': 'L’apparence des logos des apps dans ton historique.',
+  'How app logos look in your history and on suggested pictures.': 'L’apparence des logos des apps dans ton historique et sur les images proposées.',
   'Settings layout': 'Disposition des réglages',
   'List': 'Liste',
   'Window': 'Fenêtre',
