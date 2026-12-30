@@ -78,6 +78,7 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 .pop.cal{width:296px;padding:12px}
 .calh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 .calh b{font:650 15px var(--text-f)}
+.calh.updown{gap:2px;& .calt{order:-1;margin-right:auto} & [data-m="-1"] .i{rotate:180deg}} /* weeks: the month above them, up and down at the end of the line */
 .pop.cal .calh button{width:32px;height:32px;padding:0;justify-content:center}
 .pop.cal .calh button:disabled{opacity:.3;pointer-events:none}
 .calh .i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}

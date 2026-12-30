@@ -52,7 +52,8 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
    *  you played, half by its place among them. By the count alone most days look the same. Above 42% the number is hard to read in some themes. */
   const shade = (d, all) => { const n = played(d), place = all.length > 1 ? all.indexOf(n) / (all.length - 1) : 1; return n ? ` style="--h:${Math.round(3 + 39 * (n / all.at(-1) + place) / 2)}%" title="${plural(n, 'listen', 'listens')}"` : ''; };
   const quiet = (d) => d !== today && played(d) === 0; // a day without listens; today can still get one
-  const hd = (label, prevOff, nextOff, pickable) => `<div class="calh"><button type="button" data-m="-1" aria-label="${tr('Previous')}"${prevOff ? ' disabled' : ''}>${ic('back').__raw}</button>${pickable ? `<button type="button" class="calt cap" data-pick>${label}</button>` : `<b class="calt">${label}</b>`}<button type="button" data-m="1" aria-label="${tr('Next')}"${nextOff ? ' disabled' : ''}>${ic('next').__raw}</button></div>`;
+  const down = unit === 'week'; // weeks stand below each other, so the months go up and down as well
+  const hd = (label, prevOff, nextOff, pickable) => `<div class="calh${down ? ' updown' : ''}"><button type="button" data-m="-1" aria-label="${tr('Previous')}"${prevOff ? ' disabled' : ''}>${ic(down ? 'down' : 'back').__raw}</button>${pickable ? `<button type="button" class="calt cap" data-pick>${label}</button>` : `<b class="calt">${label}</b>`}<button type="button" data-m="1" aria-label="${tr('Next')}"${nextOff ? ' disabled' : ''}>${ic(down ? 'down' : 'next').__raw}</button></div>`;
   /** dir: -1/1 slides the new page in from that side; zoom: -1 out to a bigger unit (day → month → year), 1 back in. */
   const draw = (dir = 0, zoom = 0) => {
     const now = new Date(), thisYear = now.getFullYear();
@@ -89,8 +90,8 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
     if (reduced() || (!dir && !zoom)) return;
     const body = pop.querySelector('.calbody'), title = pop.querySelector('.calt'), ease = 'cubic-bezier(.2,.8,.2,1)';
     if (dir) {
-      body.animate([{ opacity: 0, transform: `translateX(${dir * 22}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: ease });
-      title.animate([{ opacity: 0, transform: `translateX(${dir * 10}px)` }, { opacity: 1, transform: 'none' }], { duration: 220, easing: ease });
+      body.animate([{ opacity: 0, transform: `translate${down ? 'Y' : 'X'}(${dir * 22}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: ease });
+      title.animate([{ opacity: 0, transform: `translate${down ? 'Y' : 'X'}(${dir * 10}px)` }, { opacity: 1, transform: 'none' }], { duration: 220, easing: ease });
     } else {
       body.animate([{ opacity: 0, transform: `scale(${zoom < 0 ? 1.08 : 0.92})` }, { opacity: 1, transform: 'none' }], { duration: 280, easing: ease });
       title.animate([{ opacity: 0, transform: `translateY(${zoom < 0 ? 6 : -6}px)` }, { opacity: 1, transform: 'none' }], { duration: 220, easing: ease });
@@ -113,6 +114,7 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
       else if (level === 'month') y += k;
       else { const t = new Date(y, m + k, 1); y = t.getFullYear(); m = t.getMonth(); }
       draw(k);
+      (pop.querySelector(`[data-m="${k}"]:not(:disabled)`) || pop.querySelector('[data-m]:not(:disabled)'))?.focus({ preventScroll: true }); // the same arrow, to go on
     }
     if (d && !d.disabled) { shut(); pick(d.dataset.d); }
   });
