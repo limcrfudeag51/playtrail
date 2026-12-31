@@ -307,3 +307,36 @@ func TestChartsComeInParts(t *testing.T) {
 		}
 	}
 }
+
+// Scrolling down a long chart works out blocks of 500 once, and every part is still the same as in the whole chart.
+func TestLongChartIsWorkedOutInBlocks(t *testing.T) {
+	e, times := newEnv(t), 0
+	rank := func(n int) ([]store.Item, error) {
+		times++
+		items := []store.Item{}
+		for i := range min(n, 1130) {
+			items = append(items, store.Item{ID: int64(i + 1), Title: strconv.Itoa(i), Shift: &i})
+		}
+		return items, nil
+	}
+	part := func(off, lim int) []store.Item {
+		t.Helper()
+		items, err := e.srv.chartPart("test", off, lim, rank)
+		if err != nil || len(items) != max(0, min(lim, 1130-off)) || (len(items) > 0 && (items[0].ID != int64(off+1) || *items[0].Shift != off)) {
+			t.Fatalf("%d+%d: %d items: %v", off, lim, len(items), err)
+		}
+		return items
+	}
+	for off := 0; off < 1200; off += 100 {
+		part(off, 100)
+	}
+	if times != 4 { // the first hundred, and three blocks
+		t.Errorf("worked out %d times, want 4", times)
+	}
+	part(450, 100) // over the edge of a block
+	part(5000, 100)
+	e.srv.Changed()
+	if part(100, 100); times != 7 {
+		t.Errorf("after a new listen: worked out %d times, want 7", times)
+	}
+}

@@ -290,31 +290,61 @@ func (s *Server) apiTop(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		from, to, prev, prevTo := chosenPeriod(d, now, p, cal)
-		items, err := s.St.Rankings(kind, from.Unix(), to.Unix(), prev.Unix(), prevTo.Unix(), off+lim)
+		key := strings.Join([]string{kind, p, cal, from.Format("2006-01-02")}, ":")
+		if to.After(now) {
+			key += ":" + now.Format("15:04") // a period that still runs is compared up to this moment
+		}
+		items, err := s.chartPart(key, off, lim, func(n int) ([]store.Item, error) {
+			return s.St.Rankings(kind, from.Unix(), to.Unix(), prev.Unix(), prevTo.Unix(), n)
+		})
 		if err != nil {
 			s.Log.Error("ranking of a chosen period", "err", err)
 			jsonErr(w, 500, "Something went wrong")
 			return
 		}
-		jsonOK(w, after(items, off))
+		jsonOK(w, items)
 		return
 	}
 	part := kind + ":" + p + ":" + cal + ":" + strconv.Itoa(off) + "+" + strconv.Itoa(lim)
 	if r.URL.Query().Get("compare") == "1" {
 		s.cachedJSON(w, "ranking:"+part, func() (any, error) {
-			items, err := s.ranked(kind, p, cal, off+lim)
-			return after(items, off), err
+			return s.chartPart("compare:"+kind+":"+p+":"+cal, off, lim, func(n int) ([]store.Item, error) { return s.ranked(kind, p, cal, n) })
 		})
 		return
 	}
 	s.cachedJSON(w, "top:"+part, func() (any, error) {
-		items, err := s.St.Top(kind, s.since(p, cal), off+lim, 0)
-		return after(items, off), err
+		return s.chartPart("top:"+kind+":"+p+":"+cal, off, lim, func(n int) ([]store.Item, error) { return s.St.Top(kind, s.since(p, cal), n, 0) })
 	})
 }
 
 // chartOffset reads ?offset=, for charts that load a part at a time.
 func chartOffset(r *http.Request) int { return min(max(qInt(r, "offset", 0), 0), 10_000_000) }
+
+// chartBlock: how many places further down a chart are worked out in one go.
+const chartBlock = 500
+
+// chartPart returns lim places of a chart after the first off. Every part needs all places above it, so whoever scrolls on gets a
+// block of 500 worked out once instead of the whole chart again for each hundred. The first part stays as light as it was.
+func (s *Server) chartPart(key string, off, lim int, rank func(n int) ([]store.Item, error)) ([]store.Item, error) {
+	start := off - off%chartBlock
+	if off == 0 || off+lim > start+chartBlock {
+		items, err := rank(off + lim)
+		return after(items, off), err
+	}
+	b, err := s.cached("block:"+key+":"+strconv.Itoa(start), func() (any, error) {
+		items, err := rank(start + chartBlock)
+		return after(items, start), err
+	})
+	if err != nil {
+		return nil, err
+	}
+	items := []store.Item{}
+	if err := json.Unmarshal(b, &items); err != nil {
+		return nil, err
+	}
+	items = after(items, off-start)
+	return items[:min(lim, len(items))], nil
+}
 
 // after drops the first n of a chart. They are counted first, because a place in the chart depends on all above it.
 func after(items []store.Item, n int) []store.Item { return items[min(n, len(items)):] }
