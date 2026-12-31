@@ -90,7 +90,7 @@
   }
 
   /* ===== Charts: three large ones, the rest on the shelf ===== */
-  & .cppodium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap);padding:0;margin:0 0 28px;border-radius:0;background:none;overflow:visible;-webkit-backdrop-filter:none;backdrop-filter:none} & .cppodium.lit::before,& .cpglow,& .cpstep,& .cphero::before,& .cpimage::after{display:none}
+  & .cppodium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap);padding:0;margin:0 0 28px;border-radius:0;background:none;overflow:visible;clip-path:none;-webkit-backdrop-filter:none;backdrop-filter:none} & .cppodium.lit::before,& .cpglow,& .cpstep,& .cphero::before,& .cpimage::after{display:none}
   & .cppodium.cppodium .cphero.cphero{order:0;width:auto;max-width:none;margin:0;padding:0;display:block;position:relative;aspect-ratio:1;overflow:hidden;color:#fff;text-align:left;isolation:isolate;border-radius:var(--r-cover);opacity:1;translate:none!important}
   & .cphero{&::after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(transparent,#000000cc);pointer-events:none} & .cpimage{position:absolute;inset:0;max-width:none;width:100%!important;margin:0;aspect-ratio:auto;animation:none} & .cpimage :is(.av,.sl){border-radius:0;box-shadow:none} & .cpimage :is(.av,.sl)::after{display:none}
     & .cpimage b,&.p1 .cpimage b{left:14px;top:12px;bottom:auto;transform:none;width:34px;height:34px;border-radius:3px;font-size:19px;-webkit-backdrop-filter:none;backdrop-filter:none} /* no glass in here: the photo, its shade and its name then fade in as one */

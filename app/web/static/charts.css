@@ -38,7 +38,7 @@
 .cphero{width:31%;max-width:200px;text-align:center;padding:0 4px;position:relative;margin-top:38px}
 .cphero.p1{width:38%;margin-top:0;order:2;z-index:1}
 .cphero.p2{order:1}.cphero.p3{order:3}
-.cpimage{position:relative;max-width:142px;margin:auto auto 23px;aspect-ratio:1}
+.cpimage{position:relative;width:100%;max-width:142px;margin:auto auto 23px;aspect-ratio:1}
 .cpimage :is(.av,.sl){width:100%;height:100%;display:block;box-shadow:0 8px 20px #0002}
 .p1 .cpimage{max-width:175px}.cpimage .sl{border-radius:12%}
 .cpimage b{position:absolute;bottom:-12px;left:50%;transform:translateX(-50%);border-radius:50%;width:32px;height:32px;display:grid;place-items:center;background:var(--glass-2);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);color:var(--text);font:700 19px var(--display);box-shadow:0 0 0 .5px var(--line),0 2px 6px #0003}
@@ -74,7 +74,7 @@
 }
 
 /* Podium: the colour of number one fills the stage, and the three stand on steps of their own height */
-.cppodium{align-items:end;overflow:hidden;padding-bottom:0}
+.cppodium{align-items:end;overflow:hidden;clip-path:inset(0 round 26px);padding-bottom:0} /* clip-path: Safari lets the blurred glow through the round corners */
 .cppodium .cphero{margin-top:0;display:flex;flex-direction:column}
 .cpglow{position:absolute;inset:-20% -10%;z-index:-1;pointer-events:none;display:flex;filter:blur(56px) saturate(1.8) brightness(.8);opacity:.55} /* second, first and third side by side: each colours its own part of the stage */
 .cpglow>*{flex:1;min-width:0;height:100%;object-fit:cover;margin:0 -9%;-webkit-mask-image:linear-gradient(to right,transparent,#000 35%,#000 65%,transparent);mask-image:linear-gradient(to right,transparent,#000 35%,#000 65%,transparent)} /* they overlap and fade into each other */
@@ -82,7 +82,7 @@
 .cpimage{max-width:160px}.p1 .cpimage{max-width:200px}
 .cpstep{display:block;height:22px;width:78%;margin:16px auto 0;border-radius:12px 12px 0 0;background:linear-gradient(color-mix(in srgb,var(--text) 12%,transparent),color-mix(in srgb,var(--text) 3%,transparent));box-shadow:inset 0 .5px 0 color-mix(in srgb,var(--text) 18%,transparent)}
 .p2 .cpstep{height:40px}.p1 .cpstep{height:62px;background:linear-gradient(color-mix(in srgb,var(--accent-fill) 34%,transparent),color-mix(in srgb,var(--accent-fill) 6%,transparent))}
-@media(max-width:550px){.cppodium{padding-bottom:0}.cpstep{height:14px;margin-top:10px}.p2 .cpstep{height:26px}.p1 .cpstep{height:40px}.cpglow{filter:blur(36px) saturate(1.8) brightness(.8)}}
+@media(max-width:550px){.cppodium{padding-bottom:0;clip-path:inset(0 round 19px)}.cpstep{height:14px;margin-top:10px}.p2 .cpstep{height:26px}.p1 .cpstep{height:40px}.cpglow{filter:blur(36px) saturate(1.8) brightness(.8)}}
 .cpstep{transform-origin:bottom}
 @media(prefers-reduced-motion:no-preference){.enter .cpstep{animation:cpstep .5s cubic-bezier(.2,.8,.2,1) backwards}.enter .p2 .cpstep{animation-delay:60ms}.enter .p3 .cpstep{animation-delay:110ms}}
 @keyframes cpstep{from{transform:scaleY(0)}}
