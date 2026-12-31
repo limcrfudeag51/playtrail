@@ -663,7 +663,7 @@ function ahead(e) {
   const path = a.dataset.artist ? '/artist/' + a.dataset.artist : a.getAttribute('href');
   aheadTimer = setTimeout(() => {
     if (path === location.pathname) return;
-    if (path === '/settings') { import('./settings.js').catch(() => {}); return; } // never from memory
+    if (path === '/settings') { import('./settings.js').then((m) => m.askEarly()).catch(() => {}); return; } // never from memory
     pageFor(path)?.().catch(() => {}); // the tap itself shows what went wrong
     const src = isDetail(path) && a.querySelector('.sl img,.av img')?.getAttribute('src');
     if (src) new Image().src = src.replace(/^(\/img\/[^/]+)\/\d+$/, '$1/640'); // the sharp cover it opens with

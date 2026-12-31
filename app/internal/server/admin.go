@@ -19,6 +19,7 @@ import (
 
 func (s *Server) routesAdmin(mux *http.ServeMux) {
 	w := func(pattern string, h http.HandlerFunc) { mux.HandleFunc(pattern, s.requireLogin(h, true)) }
+	mux.HandleFunc("GET /api/v1/settings", s.requireLogin(s.allSettings(mux), false))
 	mux.HandleFunc("GET /api/v1/tokens", s.requireLogin(s.listTokens, false))
 	w("POST /api/v1/tokens", s.createToken)
 	w("DELETE /api/v1/tokens/{id}", s.deleteToken)

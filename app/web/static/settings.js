@@ -18,7 +18,7 @@ import { picker, wirePickers } from './ctxmenu.js';
 import { state, userAvatar, profileName, reveal, ls, ymd, foldSays, rewindYear, addViewObs } from './ui.js';
 import { calHook } from './history.js';
 import { timeHook } from './timepick.js';
-import { html, raw, api, apiDownload, dropPictures, AuthError, fmtNum, plural, fmtDate, ago, toast, confirmModal, checkUpdate, morph, nudge } from './lib.js';
+import { html, raw, api, era, apiDownload, dropPictures, AuthError, fmtNum, plural, fmtDate, ago, toast, confirmModal, checkUpdate, morph, nudge } from './lib.js';
 import { dropZone } from './drop.js';
 
 const $ = (s) => document.querySelector(s);
@@ -28,6 +28,26 @@ const why = (e) => e.message || tr('Something went wrong');
 
 /** Loads one block; if it fails the rest of the page still works and that block says so. */
 const load = async (path) => { try { return await api(path); } catch (e) { if (e instanceof AuthError) throw e; return { failed: why(e) }; } };
+
+/** Everything the page shows, in one request: { path: answer }. A server that does not answer that gets asked part by part. */
+const loadAll = async () => {
+  try {
+    const all = await api('settings');
+    return Object.fromEntries(Object.entries(all).map(([k, p]) => {
+      if (p.status === 401) throw new AuthError('login');
+      return [k, p.status === 200 ? p.data : { failed: tr(p.data.error || 'Something went wrong') }];
+    }));
+  } catch (e) {
+    if (e instanceof AuthError) throw e;
+    const paths = ['privacy', '2fa', 'oidc', 'sessions', 'tokens', 'importers', 'navidrome', 'images', 'me', 'apps', 'follow/listenbrainz', 'follow/lastfm', 'merges'];
+    const all = Object.fromEntries(await Promise.all(paths.map(async (p) => [p, await load(p)])));
+    if (all.me.admin) all.users = await load('users');
+    return all;
+  }
+};
+let early = null; // asked for while the finger was still on the cog; used once, and only when it is this fresh
+export const askEarly = () => { if (early?.era === era && Date.now() - early.at < 1500) return; const e = early = { at: Date.now(), era, all: loadAll() }; e.all.catch(() => {}); };
+const takeEarly = () => { const e = early; early = null; return e && e.era === era && Date.now() - e.at < 3000 ? e.all : loadAll(); };
 
 /** Runs a button action once at a time, always re-enables the button and never swallows a failure.
  * With `done` the button spins and then says it (for saving). Resolves true when it worked. */
@@ -93,11 +113,11 @@ function appRow(a) {
 const group = (id, title, cards) => html`<section class="sgroup" id="${id}" aria-labelledby="${id}-h"><h2 class="grp" id="${id}-h">${tr(title)}</h2><div class="sgrid">${cards}</div></section>`;
 
 export async function settingsPage() {
-  const [privacy, twoStep, sso, sessions, tokens, importers, nd, img, me, appList, lb, fm, merges] = await Promise.all([load('privacy'), load('2fa'), load('oidc'), load('sessions'), load('tokens'), load('importers'), load('navidrome'), load('images'), load('me'), load('apps'), load('follow/listenbrainz'), load('follow/lastfm'), load('merges')]);
+  const { privacy, '2fa': twoStep, oidc: sso, sessions, tokens, importers, navidrome: nd, images: img, me, apps: appList, 'follow/listenbrainz': lb, 'follow/lastfm': fm, merges, users } = await takeEarly();
   const apps = Array.isArray(appList) ? oneEach(appList) : appList;
   for (const [id, d] of [['listenbrainz', lb], ['lastfm', fm]]) d.locked = connLocked(privacy, id);
   if (!me.failed) { state.me = me; syncAvatar(); }
-  const people = me.admin ? await load('users') : null;
+  const people = me.admin ? users : null;
   const url = location.origin + '/apis/listenbrainz/1';
   const imp = Array.isArray(importers) ? importers : [];
   const showUpdates = Boolean(me.admin && me.updates !== false);
