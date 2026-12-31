@@ -1,5 +1,5 @@
 // Dutch for every English text in the app (the English text is the key). Missing keys just stay English.
-export default {
+export default globalThis.playtrailWords = { // boot.js puts only the chosen language on the page, i18n.js reads it here
   'Favourite app': 'Favoriete app',
   'On repeat': 'Op repeat',
   'Longest streak': 'Langste reeks',

@@ -1094,6 +1094,7 @@ const ssoSays = (how, name) => new Map([
   ['failed', tr('Something went wrong with {name}. Use your password for now; the server log has the reason.', { name })],
 ]).get(how) || '';
 
+let firstPage;
 async function start() {
   try {
     const sso = new URLSearchParams(location.search).get('sso');
@@ -1111,6 +1112,7 @@ async function start() {
     syncPoll();
     const soft = document.documentElement.classList.contains('soft'); // after a new language: the same place on the page
     const opened = soft ? render(location.pathname, Number(document.documentElement.dataset.scroll), false, 0, { quiet: true }).finally(softIn) : render(location.pathname);
+    firstPage = opened.catch(() => {});
     opened.then(() => state.me.authed && loadEdit()).catch(() => {}); // after the first page, so it does not slow that one down
     pollNow();
     if (said) { if (state.me.authed) toast(said); else showLogin(said); }
@@ -1154,7 +1156,6 @@ addEventListener('keydown', (e) => {
   if (Date.now() - gk < 900) { const m = { h: '/', a: '/artists', b: '/albums', t: '/tracks', l: '/history', c: '/charts', s: '/settings' }[e.key]; if (m) { navigate(m); gk = 0; } }
 });
 translateStatic(document.body);
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 // A new version of Playtrail waits in the worker. Nobody touched the page yet: take it now and load again. Else the next time you open it,
 // because the page you are using still needs its own files (Settings, Rewind and editing load later).
 if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!touchedAt) location.reload(); }, { once: true });
@@ -1163,6 +1164,9 @@ navigator.serviceWorker?.ready.then((reg) => {
   const watch = () => reg.installing?.addEventListener('statechange', take);
   take(); watch(); reg.addEventListener('updatefound', watch);
 }).catch(() => {});
-start();
+const keepFiles = () => {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+};
+start().then(() => Promise.race([firstPage, new Promise((r) => setTimeout(r, 8000))])).finally(() => setTimeout(keepFiles, 500)); // it fetches every file of Playtrail, so the first page goes first
 if (navigator.standalone === false && matchMedia('(pointer:coarse)').matches) import('./startup.js').then((m) => m.startupImage()).catch(() => {}); // Safari on iPhone and iPad: ready for "Add to Home Screen"
 export { ic, state, navigate, start, showLogin, syncAvatar };

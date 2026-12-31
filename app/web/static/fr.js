@@ -1,6 +1,6 @@
 // French for every English text in the app (the English text is the key). Missing keys just stay English.
 // The spaces before : ; ? ! and inside « » are no-break spaces, so punctuation never starts a line.
-export default {
+export default globalThis.playtrailWords = { // boot.js puts only the chosen language on the page, i18n.js reads it here
   // Charts
   'Favourite app': 'App préférée',
   'On repeat': 'En boucle',

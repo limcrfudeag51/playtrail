@@ -70,3 +70,27 @@ func TestBusyButtonKeepsItsNewText(t *testing.T) {
 		t.Error("morph() must read the text of the button again after fn() and before it says it is done")
 	}
 }
+
+// Only the chosen language is loaded: boot.js names the files, i18n.js the languages. A new one has to be in both.
+func TestEveryLanguageLoads(t *testing.T) {
+	boot, err := os.ReadFile("static/boot.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	words, err := os.ReadFile("static/i18n.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range []string{"nl", "fr", "zh-TW"} {
+		if !strings.Contains(string(boot), "'"+l+"'") || !strings.Contains(string(words), "['"+l+"', ") {
+			t.Errorf("%s is missing in boot.js or i18n.js", l)
+		}
+		if strings.Contains(string(words), "'./"+l+".js'") {
+			t.Errorf("i18n.js loads %s for everyone", l)
+		}
+		b, err := os.ReadFile("static/" + l + ".js")
+		if err != nil || !strings.Contains(string(b), "export default globalThis.playtrailWords = {") {
+			t.Errorf("%s.js does not hand over its words: %v", l, err)
+		}
+	}
+}

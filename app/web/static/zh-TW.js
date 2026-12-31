@@ -1,5 +1,5 @@
 // Traditional Chinese (Taiwan) for every English text in the app (the English text is the key). Missing keys just stay English.
-export default {
+export default globalThis.playtrailWords = { // boot.js puts only the chosen language on the page, i18n.js reads it here
   'minute': '分鐘', 'minutes': '分鐘',
   'Save card': '儲存卡片',
   'Peak month': '最熱門的月份',
