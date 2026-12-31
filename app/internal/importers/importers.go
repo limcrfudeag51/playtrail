@@ -61,7 +61,7 @@ type Summary struct {
 // (or per day, see perDay; such an importer must emit its listens in order of time, never two of a track at one moment).
 // see, when set, gets every listen in the file that can be stored, also those that are already there.
 func Run(st *store.Store, imp Importer, r io.Reader, see func(store.Listen)) (Summary, error) {
-	const batchSize = 500
+	const batchSize = 2000
 	var (
 		sum   = Summary{Left: map[string]int{}}
 		buf   = make([]store.Listen, 0, batchSize)

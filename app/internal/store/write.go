@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"errors"
+	"math"
 	"slices"
 	"strings"
 
@@ -27,6 +28,7 @@ type Listen struct {
 type execer interface {
 	Exec(string, ...any) (sql.Result, error)
 	QueryRow(string, ...any) *sql.Row
+	Query(query string, args ...any) (*sql.Rows, error)
 }
 
 func nullStr(s string) any {
@@ -194,7 +196,7 @@ var ErrInvalid = errors.New("listen needs artist, track and timestamp")
 // so a report without an album lands on the real album instead of a loose one named after the track.
 const bestVersion = `(SELECT coalesce(image,'')='' FROM albums WHERE id=t.album_id), coalesce((SELECT plays FROM track_stats WHERE track_id=t.id),0) DESC, t.id`
 
-func resolve(tx *sql.Tx, l Listen) (int64, error) {
+func resolve(tx execer, l Listen) (int64, error) {
 	var whole int64
 	sent := l
 	l.Artists, l.ArtistMBIDs, whole = splitCredit(tx, l)
@@ -280,7 +282,7 @@ func (s *Store) addListen(l Listen, window int64) (added bool, trackID int64, er
 }
 
 // storeListen adds one listen. near: one of the same track within window seconds counts as this one.
-func storeListen(tx *sql.Tx, l Listen, window int64, near bool) (added bool, trackID int64, err error) {
+func storeListen(tx execer, l Listen, window int64, near bool) (added bool, trackID int64, err error) {
 	if near { // first: a duplicate must not leave a new (empty) album or track behind
 		track, ts, err := nearDuplicate(tx, l, window)
 		if err != nil {
@@ -312,11 +314,16 @@ func nullDur(d int) any {
 
 // AddListensBatch stores valid non-duplicate listens inside one database transaction.
 func (s *Store) AddListensBatch(listens []Listen, window int64) (added, invalid int, err error) {
-	tx, err := s.DB.Begin()
+	tx, err := s.beginBatch()
 	if err != nil {
 		return 0, 0, err
 	}
 	defer tx.Rollback()
+	// Between the oldest and the newest listen there can be a double. Outside that, as in most of a first import, nothing has to be looked up.
+	var oldest, newest int64
+	if err := tx.QueryRow(`SELECT coalesce(min(ts),?), coalesce(max(ts),?) FROM listens`, int64(math.MaxInt64), int64(math.MinInt64)).Scan(&oldest, &newest); err != nil {
+		return 0, 0, err
+	}
 	for _, l := range listens {
 		l.Track = strings.TrimSpace(l.Track)
 		l.Artists, l.ArtistMBIDs = cleanArtists(l.Artists, l.ArtistMBIDs)
@@ -328,10 +335,12 @@ func (s *Store) AddListensBatch(listens []Listen, window int64) (added, invalid 
 		if l.Own {
 			near = 0
 		}
-		ok, _, err := storeListen(tx, l, near, window > 0 || l.Own)
+		alone := l.TS+near < oldest || l.TS-near > newest
+		ok, _, err := storeListen(tx, l, near, !alone && (window > 0 || l.Own))
 		if err != nil {
 			return 0, 0, err
 		}
+		oldest, newest = min(oldest, l.TS), max(newest, l.TS)
 		if ok {
 			added++
 		}
@@ -392,7 +401,7 @@ func cleanArtists(names, mbids []string) ([]string, []string) {
 // nearDuplicate finds the listen closest in time of the same folded title by an existing/lead artist, within `window`
 // seconds and regardless of album spelling differences. Names from before a merge or another name count as well.
 // "A & B" and only "A" are the same, "A & B" and "A & C" are not. track is 0 when there is none.
-func nearDuplicate(tx *sql.Tx, l Listen, window int64) (track, ts int64, err error) {
+func nearDuplicate(tx execer, l Listen, window int64) (track, ts int64, err error) {
 	rows, err := tx.Query(`SELECT x.track_id, x.ts, t.title, a.name, a.id, EXISTS (SELECT 1 FROM aliases WHERE kind='track' AND key=?3 AND item_id=t.id) FROM listens x JOIN tracks t ON t.id=x.track_id
 		JOIN track_artists ta ON ta.track_id=t.id JOIN artists a ON a.id=ta.artist_id WHERE x.ts BETWEEN ?1 AND ?2
 		ORDER BY abs(x.ts-?4), x.ts, x.track_id`, l.TS-window, l.TS+window, Key(l.Track), l.TS)
@@ -454,7 +463,7 @@ func nearDuplicate(tx *sql.Tx, l Listen, window int64) (track, ts int64, err err
 }
 
 // otherGuests: both credits name someone the other one does not, and share one artist at most: "A & B" and "A & C".
-func otherGuests(tx *sql.Tx, sent, stored []string, artists []int64) bool {
+func otherGuests(tx execer, sent, stored []string, artists []int64) bool {
 	parts := func(names []string) map[string]string {
 		out := map[string]string{}
 		for _, n := range names {

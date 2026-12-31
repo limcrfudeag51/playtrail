@@ -87,7 +87,7 @@ func (t tableRows) read(tx *sql.Tx, table, where string, args ...any) error {
 	return rows.Err()
 }
 
-func putRow(tx *sql.Tx, table string, row []any) error {
+func putRow(tx execer, table string, row []any) error {
 	n := strings.Count(rowCols[table], ",") + 1
 	if len(row) != n {
 		return errors.New("merge record: wrong number of columns in " + table)
@@ -217,7 +217,7 @@ func (r *mergeRecord) ints() error {
 	return nil
 }
 
-func execAll(tx *sql.Tx, args []any, qs ...string) error {
+func execAll(tx execer, args []any, qs ...string) error {
 	for _, q := range qs {
 		if _, err := tx.Exec(q, args...); err != nil {
 			return err
@@ -557,14 +557,14 @@ func mergeTrack(tx *sql.Tx, r *mergeRecord) (err error) {
 }
 
 // rebuildTrackStats recounts a track: moving listens between tracks does not fire the track_stats triggers.
-func rebuildTrackStats(tx *sql.Tx, id int64) error {
+func rebuildTrackStats(tx execer, id int64) error {
 	return execAll(tx, []any{id}, `DELETE FROM track_stats WHERE track_id=?`,
 		`INSERT INTO track_stats(track_id,plays,first_ts,last_ts) SELECT track_id,count(*),min(ts),max(ts) FROM listens WHERE track_id=? GROUP BY track_id`)
 }
 
 // keepHeard writes down how a listen was sent when it lands on something that was merged, so undoing the merge
 // can still tell where it belongs.
-func keepHeard(tx *sql.Tx, trackID int64, l Listen) error {
+func keepHeard(tx execer, trackID int64, l Listen) error {
 	if merged, err := onMerged(tx, trackID); err != nil || !merged {
 		return err
 	}
@@ -581,7 +581,7 @@ func keepHeard(tx *sql.Tx, trackID int64, l Listen) error {
 // keepSecond writes down a listen that does not count, because the merged item was already played at that moment
 // (track, ts). Without the merge it can be of something else: undoing sends it through the front door again. window is
 // within how many seconds it was compared, 0 for only the same second. The same thing sent again is left out.
-func keepSecond(tx *sql.Tx, track, ts int64, l Listen, window int64) error {
+func keepSecond(tx execer, track, ts int64, l Listen, window int64) error {
 	if merged, err := onMerged(tx, track); err != nil || !merged {
 		return err
 	}
@@ -614,7 +614,7 @@ func keepSecond(tx *sql.Tx, track, ts int64, l Listen, window int64) error {
 
 // keepCredits writes down which artists such a listen added to a track or album: undoing takes away what only came
 // from listens that go elsewhere.
-func keepCredits(tx *sql.Tx, trackID int64, added []credit) error {
+func keepCredits(tx execer, trackID int64, added []credit) error {
 	if len(added) == 0 {
 		return nil
 	}
@@ -630,7 +630,7 @@ func keepCredits(tx *sql.Tx, trackID int64, added []credit) error {
 }
 
 // onMerged: this track, its album or one of its artists is part of a merge that can be undone.
-func onMerged(tx *sql.Tx, trackID int64) (merged bool, err error) {
+func onMerged(tx execer, trackID int64) (merged bool, err error) {
 	err = tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM merges) AND (EXISTS (SELECT 1 FROM merge_items WHERE kind='track' AND item_id=?1)
 		OR EXISTS (SELECT 1 FROM merge_items i JOIN tracks t ON t.album_id=i.item_id WHERE i.kind='album' AND t.id=?1)
 		OR EXISTS (SELECT 1 FROM merge_items i JOIN track_artists x ON x.artist_id=i.item_id WHERE i.kind='artist' AND x.track_id=?1))`, trackID).Scan(&merged)
