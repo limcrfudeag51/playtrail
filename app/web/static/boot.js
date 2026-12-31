@@ -2,8 +2,23 @@
 // data-theme always holds the resolved light or dark, also when following the system (theme.js keeps it up to date).
 (() => {
   const d = document.documentElement;
-  let t = null, p = null;
-  try { t = localStorage.getItem('playtrail-theme'); p = localStorage.getItem('playtrail-palette'); } catch { /* storage blocked: system colours */ }
+  let t = null, p = null, s = null, b = null, h = null, l = null;
+  try { t = localStorage.getItem('playtrail-theme'); p = localStorage.getItem('playtrail-palette'); s = localStorage.getItem('playtrail-style'); b = localStorage.getItem('playtrail-blur'); h = localStorage.getItem('playtrail-heat'); l = localStorage.getItem('playtrail-lang'); } catch { /* storage blocked: system colours */ }
   d.dataset.theme = t === 'light' || t === 'dark' ? t : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   if (p) d.dataset.palette = p;
+  if (s === 'shelf') d.dataset.style = s; // another look altogether (shelf.css)
+  if (b === 'off') d.dataset.blur = 'off'; // no blur anywhere, solid surfaces (glass.css)
+  if (h === 'color') d.dataset.heat = h; // the days in the red of the default theme instead of grey (app.css)
+  if (['nl', 'fr', 'zh-TW'].includes(l)) document.write(`<script type="module" src="${new URL(l + '.js', document.currentScript.src).pathname}"></script>`); // the words of i18n.js; written here it runs before app.js, in every browser
+  try { // a new language or number format reloads the page: hidden until it is drawn (softIn in i18n.js)
+    const keep = JSON.parse(sessionStorage.getItem('playtrail-soft')); sessionStorage.removeItem('playtrail-soft');
+    if (keep) {
+      d.classList.add('soft'); d.dataset.scroll = keep.y;
+      new MutationObserver((_, o) => { // the same background and bar at once, or the screen is black until the scripts are in
+        if (keep.mist && document.body) { document.body.insertAdjacentHTML('afterbegin', keep.mist); keep.mist = ''; }
+        const bar = document.querySelector('.top');
+        if (bar) { bar.classList.toggle('away', keep.away); o.disconnect(); }
+      }).observe(d, { childList: true, subtree: true });
+    }
+  } catch { /* storage blocked: a plain reload */ }
 })();

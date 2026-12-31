@@ -16,7 +16,7 @@ Playtrail collects plays from your music apps. Choose one route for each player 
 Skip this step for file imports, Koito migration and the Playtrail Android app.
 
 1. Sign in to the Playtrail account that should receive the plays.
-2. Open **Settings → API keys**.
+2. Open **Settings → Connections**.
 3. Enter a name you will recognise, such as `Living room`, and select **Create key**.
 4. Copy the key now. Playtrail only displays it once.
 
@@ -36,10 +36,12 @@ Use a separate key for each connection. In the examples below, replace `http://1
 To show player names, album covers and artist pictures from your library, you can also connect Playtrail to Navidrome. Albums that have no cover yet, such as those from an import, then get the one from your library. Existing connections keep working.
 
 1. In Navidrome, open your user menu and create a dedicated key under **Players & API keys**.
-2. In Playtrail, open **Settings → Navidrome** and enter the server address.
+2. In Playtrail, open **Settings → Connections** and enter the server address.
 3. Choose **API key**, paste the key from Navidrome and select **Connect** or **Reconnect**.
 
 If your server doesn't support API keys, choose **Username and password**. Playtrail stores the Navidrome key or a login token in its local database. The password isn't saved. Playtrail's exported backups exclude both connection methods.
+
+The switch next to a connection pauses it and remembers your settings. Open the connection and select **Fetch now** to check right away, or **Edit** to change or disconnect it.
 
 Local HTTP still works on a trusted network. Use HTTPS whenever possible, especially when entering a key. To revoke a key, delete it in Navidrome. Disconnecting in Playtrail only removes the local connection.
 
@@ -92,6 +94,6 @@ curl -H "Authorization: Token YOUR-KEY" http://192.168.1.100:4110/apis/listenbra
 | `"valid":false` | The key is wrong or was deleted. [Create a new one](#create-an-api-key). |
 | No answer | The player cannot reach Playtrail. In a container, `localhost` means the container itself, so use the address of your server. |
 
-## <a id="moving-from-koito"></a><a id="import-files"></a>Bring in past plays
+## <a id="moving-from-koito"></a><a id="import-files"></a><a id="apple-music-history"></a>Bring in past plays
 
 Connecting an app only collects plays from now on. To add what you played before, [import your history](importing.md).

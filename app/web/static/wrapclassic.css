@@ -2,7 +2,7 @@
 .wc h2{display:block} /* the app's section-heading h2 is a flex row, which pushed centred story titles to the left */
 html.wc-on{overflow:hidden}
 @media (hover:hover) and (pointer:fine){html.wc-on{overflow-y:scroll}} /* the scrollbar stays put (scrolling is held in wrappill.js), so closing has no flash at the edge */
-.wc{position:fixed;inset:0;z-index:100;background:var(--bg);color:var(--text);display:flex;align-items:center;justify-content:center;gap:24px;
+.wc{--display:var(--story-font),system-ui,sans-serif;position:fixed;inset:0;z-index:100;background:var(--bg);color:var(--text);display:flex;align-items:center;justify-content:center;gap:24px;
   animation:wc-in .35s cubic-bezier(.2,.8,.2,1);touch-action:none;user-select:none;-webkit-user-select:none}
 .wc-frame{position:relative;isolation:isolate;width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden;overflow:clip;background:var(--bg);
   padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
@@ -61,9 +61,9 @@ html.wc-on{overflow:hidden}
 .wc .btn.ghost{background:var(--fill);color:var(--text)}
 /* Desktop: the story as a phone-sized frame in the middle, the page blurred behind it, arrows on both sides */
 @media (min-width:768px) and (min-height:620px){
-  .wc{background:var(--scrim);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  .wc{background:var(--scrim);-webkit-backdrop-filter:var(--blur-scrim);backdrop-filter:var(--blur-scrim)}
   .wc-frame{width:auto;height:min(calc(100dvh - 48px),940px);aspect-ratio:9/16;border-radius:var(--r-l);padding:14px 20px 24px;box-shadow:0 30px 90px rgba(0,0,0,.35),0 0 0 .5px var(--line)}
-  .wc-nav{display:grid;place-items:center;flex:none;width:52px;height:52px;border:0;border-radius:50%;background:var(--glass-2);color:var(--text);cursor:pointer;box-shadow:0 0 0 .5px var(--line);transition:background var(--mid),transform var(--mid) var(--ease)}
+  .wc-nav{display:grid;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);place-items:center;flex:none;width:52px;height:52px;border:0;border-radius:50%;background:var(--glass-2);color:var(--text);cursor:pointer;box-shadow:0 0 0 .5px var(--line);transition:background var(--mid),transform var(--mid) var(--ease)}
   .wc-nav:hover:not(:disabled){background:var(--fill-2)} .wc-nav:active:not(:disabled){transform:scale(.97)} .wc-nav:disabled{opacity:.35;cursor:default} .wc-nav .i{width:24px;height:24px}
 }
 @media (max-height:700px){.wc-cols{height:70px}.wc-hero{width:min(50vw,200px,30vh)}.wc-list{gap:8px}.wc-list .sl,.wc-list .av{width:44px}}

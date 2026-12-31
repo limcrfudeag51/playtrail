@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"playtrail/internal/egress"
 )
 
 // This file decides how a service is asked: how fast, when again after an error, and when it is left alone for a while.
@@ -126,6 +128,8 @@ func (l *lane) ask(ctx context.Context, hc *http.Client, gap time.Duration, req 
 		switch {
 		case ctx.Err() != nil: // stopped, which says nothing about the service
 			return ctx.Err()
+		case errors.Is(err, egress.ErrOff): // switched off by this account just now: the others can still use it
+			return err
 		case status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable || status == http.StatusForbidden:
 			d := retryAfter(retry, time.Now())
 			if n == asks || (retry != "" && d > patience) {

@@ -24,7 +24,7 @@ Track music from your Android players without signing in to each service again. 
 
 ![Start menu, Home and Charts with fictional listening history](../docs/screenshots/android.png)
 
-The [Android guide](../docs/android.md) covers <a id="install"></a>installing the app, recording your first play, the settings for your phone and <a id="troubleshooting"></a>troubleshooting.
+The [Android guide](../docs/android.md) covers <a id="install"></a>installing the app, recording your first play, the settings for your phone and <a id="troubleshooting"></a>troubleshooting. If <a id="if-play-protect-blocks-the-app"></a>Play Protect stops the installation, see [what you can safely do](../docs/android.md#if-play-protect-blocks-the-app).
 
 ## Build it yourself
 
@@ -46,6 +46,7 @@ The [build script](build.sh) packages the arm64 Go server as `libplaytrail.so` a
 | [Android DNS](../app/cmd/playtrail/dns_android.go) | Reads the phone’s DNS servers from `PLAYTRAIL_DNS`. |
 | [Server startup](../app/cmd/playtrail/serve.go) | Uses `PLAYTRAIL_HOST` to keep the local server on `127.0.0.1` until home network access is enabled. |
 | [ListenBrainz receiver](../app/internal/server/lb.go) | Preserves the original player name for plays sent by the Android key. |
+| [Style sheets](assets) | `m3.css` holds the Material shapes, `m3-system.css` and `m3-playtrail.css` the two sets of colours. The fonts for the start menu are Mattone and Ronzino ([licenses](../app/licenses)). |
 | [Phone settings](assets/phone.js) | Adds the Android controls to Settings. Home uses `window.PlaytrailAndroid` to show **Connect Spotify**. |
 
 Native strings use `T.t("Dutch", "English")`, with the French for each English text in [T.java](src/app/playtrail/local/T.java), and the XML resources in `res/values*`.

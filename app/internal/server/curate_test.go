@@ -13,7 +13,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -36,7 +35,7 @@ func curateEnv(t *testing.T) (*tenv, int64, int64) {
 	t.Cleanup(func() { st.Close() })
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	s := New(st, Config{DataDir: dir, Password: "test-password", LoginGate: true, TZ: time.UTC}, fstest.MapFS{"index.html": {Data: []byte("x")}}, log)
-	s.Art = &artwork.Fetcher{Store: st, Dir: filepath.Join(dir, "images"), Log: log}
+	s.Art = &artwork.Fetcher{Store: st, Dir: filepath.Join(dir, "images"), Gate: s, Log: log}
 	e := &tenv{t: t, dir: dir, st: st, h: s.Handler(), srv: s}
 	e.login()
 	if _, _, err := st.AddListen(store.Listen{Artists: []string{"Gorillaz, De La Soul"}, Track: "Tune", Album: "Record", TS: 100}); err != nil {
@@ -138,7 +137,7 @@ func TestRestoreKeepsSplitRules(t *testing.T) {
 	}
 	backup := append([]byte(nil), e.do("POST", "/api/v1/export", nil, hdr).Body.Bytes()...)
 	e.st.DB.Exec(`DELETE FROM artist_splits`)
-	e.st.SetNow(1, 60) // points at a track that may not exist after a restore
+	e.st.SetNowPlay(1, 0, "", "", "", "", 60) // points at a track that may not exist after a restore
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
 	fw, _ := mw.CreateFormFile("file", "b.zip")
@@ -266,7 +265,6 @@ func TestPollSplitsListedArtists(t *testing.T) {
 	}
 }
 
-// Nothing is split until someone chooses, and then only what was chosen.
 func TestSplitStoredCredits(t *testing.T) {
 	e := newEnv(t)
 	ts := int64(1000)
@@ -323,16 +321,23 @@ func TestSplitStoredCredits(t *testing.T) {
 		return in.Items
 	}
 	split := func(body string) (code, n int) {
-		rr := e.do("POST", "/api/v1/splits", strings.NewReader(body), writeHdr)
+		rr := e.do("POST", "/api/v1/splits", strings.NewReader(body), jsonHdr)
 		var in struct{ Split int }
 		json.Unmarshal(rr.Body.Bytes(), &in)
 		return rr.Code, in.Split
 	}
-	found := list()
-	if len(found) != 2 || found[0].Name != "North, South" || found[0].Plays != 3 || !slices.Equal(found[0].Names, []string{"North", "South"}) || found[1].Name != "Third, Fourth" {
+	names := func(l []store.StoredCredit) string {
+		var out []string
+		for _, c := range l {
+			out = append(out, map[bool]string{true: "+", false: "?"}[c.Sure]+strings.Join(c.Names, "|"))
+		}
+		return strings.Join(out, " ")
+	}
+	guesses := "?Tyler|The Creator ?East|West ?Earth|Wind & Fire" // never ticked
+	if found := list(); names(found) != "+North|South +Third|Fourth "+guesses || found[0].Name != "North, South" || found[0].Plays != 3 {
 		t.Fatalf("suggested: %+v", found)
 	}
-	chosen := fmt.Sprintf(`{"items":[{"id":%d,"name":"North, South"},{"id":%d,"name":"Tyler, The Creator"},{"id":%d,"name":"Someone else"}]}`, id("North, South"), id("Tyler, The Creator"), id("Third, Fourth"))
+	chosen := fmt.Sprintf(`{"items":[{"id":%d,"name":"North, South"},{"id":%d,"name":"East, West"},{"id":%d,"name":"Red, Blue"},{"id":%d,"name":"Someone else"}]}`, id("North, South"), id("East, West"), id("Red, Blue"), id("Third, Fourth"))
 	os.WriteFile(filepath.Join(e.dir, "backups"), nil, 0o644) // no copy possible: nothing may change
 	if code, _ := split(chosen); code != 500 || id("North, South") == 0 {
 		t.Fatal("split without a copy")
@@ -340,16 +345,16 @@ func TestSplitStoredCredits(t *testing.T) {
 	os.Remove(filepath.Join(e.dir, "backups"))
 
 	before, _ := e.st.Count(0)
-	if code, n := split(chosen); code != 200 || n != 1 {
+	if code, n := split(chosen); code != 200 || n != 2 { // one of each group
 		t.Fatalf("%d, %d split", code, n)
 	}
-	if left := list(); len(left) != 1 || left[0].Name != "Third, Fourth" {
+	if left := list(); names(left) != "+Third|Fourth ?Tyler|The Creator ?Earth|Wind & Fire" {
 		t.Fatalf("what was not chosen stays in the list: %+v", left)
 	}
-	if id("North, South") != 0 {
-		t.Error("North, South is still one artist")
+	if id("North, South") != 0 || id("East, West") != 0 {
+		t.Error("North, South or East, West is still one artist")
 	}
-	for _, n := range []string{"Tyler, The Creator", "East, West", "Red, Blue", "Up, Down", "Earth, Wind & Fire", "Third, Fourth"} {
+	for _, n := range []string{"Tyler, The Creator", "Red, Blue", "Up, Down", "Earth, Wind & Fire", "Third, Fourth"} {
 		if id(n) == 0 {
 			t.Errorf("%s must stay whole", n)
 		}
@@ -377,7 +382,7 @@ func TestSplitStoredCredits(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer old.Close()
-	if left, err := old.StoredCredits(); err != nil || len(left) != 2 {
+	if left, err := old.StoredCredits(); err != nil || len(left) != 5 {
 		t.Errorf("the copy must hold the state from before: %+v %v", left, err)
 	}
 
@@ -385,7 +390,7 @@ func TestSplitStoredCredits(t *testing.T) {
 	whole := id("Third, Fourth")
 	keep := func(body string) {
 		t.Helper()
-		if rr := e.do("POST", "/api/v1/splits/"+id64(whole)+"/keep", strings.NewReader(body), writeHdr); rr.Code != 200 {
+		if rr := e.do("POST", "/api/v1/splits/"+id64(whole)+"/keep", strings.NewReader(body), jsonHdr); rr.Code != 200 {
 			t.Fatal(rr.Code, rr.Body)
 		}
 	}
@@ -402,11 +407,65 @@ func TestSplitStoredCredits(t *testing.T) {
 	}
 	keep(`{}`)
 	sent("New")
-	if len(list()) != 0 || plays("Third, Fourth") != 2 {
+	if strings.Contains(names(list()), "Third") || plays("Third, Fourth") != 2 {
 		t.Fatalf("still suggested, or a new listen was split: %+v, %d", list(), plays("Third, Fourth"))
 	}
 	keep(`{"undo":true}`)
-	if len(list()) != 1 {
+	if !strings.Contains(names(list()), "+Third|Fourth") {
 		t.Fatal("not suggested again")
+	}
+}
+
+// The hint about duplicates is only for what the split made double, not for what was already there twice.
+func TestSplitTellsOnlyNewDuplicates(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	ts := int64(1000)
+	add := func(track, album string, artists ...string) {
+		t.Helper()
+		ts += 1000
+		if _, _, err := e.st.AddListen(store.Listen{Artists: artists, Exact: true, Track: track, Album: album, TS: ts}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	split := func(names ...string) bool {
+		t.Helper()
+		var items []string
+		for _, name := range names {
+			var id int64
+			e.st.DB.QueryRow(`SELECT id FROM artists WHERE name=?`, name).Scan(&id)
+			items = append(items, fmt.Sprintf(`{"id":%d,"name":%q}`, id, name))
+		}
+		rr := e.do("POST", "/api/v1/splits", strings.NewReader(`{"items":[`+strings.Join(items, ",")+`]}`), jsonHdr)
+		var in struct {
+			Split   int
+			Doubles *bool
+		}
+		if json.Unmarshal(rr.Body.Bytes(), &in); in.Split != len(names) || in.Doubles == nil {
+			t.Fatalf("%s: %d %s", names, rr.Code, rr.Body)
+		}
+		return *in.Doubles
+	}
+	add("Tune", "Record", "Band")
+	add("Tune", "Record!", "Band") // twice before anyone split anything
+	if d, err := e.st.FindDuplicates(); err != nil || len(d.Albums) != 1 {
+		t.Fatalf("this test needs a duplicate: %+v %v", d, err)
+	}
+	add("One", "Alone", "East, West")
+	add("One", "Alone!", "East, West") // twice, but not because of the separate artists
+	add("Two", "Other", "East", "West")
+	if split("East, West") {
+		t.Fatal("nothing new is double, so no hint")
+	}
+	add("One", "Shared", "North, South")
+	add("One", "Shared!", "North", "South") // the same title would become one album by itself
+	if !split("North, South") {
+		t.Fatal("Shared is there twice now, in two spellings")
+	}
+	add("One", "Both", "Up & Down") // two spellings of the pair, split in one go: only together they are double
+	add("One", "Both!", "Up x Down")
+	add("Two", "Pair", "Up", "Down")
+	if !split("Up & Down", "Up x Down") {
+		t.Fatal("Both is there twice now")
 	}
 }

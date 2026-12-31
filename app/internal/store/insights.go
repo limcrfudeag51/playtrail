@@ -6,16 +6,26 @@ import (
 
 // DeleteListen removes one scrobble (a wrong or double one). track_stats follows via its trigger.
 func (s *Store) DeleteListen(trackID, ts int64) error {
-	res, err := s.DB.Exec(`DELETE FROM listens WHERE track_id=? AND ts=?`, trackID, ts)
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.Exec(`DELETE FROM listens WHERE track_id=? AND ts=?`, trackID, ts)
 	if err != nil {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return errors.New("listen not found")
 	}
+	if err := forget(tx, trackID, ts); err != nil {
+		return err
+	}
 	// the delete trigger only lowers plays; first/last time must follow (sorting on "Recently played")
-	_, err = s.DB.Exec(`UPDATE track_stats SET first_ts=(SELECT min(ts) FROM listens WHERE track_id=?1), last_ts=(SELECT max(ts) FROM listens WHERE track_id=?1) WHERE track_id=?1 AND EXISTS (SELECT 1 FROM listens WHERE track_id=?1)`, trackID)
-	return err
+	if _, err := tx.Exec(`UPDATE track_stats SET first_ts=(SELECT min(ts) FROM listens WHERE track_id=?1), last_ts=(SELECT max(ts) FROM listens WHERE track_id=?1) WHERE track_id=?1 AND EXISTS (SELECT 1 FROM listens WHERE track_id=?1)`, trackID); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // Seconds adds up the listening time in [from,to) for everything, one artist or one album.
@@ -62,20 +72,73 @@ func (s *Store) RangePlays(from, to int64, newestFirst bool, limit int) ([]Play,
 	return scanPlays(rows, err)
 }
 
-// Discoveries lists the artists whose very first listen falls in [from,to), most played (in that window) first.
-func (s *Store) Discoveries(from, to int64, limit int) ([]Item, int, error) {
-	rows, err := s.DB.Query(`SELECT a.id,a.name,NULL,a.image,NULL,sum(CASE WHEN l.ts<? THEN 1 ELSE 0 END) c,max(l.ts)
-		FROM listens l JOIN track_artists ta ON ta.track_id=l.track_id JOIN artists a ON a.id=ta.artist_id
-		GROUP BY a.id HAVING min(l.ts)>=? AND min(l.ts)<? ORDER BY c DESC,a.name`, to, from, to)
-	all, err := scanItems(rows, err, "artist")
+// AllPlays is RangePlays for a whole year: every listen in [from,to), oldest first. Title, album and artists are read once per
+// track instead of once per listen, because that is where the time goes.
+func (s *Store) AllPlays(from, to int64) ([]Play, error) {
+	rows, err := s.DB.Query(`SELECT ts,client,track_id FROM listens WHERE ts>=? AND ts<? ORDER BY ts`, from, to)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	total := len(all)
-	if len(all) > limit {
-		all = all[:limit]
+	defer rows.Close()
+	out := []Play{}
+	for rows.Next() {
+		var p Play
+		if err := rows.Scan(&p.TS, &p.Client, &p.TrackID); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
 	}
-	return all, total, nil
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	tracks, err := scanPlays(s.DB.Query(`SELECT 0,'',t.id,t.title,`+artistRefs+`,al.id,al.image FROM (SELECT DISTINCT track_id FROM listens WHERE ts>=? AND ts<?) l
+		JOIN tracks t ON t.id=l.track_id JOIN albums al ON al.id=t.album_id`, from, to))
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[int64]*Play, len(tracks))
+	for i := range tracks {
+		byID[tracks[i].TrackID] = &tracks[i]
+	}
+	for i, p := range out {
+		t := byID[p.TrackID]
+		if t == nil { // merged or deleted between the two questions
+			return s.RangePlays(from, to, false, 1<<30)
+		}
+		out[i] = *t
+		out[i].TS, out[i].Client = p.TS, p.Client
+	}
+	return out, nil
+}
+
+// CountBetween returns the number of listens in [from,to).
+func (s *Store) CountBetween(from, to int64) (n int, err error) {
+	err = s.DB.QueryRow(`SELECT count(*) FROM listens WHERE ts>=? AND ts<?`, from, to).Scan(&n)
+	return
+}
+
+// PlayedBetween says whether there is a listen in [from,to).
+func (s *Store) PlayedBetween(from, to int64) (played bool, err error) {
+	err = s.DB.QueryRow(`SELECT EXISTS (SELECT 1 FROM listens WHERE ts>=? AND ts<?)`, from, to).Scan(&played)
+	return
+}
+
+// Discoveries lists the artists whose very first listen falls in [from,to), most played (in that window) first. It starts from
+// what was played in the window and looks for each of those artists whether there is an older listen, so the rest is never read.
+func (s *Store) Discoveries(from, to int64, limit int) ([]Item, int, error) {
+	total := 0
+	rows, err := s.DB.Query(`WITH active AS MATERIALIZED (SELECT track_id,count(*) n FROM listens WHERE ts>=?1 AND ts<?2 GROUP BY track_id),
+		found AS MATERIALIZED (SELECT ta.artist_id id,sum(active.n) c FROM active JOIN track_artists ta ON ta.track_id=active.track_id GROUP BY 1
+			HAVING NOT EXISTS (SELECT 1 FROM track_artists o JOIN listens l ON l.track_id=o.track_id WHERE o.artist_id=ta.artist_id AND l.ts<?1)),
+		best AS MATERIALIZED (SELECT a.id,a.name,a.image,found.c FROM found JOIN artists a ON a.id=found.id ORDER BY found.c DESC,a.name,a.id LIMIT ?3)
+		SELECT id,name,NULL,image,NULL,c,(SELECT max(l.ts) FROM track_artists o JOIN listens l ON l.track_id=o.track_id WHERE o.artist_id=best.id),
+			(SELECT count(*) FROM found) FROM best ORDER BY c DESC,name,id`, from, to, limit)
+	items, err := scanItemRows(rows, err, "artist", true)
+	for i := range items { // the last column is read as the rank
+		total, items[i].Rank = items[i].Rank, 0
+	}
+	return items, total, err
 }
 
 // SkipGap: Tidal stamps a scrobble with the moment the track started, so a next track from the same app that

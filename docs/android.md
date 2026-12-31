@@ -20,6 +20,34 @@ You need **Android 10 or newer** on a **64-bit ARM phone**. The app follows your
 
 To switch later, press and hold the app icon and select **Start menu**.
 
+### If Play Protect blocks the app
+
+Google Play Protect can stop the installation with **App blocked to protect your device** and a warning that the app can request access to sensitive data.
+
+**Why this may happen.** In some countries, Play Protect automatically blocks apps that you open from a browser, a messaging app or a file manager when they declare certain sensitive permissions. [Google's list](https://developers.google.com/android/play-protect/warning-dev-guidance) includes notification access. Playtrail declares it to see which track is playing in your music apps, so this is the likely reason. It has not been confirmed yet. Playtrail does not ask for the other permissions on that list: SMS and accessibility.
+
+**What you can safely do**
+
+1. Check that you downloaded `playtrail.apk` from the [releases page](https://github.com/limcrfudeag51/playtrail/releases) of this project. Delete copies from anywhere else.
+2. Leave Play Protect on. [Google recommends this](https://support.google.com/googleplay/answer/2812853), and it checks your other apps too.
+3. Have your own server? Open its address in your phone's browser to see your history. To collect plays without the app, [connect a music source to your server](connecting.md).
+4. Report the block in [#14](https://github.com/limcrfudeag51/playtrail/issues/14) with your phone, Android version, country, Playtrail version and how you opened the APK. This helps to confirm the cause.
+
+Google does not describe a way to install an app anyway after this message. The **On this phone** mode needs the app, so it is not available while the installation is blocked.
+
+<details>
+<summary>Check on a computer that the APK was built by this project</summary>
+
+This works for the APKs of v0.6.0 and later. With the [GitHub CLI](https://cli.github.com) installed and signed in, run this in the folder with the download:
+
+```bash
+gh attestation verify playtrail.apk -R limcrfudeag51/playtrail
+```
+
+This confirms where the file comes from. It does not change what Play Protect decides.
+
+</details>
+
 ## Record your first play
 
 1. Tap **Continue** in the start menu or **Connect Spotify** on Home.
@@ -29,11 +57,11 @@ To switch later, press and hold the app icon and select **Start menu**.
 
 Supported players include Spotify, YouTube Music, Tidal, Deezer, Apple Music, SoundCloud, Amazon Music and TuneIn. Regular YouTube videos do not count.
 
-When connected to a server, the app creates a key named `Playtrail Android` for your account and does not keep your password. Plays wait on your phone while the server is unreachable. You do not need to configure multi-scrobbler for these phone plays.
+When connected to your own server, the app creates a key named `ListenBrainz` for your account and does not keep your password. Plays wait on your phone while the server is unreachable. You do not need to configure multi-scrobbler for these phone plays.
 
 ## Manage this phone
 
-Open **Settings → Connect → This phone** inside the Android app. This section shows the last track sent and any delivery error. The app adds it to the settings page, so it only appears inside the app. Before your first visit, **Listening along** in the start menu also shows the status and player switches.
+Open **Settings → This phone** inside the Android app. This section shows the last track sent and any delivery error. The app adds it to the settings page, so it only appears inside the app. Before your first visit, **Listening along** in the start menu also shows the status and player switches.
 
 ![This phone settings, player switches and the Change server option](screenshots/android-settings.png)
 
@@ -41,6 +69,8 @@ Open **Settings → Connect → This phone** inside the Android app. This sectio
 - **Battery optimisation** controls background operation. Android may ask once to let Playtrail run without battery restrictions.
 - **Home network** appears in local mode. Turn it on to open the displayed address on another device on your Wi-Fi. Playtrail uses port `4110`. Access from other devices is off by default.
 - **Change server** returns to the start menu.
+
+The app uses your phone’s own colours. Turn off **System colours** under **Settings → Display** to use Playtrail’s colours and themes instead.
 
 ## Troubleshooting
 
@@ -50,6 +80,7 @@ Start with the status under **This phone**. If Settings will not open, use the a
 | --- | --- |
 | The password works in your browser but the app cannot sign in | On a shared server, enter the username for your own account. |
 | A login page appears in front of Playtrail | For Cloudflare Access, ask the server owner for a service token covered by a **Service Auth** policy. Enter its Client ID and Client Secret in the app. |
+| Play Protect blocks the installation | See [If Play Protect blocks the app](#if-play-protect-blocks-the-app). |
 | Only one player is missing | Check its switch under **This phone** and confirm the player shows a media notification. |
 | Plays stop arriving after a few days | Check notification access and battery optimisation. Some manufacturers apply [additional background limits](https://dontkillmyapp.com). |
 

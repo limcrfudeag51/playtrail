@@ -6,7 +6,7 @@ function play(node, frames, duration, delay = 0, easing = out) {
 }
 // a soft rise out of a little blur: for content that arrives while a cover is still flying in
 const soft = (node, delay, distance = 12) => play(node, [
-  {opacity:0, transform:'translateY('+distance+'px)', filter:'blur(6px)'},
+  {opacity:0, transform:'translateY('+distance+'px)', filter:'var(--blur-in,blur(6px))'},
   {opacity:1, transform:'none', filter:'blur(0)'}
 ], 560, delay, 'cubic-bezier(.2,.8,.2,1)');
 const reveal = (node, delay, distance = 14) => play(node, [

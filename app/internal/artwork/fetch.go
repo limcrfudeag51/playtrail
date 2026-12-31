@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"playtrail/internal/egress"
 	"playtrail/internal/store"
 	"playtrail/internal/textnorm"
 )
@@ -28,6 +30,7 @@ type Fetcher struct {
 	Store          *store.Store
 	Dir            string // <data>/images
 	Sources        []Source
+	Gate           egress.Gate       // which sources this account allows; without one no picture is downloaded
 	ImageTransport http.RoundTripper // nil uses the shared public-only transport
 	Log            *slog.Logger
 	OnSaved        func()  // called after new pictures were stored (to drop cached pages)
@@ -40,6 +43,8 @@ type Fetcher struct {
 	kickOnce   sync.Once
 	kick       chan struct{}
 	own        lane // of the library
+	offers     offerBox
+	yearMisses map[int64]*yearMiss // per album; only used by yearRound, so by one goroutine
 }
 
 // Library is the user's own music library (Navidrome).
@@ -57,12 +62,25 @@ func (f *Fetcher) Replacing() func() {
 
 type epochKey struct{}
 
-// pin remembers the current epoch in ctx; stale then reports whether a restore came in between.
+// pin remembers the current epoch in ctx; stale then reports whether a restore came in between. It also adds the account's gate.
 func (f *Fetcher) pin(ctx context.Context) context.Context {
 	if ctx.Value(epochKey{}) != nil {
 		return ctx
 	}
-	return context.WithValue(ctx, epochKey{}, f.epoch.Load())
+	return context.WithValue(f.gated(ctx), epochKey{}, f.epoch.Load())
+}
+
+func (f *Fetcher) gated(ctx context.Context) context.Context {
+	if f.Gate == nil {
+		return ctx
+	}
+	return egress.With(ctx, f.Gate)
+}
+
+// Searching reports whether any source is switched on, so whether looking for pictures makes sense.
+func (f *Fetcher) Searching() bool {
+	ctx := f.gated(context.Background())
+	return slices.ContainsFunc(f.Sources, func(s Source) bool { return !egress.Off(ctx, s.ID()) })
 }
 
 func (f *Fetcher) stale(ctx context.Context) bool {
@@ -87,7 +105,7 @@ func (f *Fetcher) Kick() {
 func (f *Fetcher) kicked() bool { return len(f.kicks()) > 0 }
 
 // rulesVersion goes up whenever the matching rules change, so earlier misses are tried again once.
-const rulesVersion = 5
+const rulesVersion = 6
 
 // Signature describes the active sources and rules; it changes when a retry of all misses makes sense.
 func (f *Fetcher) Signature() string {
@@ -107,7 +125,9 @@ func (f *Fetcher) Run(stop <-chan struct{}, interval time.Duration) {
 	for i, src := range f.Sources {
 		ids[i] = src.ID()
 	}
-	f.Log.Info("fetching pictures enabled", "sources", ids)
+	if f.Searching() {
+		f.Log.Info("fetching pictures enabled", "sources", ids)
+	}
 	t := time.NewTicker(interval)
 	defer t.Stop()
 	ctx, cancel := context.WithCancel(context.Background()) // stop also aborts a running round
@@ -130,9 +150,9 @@ func (f *Fetcher) Run(stop <-chan struct{}, interval time.Duration) {
 			}
 			more, _ = f.round(ctx, 50)
 		}
-		for ctx.Err() == nil && !f.kicked() { // then release years, one after the other: together they would query MusicBrainz too often
-			if full, _ := f.yearRound(ctx, 50); !full {
-				break
+		if ctx.Err() == nil && !f.kicked() { // then release years, one after the other: together they would query MusicBrainz too often
+			if full, _ := f.yearRound(ctx, 50); full {
+				continue // pictures that may be tried again by now go in between
 			}
 		}
 		select {
@@ -200,8 +220,8 @@ func (f *Fetcher) round(ctx context.Context, limit int) (full bool, saved int) {
 	}
 	defer show()
 	for _, kind := range []string{"album", "artist"} {
-		if len(f.Sources) == 0 && !f.hasLibrary(kind) {
-			continue // nobody to ask
+		if !f.Searching() && !f.hasLibrary(kind) {
+			continue // nobody to ask, or everything is switched off: a miss now says nothing, so do not record one
 		}
 		items, err := f.Store.MissingImages(kind, limit)
 		if err != nil {
@@ -323,6 +343,10 @@ func (f *Fetcher) questions(kind string, m store.Missing, library bool) (out []q
 	}
 	online := func(src Source, find func(context.Context) (string, error)) {
 		out = append(out, question{src.ID(), func(ctx context.Context) ([]byte, error) {
+			if egress.Off(ctx, src.ID()) {
+				return nil, nil
+			}
+			ctx = egress.To(ctx, src.ID())
 			u, err := find(ctx)
 			if err != nil || u == "" {
 				return nil, err
@@ -519,16 +543,17 @@ func (f *Fetcher) download(ctx context.Context, raw string) ([]byte, error) {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", "Playtrail/1.0 (self-hosted scrobbler)")
-	hc := http.Client{Timeout: 15 * time.Second, Transport: publicImageTransport,
+	next := http.RoundTripper(publicImageTransport)
+	if f.ImageTransport != nil {
+		next = f.ImageTransport
+	}
+	hc := http.Client{Timeout: 15 * time.Second, Transport: egress.Transport{Next: next},
 		CheckRedirect: func(next *http.Request, via []*http.Request) error {
 			if len(via) >= 5 {
 				return errors.New("too many redirects")
 			}
 			return validatePublicURL(next.URL)
 		}}
-	if f.ImageTransport != nil {
-		hc.Transport = f.ImageTransport
-	}
 	resp, err := hc.Do(req)
 	if err != nil {
 		return nil, err
@@ -571,7 +596,7 @@ func (f *Fetcher) FromBytes(raw []byte) (string, error) { return f.save(raw) }
 
 // FromURL downloads a picture from a public link someone pasted (http/https only) and returns its id.
 func (f *Fetcher) FromURL(ctx context.Context, u string) (string, error) {
-	raw, err := f.download(ctx, u)
+	raw, err := f.download(egress.To(f.gated(ctx), "link"), u)
 	if err != nil {
 		return "", fmt.Errorf("download failed: %w", err)
 	}

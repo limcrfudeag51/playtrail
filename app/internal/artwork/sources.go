@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"playtrail/internal/egress"
 	"playtrail/internal/store"
 )
 
@@ -73,11 +74,19 @@ type deezer struct {
 func (d *deezer) ID() string { return "deezer" }
 
 type dzHit struct {
+	ID          int64
 	Name, Title string
 	Artist      struct{ Name string }
-	Album       struct{ ID int64 }
-	PictureXL   string `json:"picture_xl"`
-	CoverXL     string `json:"cover_xl"`
+	Album       struct {
+		ID          int64
+		Title       string
+		CoverXL     string `json:"cover_xl"`
+		CoverMedium string `json:"cover_medium"`
+	}
+	PictureXL     string `json:"picture_xl"`
+	PictureMedium string `json:"picture_medium"`
+	CoverXL       string `json:"cover_xl"`
+	CoverMedium   string `json:"cover_medium"`
 }
 
 func (d *deezer) get(ctx context.Context, path string, v any) error {
@@ -115,12 +124,34 @@ func dzPic(u string) string {
 	return u
 }
 
+// photo drops the cover of an album: Deezer gives that for an artist without a photo.
+func (d *deezer) photo(ctx context.Context, artist dzHit) (string, error) {
+	u := dzPic(artist.PictureXL)
+	if u == "" {
+		return "", nil
+	}
+	var albums struct {
+		Data []struct {
+			Cover string `json:"md5_image"`
+		}
+	}
+	if err := d.get(ctx, fmt.Sprintf("/artist/%d/albums?limit=300", artist.ID), &albums); err != nil {
+		return "", err
+	}
+	for _, a := range albums.Data {
+		if a.Cover != "" && strings.Contains(u, "/artist/"+a.Cover+"/") {
+			return "", nil
+		}
+	}
+	return u, nil
+}
+
 func (d *deezer) Find(ctx context.Context, kind string, m store.Missing) (string, error) {
 	if kind == "artist" {
 		hits, err := d.search(ctx, "artist", m.Name)
 		for _, h := range hits {
 			if same(m.Name, h.Name) {
-				return dzPic(h.PictureXL), err
+				return d.photo(ctx, h)
 			}
 		}
 		return "", err
@@ -177,6 +208,9 @@ type caa struct {
 
 func (c *caa) ID() string { return "caa" }
 
+// mayMB reports whether MusicBrainz may be asked, by the server and by this account.
+func (c *caa) mayMB(ctx context.Context) bool { return c.mbs && !egress.Off(ctx, "musicbrainz") }
+
 // Find only handles albums: the Cover Art Archive has no artist pictures.
 func (c *caa) Find(ctx context.Context, kind string, m store.Missing) (string, error) {
 	if kind != "album" {
@@ -184,7 +218,7 @@ func (c *caa) Find(ctx context.Context, kind string, m store.Missing) (string, e
 	}
 	var g mbGroup
 	if m.MBID != "" {
-		if u, err := c.front(ctx, "release", m.MBID); u != "" || err != nil || !c.mbs {
+		if u, err := c.front(ctx, "release", m.MBID); u != "" || err != nil || !c.mayMB(ctx) {
 			return u, err
 		}
 		var err error // this edition has no cover: another edition of the same album may
@@ -192,7 +226,7 @@ func (c *caa) Find(ctx context.Context, kind string, m store.Missing) (string, e
 			return "", err
 		}
 	}
-	if g.ID == "" && c.mbs && m.Artist != "" {
+	if g.ID == "" && c.mayMB(ctx) && m.Artist != "" {
 		found, err := c.search(ctx, bare(m.Name), m.Artist)
 		if err != nil {
 			return "", err
@@ -207,7 +241,7 @@ func (c *caa) Find(ctx context.Context, kind string, m store.Missing) (string, e
 // FindBySong asks MusicBrainz for recordings by this artist on an album with this title. When they are on different
 // albums with that title (two mixes named "DJ-Kicks") it is unclear which one was played, so none is used.
 func (c *caa) FindBySong(ctx context.Context, m store.Missing) (string, error) {
-	if !c.mbs || m.Artist == "" || m.Loose {
+	if !c.mayMB(ctx) || m.Artist == "" || m.Loose {
 		return "", nil
 	}
 	var r struct {
@@ -277,7 +311,7 @@ func (c mbCredit) String() (s string) {
 
 // mb asks MusicBrainz for path (after its base URL) into v.
 func (c *caa) mb(ctx context.Context, path string, v any) error {
-	return c.lane.get(ctx, c.hc, mbGap, c.ep.MusicBrainz+path, v)
+	return c.lane.get(egress.To(ctx, "musicbrainz"), c.hc, mbGap, c.ep.MusicBrainz+path, v)
 }
 
 // release returns the group a release belongs to and the date of the release itself; both empty for an unknown id.
@@ -294,17 +328,22 @@ func (c *caa) release(ctx context.Context, mbid string) (g mbGroup, date string,
 
 // search returns the albums MusicBrainz finds, best first; only near-certain hits (score 95+) count.
 func (c *caa) search(ctx context.Context, name, artist string) (out []mbGroup, err error) {
-	var r struct {
-		Groups []mbGroup `json:"release-groups"`
-	}
-	q := fmt.Sprintf(`releasegroup:"%s" AND artist:"%s"`, lucene(name), lucene(artist))
-	err = c.mb(ctx, "/release-group?fmt=json&limit=10&query="+url.QueryEscape(q), &r)
-	for _, g := range r.Groups {
+	found, err := c.groups(ctx, fmt.Sprintf(`releasegroup:"%s" AND artist:"%s"`, lucene(name), lucene(artist)))
+	for _, g := range found {
 		if g.Score >= 95 {
 			out = append(out, g)
 		}
 	}
 	return out, err
+}
+
+// groups returns everything MusicBrainz finds with a question in its own search language.
+func (c *caa) groups(ctx context.Context, q string) ([]mbGroup, error) {
+	var r struct {
+		Groups []mbGroup `json:"release-groups"`
+	}
+	err := c.mb(ctx, "/release-group?fmt=json&limit=10&query="+url.QueryEscape(q), &r)
+	return r.Groups, err
 }
 
 // lucene escapes a value for a quoted MusicBrainz search term.
@@ -362,28 +401,33 @@ func (it spItem) artist() string {
 	return strings.Join(names, ", ")
 }
 
-func (sp *spotify) Find(ctx context.Context, kind string, m store.Missing) (string, error) {
+func (sp *spotify) search(ctx context.Context, kind, q string, limit int) (artists, albums []spItem, err error) {
 	tok, err := sp.token(ctx)
 	if err != nil {
-		return "", err
+		return nil, nil, err
 	}
+	req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("%s/search?limit=%d&type=%s&q=%s", sp.ep.SpotifyAPI, limit, kind, url.QueryEscape(q)), nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+tok)
+	var r struct{ Artists, Albums struct{ Items []spItem } }
+	err = sp.lane.ask(ctx, sp.hc, spotifyGap, req, &r)
+	return r.Artists.Items, r.Albums.Items, err
+}
+
+func (sp *spotify) Find(ctx context.Context, kind string, m store.Missing) (string, error) {
 	q := m.Name
 	if kind == "album" {
 		q = fmt.Sprintf(`album:%q artist:%q`, m.Name, m.Artist)
 	}
-	req, err := http.NewRequest(http.MethodGet, sp.ep.SpotifyAPI+"/search?limit=5&type="+kind+"&q="+url.QueryEscape(q), nil)
+	artists, items, err := sp.search(ctx, kind, q, 5)
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("Authorization", "Bearer "+tok)
-	var r struct{ Artists, Albums struct{ Items []spItem } }
-	if err := sp.lane.ask(ctx, sp.hc, spotifyGap, req, &r); err != nil {
-		return "", err
-	}
-	items := r.Albums.Items
 	hits := Match(m, len(items), func(i int) (string, string) { return items[i].Name, items[i].artist() })
 	if kind == "artist" {
-		items = r.Artists.Items
+		items = artists
 		for i, it := range items {
 			if same(m.Name, it.Name) {
 				hits = append(hits, i)

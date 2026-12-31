@@ -72,7 +72,7 @@ func serveImageFile(w http.ResponseWriter, r *http.Request, p string) bool {
 
 func (s *Server) imageStatus(w http.ResponseWriter, r *http.Request) {
 	a, ar := s.St.CountMissingImages()
-	jsonOK(w, map[string]any{"albums": a, "artists": ar})
+	jsonOK(w, map[string]any{"albums": a, "artists": ar, "any": s.St.AnyArtist()})
 }
 
 // imageRetry forgets earlier misses and references to missing files; the background fetcher then tries them all again.
@@ -81,19 +81,27 @@ func (s *Server) imageRetry(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 400, "Fetching pictures is turned off")
 		return
 	}
+	if len(s.Art.Sources) > 0 && !s.Art.Searching() {
+		jsonErr(w, 409, offMsg)
+		return
+	}
 	s.RestoreMu.RLock()
 	defer s.RestoreMu.RUnlock()
 	fixed := s.Art.RepairBroken()
 	s.St.ClearTries()
 	s.Art.Kick() // search right away, do not wait for the minute timer
 	a, ar := s.St.CountMissingImages()
-	jsonOK(w, map[string]any{"albums": a, "artists": ar, "fixed": fixed})
+	jsonOK(w, map[string]any{"albums": a, "artists": ar, "any": s.St.AnyArtist(), "fixed": fixed})
 }
 
 // imageRecheck runs in the background: it can take minutes, so the answer is only how many albums will be checked.
 func (s *Server) imageRecheck(w http.ResponseWriter, r *http.Request) {
 	if s.Art == nil {
 		jsonErr(w, 400, "Fetching pictures is turned off")
+		return
+	}
+	if len(s.Art.Sources) > 0 && !s.Art.Searching() {
+		jsonErr(w, 409, offMsg)
 		return
 	}
 	if s.Art.Rechecking() {

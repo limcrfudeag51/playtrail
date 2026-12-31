@@ -5,7 +5,7 @@
   "demo": "https://playtrail-demo.netlify.app",
   "out": "out",
   "versions": [
-    { "id": "stable", "label": "0.5", "path": "", "branch": "main", "docs": "../docs", "repo": ".." },
-    { "id": "beta", "label": "0.6 beta", "path": "beta", "branch": "beta", "docs": "../beta/docs", "repo": "../beta" }
+    { "id": "stable", "label": "0.6", "path": "", "branch": "main", "docs": "../docs", "repo": ".." },
+    { "id": "beta", "label": "Beta", "path": "beta", "branch": "beta", "docs": "../beta/docs", "repo": "../beta" }
   ]
 }

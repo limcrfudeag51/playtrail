@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"encoding/csv"
 	"encoding/json"
-	"errors"
 	"io"
 	"strconv"
 	"strings"
@@ -14,7 +13,18 @@ import (
 	"playtrail/internal/store"
 )
 
-func errFormat(msg string) error { return errors.New("unknown file format: " + msg) }
+// FormatError means that this is not the file an importer wanted. Say is for the person who chose it, the rest for the log.
+type FormatError struct{ Detail, Say string }
+
+func (e *FormatError) Error() string { return "unknown file format: " + e.Detail }
+
+// WrongFile is what a FormatError says when nothing more helpful is known.
+const WrongFile = "This is not an export this source can read. Check the source and the file"
+
+func errFormat(detail string) error { return &FormatError{detail, WrongFile} }
+
+// errChoose is for a file that is recognised but not the right one: say tells which one to choose.
+func errChoose(say string) error { return &FormatError{say, say} }
 
 func init() {
 	register(listenbrainz{})
@@ -43,13 +53,16 @@ type lbRow struct {
 			DurationMS float64  `json:"duration_ms"`
 			Duration   float64  `json:"duration"`
 			Artists    []string `json:"artist_mbids"`
+			Names      []string `json:"artist_names"` // tells "Tyler, The Creator" from two artists
+			Player     string   `json:"media_player"`
+			Client     string   `json:"submission_client"` // "Playtrail": our own export
 			Recording  string   `json:"recording_mbid"`
 			Release    string   `json:"release_mbid"`
 		} `json:"additional_info"`
 	} `json:"track_metadata"`
 }
 
-func (listenbrainz) Parse(r io.Reader, emit func(store.Listen) error) error {
+func (listenbrainz) Parse(r io.Reader, emit func(store.Listen) error, _ func(string)) error {
 	br := bufio.NewReaderSize(r, 1<<20)
 	dec := json.NewDecoder(br)
 	handle := func(row lbRow) error {
@@ -57,12 +70,20 @@ func (listenbrainz) Parse(r io.Reader, emit func(store.Listen) error) error {
 		if row.Meta.Info.DurationMS > 0 {
 			d = int(row.Meta.Info.DurationMS / 1000)
 		}
-		return emit(store.Listen{Artists: split(row.Meta.Artist), ArtistMBIDs: row.Meta.Info.Artists, Track: row.Meta.Track, Album: row.Meta.Release,
-			TrackMBID: row.Meta.Info.Recording, AlbumMBID: row.Meta.Info.Release, TS: int64(row.ListenedAt), Client: "listenbrainz", Duration: d})
+		artists, app := row.Meta.Info.Names, strings.TrimSpace(row.Meta.Info.Player)
+		if len(artists) == 0 {
+			artists = split(row.Meta.Artist)
+		}
+		if app == "" {
+			app = "listenbrainz"
+		}
+		return emit(store.Listen{Artists: artists, Exact: len(row.Meta.Info.Names) > 1, ArtistMBIDs: row.Meta.Info.Artists, Track: row.Meta.Track, Album: row.Meta.Release,
+			TrackMBID: row.Meta.Info.Recording, AlbumMBID: row.Meta.Info.Release, TS: int64(row.ListenedAt), Client: app, Duration: d,
+			Own: row.Meta.Info.Client == "Playtrail"})
 	}
 	first, err := peekJSON(br)
 	if err != nil {
-		return errFormat("empty file")
+		return errChoose("This file is empty")
 	}
 	if first == '[' {
 		dec.Token()
@@ -99,11 +120,11 @@ func (lastfm) Hint() string {
 	return "CSV or JSON export of your scrobbles (e.g. from lastfm.ghan.nl or benjaminbenben.com/lastfm-to-csv)"
 }
 
-func (lastfm) Parse(r io.Reader, emit func(store.Listen) error) error {
-	br := bufio.NewReaderSize(io.LimitReader(r, 512<<20), 1<<20)
+func (lastfm) Parse(r io.Reader, emit func(store.Listen) error, _ func(string)) error {
+	br := bufio.NewReaderSize(r, 1<<20)
 	first, err := peekJSON(br)
 	if err != nil {
-		return errFormat("empty file")
+		return errChoose("This file is empty")
 	}
 	if first == '{' || first == '[' {
 		return lastfmJSONStream(br, first, emit)
@@ -118,7 +139,7 @@ func csvWithHead(r io.Reader) (*csv.Reader, map[string]int, error) {
 	cr.LazyQuotes = true
 	head, err := cr.Read()
 	if err != nil {
-		return nil, nil, errFormat("empty CSV")
+		return nil, nil, errChoose("This file is empty")
 	}
 	idx := map[string]int{}
 	for i, h := range head {
@@ -309,8 +330,8 @@ type malojaScrobble struct {
 	Origin   string `json:"origin"`
 }
 
-func (maloja) Parse(r io.Reader, emit func(store.Listen) error) error {
-	br := bufio.NewReaderSize(io.LimitReader(r, 512<<20), 1<<20)
+func (maloja) Parse(r io.Reader, emit func(store.Listen) error, _ func(string)) error {
+	br := bufio.NewReaderSize(r, 1<<20)
 	first, err := peekJSON(br)
 	if err != nil || first != '{' {
 		return errFormat("expected a JSON object")
@@ -361,7 +382,7 @@ func (tidal) ID() string   { return "tidal" }
 func (tidal) Name() string { return "Tidal" }
 func (tidal) Hint() string { return "streaming.csv from your Tidal data download" }
 
-func (tidal) Parse(r io.Reader, emit func(store.Listen) error) error {
+func (tidal) Parse(r io.Reader, emit func(store.Listen) error, leave func(why string)) error {
 	cr, idx, err := csvWithHead(r)
 	if err != nil {
 		return err
@@ -386,10 +407,12 @@ func (tidal) Parse(r io.Reader, emit func(store.Listen) error) error {
 			return errFormat(err.Error())
 		}
 		if pt := get(row, "product_type"); pt != "" && pt != "TRACK" {
+			leave(NoMusic)
 			continue
 		}
 		t, err := time.Parse(time.RFC3339, get(row, "entry_date"))
 		if err != nil {
+			leave(Incomplete)
 			continue
 		}
 		ms, _ := strconv.ParseFloat(get(row, "stream_duration_ms"), 64)

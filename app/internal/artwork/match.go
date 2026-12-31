@@ -71,25 +71,31 @@ func artistOK(want, got string) bool {
 }
 
 // Match returns which of n results have the title and artist of album m. Results with exactly that title
-// go before ones that differ in "(Deluxe Edition)" and such. Without an artist nothing matches: a title alone says too little.
-func Match(m store.Missing, n int, result func(i int) (title, artist string)) (exact []int) {
+// go before ones that differ in "(Deluxe Edition)" and such, and among those the ones with exactly that artist
+// before "A, B" for A. Without an artist nothing matches: a title alone says too little.
+func Match(m store.Missing, n int, result func(i int) (title, artist string)) []int {
 	if m.Artist == "" {
 		return nil
 	}
-	var close []int
+	var found [4][]int // best first
 	for i := range n {
 		title, artist := result(i)
 		if !sameAlbum(m.Name, title, m.Artist) || !artistOK(m.Artist, artist) {
 			continue
 		}
-		if plain(m.Name) == plain(title) {
-			exact = append(exact, i)
-		} else {
-			close = append(close, i)
+		at := 0
+		if plain(m.Name) != plain(title) {
+			at += 2
+		}
+		if plain(m.Artist) != plain(artist) {
+			at++
+		}
+		found[at] = append(found[at], i)
+	}
+	for _, f := range found {
+		if len(f) > 0 {
+			return f
 		}
 	}
-	if len(exact) > 0 {
-		return exact
-	}
-	return close
+	return nil
 }

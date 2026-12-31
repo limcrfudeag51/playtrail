@@ -22,6 +22,9 @@ func TestNewer(t *testing.T) {
 		{"v0.4.2", "dev", false},
 		{"nonsense", "v0.4.1", false},
 		{"v0.5.0-rc1", "v0.4.1", true},
+		{"v0.6.0", "v0.6.0-beta.1", true},
+		{"v0.5.1", "v0.6.0-beta.1", false},
+		{"v0.6.0-beta.1", "v0.6.0-beta.1", false},
 	}
 	for _, c := range cases {
 		if got := newer(c.tag, c.cur); got != c.want {

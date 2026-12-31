@@ -6,7 +6,7 @@ This page uses Navidrome as an example. For another app, follow [Connect your mu
 
 ## 1. Create a key
 
-Open **Settings → API keys** in Playtrail. Enter a name you will recognise, such as `Navidrome`, and select **Create key**. Copy the key now, because Playtrail only shows it once.
+Open **Settings → Connections** in Playtrail. Enter a name you will recognise, such as `Navidrome`, and select **Create key**. Copy the key now, because Playtrail only shows it once.
 
 ## 2. Give the key to your music app
 

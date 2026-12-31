@@ -33,7 +33,7 @@ func (s *Store) MissingImages(kind string, limit int) ([]Missing, error) {
 		return nil, err
 	}
 	return scanMissing(s.DB.Query(from+` LEFT JOIN image_tries t ON t.kind=? AND t.item_id=x.id
-		WHERE (x.image IS NULL OR x.image='') AND (t.at IS NULL OR t.at<=?)
+		WHERE (x.image IS NULL OR x.image='') AND (t.at IS NULL OR t.at<=?) AND coalesce(`+ownPicture(kind)+`,'')!='none'
 		ORDER BY t.at NULLS FIRST, x.id DESC LIMIT ?`, kind, cutoff, limit))
 }
 
@@ -69,6 +69,10 @@ func missingFrom(kind string) (string, error) {
 const albumArtist = `COALESCE((SELECT ar.name FROM album_artists aa JOIN artists ar ON ar.id=aa.artist_id
 	WHERE aa.album_id=x.id ORDER BY aa.is_primary DESC LIMIT 1),'')`
 
+// albumArtistID is the id of that same artist.
+const albumArtistID = `COALESCE((SELECT ar.id FROM album_artists aa JOIN artists ar ON ar.id=aa.artist_id
+	WHERE aa.album_id=x.id ORDER BY aa.is_primary DESC LIMIT 1),0)`
+
 func scanMissing(rows *sql.Rows, err error) ([]Missing, error) {
 	if err != nil {
 		return nil, err
@@ -90,12 +94,13 @@ func scanMissing(rows *sql.Rows, err error) ([]Missing, error) {
 func NavidromeCoverKey(albumID int64) string { return fmt.Sprintf("navidrome_cover:%d", albumID) }
 
 // SetFoundImage stores a picture that was looked up for m. A lookup takes a while, so it only counts when the item
-// still has the picture it had then and is still the same item (ids are used again). set=false: nothing was changed.
+// still has the picture it had then and is still the same item (ids are used again), and nobody chose its picture. set=false: nothing was changed.
 func (s *Store) SetFoundImage(kind string, m Missing, image string) (set bool, err error) {
-	q := `UPDATE artists SET image=? WHERE id=? AND coalesce(image,'')=? AND name=? AND ?=''`
+	q := `UPDATE artists AS x SET image=? WHERE x.id=? AND coalesce(x.image,'')=? AND x.name=? AND ?=''`
 	if kind == "album" {
 		q = `UPDATE albums AS x SET image=? WHERE x.id=? AND coalesce(x.image,'')=? AND x.title=? AND ` + albumArtist + `=?`
 	}
+	q += ` AND CASE coalesce(` + ownPicture(kind) + `,'') WHEN 'none' THEN 0 WHEN 'chosen' THEN coalesce(x.image,'')='' ELSE 1 END`
 	r, err := s.DB.Exec(q, image, m.ID, m.Image, m.Name, m.Artist)
 	if err != nil {
 		return false, err
@@ -110,10 +115,18 @@ func (s *Store) SetImage(kind string, id int64, image string) error {
 	if err != nil {
 		return err
 	}
-	if _, err = s.DB.Exec(`UPDATE `+table+` SET image=? WHERE id=?`, image, id); err != nil {
+	return setImage(s.DB, table, kind, id, image)
+}
+
+func setImage(q execer, table, kind string, id int64, image string) error {
+	r, err := q.Exec(`UPDATE `+table+` SET image=? WHERE id=?`, image, id)
+	if err != nil {
 		return err
 	}
-	return keepUnplayed(s.DB, kind, id)
+	if n, _ := r.RowsAffected(); n == 0 { // merged into another one or removed meanwhile
+		return ErrItemGone
+	}
+	return keepUnplayed(q, kind, id)
 }
 
 // Image returns the stored picture id for an artist or album, or "" when unset.
@@ -127,9 +140,33 @@ func (s *Store) Image(kind string, id int64) string {
 	return img
 }
 
-// DeleteUnreferencedImage removes cached image files for ids no longer referenced by any artist or album.
+// HoldImages keeps every picture file where it is until the function it returns is called: a backup is being written.
+func (s *Store) HoldImages(dir string) func() {
+	s.holdMu.Lock()
+	defer s.holdMu.Unlock()
+	s.holds++
+	return func() {
+		s.holdMu.Lock()
+		s.holds--
+		var ids []string
+		if s.holds == 0 {
+			ids, s.held = s.held, nil
+		}
+		s.holdMu.Unlock()
+		s.DeleteUnreferencedImage(dir, ids...)
+	}
+}
+
+// DeleteUnreferencedImage removes cached image files for ids no longer referenced by any artist or album, nor by a merge or a choice
+// that can be undone.
 func (s *Store) DeleteUnreferencedImage(dir string, ids ...string) {
 	if dir == "" {
+		return
+	}
+	s.holdMu.Lock()
+	defer s.holdMu.Unlock()
+	if s.holds > 0 {
+		s.held = append(s.held, ids...)
 		return
 	}
 	for _, img := range ids {
@@ -137,7 +174,9 @@ func (s *Store) DeleteUnreferencedImage(dir string, ids ...string) {
 			continue
 		}
 		var refs int
-		if s.DB.QueryRow(`SELECT (SELECT count(*) FROM artists WHERE image=?) + (SELECT count(*) FROM albums WHERE image=?) + (SELECT count(*) FROM settings WHERE k='avatar' AND v=?)`, img, img, img).Scan(&refs) == nil && refs == 0 {
+		if s.DB.QueryRow(`SELECT (SELECT count(*) FROM artists WHERE image=?) + (SELECT count(*) FROM albums WHERE image=?) + (SELECT count(*) FROM settings WHERE k='avatar' AND v=?)
+			+ (SELECT count(*) FROM merges WHERE from_image=? OR into_image=?)
+			+ (SELECT count(*) FROM settings WHERE k=? OR k>? AND k<?)`, img, img, img, img, img, oldPicture+img, oldPicture+img+":", oldPicture+img+";").Scan(&refs) == nil && refs == 0 {
 			_ = os.RemoveAll(filepath.Join(dir, img[:2], img))
 		}
 	}
@@ -155,6 +194,15 @@ func (s *Store) MarkTried(kind string, id int64, next time.Time) error {
 
 // ClearTries forgets failed lookups so every missing picture is tried again.
 func (s *Store) ClearTries() { s.DB.Exec(`DELETE FROM image_tries`) }
+
+// ForgetMisses lets everything that was not found before be looked up again: a source was switched on that was not asked then.
+func (s *Store) ForgetMisses() error {
+	if _, err := s.DB.Exec(`DELETE FROM image_tries`); err != nil {
+		return err
+	}
+	_, err := s.DB.Exec(`DELETE FROM album_years WHERE year=0`)
+	return err
+}
 
 func imageTable(kind string) (string, error) {
 	t := map[string]string{"artist": "artists", "album": "albums"}[kind]
@@ -218,18 +266,24 @@ func (s *Store) ClearImage(kind string, id int64) error {
 	return err
 }
 
-// CountMissingImages counts albums and artists without a picture.
+// CountMissingImages counts albums and artists without a picture, except those that are meant to have none.
 func (s *Store) CountMissingImages() (albums, artists int) {
-	s.DB.QueryRow(`SELECT count(*) FROM albums WHERE image IS NULL OR image=''`).Scan(&albums)
-	s.DB.QueryRow(`SELECT count(*) FROM artists WHERE image IS NULL OR image=''`).Scan(&artists)
+	s.DB.QueryRow(`SELECT count(*) FROM albums x WHERE (image IS NULL OR image='') AND coalesce(` + ownPicture("album") + `,'')!='none'`).Scan(&albums)
+	s.DB.QueryRow(`SELECT count(*) FROM artists x WHERE (image IS NULL OR image='') AND coalesce(` + ownPicture("artist") + `,'')!='none'`).Scan(&artists)
 	return
+}
+
+// AnyArtist reports whether there is anything in the library.
+func (s *Store) AnyArtist() (any bool) {
+	s.DB.QueryRow(`SELECT EXISTS (SELECT 1 FROM artists)`).Scan(&any)
+	return any
 }
 
 // SuspectAlbums lists albums with a picture whose title equals one of their own track titles: that is how
 // albums made up from a single track look, and an old title-only search may have given them another artist's cover.
 func (s *Store) SuspectAlbums() ([]int64, error) {
-	rows, err := s.DB.Query(`SELECT b.id FROM albums b WHERE b.image IS NOT NULL AND b.image!=''
-		AND EXISTS (SELECT 1 FROM tracks t WHERE t.album_id=b.id AND t.title COLLATE LGFOLD = b.title) ORDER BY b.id`)
+	rows, err := s.DB.Query(`SELECT x.id FROM albums x WHERE x.image IS NOT NULL AND x.image!='' AND coalesce(` + ownPicture("album") + `,'kept')='kept'
+		AND EXISTS (SELECT 1 FROM tracks t WHERE t.album_id=x.id AND t.title COLLATE LGFOLD = x.title) ORDER BY x.id`)
 	if err != nil {
 		return nil, err
 	}

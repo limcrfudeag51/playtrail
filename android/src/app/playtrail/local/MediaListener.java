@@ -223,7 +223,7 @@ public class MediaListener extends NotificationListenerService {
     private void submit(String app, String artist, String title, String album, long durMs, long ts) {
         try {
             JSONObject listen = new JSONObject().put("listened_at", ts).put("track_metadata", meta(app, artist, title, album, durMs));
-            Log.i(TAG, "listen: " + app + " · " + artist + " – " + title);
+            Log.i(TAG, "listen from " + app); // never the title: what you play stays out of the phone's log
             net.execute(() -> send(listen));
         } catch (Exception e) {
             Log.w(TAG, "cannot build listen", e);
@@ -380,12 +380,18 @@ public class MediaListener extends NotificationListenerService {
         if (code / 100 == 3) throw new Exception(extra == null || extra.isEmpty()
                 ? T.t("er staat een loginpagina voor je server (Cloudflare Access?): vul een service token in", "there is a login page in front of your server (Cloudflare Access?): fill in a service token")
                 : T.t("het service token wordt niet geaccepteerd", "the service token is not accepted"));
+        if (code == 401 && login[1] != null && login[1].contains("\"need\":\"code\"")) throw new Exception(T.t("dit account logt in met twee stappen: typ de code uit je authenticator-app direct achter je wachtwoord", "this account uses two-step login: type the code from your authenticator app right behind your password"));
         if (code == 401) throw new Exception(user.isEmpty() ? T.t("verkeerd wachtwoord (eigen account op de NAS? vul je gebruikersnaam in)", "wrong password (your own account on the NAS? fill in your username)") : T.t("verkeerde gebruikersnaam of wachtwoord", "wrong username or password"));
         if (code == 429) throw new Exception(T.t("te veel pogingen, probeer het over een minuut opnieuw", "too many tries, try again in a minute"));
         if (code != 200 || login[0] == null) throw new Exception(T.t("inloggen mislukt (", "login failed (") + code + ")");
         String[] out = new String[2];
         code = post(base, "/api/v1/tokens", new JSONObject().put("Label", label).toString(), login[0], out, extra);
         if (code != 200) throw new Exception(T.t("sleutel maken mislukt (", "making the key failed (") + code + ")");
+        try { // the login was only for making the key: do not leave a logged-in device behind
+            post(base, "/api/v1/logout", "{}", login[0], null, extra);
+        } catch (Exception ignored) {
+            // it ends by itself after a month
+        }
         return new JSONObject(out[1]).getString("token");
     }
 }

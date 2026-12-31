@@ -268,7 +268,7 @@ func TestMergeAlbumsDropsDiscCacheAndMovesNowPlaying(t *testing.T) {
 	st.SetSetting(fmt.Sprintf("discs:%d", deluxe), "old")
 	var deluxeTrack int64
 	st.DB.QueryRow(`SELECT id FROM tracks WHERE album_id=?`, deluxe).Scan(&deluxeTrack)
-	if err := st.SetNow(deluxeTrack, 300); err != nil {
+	if err := st.SetNowPlay(deluxeTrack, 0, "", "", "", "", 300); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.MergeAlbums(deluxe, plain); err != nil {
@@ -308,8 +308,8 @@ func TestListSortedEscapesWildcardsAndSortsAccentsWithTheirLetter(t *testing.T) 
 	if fmt.Sprint(order) != fmt.Sprint(want) {
 		t.Fatalf("az order = %v, want %v", order, want)
 	}
-	// "_" and "%" are plain characters, not wildcards
-	for q, n := range map[string]int{"a_": 1, "%": 1, "fa_b": 1, "a b": 0, "z_": 0} {
+	// "_" and "%" are punctuation, not wildcards: "z_b" does not find "Zebra"
+	for q, n := range map[string]int{"a_be": 1, "%": 1, "fa_b": 1, "a b": 0, "z_b": 0, "z%a": 0} {
 		rows, _ := st.ListSorted("artist", q, "plays", 10, 0)
 		if len(rows) != n {
 			t.Fatalf("q=%q gave %d rows, want %d", q, len(rows), n)

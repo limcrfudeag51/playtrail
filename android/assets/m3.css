@@ -1,37 +1,13 @@
-/* Material 3 look for Playtrail inside the Android app. MainActivity puts the phone's own colours (Material You)
-   in front of this as --m3-<role>, for light and dark. Everything here maps Playtrail's variables and components
-   onto Material 3; !important because Playtrail's colour themes set the same variables with more specific rules. */
+/* Material 3 shapes for Playtrail inside the Android app; the letters stay Playtrail's own. The colours are --m3-<role>:
+   from the phone (m3-system.css, with the values MainActivity puts in front) or from Playtrail (m3-playtrail.css).
+   !important because Playtrail's own rules are often more specific. */
 
 :root{
-  --bg:var(--m3-surface)!important; --group:var(--m3-surface-container)!important; --raise:var(--m3-surface-container-highest)!important;
-  --fill:var(--m3-surface-container-high)!important; --fill-2:var(--m3-surface-container-highest)!important;
-  --text:var(--m3-on-surface)!important; --text-2:var(--m3-on-surface-variant)!important; --text-3:var(--m3-on-surface-variant)!important;
-  --line:var(--m3-outline-variant)!important; --bar:var(--m3-outline)!important;
-  --live:var(--m3-primary)!important; --accent:var(--m3-primary)!important; --accent-text:var(--m3-primary)!important;
-  --accent-fill:var(--m3-primary)!important; --on-accent:var(--m3-on-primary)!important;
-  --glass:var(--m3-surface-container)!important; --glass-2:var(--m3-surface-container-high)!important;
-  --lg:var(--m3-surface-container-low)!important; --lg-solid:var(--m3-surface-container)!important;
-  --lg-edge:transparent!important; --lg-rim:transparent!important; --lg-drop:none!important;
-  --heat0:var(--m3-surface-container-highest)!important;
-  --heat1:color-mix(in srgb,var(--m3-primary) 18%,var(--m3-surface-container-highest))!important;
-  --heat2:color-mix(in srgb,var(--m3-primary) 34%,var(--m3-surface-container-highest))!important;
-  --heat3:color-mix(in srgb,var(--m3-primary) 50%,var(--m3-surface-container-highest))!important;
-  --heat4:color-mix(in srgb,var(--m3-primary) 66%,var(--m3-surface-container-highest))!important;
-  --heat5:color-mix(in srgb,var(--m3-primary) 83%,var(--m3-surface-container-highest))!important;
-  --heat6:var(--m3-primary)!important;
-  /* type: Google Sans / Roboto, the M3 typefaces on Android */
-  --display:"Google Sans","Google Sans Text","Product Sans",Roboto,sans-serif!important;
-  --text-f:Roboto,"Google Sans Text",sans-serif!important;
   /* shape scale: small 8, medium 12, extra large 28; buttons fully round */
   --r-s:8px!important; --r-m:12px!important; --r-l:28px!important; --r-card:12px!important; --r-btn:20px!important; --r-sheet:28px!important;
   --overlay:0 1px 3px rgba(0,0,0,.3),0 4px 8px 3px rgba(0,0,0,.15)!important;
   --ease:cubic-bezier(.2,0,0,1)!important; /* M3 standard easing */
 }
-
-body,button,input,select,textarea{letter-spacing:normal!important}
-.ttl,.lead{font-weight:400!important;letter-spacing:0!important}
-h2{font-weight:500!important;letter-spacing:0!important}
-.step b,.card .chead h3,.row .t{font-weight:500!important}
 
 /* top app bar: flat surface, no blur or hairline */
 .top{background:var(--m3-surface)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border-bottom:0!important}
@@ -41,7 +17,7 @@ h2{font-weight:500!important;letter-spacing:0!important}
 /* navigation bar with the pill-shaped active indicator */
 @media (max-width:860px){
   .tabbar{background:var(--m3-surface-container)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border-top:0!important;padding:12px 0 calc(16px + env(safe-area-inset-bottom))!important}
-  .tabbar a,.tabbar button{gap:4px!important;font-size:12px!important;font-weight:500!important;letter-spacing:.5px!important;color:var(--m3-on-surface-variant)!important}
+  .tabbar a,.tabbar button{gap:4px!important;font-size:12px!important;font-weight:500!important;color:var(--m3-on-surface-variant)!important}
   .tabbar a svg,.tabbar button svg{width:24px!important;height:24px!important;padding:4px 20px;box-sizing:content-box;border-radius:16px;transition:background var(--mid)}
   .tabbar a.on,.tabbar button.on{color:var(--m3-on-surface)!important}
   .tabbar a.on svg,.tabbar button.on svg{background:var(--m3-secondary-container);color:var(--m3-on-secondary-container);stroke-width:2!important}
@@ -50,13 +26,13 @@ h2{font-weight:500!important;letter-spacing:0!important}
 /* segmented buttons (Day/Week/Month, Library tabs) */
 .seg{background:transparent!important;box-shadow:inset 0 0 0 1px var(--m3-outline)!important;border-radius:20px!important}
 .seg .thumb{border-radius:18px!important;background:var(--m3-secondary-container)!important;box-shadow:none!important}
-.seg button,.seg a{min-height:36px!important;border-radius:18px!important;font:500 14px var(--text-f)!important;letter-spacing:.1px!important;color:var(--m3-on-surface)!important}
+.seg button,.seg a{min-height:36px!important;border-radius:18px!important;font:500 14px var(--text-f)!important;color:var(--m3-on-surface)!important}
 .seg button.on,.seg a.on{color:var(--m3-on-secondary-container)!important}
 .nav a{border-radius:8px!important}
 .nav a.on{background:var(--m3-secondary-container)!important;color:var(--m3-on-secondary-container)!important}
 
 /* buttons: filled, tonal, text; the small actions are outlined chips */
-.btn{border-radius:20px!important;min-height:40px!important;padding:10px 24px!important;font-weight:500!important;font-size:14px!important;letter-spacing:.1px!important;background:var(--m3-primary)!important;color:var(--m3-on-primary)!important}
+.btn{border-radius:20px!important;min-height:40px!important;padding:10px 24px!important;font-weight:500!important;font-size:14px!important;background:var(--m3-primary)!important;color:var(--m3-on-primary)!important}
 .btn.ghost{background:var(--m3-secondary-container)!important;color:var(--m3-on-secondary-container)!important}
 .btn.danger{background:none!important;color:var(--m3-error)!important;padding:10px 12px!important}
 .actions .btn{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important;border:1px solid var(--m3-outline)!important;background:transparent!important;color:var(--m3-on-surface-variant)!important;border-radius:8px!important;min-height:32px!important;padding:0 16px!important}

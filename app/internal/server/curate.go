@@ -82,7 +82,8 @@ func userImageErr(err error) string {
 	return "That is not a usable picture"
 }
 
-// setImage changes the picture of an artist or album: a pasted link, an uploaded file, or "search again".
+// setImage changes the picture of an artist or album: a suggestion, a pasted link, an uploaded file or "search again".
+// It can also keep the drawn one, or put back what was there before.
 func (s *Server) setImage(w http.ResponseWriter, r *http.Request) {
 	kind, id := r.PathValue("kind"), pathID(r)
 	if (kind != "artist" && kind != "album") || id <= 0 || s.Art == nil {
@@ -102,8 +103,11 @@ func (s *Server) setImage(w http.ResponseWriter, r *http.Request) {
 		picture, err = s.Art.FromBytes(raw)
 	} else {
 		var in struct {
-			URL    string
-			Search bool
+			URL        string
+			Search     bool
+			Suggestion string
+			Keep       bool
+			Undo       *store.PictureUndo
 		}
 		if !decode(w, r, &in) {
 			return
@@ -111,7 +115,16 @@ func (s *Server) setImage(w http.ResponseWriter, r *http.Request) {
 		s.RestoreMu.RLock()
 		defer s.RestoreMu.RUnlock()
 		if in.Search {
+			if len(s.Art.Sources) > 0 && !s.Art.Searching() {
+				jsonErr(w, 409, offMsg)
+				return
+			}
+			decided := s.St.PictureDecision(kind, id)
+			_ = s.St.DecidePicture(kind, id, "") // asked for, so what is found may replace a chosen picture
 			found, rerr := s.Art.Refresh(r.Context(), kind, id)
+			if !found {
+				_ = s.St.DecidePicture(kind, id, decided)
+			}
 			if rerr != nil {
 				jsonErr(w, 404, "Not found")
 				return
@@ -124,43 +137,32 @@ func (s *Server) setImage(w http.ResponseWriter, r *http.Request) {
 			jsonOK(w, map[string]any{"ok": true})
 			return
 		}
+		switch {
+		case in.Undo != nil:
+			s.putBack(w, kind, id, *in.Undo)
+			return
+		case in.Keep:
+			s.keepDrawn(w, kind, id)
+			return
+		case in.Suggestion != "":
+			if picture, err = s.Art.Accept(r.Context(), kind, id, in.Suggestion); err != nil {
+				jsonErr(w, 400, acceptErr(err))
+				return
+			}
+			s.usePicture(w, kind, id, picture)
+			return
+		}
+		if !s.May("link") {
+			jsonErr(w, 409, offMsg)
+			return
+		}
 		picture, err = s.Art.FromURL(r.Context(), strings.TrimSpace(in.URL))
 	}
 	if err != nil {
 		jsonErr(w, 400, userImageErr(err))
 		return
 	}
-	prev := s.St.Image(kind, id)
-	if err := s.St.SetImage(kind, id, picture); err != nil {
-		_ = os.RemoveAll(filepath.Join(s.Art.Dir, picture[:2], picture))
-		jsonErr(w, 500, "Saving failed")
-		return
-	}
-	if prev != "" && prev != picture {
-		s.St.DeleteUnreferencedImage(s.Art.Dir, prev)
-	}
-	s.Changed()
-	jsonOK(w, map[string]any{"ok": true, "image": picture})
-}
-
-func (s *Server) mergeArtist(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Into int64 }
-	if !decode(w, r, &in) {
-		return
-	}
-	s.RestoreMu.RLock()
-	defer s.RestoreMu.RUnlock()
-	fromID := pathID(r)
-	oldImg := s.St.Image("artist", fromID)
-	if err := s.St.MergeArtists(fromID, in.Into); err != nil {
-		s.curateErr(w, "merge artists", err)
-		return
-	}
-	if oldImg != "" && s.Art != nil {
-		s.St.DeleteUnreferencedImage(s.Art.Dir, oldImg)
-	}
-	s.Changed()
-	jsonOK(w, map[string]any{"ok": true, "into": in.Into})
+	s.usePicture(w, kind, id, picture)
 }
 
 // rename handles POST /api/v1/{artists,albums,tracks}/{id}/rename.
@@ -189,7 +191,14 @@ func (s *Server) splitArtist(w http.ResponseWriter, r *http.Request) {
 	s.RestoreMu.RLock()
 	defer s.RestoreMu.RUnlock()
 	oldImg := s.St.Image("artist", pathID(r))
+	done, err := s.splitCopy(oldImg)
+	if err != nil {
+		s.Log.Error("safety copy before splitting", "err", err)
+		jsonErr(w, 500, "Creating the safety copy failed, nothing was split")
+		return
+	}
 	ids, err := s.St.SplitArtist(pathID(r), in.Names)
+	done(err == nil)
 	if err != nil {
 		s.curateErr(w, "split artist", err)
 		return

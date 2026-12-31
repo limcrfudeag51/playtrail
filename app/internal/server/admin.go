@@ -19,40 +19,77 @@ import (
 
 func (s *Server) routesAdmin(mux *http.ServeMux) {
 	w := func(pattern string, h http.HandlerFunc) { mux.HandleFunc(pattern, s.requireLogin(h, true)) }
+	mux.HandleFunc("GET /api/v1/settings", s.requireLogin(s.allSettings(mux), false))
 	mux.HandleFunc("GET /api/v1/tokens", s.requireLogin(s.listTokens, false))
 	w("POST /api/v1/tokens", s.createToken)
 	w("DELETE /api/v1/tokens/{id}", s.deleteToken)
 	mux.HandleFunc("GET /api/v1/navidrome", s.requireLogin(s.getNavidrome, false))
 	w("POST /api/v1/navidrome", s.setNavidrome)
+	w("POST /api/v1/navidrome/now", s.navidromeNow)
 	w("DELETE /api/v1/navidrome", s.clearNavidrome)
+	for _, f := range followers {
+		mux.HandleFunc("GET /api/v1/follow/"+f.path, s.requireLogin(s.getFollow(f), false))
+		w("POST /api/v1/follow/"+f.path, s.setFollow(f))
+		w("POST /api/v1/follow/"+f.path+"/now", s.followNow(f))
+		w("DELETE /api/v1/follow/"+f.path, s.clearFollow(f))
+	}
+	mux.HandleFunc("GET /api/v1/privacy", s.requireLogin(s.getPrivacy, false))
+	w("POST /api/v1/privacy", s.setPrivacy)
 	mux.HandleFunc("GET /api/v1/images", s.requireLogin(s.imageStatus, false))
+	mux.HandleFunc("GET /api/v1/images/items", s.requireLogin(s.pictureItems, false))
+	mux.HandleFunc("GET /api/v1/images/suggested/{id}", s.requireLogin(s.suggested, false))
+	mux.HandleFunc("GET /api/v1/image/{kind}/{id}/suggestions", s.requireLogin(s.suggestions, false))
 	w("POST /api/v1/images/retry", s.imageRetry)
 	w("POST /api/v1/images/recheck", s.imageRecheck)
 	mux.HandleFunc("GET /api/v1/importers", s.requireLogin(s.listImporters, false))
 	mux.HandleFunc("GET /api/v1/update", s.requireLogin(s.adminOnly(s.handleUpdate), false))
 	w("POST /api/v1/import/{source}", s.runImport)
+	w("POST /api/v1/import/{source}/preview", s.previewImport)
 	w("POST /api/v1/export", s.exportAll)
+	w("POST /api/v1/export/listens", s.exportListens)
 	w("POST /api/v1/restore", s.restore)
 	w("POST /api/v1/image/{kind}/{id}", s.setImage)
-	w("POST /api/v1/artists/{id}/merge", s.mergeArtist)
+	w("POST /api/v1/artists/{id}/merge", s.merge("artist"))
 	w("POST /api/v1/artists/{id}/split", s.splitArtist)
 	w("POST /api/v1/artists/{id}/rename", s.rename("artist"))
 	w("POST /api/v1/albums/{id}/rename", s.rename("album"))
 	w("POST /api/v1/tracks/{id}/rename", s.rename("track"))
-	w("POST /api/v1/albums/{id}/merge", s.mergeAlbum)
+	w("POST /api/v1/tracks/{id}/merge", s.merge("track"))
+	w("POST /api/v1/albums/{id}/merge", s.merge("album"))
 	mux.HandleFunc("GET /api/v1/duplicates", s.requireLogin(s.listDuplicates, false))
 	w("POST /api/v1/duplicates/merge", s.mergeDuplicates)
+	w("POST /api/v1/duplicates/apart", s.notDuplicates)
+	mux.HandleFunc("GET /api/v1/merge/{kind}", s.requireLogin(s.previewMerge, false))
+	mux.HandleFunc("GET /api/v1/merge/{kind}/{id}/suggestions", s.requireLogin(s.suggestMerges, false))
+	mux.HandleFunc("GET /api/v1/merges", s.requireLogin(s.listMerges, false))
+	w("POST /api/v1/merges/{id}/undo", s.undoMerge)
 	mux.HandleFunc("GET /api/v1/splits", s.requireLogin(s.listSplits, false))
 	w("POST /api/v1/splits", s.splitChosen)
 	w("POST /api/v1/splits/{id}/keep", s.keepWhole)
 	w("DELETE /api/v1/listens/{track}/{ts}", s.deleteListen)
 	w("POST /api/v1/password", s.changeOwnPassword)
+	mux.HandleFunc("GET /api/v1/sessions", s.requireLogin(s.listSessions, false))
+	w("DELETE /api/v1/sessions", s.endOtherSessions)
+	w("DELETE /api/v1/sessions/{id}", s.endSession)
+	w("POST /api/v1/home-grids", s.setHomeGrids)
+	w("DELETE /api/v1/home-grids", s.clearHomeGrids)
 	w("POST /api/v1/avatar", s.setAvatar)
 	w("DELETE /api/v1/avatar", s.deleteAvatar)
 	mux.HandleFunc("GET /api/v1/users", s.requireLogin(s.adminOnly(s.listUsers), false))
 	w("POST /api/v1/users", s.adminOnly(s.addUser))
 	w("POST /api/v1/users/{name}/password", s.adminOnly(s.setUserPassword))
 	w("DELETE /api/v1/users/{name}", s.adminOnly(s.removeUser))
+	w("DELETE /api/v1/users/removed/{id}", s.adminOnly(s.eraseRemoved))
+	w("DELETE /api/v1/2fa/{name}", s.adminOnly(s.resetUserTwoFactor))
+	mux.HandleFunc("GET /api/v1/2fa", s.requireLogin(s.getTwoFactor, false))
+	w("POST /api/v1/2fa/setup", s.setupTwoFactor)
+	w("POST /api/v1/2fa/prove", s.proveTwoFactor)
+	w("POST /api/v1/2fa/on", s.startTwoFactor)
+	w("POST /api/v1/2fa/codes", s.renewRecoveryCodes)
+	w("POST /api/v1/2fa/off", s.stopTwoFactor)
+	mux.HandleFunc("GET /api/v1/oidc", s.requireLogin(s.getOIDC, false))
+	w("POST /api/v1/oidc/link", s.oidcLink)
+	w("DELETE /api/v1/oidc/link", s.oidcUnlink)
 }
 
 func (s *Server) listTokens(w http.ResponseWriter, r *http.Request) {
@@ -112,51 +149,6 @@ func (s *Server) listImporters(w http.ResponseWriter, r *http.Request) {
 	jsonOK(w, out)
 }
 
-func (s *Server) runImport(w http.ResponseWriter, r *http.Request) {
-	imp, ok := importers.Get(r.PathValue("source"))
-	if !ok {
-		jsonErr(w, 404, "Unknown source")
-		return
-	}
-	s.RestoreMu.RLock() // a restore must not swap the data while an import is writing
-	defer s.RestoreMu.RUnlock()
-	r.Body = http.MaxBytesReader(w, r.Body, 1<<30)
-	mr, err := r.MultipartReader()
-	if err != nil {
-		jsonErr(w, 400, "Send the file as a form upload")
-		return
-	}
-	var total importers.Summary
-	files := 0
-	for {
-		part, err := mr.NextPart()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			jsonErr(w, 400, "Upload failed")
-			return
-		}
-		if part.FileName() == "" {
-			continue
-		}
-		files++
-		sum, err := importers.Run(s.St, imp, part)
-		total.Read, total.Added, total.Skipped, total.Invalid = total.Read+sum.Read, total.Added+sum.Added, total.Skipped+sum.Skipped, total.Invalid+sum.Invalid
-		if err != nil {
-			s.Changed()
-			jsonErr(w, 422, fmt.Sprintf("%s: %v (%d added up to that point)", part.FileName(), err, total.Added))
-			return
-		}
-	}
-	if files == 0 {
-		jsonErr(w, 400, "No file received")
-		return
-	}
-	s.Changed()
-	jsonOK(w, map[string]any{"files": files, "read": total.Read, "added": total.Added, "skipped": total.Skipped, "invalid": total.Invalid})
-}
-
 // ---- backup & restore ----
 
 const (
@@ -205,15 +197,24 @@ var tableCols = map[string]string{
 	"links":         "kind,item_id,spotify,tidal,apple_music",
 	"artist_splits": "key,names",
 	"album_years":   "album_id,year",
+	"merges":        "id,grp,at,kind,from_id,into_id,from_name,into_name,sub,plays,from_image,into_image,data",
+	"merge_items":   "merge_id,kind,item_id,kept",
+	"heard_as":      "track_id,ts,sent",
+	"heard_too":     "track_id,ts,name,at,near,client,sent",
+	"later_credits": "kind,item_id,artist_id",
+	"not_dupes":     "kind,a,b",
 }
 
 var restoreTables = []string{"artists", "albums", "tracks", "track_artists", "album_artists", "aliases", "listens", "settings", "links"}
 
 // optionalTables may be missing in older back-ups; they are emptied and refilled only when present.
-var optionalTables = []string{"artist_splits", "album_years"}
+var optionalTables = []string{"artist_splits", "album_years", "merges", "merge_items", "heard_as", "heard_too", "later_credits", "not_dupes"}
 
 // resetTables hold state that points at the old data and must not survive a restore.
 var resetTables = []string{"playing", "image_tries", "relay_queue", "unplayed"}
+
+// Private settings stay on this server: a backup leaves them out, and a restore keeps the ones that are here.
+const privateSettings = `(k LIKE 'subsonic\_%' ESCAPE '\' OR k='follow_fm_key' OR k LIKE 'out\_last:%' ESCAPE '\')`
 
 func scrubBackupDB(path string) error {
 	db, err := sql.Open("sqlite", "file:"+path)
@@ -225,7 +226,10 @@ func scrubBackupDB(path string) error {
 		`DELETE FROM sessions`,
 		`DELETE FROM tokens`,
 		`DELETE FROM users`,
-		`DELETE FROM settings WHERE k LIKE 'subsonic\_%' ESCAPE '\'`,
+		`DELETE FROM twofactor`,
+		`DELETE FROM recovery_codes`,
+		`DELETE FROM oidc_links`,
+		`DELETE FROM settings WHERE ` + privateSettings,
 		`VACUUM`, // without it the deleted rows stay readable in the file's free pages
 	} {
 		if _, err := db.Exec(q); err != nil {
@@ -236,6 +240,18 @@ func scrubBackupDB(path string) error {
 }
 
 func (s *Server) exportAll(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Password string } // optional: locks the file
+	if r.ContentLength != 0 && !decode(w, r, &in) {
+		return
+	}
+	if len(in.Password) > maxBackupPassword { // restore reads no more than this
+		jsonErr(w, 400, "Invalid input")
+		return
+	}
+	if in.Password != "" && isWeakPassword(in.Password) {
+		jsonErr(w, 400, passwordRule)
+		return
+	}
 	s.RestoreMu.RLock()
 	defer s.RestoreMu.RUnlock()
 	tmp, err := os.MkdirTemp(s.Cfg.DataDir, ".tmp-export-") // not /tmp: in Docker that is a small RAM disk
@@ -244,6 +260,7 @@ func (s *Server) exportAll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer os.RemoveAll(tmp)
+	defer s.St.HoldImages(filepath.Join(s.Cfg.DataDir, "images"))() // what the copy below refers to must still be there when it is its turn
 	snap := filepath.Join(tmp, "playtrail.db")
 	if _, err := s.St.DB.Exec(`VACUUM INTO ?`, snap); err != nil {
 		s.Log.Error("export vacuum", "err", err)
@@ -256,7 +273,8 @@ func (s *Server) exportAll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// a file that cannot be restored is worse than none: look before anything is sent
-	if err := s.pictureFiles(func(string, os.DirEntry) error { return nil }); err != nil {
+	var pictures []string
+	if err := s.pictureFiles(func(p string, _ os.DirEntry) error { pictures = append(pictures, p); return nil }); err != nil {
 		if errors.Is(err, errTooLarge) {
 			jsonErr(w, 422, "This library has too many pictures for one backup file. Copy the data folder instead")
 			return
@@ -265,18 +283,36 @@ func (s *Server) exportAll(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 500, "Creating the backup failed")
 		return
 	}
-	w.Header().Set("Content-Type", "application/zip")
+	name, kind := "playtrail-backup-"+time.Now().Format("2006-01-02")+".zip", "application/zip"
+	if in.Password != "" {
+		name, kind = name+".age", "application/octet-stream"
+	}
+	w.Header().Set("Content-Type", kind)
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Disposition", `attachment; filename="playtrail-backup-`+time.Now().Format("2006-01-02")+`.zip"`)
-	zw := zip.NewWriter(w)
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	var dst io.Writer = w
+	var sealed io.WriteCloser
+	if in.Password != "" {
+		if sealed, err = seal(w, in.Password); err != nil {
+			s.Log.Error("export encrypt", "err", err)
+			w.Header().Del("Content-Disposition")
+			jsonErr(w, 500, "Creating the backup failed")
+			return
+		}
+		dst = sealed
+	}
+	// the answer has begun: only cutting it off tells the browser that this file is no good
+	broken := func(what string, err error) {
+		s.Log.Error("export "+what, "err", err)
+		panic(http.ErrAbortHandler)
+	}
+	zw := zip.NewWriter(dst)
 	mf, err := zw.Create("manifest.json")
 	if err != nil {
-		s.Log.Error("export manifest", "err", err)
-		return
+		broken("manifest", err)
 	}
 	if err := json.NewEncoder(mf).Encode(map[string]any{"app": "playtrail", "version": backupVersion, "created": time.Now().UTC().Format(time.RFC3339)}); err != nil {
-		s.Log.Error("export manifest encode", "err", err)
-		return
+		broken("manifest", err)
 	}
 	addFile := func(name, path string, method uint16) error {
 		in, err := os.Open(path)
@@ -293,21 +329,24 @@ func (s *Server) exportAll(w http.ResponseWriter, r *http.Request) {
 		return err
 	}
 	if err := addFile("playtrail.db", snap, zip.Deflate); err != nil {
-		s.Log.Error("export db", "err", err)
-		return
+		broken("db", err)
 	}
-	if err := s.pictureFiles(func(p string, _ os.DirEntry) error {
+	for _, p := range pictures {
 		rel, err := filepath.Rel(s.Cfg.DataDir, p)
-		if err != nil {
-			return err
+		if err == nil {
+			err = addFile(filepath.ToSlash(rel), p, zip.Store)
 		}
-		return addFile(filepath.ToSlash(rel), p, zip.Store)
-	}); err != nil {
-		s.Log.Error("export images", "err", err)
-		return
+		if err != nil && !os.IsNotExist(err) { // one that nothing used: those can go at any time
+			broken("images", err)
+		}
 	}
 	if err := zw.Close(); err != nil {
-		s.Log.Error("export close", "err", err)
+		broken("close", err)
+	}
+	if sealed != nil {
+		if err := sealed.Close(); err != nil {
+			broken("close", err)
+		}
 	}
 }
 
@@ -326,9 +365,22 @@ func (s *Server) restore(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 400, "Send the file as a form upload")
 		return
 	}
+	password := ""
 	part, err := mr.NextPart()
+	if err == nil && part.FormName() == "password" { // comes before the file
+		var b []byte
+		if b, err = io.ReadAll(io.LimitReader(part, maxBackupPassword)); err == nil {
+			password = string(b)
+			part, err = mr.NextPart()
+		}
+	}
 	if err != nil || part.FileName() == "" {
 		jsonErr(w, 400, "No file received")
+		return
+	}
+	src, err := unseal(part, password)
+	if err != nil {
+		backupRefused(w, err)
 		return
 	}
 	zpath := filepath.Join(tmp, "in.zip")
@@ -337,24 +389,19 @@ func (s *Server) restore(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 500, "Restoring failed")
 		return
 	}
-	_, err = io.Copy(out, part)
+	_, err = io.Copy(out, src)
 	out.Close()
+	if errors.Is(err, errDamaged) {
+		backupRefused(w, err)
+		return
+	}
 	if err != nil {
 		jsonErr(w, 400, "Upload failed")
 		return
 	}
 	s.RestoreMu.Lock()
 	defer s.RestoreMu.Unlock()
-	if s.Art != nil {
-		defer s.Art.Replacing()()
-	}
-	err = s.FinishRestore()
-	if left, _ := filepath.Glob(filepath.Join(s.Cfg.DataDir, swapPrefix+"*")); err != nil || len(left) > 0 {
-		s.Log.Error("pictures of an earlier restore are still waiting", "err", err, "left", left)
-		jsonErr(w, 500, "Restoring failed")
-		return
-	}
-	n, err := s.applyBackup(r.Context(), zpath, tmp)
+	n, err := s.replaceWith(r.Context(), zpath, tmp)
 	if err != nil {
 		code := 500
 		if errors.Is(err, errBackup) {
@@ -363,8 +410,38 @@ func (s *Server) restore(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, code, err.Error())
 		return
 	}
+	missing := 0 // pictures the backup names but does not have: they are looked for again
+	if s.Art != nil {
+		missing = s.Art.RepairBroken()
+	}
 	s.Changed()
-	jsonOK(w, map[string]any{"ok": true, "listens": n})
+	jsonOK(w, map[string]any{"ok": true, "listens": n, "missing": missing})
+}
+
+// replaceWith puts a backup in place of what is here, while no picture is being looked for.
+func (s *Server) replaceWith(ctx context.Context, zpath, tmp string) (int, error) {
+	if s.Art != nil {
+		defer s.Art.Replacing()()
+	}
+	n, err := s.applyBackup(ctx, zpath, tmp)
+	if err != nil {
+		return 0, err
+	}
+	if err := s.St.KeepCovers(); err != nil { // an older backup does not say which covers someone chose
+		s.Log.Error("keeping the covers failed", "err", err)
+	}
+	return n, nil
+}
+
+// backupRefused answers when a backup with a password cannot be opened; need tells the page to ask for the password.
+func backupRefused(w http.ResponseWriter, err error) {
+	need := ""
+	if errors.Is(err, errNeedPassword) || errors.Is(err, errWrongPassword) {
+		need = "password"
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_ = json.NewEncoder(w).Encode(map[string]any{"error": err.Error(), "code": 422, "need": need})
 }
 
 func (s *Server) applyBackup(ctx context.Context, zpath, tmp string) (int, error) {
@@ -405,7 +482,7 @@ func (s *Server) applyBackup(ctx context.Context, zpath, tmp string) (int, error
 	if _, err := os.Stat(dbPath); err != nil || !hasManifest {
 		return 0, errBackup
 	}
-	staging := filepath.Join(s.Cfg.DataDir, "images.staging-"+randToken(4))
+	staging := filepath.Join(s.Cfg.DataDir, stagedImages+randToken(4))
 	if err := os.MkdirAll(staging, 0o755); err != nil {
 		return 0, err
 	}
@@ -421,11 +498,6 @@ func (s *Server) applyBackup(ctx context.Context, zpath, tmp string) (int, error
 				return 0, err
 			}
 		}
-	}
-	// safety copy of the current state, kept in the data folder
-	saved, err := s.safetyCopy("restore")
-	if err != nil {
-		return 0, fmt.Errorf("creating the safety copy failed: %w", err)
 	}
 	conn, err := s.St.DB.Conn(ctx)
 	if err != nil {
@@ -446,27 +518,68 @@ func (s *Server) applyBackup(ctx context.Context, zpath, tmp string) (int, error
 	if conn.QueryRowContext(ctx, `SELECT count(*) FROM r.sqlite_master WHERE type='view' OR sql LIKE 'CREATE VIRTUAL%'`).Scan(&views) != nil || views > 0 {
 		return 0, errBackup
 	}
-	// a restore is the database and the pictures together: when one fails, both stay as they were
-	stamp := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(saved), "before-restore-"), ".db")
-	swap := &pictureSwap{images: filepath.Join(s.Cfg.DataDir, "images"), old: filepath.Join(s.Cfg.DataDir, swapPrefix+stamp), fresh: staging}
-	n, err := replaceAll(ctx, conn, swap)
-	if err != nil {
+	if err := s.finishRestore(); err != nil { // an earlier one can have left its pictures behind
 		return 0, err
 	}
-	if swap.had {
-		if err := s.keepOldPictures(swap.old); err != nil {
-			s.Log.Error("keeping the pictures of the safety copy failed", "err", err)
+	// safety copy of the current state, kept in the data folder. Older ones only go once this backup turned out to be good
+	saved, err := s.saveCopy("restore")
+	if err != nil {
+		return 0, fmt.Errorf("creating the safety copy failed: %w", err)
+	}
+	imagesDir := filepath.Join(s.Cfg.DataDir, "images")
+	prevImages := filepath.Join(s.Cfg.DataDir, beforeImages+randToken(4))
+	hadImages, swapped := false, false
+	// the folders change places while the database can still go back, so both are the new ones or both the old ones
+	n, err := replaceAll(ctx, conn, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO main.settings(k,v) VALUES(?,?)`, restoring, filepath.Base(prevImages)+" "+filepath.Base(saved)); err != nil {
+			return err
+		}
+		if err := rename(imagesDir, prevImages); err == nil {
+			hadImages = true
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+		err := rename(staging, imagesDir)
+		swapped = err == nil
+		return err
+	})
+	if err != nil {
+		var back error
+		if swapped {
+			back = os.Rename(imagesDir, staging)
+		}
+		if hadImages {
+			back = errors.Join(back, os.Rename(prevImages, imagesDir))
+		}
+		if back != nil {
+			s.Log.Error("putting the pictures back failed", "err", back, "folder", prevImages)
+		}
+		_ = os.Remove(saved) // nothing changed
+		return 0, err
+	}
+	if hadImages { // the safety copy needs its pictures too; it goes away together with them
+		if err := os.Rename(prevImages, saved+picturesOf); err != nil {
+			s.Log.Error("keeping the pictures of the safety copy failed", "err", err, "folder", prevImages)
+			return n, nil // the next start tries again
 		}
 	}
+	if err := s.St.DeleteSetting(restoring); err != nil {
+		s.Log.Error("finishing the restore failed", "err", err)
+	}
+	s.tidyCopies(time.Now())
 	return n, nil
 }
 
-func replaceAll(ctx context.Context, conn *sql.Conn, swap *pictureSwap) (int, error) {
+// rename is os.Rename; a test lets it fail.
+var rename = os.Rename
+
+// replaceAll puts the data of the attached backup in place of what is here. last runs right before it becomes final.
+func replaceAll(ctx context.Context, conn *sql.Conn, last func(*sql.Tx) error) (int, error) {
 	if _, err := conn.ExecContext(ctx, `PRAGMA foreign_keys=OFF`); err != nil {
 		return 0, err
 	}
 	defer conn.ExecContext(context.WithoutCancel(ctx), `PRAGMA foreign_keys=ON`)
-	// on disk for sure before the old pictures move away, also when the power fails
+	// the pictures move right after this: by then it has to be on the disk, also when the power goes out
 	if _, err := conn.ExecContext(ctx, `PRAGMA synchronous=FULL`); err != nil {
 		return 0, err
 	}
@@ -476,12 +589,13 @@ func replaceAll(ctx context.Context, conn *sql.Conn, swap *pictureSwap) (int, er
 		return 0, err
 	}
 	defer tx.Rollback()
-	// a back-up never holds the Navidrome link (it is scrubbed on export), so keep the current one
+	// a back-up never holds the private settings (they are scrubbed on export), so keep the current ones. What is switched
+	// off in Settings → Privacy stays off as well: a restore may switch more off, never on.
 	// a temp table lives on as long as the connection; a failed earlier restore may have left one behind
 	if _, err := tx.ExecContext(ctx, `DROP TABLE IF EXISTS temp.keep_settings`); err != nil {
 		return 0, err
 	}
-	if _, err := tx.ExecContext(ctx, `CREATE TEMP TABLE keep_settings AS SELECT k,v FROM main.settings WHERE k LIKE 'subsonic\_%' ESCAPE '\'`); err != nil {
+	if _, err := tx.ExecContext(ctx, `CREATE TEMP TABLE keep_settings AS SELECT k,v FROM main.settings WHERE k LIKE 'out\_off%' ESCAPE '\' OR `+privateSettings); err != nil {
 		return 0, err
 	}
 	for _, t := range []string{"listens", "track_stats"} {
@@ -522,7 +636,7 @@ func replaceAll(ctx context.Context, conn *sql.Conn, swap *pictureSwap) (int, er
 			return 0, fmt.Errorf("%w: %s", errBackup, t)
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM main.settings WHERE k LIKE 'subsonic\_%' ESCAPE '\'`); err != nil { // a tampered back-up may hold one
+	if _, err := tx.ExecContext(ctx, `DELETE FROM main.settings WHERE `+privateSettings); err != nil { // a tampered back-up may hold one
 		return 0, err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO main.settings(k,v) SELECT k,v FROM temp.keep_settings`); err != nil {
@@ -540,21 +654,13 @@ func replaceAll(ctx context.Context, conn *sql.Conn, swap *pictureSwap) (int, er
 		return 0, fmt.Errorf("%w (database is damaged)", errBackup)
 	}
 	var n int
-	tx.QueryRowContext(ctx, `SELECT count(*) FROM main.listens`).Scan(&n)
-	name := filepath.Base(swap.old)
-	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO main.settings(k,v) VALUES(?,?)`, swapDone, name); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM main.listens`).Scan(&n); err != nil {
 		return 0, err
 	}
-	if err := swap.do(); err != nil {
+	if err := last(tx); err != nil {
 		return 0, err
 	}
-	if err := tx.Commit(); err != nil {
-		tx.Rollback()
-		if !swapSaved(context.WithoutCancel(ctx), conn, name) {
-			return 0, errors.Join(err, swap.undo())
-		}
-	}
-	return n, nil
+	return n, tx.Commit()
 }
 
 func extract(f *zip.File, dst string, budget *int64) error {

@@ -28,7 +28,7 @@ type spotifyRow struct {
 
 // Parse skips podcasts (no track name) and plays under 30 s, the same threshold Spotify uses for a "stream".
 // The timestamp is Spotify's own "ts" (when playback ended), kept as-is so re-imports match earlier imports.
-func (spotify) Parse(r io.Reader, emit func(store.Listen) error) error {
+func (spotify) Parse(r io.Reader, emit func(store.Listen) error, leave func(why string)) error {
 	dec := json.NewDecoder(r)
 	if tok, err := dec.Token(); err != nil || tok != json.Delim('[') {
 		return errFormat("expected a JSON list")
@@ -38,11 +38,17 @@ func (spotify) Parse(r io.Reader, emit func(store.Listen) error) error {
 		if err := dec.Decode(&row); err != nil {
 			return errFormat(err.Error())
 		}
-		if row.Track == "" || row.Artist == "" || row.MsPlayed < 30000 {
+		if row.MsPlayed < 30000 {
+			leave(TooShort)
+			continue
+		}
+		if row.Track == "" {
+			leave(NoMusic)
 			continue
 		}
 		t, err := time.Parse(time.RFC3339, row.TS)
-		if err != nil {
+		if err != nil || row.Artist == "" {
+			leave(Incomplete)
 			continue
 		}
 		if err := emit(store.Listen{Artists: []string{row.Artist}, Exact: true, Track: row.Track, Album: row.Album, TS: t.Unix(),

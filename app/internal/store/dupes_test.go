@@ -82,3 +82,42 @@ func TestFindDuplicates(t *testing.T) {
 		t.Fatal("merging a track that is gone should fail")
 	}
 }
+
+// Two artists who are both on one track are two artists, even with the same name.
+func TestArtistsOnOneTrackAreNoDoubles(t *testing.T) {
+	st := open(t)
+	for i, l := range []Listen{{Artists: []string{"Nova"}, Track: "Alone"}, {Artists: []string{"Other"}, Track: "Else"}} {
+		l.Album, l.TS = "Record", int64(1000+i)
+		if _, _, err := st.AddListen(l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := st.DB.Exec(`UPDATE artists SET name='NOVA' WHERE name='Other'`); err != nil {
+		t.Fatal(err)
+	}
+	var a, b, track int64
+	if err := st.DB.QueryRow(`SELECT (SELECT id FROM artists WHERE name='Nova' COLLATE BINARY),(SELECT id FROM artists WHERE name='NOVA' COLLATE BINARY),(SELECT id FROM tracks WHERE title='Alone')`).Scan(&a, &b, &track); err != nil {
+		t.Fatal(err)
+	}
+	count := func() (int, int, int) {
+		t.Helper()
+		d, err := st.FindDuplicates()
+		if err != nil {
+			t.Fatal(err)
+		}
+		more, err := st.MergeSuggestions("artist", a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(d.Artists), len(more), d.Hidden
+	}
+	if groups, more, _ := count(); groups != 1 || more != 1 {
+		t.Fatalf("before: %d groups, %d suggestions", groups, more)
+	}
+	if _, err := st.DB.Exec(`INSERT INTO track_artists(track_id,artist_id,is_primary) VALUES(?,?,0)`, track, b); err != nil {
+		t.Fatal(err)
+	}
+	if groups, more, hidden := count(); groups != 0 || more != 0 || hidden != 0 {
+		t.Fatalf("together on a track: %d groups, %d suggestions, %d hidden", groups, more, hidden)
+	}
+}

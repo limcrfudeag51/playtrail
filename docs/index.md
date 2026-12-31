@@ -4,7 +4,7 @@ Playtrail keeps track of what you listen to, in every app, on your own server. B
 
 [Install Playtrail](install.md) · [Try the live demo](https://playtrail-demo.netlify.app)
 
-![Playtrail Home on a desktop, with an artist profile on a phone](screenshots/hero.webp)
+![The Year overview on a desktop, with Home and Charts on two phones](screenshots/beta-hero.webp)
 
 ## Start here
 
@@ -43,8 +43,16 @@ Playtrail keeps track of what you listen to, in every app, on your own server. B
 
 **You don't need a cloud account.** Your listening history lives on your server, and Playtrail itself only needs a local login.
 
-**You can bring your past with you.** [Import](importing.md) your history from Spotify, Last.fm, ListenBrainz, Tidal or Maloja, or [move from Koito](importing.md#move-from-koito).
+**You can bring your past with you.** [Import](importing.md) your history from Spotify, Apple Music, Last.fm, ListenBrainz, Tidal or Maloja, or [move from Koito](importing.md#move-from-koito).
 
 **It works on iPhone too.** Open your server in Safari and choose **Share → Add to Home Screen**.
 
-**It does contact a few services by default.** Looking up artwork and release years can send artist and album names to other services, and Playtrail checks GitHub for updates. You can [switch these off](configuration.md#artwork-and-release-years).
+**It does contact a few services by default.** Looking up artwork and release years can send artist and album names to other services, and Playtrail checks GitHub for updates. **Settings → Privacy** lists them all, with a switch for each and one that turns everything off.
+
+## New in 0.6
+
+- A new Year overview
+- [Single sign-on](configuration.md#single-sign-on) through your own login service, and [two-step login](managing.md#two-step-login)
+- [Privacy controls](configuration.md#privacy) for every outside service
+- [Import from Apple Music](importing.md#apple-music)
+- [Backups with a password](updating.md#backup) and [exports](updating.md#export-your-listens) of your listens

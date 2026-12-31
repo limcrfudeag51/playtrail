@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strconv"
 	"time"
+
+	"playtrail/internal/store"
 )
 
 func daySerial(t time.Time, loc *time.Location) int {
@@ -78,7 +80,15 @@ func (s *Server) apiYear(w http.ResponseWriter, r *http.Request) {
 		jsonOK(w, map[string]any{"year": y, "years": s.yearsSince(first, now), "total": 0})
 		return
 	}
-	s.cachedJSON(w, "year:"+strconv.Itoa(y), func() (any, error) {
+	if r.URL.Query().Get("any") == "1" { // Home only wants to know whether there is something to show for its Rewind button
+		from := time.Date(y, 1, 1, 0, 0, 0, 0, loc)
+		s.cachedJSON(w, "year-any:"+strconv.Itoa(y), func() (any, error) {
+			played, err := s.St.PlayedBetween(from.Unix(), from.AddDate(1, 0, 0).Unix())
+			return map[string]any{"year": y, "any": played}, err
+		})
+		return
+	}
+	s.cachedJSON(w, "year:"+strconv.Itoa(y), func() (any, error) { // the cache starts over every day, so "so far last year" moves along
 		from := time.Date(y, 1, 1, 0, 0, 0, 0, loc)
 		to := from.AddDate(1, 0, 0)
 		f, t := from.Unix(), to.Unix()
@@ -89,10 +99,31 @@ func (s *Server) apiYear(w http.ResponseWriter, r *http.Request) {
 		}
 		months := make([]int, 12)
 		days := map[int]struct{}{}
+		perDay := make([]int, to.AddDate(0, 0, -1).YearDay()) // a year in progress stops at today
+		if y == now.Year() {
+			perDay = perDay[:now.YearDay()]
+		}
 		for _, x := range ts {
 			d := time.Unix(x, 0).In(loc)
 			months[d.Month()-1]++
 			days[daySerial(d, loc)] = struct{}{}
+			if i := d.YearDay() - 1; i < len(perDay) { // a listen dated ahead of today has no square yet
+				perDay[i]++
+			}
+		}
+		monthArtists := make([]*store.Item, 12) // the most played artist of each month
+		for i, n := range months {
+			if n == 0 {
+				continue
+			}
+			start := time.Date(y, time.Month(i+1), 1, 0, 0, 0, 0, loc)
+			top, err := s.St.TopBetween("artist", start.Unix(), start.AddDate(0, 1, 0).Unix(), 1, 0)
+			if err != nil {
+				return nil, err
+			}
+			if len(top) > 0 {
+				monthArtists[i] = &top[0]
+			}
 		}
 		secs, err := s.St.Seconds(f, t, 0, 0)
 		if err != nil {
@@ -126,9 +157,17 @@ func (s *Server) apiYear(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"year": y, "years": years, "total": len(ts), "seconds": secs, "activeDays": len(days), "months": months,
+		out := map[string]any{"year": y, "years": years, "total": len(ts), "seconds": secs, "activeDays": len(days), "months": months, "days": perDay, "monthArtists": monthArtists,
 			"artists": artists, "albums": albums, "tracks": tracks, "summer": summer, "discoveries": news, "discoveryCount": newCount,
-			"firstPlay": fp, "lastPlay": lp}, nil
+			"firstPlay": fp, "lastPlay": lp}
+		if y == now.Year() { // a year in progress is compared with last year up to the same moment, not with all of it
+			prev, err := s.St.CountBetween(from.AddDate(-1, 0, 0).Unix(), now.AddDate(-1, 0, 0).Unix())
+			if err != nil {
+				return nil, err
+			}
+			out["prevSoFar"] = prev
+		}
+		return out, nil
 	})
 }
 
@@ -145,22 +184,33 @@ func (s *Server) deleteListen(w http.ResponseWriter, r *http.Request) {
 	jsonOK(w, map[string]any{"ok": true})
 }
 
-func (s *Server) mergeAlbum(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Into int64 }
-	if !decode(w, r, &in) {
+// Month boundaries follow the server's listening timezone, including DST.
+func (s *Server) apiYearMonth(w http.ResponseWriter, r *http.Request) {
+	y, m := qInt(r, "y", 0), qInt(r, "m", 0)
+	loc := s.loc()
+	if y < 1970 || y > time.Now().In(loc).Year() || m < 1 || m > 12 {
+		jsonErr(w, 400, "invalid month")
 		return
 	}
-	s.RestoreMu.RLock()
-	defer s.RestoreMu.RUnlock()
-	fromID := pathID(r)
-	oldImg := s.St.Image("album", fromID)
-	if err := s.St.MergeAlbums(fromID, in.Into); err != nil {
-		s.curateErr(w, "merge albums", err)
-		return
-	}
-	if oldImg != "" && s.Art != nil {
-		s.St.DeleteUnreferencedImage(s.Art.Dir, oldImg)
-	}
-	s.Changed()
-	jsonOK(w, map[string]any{"ok": true, "into": in.Into})
+	s.cachedJSON(w, "year-month:"+strconv.Itoa(y)+":"+strconv.Itoa(m), func() (any, error) {
+		start := time.Date(y, time.Month(m), 1, 0, 0, 0, 0, loc)
+		end := start.AddDate(0, 1, 0)
+		days := make([]int, end.AddDate(0, 0, -1).Day())
+		ts, err := s.St.Timestamps(start.Unix(), end.Unix(), 0, 0)
+		if err != nil {
+			return nil, err
+		}
+		for _, t := range ts {
+			days[time.Unix(t, 0).In(loc).Day()-1]++
+		}
+		out := map[string]any{"days": days}
+		for _, kind := range []string{"artist", "album", "track"} {
+			items, err := s.St.TopBetween(kind, start.Unix(), end.Unix(), 5, 0)
+			if err != nil {
+				return nil, err
+			}
+			out[kind+"s"] = items
+		}
+		return out, nil
+	})
 }

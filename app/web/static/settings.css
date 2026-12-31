@@ -10,7 +10,7 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .sec.card{padding:22px 0 24px;margin-top:0;max-width:720px;border-bottom:.5px solid var(--line);scroll-margin-top:84px}
 .sec.card:has(+ h2.grp),.sec.card:last-child{border-bottom:0}
 .card .chead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:2px}
-.card .chead h3{font:600 17px var(--text-f);letter-spacing:-.01em;margin:0}
+.card .chead h3{font:600 16px var(--text-f);letter-spacing:-.01em;margin:0}
 .chead .badge{position:static;inset:auto;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;pointer-events:auto;font:600 12px var(--text-f);padding:4px 10px;border-radius:999px;background:var(--fill);color:var(--text-2);white-space:nowrap}
 .card .row.static::before{display:none}
 .card .sub:where(:not(.row)){margin-top:22px;padding-top:18px;border-top:.5px solid var(--line)}
@@ -18,51 +18,65 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 
 /* duplicates, themes, API keys and restore warning */
 .duplist{display:flex;flex-direction:column;max-height:380px;overflow:auto;overscroll-behavior:contain;margin:10px 0 14px;border-top:.5px solid var(--line)}
-.dup{display:flex;gap:12px;align-items:flex-start;padding:10px 2px;border-bottom:.5px solid var(--line);font-size:14.5px;line-height:1.35;cursor:pointer}
-.dup input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:var(--accent)}
+.dup{display:flex;gap:4px;align-items:flex-start;padding:10px 2px;border-bottom:.5px solid var(--line);font-size:14.5px;line-height:1.35}
+.dup>div{min-width:0} .dupon{flex:none;display:grid;place-items:center;width:36px;height:36px;margin-left:-8px;cursor:pointer}
+.dupon input{width:18px;height:18px;margin:0;accent-color:var(--accent);cursor:inherit}
+.dupnames{display:flex;flex-wrap:wrap;gap:6px}
+.dupnames label{position:relative;max-width:100%;padding:8px 13px;border-radius:var(--r-m);background:var(--fill);overflow-wrap:anywhere;cursor:pointer;transition:background var(--mid),box-shadow var(--mid),opacity var(--mid)}
+.dupnames label:has(:checked){background:var(--fill-2);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.dupnames label:has(:focus-visible){outline:2px solid var(--text);outline-offset:2px}
+.dup:has([data-g]:not(:checked)) .dupnames label{opacity:.5}
+@media (hover:hover){.dupnames label:hover{background:var(--fill-2)}}
 .dup small{display:block;margin-top:2px;font-size:12.5px}
-#splitout .duplist{margin-top:18px} #splitout .dup{gap:4px;cursor:auto}
-.dupon{flex:none;display:grid;place-items:center;width:36px;height:36px;margin-left:-8px;cursor:pointer} .dupon input{margin:0;cursor:inherit}
-.dup .splitrow{flex:1;min-width:0;display:flex;align-items:flex-start;gap:12px;overflow-wrap:anywhere} .splitrow .av{width:40px;flex:none} .splitrow b{font-weight:600} .splitrow>div{min-width:0}
-.dupno{flex:none;min-height:36px;padding:0 4px;border:0;background:none;font:500 13.5px var(--text-f);color:var(--text-2);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line);cursor:pointer} .dupno:focus-visible{outline-offset:-2px}
-@media (hover:hover){.dupno:hover{color:var(--text)}} @media (max-width:600px){#splitout .dup{flex-wrap:wrap}.dup .splitrow{flex:1 1 calc(100% - 44px)}.dupno{margin-left:32px}}
-.sws{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:18px 14px;margin-top:14px;max-width:560px}
-.sw{display:flex;flex-direction:column;gap:8px;border:0;background:none;padding:0;color:var(--text);font:500 13.5px var(--text-f);text-align:left;cursor:pointer;transition:transform var(--mid) var(--ease)}
+.sws{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 16px;margin-top:16px} /* eight themes: always full rows, as wide as the card */
+.sw{display:flex;flex-direction:column;gap:8px;border:0;background:none;padding:0;color:var(--text);font:500 13.5px var(--text-f);text-align:center;cursor:pointer;transition:transform var(--mid) var(--ease)}
 .sw:active{transform:scale(.97)}
 @media (hover:hover){.sw:hover{transform:translateY(-3px)}}
-.sw-p{display:flex;height:62px;border-radius:var(--r-m);overflow:hidden;box-shadow:0 0 0 .5px var(--line);transition:box-shadow var(--mid)}
+.sw-p{display:flex;height:88px;border-radius:var(--r-m);overflow:hidden;box-shadow:0 0 0 .5px var(--line);transition:box-shadow var(--mid)}
 .sw.on .sw-p{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}
-.sw-p>span{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:5px;padding:10px 9px;background:var(--bg)}
-.sw-p b{width:12px;height:12px;border-radius:50%;background:var(--accent);margin-bottom:auto}
+.sw-p>span{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;padding:12px;background:var(--bg)}
+.sw-p b{width:14px;height:14px;border-radius:50%;background:var(--accent);margin-bottom:auto}
 .sw-p i{display:block;height:4px;border-radius:2px;background:var(--text);width:80%} .sw-p i+i{background:var(--text-2);width:52%}
+@media (max-width:600px){.sws{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 14px} .sw-p{height:66px} .sw-p>span{gap:5px;padding:10px}}
 .keyrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .newkey{margin-top:14px;padding:14px;border-radius:var(--r-m);background:var(--fill);border:1px solid var(--accent)}
 .newkey p{margin:0 0 8px;color:var(--text)}
 .warn{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 16px;border-radius:var(--r-m);background:var(--fill);border:1px solid var(--accent);font-size:14px}
 .warn div div{color:var(--text-2)}
 @media (max-width:600px){.sec .field,.card .inline .filebtn{max-width:none}.card .inline .btn{flex:1 1 auto}
-  .sset .sec .inline select.field{flex:1 1 100%} /* a menu as wide as the buttons under it */
-  .sset .list .row .s{white-space:normal} /* "last used" wraps instead of being cut off */}
+  .sset .sec .inline .picker{flex:1 1 100%} /* a menu as wide as the buttons under it */}
 
 /* shared parts of the settings designs */
-.sset .sec.card{max-width:none;margin:0;scroll-margin-top:84px;padding:20px 22px 22px;border-radius:var(--r-l);background:var(--lg);border:0;-webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%);box-shadow:inset 0 1px 0 var(--lg-edge),inset 0 -1px 0 var(--lg-rim),inset 0 0 0 1px var(--lg-rim),var(--lg-drop)}
-.sset .card p{margin:4px 0 0}
-.sset .card > p + *, .sset .card > .chead + .list, .sset .card > .chead + .inline{margin-top:14px}
-.sset .card form, .sset .card > .inline, .sset #tokens + form{margin-top:14px}
-.sset p.note{font-size:13px;color:var(--text-3);margin:10px 0 0}
+.sset .sec.card{max-width:none;margin:0;scroll-margin-top:84px;padding:20px 22px 22px;border-radius:var(--r-l);background:var(--lg);border:0;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 1px 0 var(--lg-edge),inset 0 -1px 0 var(--lg-rim),inset 0 0 0 1px var(--lg-rim),var(--lg-drop)}
+.sset .card p{margin:4px 0 0} .sset :is(p,.ft small){max-width:720px} .sset .list .row .s{font-size:14px;white-space:normal} /* everything that explains: 14px and at most this wide */
+.sset :is(.card,.part,.fb) > p + *, .sset :is(.card,.part) > .chead + .list, .sset :is(.card,.part) > .chead + .inline{margin-top:14px}
+.sset .card form, .sset :is(.card,.part) > .inline, .sset #tokens + form{margin-top:14px}
+.sset .card p .code{margin-top:6px}
+.sset p.note{color:var(--text-3);margin:10px 0 0}
+.sset .note + p.droptip{margin-top:4px} @media (max-width:760px),(hover:none){.sset .droptip{display:none}}
+.sset p.note a{color:var(--accent-text);text-decoration:underline;text-underline-offset:2px}
+.sset .card form .srow{padding:4px 0 0} /* in a form the row sits between fields and text: the card's 14px rhythm, not a list row's 16px */
+.sset .card form .srow + p.note, .sset .card :is(p,p + [hidden]) + :is(.inline,.sfields,.btn,.keyrow){margin-top:14px} /* text and the control under it: always 14px */
+.sset .card form .sfrom{margin-top:10px;padding-top:10px;border-top:.5px solid var(--line)} .sset .card form .sfrom .srow{padding:0} .sset .card form .sfrom + p.note{margin-top:14px} /* also when the date row is hidden */
+.sset .sfrom .inline{flex:none;flex-wrap:nowrap} /* beside its name, like a switch */
+.sset .sfrom [id$=at]{margin-top:10px} .sset .sfrom .srow{flex-wrap:nowrap} .sset .sfrom .menu .btn span{font-variant-numeric:tabular-nums}
 .sset .sec .field{max-width:none}
 .sfields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:10px}
 .srow{display:flex;align-items:center;justify-content:space-between;gap:10px 18px;flex-wrap:wrap;padding:16px 0}
 .srow + .srow{border-top:.5px solid var(--line)}
+.srow:has(> :is(.tgl,.stat)){flex-wrap:nowrap} /* a switch always stays beside its text */
+.sset .card .sub + .srow{border-top:.5px solid var(--line);margin-top:18px}
 .srow .seg{margin:0} /* the page-level seg margin made rows tall and pushed the control off-centre */
 .srow h4{font:600 15px var(--text-f);margin:0}
-.srow p{margin:2px 0 0;font-size:13px;color:var(--text-2)}
+.srow p{margin:2px 0 0;font-size:14px;color:var(--text-2)}
 .sset .card .sub:where(:not(.row)){margin-top:14px;padding-top:14px;border-top:.5px solid var(--line)}
-.sset .card .sub:where(:not(.row)).risky{margin-top:18px}
+.sset .card .srow + .sub:where(:not(.row)){margin-top:0;padding-top:16px} /* the row above already has its own space */
 .sset .sub .srow{padding:0}
 .sset #resout:not(:empty){margin-top:8px}
+.sset :is(#bkpw,#respw){margin-top:14px} .sset #bkpw .note{margin:0} .sset #backup .inline{margin-top:14px} .sset #respw .sfields{margin-bottom:0}
 .btn.danger-t{color:var(--accent-text)}
-.sset .inline select.field{flex:0 1 200px}
+.sset .inline .picker{flex:0 1 200px}
+#appnames .srow{flex-wrap:nowrap} #appnames .srow>div{min-width:0;overflow-wrap:anywhere} #appnames .picker{flex:0 0 clamp(160px,30%,220px)}
 .sset h2.grp{font:650 24px var(--display);letter-spacing:-.02em;margin:40px 0 14px}
 .sgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .sset #view-card,.sset #tokens-card,.sset :is(#dup-card,#split-card):has(.duplist),.sset #acc-card:only-child{grid-column:1/-1}
@@ -71,76 +85,100 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .sset .card .list > .empty{padding:0;text-align:left;font-size:14px;color:var(--text-2)}
 .sset .card .chead h3{display:flex;align-items:center;gap:10px}
 .cic{display:grid;place-items:center;width:30px;height:30px;border-radius:var(--r-s);flex:none;color:var(--accent-text);background:color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:inset 0 1px 0 var(--lg-edge)}
-.cic .i{width:17px;height:17px;stroke-width:1.9}
+.cic .i{width:17px;height:17px}
 .sset .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px}
-.sset .btn > .i{width:17px;height:17px;stroke-width:2;margin-left:-2px}
+.sset .btn > .i{width:17px;height:17px;margin-left:-2px}
 
-/* layouts: side menu (default), fold-out list, tabs; the window is the side menu in a dialog */
+/* a window: its name on top, the largest; a small name above settings that belong together */
+.sset .card .chead.win h3,#phone-card.card .chead h3{font:650 20px/1.2 var(--text-f);letter-spacing:-.015em}
+.gh{margin:30px 0 0;font:600 12px/1.35 var(--text-f);letter-spacing:.04em;text-transform:uppercase;color:var(--text-3)} /* as in the menu */
+.chead + .gh,.srow + .gh{margin-top:16px}
+.gh + .srow{padding-top:12px} .gh + .avrow{margin-top:-2px}
+.part:has(> .gh:last-child){padding-bottom:0} .part:has(> .gh:last-child) + .part{border-top:0}
+
+/* several blocks on one surface, with a line between them; a .fold is one line that opens */
+.sset .sec.card.stack{padding:0 22px;overflow-anchor:none}
+.part{padding:20px 0 22px} .part + .part{border-top:.5px solid var(--line)} .part.fold{padding:0} .stack>.fold:last-child{padding-bottom:10px;transition:padding .32s var(--out)} .stack>.fold.open:last-child{padding-bottom:0} /* a closed last line: as much room below as any window */
+.sset .part>.inline:first-child{margin-top:0} .sset .list .row>.btn.danger:last-child{margin-right:-10px} /* its text ends where every control ends */
+.fh{margin:0;font:inherit}
+.fh>button{display:flex;align-items:center;gap:10px;width:100%;min-height:66px;padding:12px 0;border:0;background:none;color:var(--text);font:400 14px/1.35 var(--text-f);text-align:left;cursor:pointer}
+.ft{flex:1;min-width:0} .ft>span{display:block;font-size:16px;font-weight:600;letter-spacing:-.01em} .ft small{display:block;margin-top:2px;font-size:14px;color:var(--text-2);overflow-wrap:anywhere;text-wrap:pretty} .ft small.danger-t{color:var(--accent-text)}
+.fs{flex:none;color:var(--text-2);transition:color var(--mid)} .fh>button>.i{flex:none;width:18px;height:18px;color:var(--text-3);transition:transform .3s var(--out),color var(--mid)}
+.fold.open .fh>button>.i{transform:rotate(180deg)}
+@media (hover:hover){.fh>button:hover>:is(.fs,.i){color:var(--text)}}
+.fw{display:grid;grid-template-rows:0fr;transition:grid-template-rows .32s var(--out)} .fold.open>.fw{grid-template-rows:1fr}
+.fb{position:relative;min-height:0;overflow:hidden;visibility:hidden;opacity:0;padding:0 4px 0 44px;margin:0 -4px;transition:visibility .32s,opacity .22s} .fold.open .fb{visibility:visible;opacity:1} /* the 4px keep the focus ring from being cut off */
+.fb::after{content:"";display:block;height:22px}
+.fb>p:first-child{margin-top:0}
+@media (max-width:600px){.fb{padding-left:4px} .fh>button{padding:15px 0}
+  .fs:not(.room){display:none} .ft small[data-st]:not([data-st=""])::before{content:attr(data-st) " · ";font-weight:600} /* the status in front of the explanation, so the name has the line */
+  .sset .srow>.btn{flex:1 1 100%} #users .row>.btn.ghost{flex:1}} /* one button: the whole line; two share it */
+@media (prefers-reduced-motion:reduce){.fw,.fb,.fh>button>.i,.stack>.fold:last-child{transition:none}}
+
+/* what a card is, between its name and its first control: 12px above, 20px below, whatever comes next */
+.sset .card .chead + p{margin-top:12px} .sset .chead + .warn{margin-top:14px}
+.sset :is(.card,.part,.fb) > p:first-of-type + *, .sset .card .chead + p + .inline{margin-top:20px}
+.sset :is(.card,.part,.fb) > p + :is(.srow,#appnames){margin-top:4px} .sset :is(.card,.part,.fb) > p + form > .srow:first-child{padding-top:0} /* a row brings its own 16px */
+
+/* Settings → Privacy: when it last happened below what it is */
+.fb>.srow:last-child,.part>.srow:last-child{padding-bottom:0}
+.srow p.when{color:var(--text-3)} .stat{flex:none;font-size:14px;color:var(--text-2)}
+
+/* a connection: its switch sits on the line, where other lines say their status; the form opens below the buttons */
+.part.fold .fh{position:relative} .fs.room{width:48px}
+.fsw{position:absolute;right:28px;top:50%;display:flex;transform:translateY(-50%)}
+.cstate p{margin:0;font-size:14px;color:var(--text-2);overflow-wrap:anywhere} .cstate p + p{margin-top:6px}
+.sset .fb > .cstate + .inline{margin-top:14px}
+.cedit{display:grid;grid-template-rows:0fr;margin:0 -4px;transition:grid-template-rows .32s var(--out)} .cedit.open{grid-template-rows:1fr}
+.cedit>div{position:relative;min-height:0;overflow:hidden;visibility:hidden;opacity:0;padding:0 4px;transition:visibility .32s,opacity .22s} .cedit.open>div{visibility:visible;opacity:1}
+.sset .card .cedit form{margin-top:18px;padding-top:18px;border-top:.5px solid var(--line)}
+@media (prefers-reduced-motion:reduce){.cedit,.cedit>div{transition:none}}
+
+/* two-step login */
+.tfa{display:flex;gap:20px;align-items:center;margin-top:14px} .tfa>div{min-width:0}
+.qr{flex:none;width:176px;height:176px;border-radius:var(--r-m);background:#fff;fill:#000} /* always dark on white: that is what a camera reads */
+#tfakey{font-size:14px;letter-spacing:.04em}
+.rcodes{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px 16px;margin:12px 0 16px;padding:0;list-style:none;font:600 15px ui-monospace,SFMono-Regular,Menlo,monospace;user-select:text}
+#devs>.inline{margin-top:14px}
+@media (max-width:600px){.tfa{flex-direction:column;align-items:stretch} .qr{align-self:center}}
+
+/* the menu on the left, the chosen part next to it */
 .sset [hidden]{display:none!important}
-.snav,.stabs,.sback{display:none}
-.l-side .sbody{display:flex;gap:36px;align-items:flex-start}
-.l-side .snav{display:flex;flex-direction:column;gap:2px;flex:0 0 220px;position:sticky;top:56px} /* the first label has an 18px margin: this puts it 10px under the top bar */
-.l-side .spane{flex:1;min-width:0}
-.l-side h2.grp,.l-tabs h2.grp{display:none}
-.l-side .sgrid,.l-list .sgrid{grid-template-columns:minmax(0,1fr)}
-.l-side .sgroup:not(:has(.card:not([hidden]))){display:none}
+.sback{display:none}
+.sset .sbody{display:flex;gap:36px;align-items:flex-start}
+.sset .snav{display:flex;flex-direction:column;gap:2px;flex:0 0 220px;position:sticky;top:56px} /* the first label has an 18px margin: this puts it 10px under the top bar */
+.sset .spane{flex:1;min-width:0}
+.sset h2.grp{display:none}
+.sset .sgrid{grid-template-columns:minmax(0,1fr)}
+.sset .sgroup:not(:has(.card:not([hidden]))){display:none}
+/* another part: the window stays and changes height (settings.js), the old content lies over it while it fades */
+.sset .spane{position:relative}
+.sset .sec.card.going{position:absolute;inset:0 0 auto;z-index:1;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none}
+.sset .sgroup:not(:has(.card:not([hidden],.going))){position:absolute;inset:0 0 auto}
+.sset .sec.card.coming{overflow:clip}
 .sgl{margin:18px 10px 4px;font:600 12px var(--text-f);letter-spacing:.04em;text-transform:uppercase;color:var(--text-3)} .sgl:first-child{margin-top:0}
-.snav button{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 8px;border:0;border-radius:var(--r-m);background:none;color:var(--text-2);font:500 15px var(--text-f);text-align:left;cursor:pointer;transition:background var(--mid),color var(--mid)}
+.snav button{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 8px;border:0;border-radius:var(--r-m);background:none;color:var(--quiet);font:500 15px var(--text-f);text-align:left;cursor:pointer;transition:background var(--mid),color var(--mid)}
 .snav button>span:not(.cic){flex:1;display:inline-flex;align-items:center;gap:7px} .snav button>.i:last-child{display:none}
 @media (hover:hover){.snav button:hover{background:none;color:var(--text)}} /* only the text lights up, so the sliding highlight stays the one moving block */
 .snav button.on{background:var(--fill);color:var(--text)}
-.sback{align-items:center;gap:2px;margin:-6px 0 14px -4px;padding:6px 4px;border:0;background:none;color:var(--text-2);font:500 15px var(--text-f);cursor:pointer}
+.sback{align-items:center;gap:2px;margin:-6px 0 14px -4px;padding:6px 4px;border:0;background:none;color:var(--quiet);font:500 15px var(--text-f);cursor:pointer}
 @media (max-width:760px){
-  .l-side .sbody{display:block} .l-side .snav{position:static}
-  .l-side.open .snav,.l-side:not(.open) .spane{display:none} .l-side.open .sback{display:inline-flex}
-  .l-side .snav button{min-height:54px;border-radius:0;border-bottom:.5px solid var(--line);color:var(--text)} .l-side .snav button.on{background:none}
-  .l-side .snav button>.i:last-child{display:block;color:var(--text-3)}
+  .sset .sbody{display:block} .sset .snav{position:static}
+  .sset.open .snav,.sset:not(.open) .spane{display:none} .sset.open .sback{display:inline-flex}
+  .sset .snav button{min-height:54px;border-radius:0;border-bottom:.5px solid var(--line);color:var(--text)} .sset .snav button.on{background:none}
+  .sset .snav button>.i:last-child{display:block;color:var(--text-3)}
 }
-.l-tabs .stabs{display:flex;gap:26px;border-bottom:.5px solid var(--line);margin:0 0 24px;overflow-x:auto;scrollbar-width:none}
-.stabs button{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:12px 1px;font:600 15px var(--text-f);color:var(--text-2);cursor:pointer;white-space:nowrap;box-shadow:inset 0 -2px 0 transparent;transition:color var(--mid),box-shadow var(--mid)}
-.stabs button.on{color:var(--text);box-shadow:inset 0 -2px 0 var(--accent)}
-.l-list .sbody{max-width:760px}
-.l-list h2.grp{font:600 12px var(--text-f);letter-spacing:.04em;text-transform:uppercase;color:var(--text-3);margin:28px 0 8px 4px}
-.l-list .sgroup:first-child h2.grp{margin-top:4px}
-.l-list .sgrid{gap:10px}
-.l-list .sec.card{position:relative;padding-top:16px;padding-bottom:16px} .l-list .sec.card.open{padding-bottom:22px}
-.l-list .card:not(.open)>:not(.chead){display:none}
-.l-list .chead h3{flex:1;min-width:0}
-.sx{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
-.sx::after{content:"";position:absolute;left:0;right:0;top:0;height:64px;border-radius:var(--r-l)} /* the whole top of the card opens it */
-.sx>.i:last-child{margin-left:auto;color:var(--text-3);transition:transform var(--mid) var(--ease)} .open .sx>.i:last-child{transform:rotate(180deg)}
-
-/* settings dialog window */
-dialog.swin{margin:auto;width:min(980px,calc(100% - 32px));height:min(740px,calc(100dvh - 48px));max-width:none;max-height:none;padding:0;border:0;border-radius:var(--r-l);color:var(--text);overflow:hidden;background:var(--lg),var(--lg-solid);-webkit-backdrop-filter:blur(40px) saturate(180%);backdrop-filter:blur(40px) saturate(180%);box-shadow:inset 0 1px 0 var(--lg-edge),inset 0 0 0 1px var(--lg-rim),var(--overlay)}
-dialog.swin::backdrop{background:var(--scrim);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-.swin-in{height:calc(100% - 20px);margin:10px 6px 10px 0;padding:16px 24px 16px 30px;overflow:auto;box-sizing:border-box;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--text) 22%,transparent) transparent}
-.swx{position:absolute;top:14px;right:14px;z-index:3;background:var(--fill)}
-.swin .sset{padding-bottom:8px} .swin .ttl{font-size:28px;margin-bottom:22px} .swin .l-side .snav{top:0;flex-basis:200px}
-.swin .sset .sec.card{-webkit-backdrop-filter:none;backdrop-filter:none;background:color-mix(in srgb,var(--text) 4%,transparent);box-shadow:inset 0 0 0 1px var(--lg-rim)} /* glass never sits on glass */
-.sset>.ttl{margin-bottom:24px} .l-tabs>.ttl{margin-bottom:12px}
+.sset>.ttl{margin-bottom:24px}
 @media (max-width:760px){
-  dialog.swin{width:100%;height:100%;border-radius:0}
-  .swin-in{height:100%;margin:0;padding:20px 18px}
-  .l-side.open>.ttl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)} /* the back button says it */
+  .sset.open>.ttl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)} /* the back button says it */
 }
 
-/* settings motion: the menu highlight and tab underline glide, the window rises in and folds away */
-.snav,.stabs{position:relative} .snav button,.stabs button{position:relative;z-index:1}
-.spill{position:absolute;left:0;right:0;top:0;border-radius:var(--r-m);background:var(--fill);pointer-events:none}
-.l-side .snav button.on{background:none}
-.sbar{position:absolute;left:0;bottom:0;height:2px;border-radius:2px;background:var(--accent);pointer-events:none}
-.stabs button.on{box-shadow:none}
+/* settings motion: the menu highlight glides */
+.snav button{position:relative;z-index:1}
+.spill{position:absolute;left:0;right:0;top:0;border-radius:var(--r-m);background:var(--fill);pointer-events:none;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:inset 0 0 0 .5px var(--line)} /* the glass of the Edit button */
+.sset .snav button.on{background:none}
 .ready .spill{transition:height var(--slow) var(--ease)} /* it moves on a spring (settings.js) */
-.ready .sbar{transition:transform var(--slow) var(--ease),width var(--slow) var(--ease)}
 @media (max-width:760px){.spill{display:none}}
-:not(.l-side)>.sbody .spill{display:none}
-dialog.swin[open]{animation:swin .32s cubic-bezier(.2,.8,.2,1)} dialog.swin[open]::backdrop{animation:swbd .32s ease-out}
-dialog.swin.out{animation:swout .17s ease-in forwards} dialog.swin.out::backdrop{animation:swbd .17s ease-in reverse forwards}
-@keyframes swin{from{opacity:0;transform:translateY(14px) scale(.97)}}
-@keyframes swout{to{opacity:0;transform:translateY(8px) scale(.98)}}
-@keyframes swbd{from{opacity:0}}
-@media (max-width:760px){dialog.swin[open]{animation-name:swup} dialog.swin.out{animation-name:swdown}}
-@keyframes swup{from{transform:translateY(100%)}} @keyframes swdown{to{transform:translateY(100%)}}
 
 /* on/off switch: the knob slides, the track fills with the accent */
 .tgl{position:relative;flex:none;width:48px;height:28px;border:0;padding:0;border-radius:999px;background:var(--fill-2);box-shadow:inset 0 0 0 .5px var(--line);cursor:pointer;transition:background var(--mid) var(--ease)}
@@ -149,52 +187,63 @@ dialog.swin.out{animation:swout .17s ease-in forwards} dialog.swin.out::backdrop
 .tgl[aria-checked=true]{background:var(--accent)}
 .tgl[aria-checked=true] i{transform:translateX(20px)}
 .tgl:active i{width:26px} .tgl[aria-checked=true]:active i{transform:translateX(16px)}
+.tgl:disabled{opacity:.45;cursor:default}
 .tgl:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 
 /* updates & release notes */
-.updstate{display:flex;flex-direction:column;gap:2px;min-width:0} .upd-title{display:inline-flex;align-items:center;gap:7px;font:600 15px var(--text-f);color:var(--text)} .upd-pip{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none} .upd-ver{font-size:13px;color:var(--text-2)} .upd-ver b{color:var(--accent-text);font-weight:600}
+.updstate{display:flex;flex-direction:column;gap:2px;min-width:0} .upd-title{display:inline-flex;align-items:center;gap:7px;font:600 15px var(--text-f);color:var(--text)} .upd-pip{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none} .upd-ver{font-size:14px;color:var(--text-2)} .upd-ver b{color:var(--accent-text);font-weight:600}
 .sec.card > .srow:last-child,.sec.card > .srow:has(+ #updnotes){padding-bottom:0} /* the card's own padding is the space below, as in the other cards */
-@media (prefers-reduced-motion:no-preference){#updnow.spin .i{animation:turn .7s var(--ease) infinite}}
-.updnotes{margin-top:16px;padding:15px 16px;border-radius:var(--r-m);background:var(--fill);font-size:13.5px;line-height:1.55;color:var(--text-2)}
+.updnotes{margin-top:16px;padding:15px 16px;border-radius:var(--r-m);background:var(--fill);font-size:14px;line-height:1.55;color:var(--text-2)}
 .updnotes-h{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
 .updnotes-h h4{margin:0;font-size:14px;font-weight:600;color:var(--text)}
-.updnotes-gh{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:500;color:var(--accent-text);text-decoration:none}
+.updnotes-gh{display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:500;color:var(--accent-text);text-decoration:none}
 .updnotes-gh .i{width:13px;height:13px} @media (hover:hover){.updnotes-gh:hover{text-decoration:underline}}
 .updnotes-b.clamp{max-height:132px;overflow:hidden;-webkit-mask-image:linear-gradient(to bottom,#000 58%,transparent 100%);mask-image:linear-gradient(to bottom,#000 58%,transparent 100%)}
-.updnotes-b h5{margin:12px 0 4px;font-size:13px;font-weight:600;color:var(--text)}
+.updnotes-b h5{margin:12px 0 4px;font-size:14px;font-weight:600;color:var(--text)}
 .updnotes-b p{margin:6px 0} .updnotes-b p:first-child{margin-top:0} .updnotes-b p:last-child{margin-bottom:0}
 .updnotes-b ul{margin:4px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
 .updnotes-b b{color:var(--text);font-weight:600}
 .updnotes-b code{font-family:var(--mono);font-size:12.5px;padding:1px 5px;border-radius:5px;background:var(--fill-2);color:var(--text)}
-.updnotes-more{display:inline-flex;align-items:center;gap:4px;margin-top:10px;padding:4px 0;border:0;background:none;font:600 13px var(--text-f);color:var(--accent-text);cursor:pointer}
+.updnotes-b pre{margin:8px 0;padding:10px 12px;border-radius:var(--r-s);background:var(--fill-2);overflow-x:auto} .updnotes-b pre code{padding:0;background:none} .updnotes-b a{color:var(--accent-text);text-underline-offset:2px;overflow-wrap:anywhere} .updnotes-b a:hover{text-decoration:underline}
+.updnotes-more{display:inline-flex;align-items:center;gap:4px;margin-top:10px;padding:4px 0;border:0;background:none;font:600 14px var(--text-f);color:var(--accent-text);cursor:pointer}
 .updnotes-more .i{width:14px;height:14px;transition:transform var(--mid) var(--ease)}
 .updnotes-more.open .i{transform:rotate(180deg)}
 .udot{display:none;width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none}
-.sset.has-upd .udot{display:inline-block}
+.sset.has-upd [data-go=updates] .udot{display:inline-block}
 
 /* account profile picture */
-.avrow{display:flex;align-items:center;gap:18px;margin-top:14px}
+.avrow{display:flex;align-items:center;gap:18px;margin:0 0 -14px;padding:14px 0} /* room for the box you drop a photo on */
+.avrow>.dz{left:-12px;right:-12px;flex-direction:row}
 .avprev{flex:none}
-.avprev .uav{width:68px;height:68px;font-size:26px}
+.avprev .uav{width:56px;height:56px;font-size:22px}
 .avact{flex:1;min-width:0}
 .avact h4{font:600 15px var(--text-f);margin:0}
-.avact p{margin:2px 0 10px;font-size:13px;color:var(--text-2)}
-.avact .inline{margin-top:0}
-@media (max-width:480px){.avrow{align-items:flex-start} .avprev .uav{width:56px;height:56px;font-size:22px}}
+.avact p{font-size:14px;color:var(--text-2)}
+.avrow>.inline{flex:none}
+@media (max-width:600px){.avrow{flex-wrap:wrap;gap:14px} .avrow>.inline{flex:1 1 100%}}
 
 /* mobile & reduced motion */
 @media (max-width:860px){
-  #view-card .srow:not(:has(> .tgl)){flex-direction:column;align-items:stretch;gap:10px} /* choices always sit under their name, full width */
-  #view-card .srow .seg{display:flex} #view-card .srow .seg button{flex:1;justify-content:center}
+  :is(#view-card,#lang-card,#grids-card) .srow:not(:has(> .tgl)){flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:10px} /* choices always sit under their name, full width */
+  :is(#view-card,#lang-card,#grids-card) .srow .seg{display:flex;gap:2px} :is(#view-card,#lang-card,#grids-card) .srow .seg button{flex:1 1 auto;justify-content:center;padding-inline:4px;white-space:nowrap}
+  #users .row,#gone .row{flex-wrap:wrap;gap:8px 10px} #users .row .meta,#gone .row .meta{flex:1 1 100%} /* the name gets the whole line */
   /* the languages do not fit side by side: two per row. The page reloads on a choice, so the thumb has nothing to slide to */
-  #view-card #lang .seg{display:grid;grid-template-columns:1fr 1fr;gap:2px} #lang .thumb{display:none} #lang button{white-space:nowrap} #lang button.on{background:var(--raise);box-shadow:0 .5px 1px rgba(0,0,0,.12),0 1px 4px rgba(0,0,0,.08)}
-  .srow:has(> .tgl){flex-wrap:nowrap} /* a switch always stays beside its text */
+  #lang-card #lang .seg{display:grid;grid-template-columns:1fr 1fr;gap:2px} #lang .thumb{display:none} #lang button{white-space:nowrap} #lang button.on{background:var(--raise);box-shadow:0 .5px 1px rgba(0,0,0,.12),0 1px 4px rgba(0,0,0,.08)}
 }
 @media (prefers-reduced-motion:reduce){
-  .sx>.i:last-child,.stabs button,.tgl,.tgl i,.updnotes-more .i,.ready .spill,.ready .sbar{transition:none}
-  dialog.swin[open],dialog.swin.out,dialog.swin[open]::backdrop,dialog.swin.out::backdrop{animation:none}
+  .tgl,.tgl i,.updnotes-more .i,.ready .spill{transition:none}
 }
 @media (prefers-reduced-transparency:reduce){
-  .sset .sec.card,dialog.swin{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--group)}
-  dialog.swin::backdrop{backdrop-filter:none;-webkit-backdrop-filter:none}
+  .spill{backdrop-filter:none;-webkit-backdrop-filter:none}
+  .sset .sec.card{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--group)}
 }
+.dupnames label:has(.sl,.av){display:flex;align-items:center;gap:10px;padding-left:8px} .dupnames :is(.sl,.av){width:32px}
+.sec p.err{color:var(--accent-text)} .dup>div{flex:1} .dup .splitrow{display:flex;align-items:flex-start;gap:12px;overflow-wrap:anywhere} .splitrow .av{width:40px;flex:none} .splitrow b{font-weight:600} .sset #dup-card{scroll-margin-top:84px;outline:0} .splitdup{margin-top:18px;padding-top:14px;border-top:.5px solid var(--line)} .splitdup p{margin:0 0 12px} .splitrow>div{min-width:0} .dupno,.linkbtn{border:0;background:none;padding:0;font:500 13.5px var(--text-f);color:var(--text-2);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line);cursor:pointer} .dupno{flex:none;min-height:36px;padding:0 4px}
+@media (hover:hover){:is(.dupno,.linkbtn):hover{color:var(--text)}} @media (max-width:600px){.dup{flex-wrap:wrap}.dup>div{flex:1 1 calc(100% - 44px)}.dupno{margin-left:32px}}
+#merged .e-find{max-width:320px;margin-bottom:6px}
+/* What an import would bring in, before it does */
+#imp,#impout{scroll-margin:84px 0 110px} .implook{margin-top:16px;padding-top:16px;border-top:.5px solid var(--line);color:var(--text)} .implook h4{margin:0 0 10px;font:600 20px/1.25 var(--text-f);outline:none}
+.implook dl{margin:0;font-size:14px} .implook dl>div{display:grid;grid-template-columns:190px minmax(0,1fr);gap:4px 16px;padding:7px 0} .implook dt{color:var(--text-2)} .implook dd{margin:0;font-variant-numeric:tabular-nums}
+.implook ul{list-style:none;margin:0;padding:0} .implook dd ul{margin-top:3px;font-size:13px;color:var(--text-2)}
+.impfirst.impfirst{margin:8px 0 16px} .impfirst li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 14px;padding:8px 0;border-top:.5px solid var(--line);font-size:14px;overflow-wrap:anywhere} .impfirst b{font-weight:600} .impfirst span{grid-row:2;font-size:13px;color:var(--text-2)} .impfirst time{font-size:13px;color:var(--text-2);white-space:nowrap}
+@media (max-width:560px){.implook dl>div{grid-template-columns:minmax(0,1fr)}}

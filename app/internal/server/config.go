@@ -21,14 +21,20 @@ type Config struct {
 	LoginGate                   bool
 	RelayURL                    string
 	RelayToken                  string
-	SubsonicURL, SubsonicParams string          // optional: Navidrome, to learn which app plays (Arpeggi, Sonora)
-	ImageSrc                    map[string]bool // enabled image sources
-	SpotifyID, SpotifySecret    string          // optional: Spotify as picture source
-	Secure                      bool            // set the Secure flag on cookies (behind https)
-	TrustedProxies              []*net.IPNet    // CIDRs whose X-Forwarded-For / X-Forwarded-Proto headers are trusted
-	AllowPrivateNavidrome       bool            // allow RFC1918 LAN addresses for Subsonic/Navidrome
-	AllowLocalNavidrome         bool            // allow loopback addresses for Subsonic/Navidrome (dev/testing)
-	DisableUpdates              bool            // disable outbound GitHub update checks
+	SubsonicURL, SubsonicParams string                    // optional: Navidrome, to learn which app plays (Arpeggi, Sonora)
+	ImageSrc                    map[string]bool           // enabled image sources
+	SpotifyID, SpotifySecret    string                    // optional: Spotify as picture source
+	LastfmKey                   string                    // optional: a Last.fm API key (Pro) for everyone on this server
+	OIDC                        OIDCConfig                // optional: log in through the owner's own login service
+	Secure                      bool                      // set the Secure flag on cookies (behind https)
+	TrustedProxies              []*net.IPNet              // CIDRs whose X-Forwarded-For / X-Forwarded-Proto headers are trusted
+	AllowPrivateNavidrome       bool                      // allow RFC1918 LAN addresses for Subsonic/Navidrome
+	AllowLocalNavidrome         bool                      // allow loopback addresses for Subsonic/Navidrome (dev/testing)
+	DisableUpdates              bool                      // disable outbound GitHub update checks
+	Offline                     bool                      // contact no other service at all, whatever Settings → Privacy says
+	ResetTwoFactor              bool                      // switch two-step login of the main user off at every start
+	LogTitles                   bool                      // names of tracks, albums and artists in the server log
+	Barred                      func(service string) bool // for added users: what the main user switched off for everyone
 }
 
 func env(k, def string) string {
@@ -110,10 +116,17 @@ func LoadConfig() (Config, error) {
 		RelayURL: strings.TrimRight(env("PLAYTRAIL_LBZ_RELAY_URL", ""), "/"), RelayToken: env("PLAYTRAIL_LBZ_RELAY_TOKEN", ""),
 		SubsonicURL: strings.TrimRight(env("PLAYTRAIL_SUBSONIC_URL", ""), "/"), SubsonicParams: env("PLAYTRAIL_SUBSONIC_PARAMS", ""),
 		SpotifyID: env("PLAYTRAIL_SPOTIFY_CLIENT_ID", ""), SpotifySecret: env("PLAYTRAIL_SPOTIFY_CLIENT_SECRET", ""),
+		LastfmKey: strings.TrimSpace(env("PLAYTRAIL_LASTFM_API_KEY", "")),
+		OIDC: OIDCConfig{Issuer: strings.TrimSpace(env("PLAYTRAIL_OIDC_ISSUER", "")), // as it is: a slash at the end counts
+			ClientID: strings.TrimSpace(env("PLAYTRAIL_OIDC_CLIENT_ID", "")), ClientSecret: strings.TrimSpace(env("PLAYTRAIL_OIDC_CLIENT_SECRET", "")),
+			Name: cut(strings.TrimSpace(env("PLAYTRAIL_OIDC_NAME", "SSO")), 40)},
 		TrustedProxies:        proxies,
 		AllowPrivateNavidrome: envBool("PLAYTRAIL_ALLOW_PRIVATE_NAVIDROME", true),
 		AllowLocalNavidrome:   envBool("PLAYTRAIL_ALLOW_LOCAL_NAVIDROME", false),
 		DisableUpdates:        envBool("PLAYTRAIL_DISABLE_UPDATES", false),
+		Offline:               envBool("PLAYTRAIL_OFFLINE", false),
+		ResetTwoFactor:        envBool("PLAYTRAIL_RESET_2FA", false),
+		LogTitles:             envBool("PLAYTRAIL_LOG_TITLES", false),
 		ImageSrc: map[string]bool{
 			"caa":         !envBool("PLAYTRAIL_DISABLE_COVER_ART_ARCHIVE", false),
 			"deezer":      !envBool("PLAYTRAIL_DISABLE_DEEZER", false),
@@ -140,6 +153,14 @@ func LoadConfig() (Config, error) {
 	}
 	if c.SubsonicURL != "" {
 		if err := validateHTTPURL(c.SubsonicURL, "PLAYTRAIL_SUBSONIC_URL"); err != nil {
+			return c, err
+		}
+	}
+	if (c.OIDC.Issuer == "") != (c.OIDC.ClientID == "") {
+		return c, errors.New("PLAYTRAIL_OIDC_ISSUER and PLAYTRAIL_OIDC_CLIENT_ID must be set together")
+	}
+	if c.OIDC.Issuer != "" {
+		if err := validateHTTPURL(c.OIDC.Issuer, "PLAYTRAIL_OIDC_ISSUER"); err != nil {
 			return c, err
 		}
 	}

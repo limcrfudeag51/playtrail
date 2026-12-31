@@ -27,10 +27,10 @@ export function logo(name, cls = 'i ap', real = false) {
   return `<i class="${cls} mono" aria-hidden="true" style="--u:url(${f.mono})"></i>`;
 }
 
-/** How each app is spelled when we know it: the names offered in Settings → Apps. */
+/** How each app is spelled when we know it: the names offered in Settings → Library. */
 export const KNOWN = Object.keys(LOGO);
 const NKEY = 'playtrail-app-names';
-/** Settings → Apps: show an app under another name (lower-case name -> shown name). Only the look changes. */
+/** Settings → Library: show an app under another name (lower-case name -> shown name). Only the look changes. */
 let names = (() => {
   const out = Object.create(null);
   try {
@@ -51,6 +51,12 @@ export function setAppName(from, to) {
   if (to && to.toLowerCase() !== k) next[k] = to;
   names = next;
   try { if (Object.keys(names).length) localStorage.setItem(NKEY, JSON.stringify(names)); else localStorage.removeItem(NKEY); } catch { /* storage blocked: only this page */ }
+}
+/** An apps list with one line per app: "navidrome" and "Navidrome" are the same one, also for the name you give it. */
+export function oneEach(apps) {
+  const by = new Map();
+  for (const a of apps) { const k = a.name.toLowerCase(), had = by.get(k); by.set(k, { name: had?.name || a.name, count: (had?.count || 0) + a.count }); }
+  return [...by.values()].sort((a, b) => b.count - a.count);
 }
 /** An apps list ({name, count}, most used first) with renamed apps added together. */
 export function mergeApps(apps) {

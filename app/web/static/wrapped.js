@@ -1,9 +1,9 @@
 // Playtrail Rewind: the year as a full-screen story of slides, ending in a picture to share.
-import { html, raw, api, fmtNum, plural, sleeve, avatar, announce, toast, hours, hourLabel } from './lib.js';
+import { html, raw, api, fmtNum, plural, sleeve, avatar, announce, toast, hours, hourLabel, monthName as MONTH, dayName as DAY, pct, storySvg as svg, STORY_ICONS as I, persona } from './lib.js';
 import { mergeApps, logo, logoMode } from './apps.js';
 import { editionFor, palette } from './wrapedition.js';
 import { shareCard } from './wrapcard.js';
-import { shrinkInto, holdPage } from './wrappill.js';
+import { fadeAway, holdPage } from './wrappill.js';
 import { tr, LOC } from './i18n.js';
 import { spring, project, rubberband } from './spring.js';
 
@@ -11,9 +11,6 @@ import { collection, mountDeck } from './wrapdeck.js';
 import { cinema, atmosphere, clock } from './wrapcinema.js';
 import { transition, signalPlayer } from './wrapmotion.js';
 import { drawScene, animateArt, yearCard, rewindPlayer } from './wrapart.js';
-const MONTH = (m) => new Date(2000, m, 1).toLocaleDateString(LOC, { month: 'long' });
-const DAY = (s) => new Date(s + 'T12:00').toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long' });
-const pct = (n, of) => (of ? Math.round((n / of) * 100) : 0);
 function pctList(items, total) {
   if (!total) return items.map(() => 0);
   const rawPcts = items.map((it) => (it.count / total) * 100);
@@ -28,26 +25,7 @@ function pctList(items, total) {
     .forEach(([, idx]) => floored[idx]++);
   return floored;
 }
-const svg = (p) => raw(`<svg class="i" aria-hidden="true" viewBox="0 0 24 24">${p}</svg>`);
-const I = {
-  close: '<path d="m6 6 12 12M18 6 6 18"/>',
-  prev: '<path d="m15 5-7 7 7 7"/>',
-  next: '<path d="m9 5 7 7-7 7"/>',
-  pause: '<path d="M8 5v14M16 5v14"/>',
-  play: '<path d="m7 4.5 13 7.5-13 7.5z"/>',
-};
 
-/** Morning person, night owl...: the part of the day with the most listens. */
-export function persona(h) {
-  const sum = (a, b) => h.slice(a, b).reduce((x, y) => x + y, 0);
-  const parts = [
-    ['Night owl', sum(0, 5)],
-    ['Early bird', sum(5, 12)],
-    ['Afternoon listener', sum(12, 18)],
-    ['Evening listener', sum(18, 24)],
-  ];
-  return parts.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
-}
 const equalizer = html`<em class="wr-eq" aria-hidden="true"><u></u><u></u><u></u></em>`;
 const date = (s) => new Date(s + 'T12:00').toLocaleDateString(LOC, { day: 'numeric', month: 'short' });
 const art = (it, kind, size) => (kind === 'artist' ? avatar(it.id, it.title, it.image, size) : sleeve(it.albumId || it.id, it.title, it.image, size));
@@ -316,6 +294,8 @@ export async function openWrap(y) {
     });
     document.head.append(l);
   }
+  // its own letters are there before it opens, unless the connection is slow
+  css = css.then(() => Promise.race([Promise.all(['800 40px "Bricolage Grotesque"', '600 16px Inter'].map((f) => document.fonts.load(f).catch(() => {}))), new Promise((r) => setTimeout(r, 1200))]));
   const [d, w] = await Promise.all([api('year?y=' + y), api('wrapped?y=' + y), css]); // never shown without its styling
   if (document.querySelector('.wr')) return;
   if (!d.total) {
@@ -432,12 +412,14 @@ export async function openWrap(y) {
   }, true);
   let rewind, paintSignal, playScene, selectedRank=0, resumeDeck=false;
   const lights = atmosphere(background);
+  let colors;
   const show = (n) => {
     if (resumeDeck && n!==i) {
       resumeDeck=false;
       if(!media.matches)setPaused(false);
     }
     const direction = n < i ? -1 : 1;
+    colors ||= palette(el); // reading them makes the browser work out the styles again: once is enough
     frame.querySelector('.wr-flight')?.remove();
     paintSignal?.(Infinity);
     paintSignal = null;
@@ -470,7 +452,7 @@ export async function openWrap(y) {
     rewind = s.scene === 'intro' ? rewindPlayer(slide) : null;
     const signal = slide.querySelector('.wr-signal canvas');
     if (signal) {
-      editionFor(d.year).drawSignal(signal.getContext('2d'), w, palette(el), 540, 540, 530);
+      editionFor(d.year).drawSignal(signal.getContext('2d'), w, colors, 540, 540, 530);
       const label = document.createElement('span');
       label.className = 'wr-signal-label';
       label.textContent = tr('Plays');
@@ -480,15 +462,15 @@ export async function openWrap(y) {
     if (graphic) (editionFor(d.year).drawScene || drawScene)(graphic, s.scene, w, s.stamp);
     slide.querySelectorAll('.wr-tiles>*').forEach((item, k) => item.style.setProperty('--i', k));
     fitSlide(slide);
-    if (s.scene === 0 || s.scene === 'daylight') clock(slide,w,palette(el),!reduced() && !paused);
+    if (s.scene === 0 || s.scene === 'daylight') clock(slide,w,colors,!reduced() && !paused);
     el.querySelectorAll('[data-wr=prev]').forEach((b) => (b.disabled = i === 0));
     el.querySelectorAll('[data-wr=next]').forEach((b) => (b.disabled = i === S.length - 1));
     if (!reduced()) {
       animateArt(slide);
       transition(frame, old, slide, direction > 0);
-      if (!paused) playScene = cinema(slide,d,w,palette(el));
+      if (!paused) playScene = cinema(slide,d,w,colors);
       if (signal && !paused) {
-        paintSignal = signalPlayer(slide, editionFor(d.year).drawSignal, w, palette(el));
+        paintSignal = signalPlayer(slide, editionFor(d.year).drawSignal, w, colors);
         paintSignal(0);
       }
     } else old?.remove();
@@ -568,7 +550,7 @@ export async function openWrap(y) {
       back?.focus?.({ preventScroll: true });
     };
     if (reduced()) done();
-    else shrinkInto(el).then(done, done);
+    else fadeAway(el).then(done, done);
   };
   const go = (n) => {
     if (n < 0 || n >= S.length || n === i) return;

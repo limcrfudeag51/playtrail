@@ -11,7 +11,7 @@
   ] },
   { "title": "Your server", "pages": [
     { "file": "configuration.md", "nav": "Settings" },
-    { "file": "managing.md", "nav": "Users" },
+    { "file": "managing.md", "nav": "Users and login" },
     { "file": "updating.md", "nav": "Updates and backups" },
     { "file": "SECURITY.md", "nav": "Remote access and security" },
     { "file": "troubleshooting.md", "nav": "Troubleshooting" }

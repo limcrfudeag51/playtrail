@@ -6,7 +6,7 @@ Playtrail shows new versions under **Settings → Updates**. It never installs t
 
 [Download a backup](#backup) first.
 
-The example uses the tag `:latest`, which is always the newest stable release.
+The example uses the tag `:latest`, which is always the newest stable release. Did you try a 0.6.0 beta? Change its version number in `docker-compose.yml` back to `latest` first.
 
 Run these commands in the folder with your `docker-compose.yml`. On a NAS, pull the latest image and restart the stack.
 
@@ -25,43 +25,59 @@ Your history is in a separate volume, so it stays when the container is replaced
 Do you want to choose when you get a new version? Use its number instead of `latest`.
 
 ```yaml
-image: ghcr.io/limcrfudeag51/playtrail:v0.5.6
+image: ghcr.io/limcrfudeag51/playtrail:v0.6.0
 ```
 
-## Try the beta
+## Go back to 0.5
 
-A beta has new features earlier, and more rough edges.
+You can return to 0.5 without losing your history.
 
-1. [Download a backup](#backup).
-2. Change the image in `docker-compose.yml` to the version of the beta. You find the newest one on the [releases page](https://github.com/limcrfudeag51/playtrail/releases).
+1. Download a backup, without a password. 0.5 cannot open a locked backup.
+2. Change the image to `ghcr.io/limcrfudeag51/playtrail:v0.5.6` and [update](#update).
 
-   ```yaml
-   image: ghcr.io/limcrfudeag51/playtrail:v0.6.0-beta.7
-   ```
+0.5 does not know two-step login and single sign-on. After going back, **your password alone is enough to sign in**.
 
-3. Run the two commands under [Update](#update).
+**Do not share a backup that you make in 0.5 after going back.** If other people on your server use two-step login, their login secrets can be in it. Backups from 0.6 leave these out.
 
-To go back, change the image to `:latest` again and repeat step 3. Your history stays, including what you played in the meantime.
+**Do not merge, restore a backup or tidy your library in the older version if you plan to come back to 0.6.** 0.5 does not know about merges you can undo. New listens are fine. When you update again, Playtrail refuses to undo a merge that the older version changed, instead of guessing.
 
 ## Backup
 
 **A backup covers one account.** If several people use your server, each of them needs their own.
 
-Open **Settings → Backup → Download backup**. Save the ZIP somewhere separate from the server and keep it private.
+Open **Settings → Import and backup → Download backup**. Save the file somewhere separate from the server and keep it private.
+
+Switch on **Protect with a password** if you store it in the cloud or on a shared disk. Keep that password safe: without it nobody can restore the backup. The file uses the open [age](https://age-encryption.org) format, so you can also open it without Playtrail:
+
+```bash
+age -d -o playtrail-backup.zip playtrail-backup-2026-01-01.zip.age
+```
 
 | Included | Left out |
 | --- | --- |
-| Listening history, settings and pictures | API keys, active sessions and the Navidrome connection |
+| Listening history, settings and pictures | API keys, active sessions, two-step login, the Navidrome connection and how Playtrail looks in your browser, such as the theme |
 
 ## Restore
 
-**Restoring replaces the current account's data.** Playtrail first saves a copy in `backups/` inside the data directory. The pictures from before the restore are next to the copy, in a folder with the same name that ends in `.images`. Only the three newest of those folders are kept.
+**Restoring replaces the current account's data.** Playtrail first saves a copy in `backups/` inside the data directory. It keeps the three newest copies and deletes them after 30 days. The pictures from before the restore are next to the copy, in a folder with the same name that ends in `.images`.
+
+Playtrail makes the same kind of copy before it splits artists or merges duplicates. For a split, the pictures of those artists are next to it.
 
 1. Check that you are signed in to the account you want to restore.
-2. Open **Settings → Backup** and select **Choose backup**.
-3. Select the ZIP, then **Restore** and confirm.
+2. Open **Settings → Import and backup** and select **Choose backup**.
+3. Select the file and enter its password if it has one. Then select **Restore** and confirm. If pictures are missing from the backup, Playtrail says how many and looks for them again.
 4. Check a familiar date in **History**. On a new server, create fresh API keys and reconnect Navidrome if you use it.
 
+## Export your listens
+
+Open **Settings → Import and backup → Export** and choose a format.
+
+| Format | Good for |
+| --- | --- |
+| Table (CSV) | Spreadsheets and your own analysis |
+| ListenBrainz (JSON) | Moving to another app, or importing into Playtrail again |
+
+An export contains your listens only. Use a backup to move a whole account.
 
 ## Where your data is
 

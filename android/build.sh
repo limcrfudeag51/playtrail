@@ -46,7 +46,7 @@ rm -rf "$OUT/apk" && mkdir -p "$OUT/apk/res/mipmap-xxxhdpi" "$OUT/apk/classes" "
 cp -r res/. "$OUT/apk/res/"
 cp "$ROOT/app/web/static/icons/icon-192.png" "$OUT/apk/res/mipmap-xxxhdpi/ic_launcher.png"
 "$BT/aapt2$EXE" compile --dir "$OUT/apk/res" -o "$OUT/apk/res.zip"
-# v0.5.4 -> 50499, v0.6.0-beta.4 -> 60004: Android only installs an update with a higher number. Without a tag: 50, as before 0.5.4.
+# v0.6.0-beta.4 -> 60004, v0.6.0 -> 60099: Android only installs an update with a higher number. Without a tag: 50, as before 0.6.0-beta.4.
 NAME="${VERSION:-v0.0.0-dev}" NAME="${NAME#v}" CODE=50
 if [[ "$NAME" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-[a-z]+\.([0-9]+))?$ ]]; then
   PRE="${BASH_REMATCH[5]:-99}"

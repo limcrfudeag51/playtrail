@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"playtrail/internal/egress"
 	"playtrail/internal/store"
 )
 
@@ -47,7 +48,7 @@ func limitEnv(t *testing.T, albums int, src ...Source) (*store.Store, *Fetcher) 
 			t.Fatal(err)
 		}
 	}
-	return st, &Fetcher{Store: st, Dir: t.TempDir(), ImageTransport: status404{}, Sources: src, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	return st, &Fetcher{Store: st, Dir: t.TempDir(), Gate: egress.Open{}, ImageTransport: status404{}, Sources: src, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 }
 
 func wait(t *testing.T, st *store.Store, d time.Duration) {

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
+	"sync"
 
 	_ "modernc.org/sqlite"
 )
@@ -35,8 +36,12 @@ CREATE TABLE IF NOT EXISTS listens (
 CREATE TABLE IF NOT EXISTS tokens (
   id INTEGER PRIMARY KEY, hash TEXT NOT NULL UNIQUE, label TEXT NOT NULL DEFAULT '',
   created INTEGER NOT NULL, last_used INTEGER);
-CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, expires INTEGER NOT NULL, created INTEGER NOT NULL DEFAULT 0,
+  seen INTEGER NOT NULL DEFAULT 0, device TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS users (name TEXT PRIMARY KEY, hash TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS twofactor (name TEXT PRIMARY KEY, secret TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 0, step INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS recovery_codes (name TEXT NOT NULL, hash TEXT NOT NULL, PRIMARY KEY (name, hash)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS oidc_links (name TEXT PRIMARY KEY, issuer TEXT NOT NULL, subject TEXT NOT NULL, label TEXT NOT NULL DEFAULT '', UNIQUE (issuer, subject));
 CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS links (
   kind TEXT NOT NULL, item_id INTEGER NOT NULL, spotify TEXT NOT NULL DEFAULT '',
@@ -57,6 +62,24 @@ CREATE TABLE IF NOT EXISTS track_stats (
 CREATE TABLE IF NOT EXISTS image_tries (kind TEXT NOT NULL, item_id INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (kind, item_id));
 CREATE TABLE IF NOT EXISTS unplayed (track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS artist_splits (key TEXT PRIMARY KEY, names TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS merges (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, grp INTEGER NOT NULL, at INTEGER NOT NULL, kind TEXT NOT NULL, from_id INTEGER NOT NULL, into_id INTEGER NOT NULL,
+  from_name TEXT NOT NULL DEFAULT '', into_name TEXT NOT NULL DEFAULT '', sub TEXT NOT NULL DEFAULT '', plays INTEGER NOT NULL DEFAULT 0,
+  from_image TEXT NOT NULL DEFAULT '', into_image TEXT NOT NULL DEFAULT '', data TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS i_merges_grp ON merges(grp);
+CREATE TABLE IF NOT EXISTS merge_items (
+  merge_id INTEGER NOT NULL, kind TEXT NOT NULL, item_id INTEGER NOT NULL, kept INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (merge_id, kind, item_id)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS i_merge_items ON merge_items(kind, item_id);
+CREATE TABLE IF NOT EXISTS heard_as (
+  track_id INTEGER NOT NULL, ts INTEGER NOT NULL, sent TEXT NOT NULL, PRIMARY KEY (track_id, ts),
+  FOREIGN KEY (track_id, ts) REFERENCES listens(track_id, ts) ON DELETE CASCADE ON UPDATE CASCADE) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS heard_too (
+  track_id INTEGER NOT NULL, ts INTEGER NOT NULL, name TEXT NOT NULL, at INTEGER NOT NULL, near INTEGER NOT NULL, client TEXT NOT NULL, sent TEXT NOT NULL,
+  PRIMARY KEY (track_id, ts, name, at),
+  FOREIGN KEY (track_id, ts) REFERENCES listens(track_id, ts) ON DELETE CASCADE ON UPDATE CASCADE) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS later_credits (kind TEXT NOT NULL, item_id INTEGER NOT NULL, artist_id INTEGER NOT NULL, PRIMARY KEY (kind, item_id, artist_id)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS not_dupes (kind TEXT NOT NULL, a INTEGER NOT NULL, b INTEGER NOT NULL, PRIMARY KEY (kind, a, b)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS album_years (album_id INTEGER PRIMARY KEY REFERENCES albums(id) ON DELETE CASCADE, year INTEGER NOT NULL);
 -- left by a test build: a back-up holding a view is refused on restore
 DROP VIEW IF EXISTS credits; DROP VIEW IF EXISTS performers; DROP VIEW IF EXISTS album_credits;
@@ -81,11 +104,17 @@ END;
 `
 
 // Store wraps the database handle.
-type Store struct{ DB *sql.DB }
+type Store struct {
+	DB     *sql.DB
+	holdMu sync.Mutex
+	holds  int      // backups being written, see HoldImages
+	held   []string // pictures to look at after that
+}
 
-// Open opens (and migrates) the database at path. WAL + a single writer keep it simple and fast.
+// Open opens (and migrates) the database at path. WAL + a single writer keep it simple and fast. A transaction takes
+// the write lock when it begins and waits for it: one that reads first and writes later would fail at once when
+// another wrote in between. Begin a transaction that only reads with ReadOnly, so it does not wait.
 func Open(path string) (*Store, error) {
-	// _txlock: a transaction that reads first and writes later fails at once when another one wrote in between; waiting its turn does not
 	dsn := fmt.Sprintf("file:%s?_txlock=immediate&_pragma=journal_mode(WAL)&_pragma=busy_timeout(10000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)&_pragma=cache_size(-32000)&_pragma=temp_store(MEMORY)", path)
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
@@ -95,14 +124,47 @@ func Open(path string) (*Store, error) {
 	if _, err := db.Exec(schema); err != nil {
 		return nil, fmt.Errorf("schema: %w", err)
 	}
-	if err := ensurePlayingColumns(db); err != nil {
-		return nil, fmt.Errorf("migrate playing: %w", err)
+	for table, cols := range newColumns {
+		if err := ensureColumns(db, table, cols); err != nil {
+			return nil, fmt.Errorf("migrate %s: %w", table, err)
+		}
+	}
+	if err := widenHeardToo(db); err != nil {
+		return nil, fmt.Errorf("migrate heard_too: %w", err)
 	}
 	return &Store{DB: db}, nil
 }
 
-func ensurePlayingColumns(db *sql.DB) error {
-	rows, err := db.Query(`PRAGMA table_info(playing)`)
+// widenHeardToo: test builds of 0.6.0-beta.6 kept one listen per name there, not one per name and time.
+func widenHeardToo(db *sql.DB) error {
+	var made string
+	const narrow = "PRIMARY KEY (track_id, ts, name),"
+	if err := db.QueryRow(`SELECT sql FROM sqlite_master WHERE type='table' AND name='heard_too'`).Scan(&made); err != nil || !strings.Contains(made, narrow) {
+		return err
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, q := range []string{`ALTER TABLE heard_too RENAME TO heard_too_narrow`, strings.Replace(made, narrow, "PRIMARY KEY (track_id, ts, name, at),", 1),
+		`INSERT INTO heard_too SELECT * FROM heard_too_narrow`, `UPDATE heard_too SET near=120 WHERE near=1`, `DROP TABLE heard_too_narrow`} {
+		if _, err := tx.Exec(q); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// newColumns came later than the table they are in: an older database gets them when it opens.
+var newColumns = map[string][][2]string{
+	"playing": {{"title", "TEXT NOT NULL DEFAULT ''"}, {"sub", "TEXT NOT NULL DEFAULT ''"}, {"album_id", "INTEGER NOT NULL DEFAULT 0"},
+		{"image", "TEXT NOT NULL DEFAULT ''"}, {"client", "TEXT NOT NULL DEFAULT ''"}},
+	"sessions": {{"created", "INTEGER NOT NULL DEFAULT 0"}, {"seen", "INTEGER NOT NULL DEFAULT 0"}, {"device", "TEXT NOT NULL DEFAULT ''"}},
+}
+
+func ensureColumns(db *sql.DB, table string, want [][2]string) error {
+	rows, err := db.Query(`PRAGMA table_info(` + table + `)`)
 	if err != nil {
 		return err
 	}
@@ -121,15 +183,9 @@ func ensurePlayingColumns(db *sql.DB) error {
 	if err := rows.Close(); err != nil {
 		return err
 	}
-	for _, c := range [][2]string{
-		{"title", "TEXT NOT NULL DEFAULT ''"},
-		{"sub", "TEXT NOT NULL DEFAULT ''"},
-		{"album_id", "INTEGER NOT NULL DEFAULT 0"},
-		{"image", "TEXT NOT NULL DEFAULT ''"},
-		{"client", "TEXT NOT NULL DEFAULT ''"},
-	} {
+	for _, c := range want {
 		if !cols[c[0]] {
-			if _, err := db.Exec(`ALTER TABLE playing ADD COLUMN ` + c[0] + ` ` + c[1]); err != nil {
+			if _, err := db.Exec(`ALTER TABLE ` + table + ` ADD COLUMN ` + c[0] + ` ` + c[1]); err != nil {
 				return err
 			}
 		}

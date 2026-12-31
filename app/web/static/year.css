@@ -1,0 +1,331 @@
+.yearhead,.yannual,.ystats,.yplay{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.yearhead,.yannual{justify-content:space-between;margin-bottom:24px}
+.yearhead .ttl,.yearhead .seg{margin:0}
+.ystats{gap:clamp(16px,3vw,42px);font-size:13px}
+.ystats b{display:block;font:700 27px/1.1 var(--display);letter-spacing:-.04em;margin-bottom:4px}
+.yplay{background:var(--fill);color:var(--text);padding:0 22px;min-height:44px;border-radius:28px;border:none;gap:8px;font:650 14px var(--text-f);cursor:pointer}
+.ystrip{position:relative;display:flex;overflow:auto;scrollbar-width:none;gap:6px;padding:3px 0}
+.ystrip button{flex:1 0 60px;padding:8px 4px;display:grid;place-content:center;gap:4px;--yb:var(--fill);background:none;color:var(--text);border:0;border-radius:14px;font:500 12px var(--text-f);min-height:60px;cursor:pointer}
+.ystrip button[disabled]{opacity:.54;cursor:default}
+.ystrip button[aria-pressed=true]{--yb:var(--accent-fill);color:var(--on-accent)}
+.ystrip [data-month="-1"]{flex-basis:80px;margin-right:6px} /* the whole year, a step apart from its months */
+.ystrip b{font:670 15px var(--display);letter-spacing:-.02em}
+.ymain{display:grid;grid-template-columns:1.1fr 1fr;gap:clamp(22px,4vw,60px);margin:26px 0 42px}
+.ymain>*{min-width:0}
+.ymain h2{margin:0 0 14px}
+.ymain h2:has(+.sub){margin-bottom:4px}
+.ymain>:only-child{grid-column:1/-1}
+.ymain .list+h2{margin-top:30px}
+.ymain .rank .row{min-height:68px}
+.ymain .rank .t{white-space:normal;overflow-wrap:anywhere}
+.yposter{position:relative;isolation:isolate;min-height:360px;display:flex;align-items:flex-end;overflow:hidden;padding:32px;background:#1b1218;color:white;border-radius:26px;text-decoration:none}
+.yposter:has(>.av:not(.has-img)){background:radial-gradient(circle at 78% 18%,color-mix(in srgb,var(--accent-fill) 55%,transparent),transparent 62%),#1b1218} /* no photo: a calm glow instead of giant initials */
+.yposter>.av:not(.has-img){visibility:hidden}
+.yposter::before{content:'';position:absolute;inset:0;z-index:1;border-radius:inherit;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 8%,transparent);pointer-events:none} /* the same thin rim as the banner, over the photo */
+.yposter>.av::after{content:none} /* the photo's own square rim was cut off at the rounded corners: the poster's rim above is the only one */
+.yposter>.av,.yposter:after{position:absolute;inset:0;width:100%;height:100%;border-radius:0;z-index:-2}
+.yposter>.av{height:calc(100% - 1px)} /* its own layer: while the poster lifts on hover it stuck out a pixel under the shade, as a light line */
+.yposter .av img{object-position:center 32%}
+.yposter:after{content:'';background:linear-gradient(0deg,#090611fa,#0a061349 60%,transparent);z-index:-1}
+.yposter h2{display:block;font:700 clamp(29px,3.55vw,48px)/1.04 var(--display);margin:12px 0;letter-spacing:-.04em;overflow-wrap:anywhere;color:white}
+.yposter h2 span{display:block;color:#ffbcb7}
+.yposter small{text-transform:uppercase;letter-spacing:.11em;font-size:11px;font-weight:700}
+.yposter p{font-size:14px;margin:0}
+.ydays{display:grid;grid-template-columns:repeat(7,1fr);gap:5px} /* the same squares as the heatmap on Home */
+.ydays>*{display:grid;place-items:center;border-radius:5px}
+.ydays>:is(a,i){aspect-ratio:1.5;background:var(--heat0);outline:2px solid transparent;outline-offset:1px;transition:outline-color .08s} /* across the whole column; a bit wider than high so the month does not tower over the tracks */
+.ydays span{font-size:12px;color:var(--text-2);min-height:24px}
+.ydays>:nth-child(8){grid-column:var(--start)}
+.ydays a{background:var(--heat1)} /* the same steps as the heatmap on Home */
+.ydays [data-level="2"]{background:var(--heat2)}.ydays [data-level="3"]{background:var(--heat3)}
+.ydays [data-level="4"]{background:var(--heat4)}.ydays [data-level="5"]{background:var(--heat5)}.ydays [data-level="6"]{background:var(--heat6)}
+.ycal p{font-size:13px;margin:14px 0}
+.yfoot{border-top:1px solid var(--line);margin-top:32px;padding-top:24px}
+.yfoot h2:first-child{margin:0}
+@media(max-width:930px){.ymain{grid-template-columns:1fr;margin:18px 0 30px}.yposter{min-height:330px;padding:22px;border-radius:22px}}
+@media(max-width:560px){.yearhead .ttl{font-size:24px}.yearhead .seg button{padding-inline:10px}.ystats b{font-size:21px}.ystats{font-size:12px}.yannual,.yearhead{margin-bottom:16px}.ymain .rank .row{min-height:58px}.ydays{gap:4px}}
+@media(hover:hover){.ydays>:is(a,i):hover{outline-color:var(--text)}.yplay:hover{background:var(--fill-2)}}
+@media(prefers-reduced-motion:no-preference){#view:not(.still):not(.m) .yposter>div{animation:cpup .4s ease-out backwards}.ystrip button{transition:background .22s,color .22s}}
+@media(max-width:390px){.ystats{width:100%;gap:8px;justify-content:space-between;font-size:11px}.ystats b{font-size:clamp(16px,5.25vw,20px)}}
+@media(prefers-reduced-motion:no-preference){#view:not(.still):not(.m) .yposter>.av img{animation:monthPhoto .64s cubic-bezier(.2,.8,.2,1) backwards}}
+@keyframes monthPhoto{from{transform:scale(1.075)}}
+.tile .album-position{color:var(--text-2);margin-right:6px;font-weight:650} /* the rank sits with the title; the cover keeps only the plays badge, as everywhere else */
+/* Replace the two differently cropped snapshots only for the month portrait. */
+@media(prefers-reduced-motion:no-preference){
+  :root.portrait-flight::view-transition-group(hero){
+    width:var(--portrait-width);height:var(--portrait-height);transform-origin:0 0;
+    /* the poster's gradient flies along and fades, so the photo never flashes bright */
+    background:linear-gradient(0deg,rgb(9 6 17/calc(.98*var(--portrait-shade))),rgb(10 6 19/calc(.29*var(--portrait-shade))) 60%,transparent) var(--portrait-area) no-repeat,
+      linear-gradient(rgb(9 6 17/calc(.98*var(--portrait-shade))) 0 0) var(--portrait-below) no-repeat,
+      var(--portrait-image) center / 100% 100% no-repeat;
+    animation:portraitCrop 400ms cubic-bezier(.16,1,.3,1) both,portraitShadeOut 400ms linear both; /* the same time and curve as any cover flying to its page (app.css) */
+  }
+  :root.portrait-back::view-transition-group(hero){animation-name:portraitCrop,portraitShadeIn}
+  :root.portrait-flight::view-transition-image-pair(hero){animation:portraitRim 400ms cubic-bezier(.16,1,.3,1) both} /* not the two snapshots: only a rim, flying along the crop */
+  :root.portrait-flight::view-transition-old(hero),:root.portrait-flight::view-transition-new(hero){animation:none;opacity:0}
+  :root.portrait-flight::view-transition-group(month-caption){z-index:2;animation-duration:400ms;animation-timing-function:cubic-bezier(.16,1,.3,1)}
+  :root.portrait-flight::view-transition-old(month-caption){animation-duration:110ms}
+  :root.portrait-flight::view-transition-new(month-caption){animation:monthCaption 140ms ease-out 200ms both}
+}
+@keyframes portraitCrop{
+  from{transform:var(--portrait-from);clip-path:var(--portrait-before)}
+  to{transform:var(--portrait-to);clip-path:var(--portrait-after)}
+}
+
+@keyframes portraitRim{
+  from{inset:auto;left:var(--portrait-rim-left-a);top:var(--portrait-rim-top-a);width:var(--portrait-rim-width-a);height:var(--portrait-rim-height-a);border-radius:var(--portrait-rim-radius-a);box-shadow:var(--portrait-rim-shadow-a)}
+  to{inset:auto;left:var(--portrait-rim-left-b);top:var(--portrait-rim-top-b);width:var(--portrait-rim-width-b);height:var(--portrait-rim-height-b);border-radius:var(--portrait-rim-radius-b);box-shadow:var(--portrait-rim-shadow-b)}
+}
+@keyframes monthCaption{from{opacity:0}to{opacity:1}}
+@property --portrait-shade{syntax:'<number>';inherits:false;initial-value:0}
+@keyframes portraitShadeOut{from{--portrait-shade:1}45%,to{--portrait-shade:0}}
+@keyframes portraitShadeIn{from,35%{--portrait-shade:0}to{--portrait-shade:1}}
+
+.yplay .yrw{display:block;height:17px;width:auto} /* the real Rewind logo: red trail, letters in the text colour */
+main.slide.hold>:is(.ybanner,.yearhead,.yannual,.ystrip){animation:none} /* another month: only what belongs to the month slides */
+@media (min-width:861px){main:has(.yearhead) .scroll-in{--tw:calc((100cqw - 80px) / 5);gap:20px}} /* the five albums fill the row instead of leaving room for a sixth */
+
+/* Records: each with its own icon */
+.r-flame{--rc:#ff7a3d}.r-trophy{--rc:#e8b931}.r-annual{--rc:#4f9dff}.r-refresh{--rc:#34c27a}.r-plug{--rc:#a58bff}.r-chart{--rc:#2ec4c4}.r-ear{--rc:#ff6fae}.r-disc{--rc:#ff5b5b}
+/* light theme: the same hues a step darker, so they hold up on white */
+:root[data-theme=light] .r-flame{--rc:#e8590c}:root[data-theme=light] .r-trophy{--rc:#c08a00}:root[data-theme=light] .r-annual{--rc:#2f74d0}:root[data-theme=light] .r-refresh{--rc:#1f9d5c}:root[data-theme=light] .r-plug{--rc:#7b5cff}:root[data-theme=light] .r-chart{--rc:#138f8f}:root[data-theme=light] .r-ear{--rc:#d6337a}:root[data-theme=light] .r-disc{--rc:#e03131}
+
+/* Hover: the month poster and the month buttons react */
+.yposter{transition:box-shadow .35s var(--out),translate .35s var(--out)}
+:is(main,main.still) .yposter>.av img{transition:scale .6s var(--out)} /* also after Back (main.still turns off image transitions) */
+.yposter{clip-path:inset(0 round 26px);will-change:translate} .yposter>.av img{will-change:scale} /* own layer from the start: the rounded edge no longer snaps when the hover starts or ends */
+@media(max-width:930px){.yposter{clip-path:inset(0 round 22px)}}
+.ystrip button{transition:background .22s,color .22s,translate .22s var(--out)}
+@media(hover:hover) and (pointer:fine){
+  .yposter:hover{translate:0 -3px;box-shadow:0 18px 40px #0005}
+  .yposter:hover>.av img{scale:1.04}
+  @starting-style{.yposter:hover{translate:0 0;box-shadow:none}.yposter:hover>.av img{scale:1}} /* back under a resting pointer: ease into the hover instead of jumping */
+  .ystrip button:not([disabled]):not([aria-pressed=true]):hover{--yb:var(--fill-2);translate:0 -2px}
+}
+@media(prefers-reduced-motion:reduce){.yposter:hover,.ystrip button:hover{translate:none!important}.yposter:hover>.av img{scale:none!important}}
+
+/* The Rewind button in the look of its year. Signaal (2026): the same colours as the Rewind card on Home */
+.yplay{position:relative}
+.yplay[data-edition="signal"],.yplay[data-edition="signal"]:hover{color:#f3f1ff;
+  background:repeating-radial-gradient(circle at 104% 50%,transparent 0 13px,#7ee0ff40 14px 15px,transparent 16px 22px) right/55% 100% no-repeat,radial-gradient(70% 140% at 0% 0%,#ff5b4733,transparent 70%),radial-gradient(60% 140% at 100% 100%,#a58bff38,transparent 70%),#070a1c;
+  box-shadow:inset 0 0 0 1px #ffffff1f,0 8px 24px #070a1c40}
+.yplay[data-edition="signal"]{--ring:#ff5b47}
+.yplay stop{stop-color:#e61942} /* the trail in the one red of the app, no gradient */
+/* the same hover as the Rewind card on Home (wrappill.js): it leans towards the pointer with a soft light under it */
+.yplay{transform:perspective(700px) translate(var(--tx,0px),var(--ty,0px)) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .5s cubic-bezier(.2,.8,.2,1),scale var(--mid) var(--ease),background var(--mid)}
+.yplay.lean{transition:transform .15s linear,scale var(--mid) var(--ease),background var(--mid)}
+.yplay::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(150px circle at var(--mx,50%) var(--my,50%),rgb(255 255 255/.2),transparent 70%);opacity:0;transition:opacity .3s}
+.yplay.lean::before{opacity:1}
+.yplay:active{scale:.98}
+@media(prefers-reduced-motion:reduce){.yplay{transform:none!important}.yplay:active{scale:1}}
+/* Came from Home: the button says "here I am" twice */
+.yplay::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0}
+@media(prefers-reduced-motion:no-preference){
+  .yplay.hint{animation:yhint .9s .55s cubic-bezier(.3,.7,.3,1) 2}
+  .yplay.hint::after{animation:yring .9s .55s ease-out 2}
+}
+@keyframes yhint{30%{scale:1.07}60%{scale:.98}}
+@keyframes yring{from{opacity:.9;box-shadow:0 0 0 0 var(--ring,var(--accent))}to{opacity:0;box-shadow:0 0 0 14px var(--ring,var(--accent))}}
+
+/* Signaal: on hover two rings go out from the circles on the right, the same wave as the Rewind card on Home (wwave in app.css) */
+.yplay .ywave{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
+.yplay .ywave::before,.yplay .ywave::after{content:"";position:absolute;left:96%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;box-shadow:0 0 0 1.5px #7ee0ff,0 0 12px color-mix(in srgb,#7ee0ff 45%,transparent);opacity:0}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .yplay:hover .ywave::before{animation:wwave 1.4s cubic-bezier(.25,.6,.35,1) both}
+  .yplay:hover .ywave::after{animation:wwave 1.4s .3s cubic-bezier(.25,.6,.35,1) both}
+}
+.ycta{display:inline-flex;width:fit-content;margin-left:8px;text-decoration:none;min-height:40px;padding:0 19px;align-self:center} /* a touch higher than the period buttons beside it */
+.ycta .yrw{height:16px}
+ /* Home: the same Rewind button, leading to the Year overview */
+@media(max-width:560px){.ycta{margin-left:0}} /* on its own line under the periods: left, like the rest */
+
+/* The banner at the top, in the look of the year's Rewind edition: Signal from 2026, before that classic with the #1 artist of the year */
+/* the banner itself does not clip, or the year menu would be cut off; the layers behind it do */
+.ybanner{--r:26px;position:relative;isolation:isolate;border-radius:var(--r);padding:26px 32px 28px;margin-bottom:24px;color:var(--text);background:var(--fill);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 8%,transparent)}
+.ybanner::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:repeating-radial-gradient(circle at 100% 0%,transparent 0 26px,var(--ring2) 27px 28px,transparent 29px 44px);-webkit-mask:radial-gradient(60% 90% at 100% 0%,#000,transparent);mask:radial-gradient(60% 90% at 100% 0%,#000,transparent)} /* rings like a sound wave, from the corner */
+/* Signal: the colours of the 2026 story and the Rewind button, in every app theme */
+.ybanner[data-edition="signal"]{--bg:#070a1c;--text:#f3f1ff;--text-2:#b6bbdb;--fill:#ffffff12;--fill-2:#ffffff22;--line:#ffffff24;--raise:#ffffff2e;--ring2:#7ee0ff3d;
+  background:radial-gradient(70% 130% at 0% 0%,#ff5b4740,transparent 70%),radial-gradient(60% 130% at 100% 100%,#a58bff45,transparent 70%),#070a1c;box-shadow:inset 0 0 0 1px #ffffff1f}
+.ybanner[data-edition="signal"] .ybyear{font-family:"Year 2026",system-ui,sans-serif;letter-spacing:-.035em;margin-left:-.013em;background-image:linear-gradient(100deg,#ffb3a3,#ff5b47 30%,#a58bff 64%,#7ee0ff)}
+.ybanner[data-edition="signal"]{--t1:#ff5b47;--t2:#a58bff;--t3:#7ee0ff}
+/* Classic: the app's theme with the year's #1 artist blurred behind, and the year filled with that photo, so every year has its own colours */
+.ybanner[data-edition="classic"]{--ring2:color-mix(in srgb,var(--text) 14%,transparent)}
+.ybbg{position:absolute;inset:0;z-index:-2;pointer-events:none;overflow:hidden;clip-path:inset(0 round var(--r))}
+.ybbg .av{position:absolute;inset:-40% -10%;width:auto;height:auto;border-radius:0;overflow:visible} /* the blur may spill over the edge, into the next photo */
+/* the top three side by side, left to right like the colours of the year; the blur runs them into each other */
+.ybbg .av:nth-child(1):not(:last-child){right:40%}
+.ybbg .av:nth-child(2){left:30%;right:30%}
+.ybbg .av:nth-child(2):last-child{left:40%;right:-10%}
+.ybbg .av:nth-child(3){left:60%}
+.ybbg .av{background:none}.ybbg .av::after{content:none} /* no tile fill or rim line between the photos */
+.ybbg .av:not(:only-child){-webkit-mask:linear-gradient(90deg,transparent,#000 30%,#000 70%,transparent);mask:linear-gradient(90deg,transparent,#000 30%,#000 70%,transparent)} /* soft sides, so they fade into each other */
+.ybbg svg{display:none}
+/* another year: the old banner lies over the new one and dissolves (dissolve in year.js) */
+.ybanner.ybwas{position:absolute;inset:0;z-index:-2;margin:0;padding:0;box-shadow:none;pointer-events:none;overflow:hidden;clip-path:inset(0 round var(--r))}
+main.slide>.ybanner.stays{animation:none!important}
+.ybbg img{width:100%;height:100%;object-fit:cover;filter:blur(48px) saturate(1.7);opacity:.75}
+.ybbg::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,color-mix(in srgb,var(--bg) 35%,transparent),color-mix(in srgb,var(--bg) 70%,transparent))}
+.ybanner[data-edition="classic"] .ybyear{background-image:linear-gradient(100deg in oklab,var(--c1,#e61942) 8%,var(--c2,#ff6a3d) 50%,var(--c3,#ff9f43) 92%);transition:--c1 .6s,--c2 .6s,--c3 .6s}
+.ybanner[data-edition="classic"]{--t1:var(--c1,#e61942);--t2:var(--c2,#ff6a3d);--t3:var(--c3,#ff9f43)}
+@media (prefers-reduced-transparency:reduce){.ybbg{display:none}}
+.ybanner .yearhead,.ybanner .yannual{margin:0}
+.yearhead .menu{margin-left:auto} /* also on its own line: the menu opens to the left */
+.ybanner .yearhead{position:relative;z-index:10}.ybanner:has(.pop:not([hidden])){z-index:5} /* the open year menu lies over the faces and the months */
+.ytrail{position:absolute;inset:auto 0 0;width:100%;height:70%;z-index:-1;pointer-events:none;overflow:hidden;border-radius:0 0 var(--r) var(--r);-webkit-mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.ytrail .ytl{stroke-width:2.5px;stroke-linecap:round;opacity:.75}
+.ytrail .ytf{opacity:.5}
+#ytrail-l stop:nth-child(1){stop-color:var(--t1)}#ytrail-l stop:nth-child(2){stop-color:var(--t2)}#ytrail-l stop:nth-child(3){stop-color:var(--t3)}
+#ytrail-f stop:nth-child(1){stop-color:color-mix(in srgb,var(--t2) 55%,transparent)}#ytrail-f stop:nth-child(2){stop-color:transparent}
+.ybmid{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin:6px 0 10px}
+@font-face{font-family:"Year";src:url(/year-mattone.woff2) format("woff2");font-weight:800;size-adjust:72%;ascent-override:95%;descent-override:25%;line-gap-override:0%;font-display:swap} /* Mattone Bold, only the digits: the big year of 2025 and before */
+@font-face{font-family:"Year 2026";src:url(/year-bricolage.woff2) format("woff2");font-weight:800;font-display:swap} /* Bricolage Grotesque, narrow, only Latin: the face the 2026 edition was drawn with, for its year and its big figures */
+.ybyear{font:800 clamp(84px,12.5vw,164px)/.82 "Year",system-ui,sans-serif;letter-spacing:-.06em;margin-left:-.04em;padding:0 .08em .04em 0;margin-right:-.08em;-webkit-background-clip:text;background-clip:text;color:transparent}
+.ybfaces{display:flex;padding:0 6px 8px 0}
+.ybfaces a{position:relative;width:clamp(52px,6vw,76px);aspect-ratio:1;margin-left:-16px;border-radius:50%;z-index:calc(3 - var(--i));transition:translate .35s var(--out),scale .35s var(--out)}
+.ybfaces a:first-child{margin-left:0}
+.ybfaces .av{width:100%;height:100%;display:block;border-radius:50%;box-shadow:0 0 0 3px var(--bg),0 10px 24px #0003} /* the ring sits on the photo, so it floats along */
+@media(hover:hover){.ybfaces a:hover{translate:0 -6px;scale:1.06;z-index:4}}
+@media(max-width:560px){.ybanner{--r:22px;padding:18px 18px 20px}.ybmid{gap:10px}.ybyear{flex:none}.ybfaces{min-width:0;align-items:center}.ybfaces a{flex:0 1 52px;min-width:0;margin-left:-12px}} /* beside a wide year the faces get a little smaller */
+@keyframes ybrise{from{opacity:0;translate:0 18px}}
+@keyframes ytdraw{from{stroke-dashoffset:1}}
+@keyframes ytfade{from{opacity:0}}
+@keyframes ybfloat{50%{translate:0 -4px}}
+@media(prefers-reduced-motion:no-preference){
+  #view:not(.still):not(.m):not(.hold) .ybyear{animation:ybrise .6s var(--out) .05s backwards}
+  #view:not(.still):not(.m):not(.hold) .ytl{stroke-dasharray:1;animation:ytdraw 1.4s var(--out) .15s backwards}
+  #view:not(.still):not(.m):not(.hold) .ytf{animation:ytfade 1s ease-out .5s backwards}
+  #view:not(.still):not(.m):not(.hold) .ybfaces a{animation:ybrise .5s var(--out) backwards;animation-delay:calc(200ms + var(--i) * 70ms)}
+  .ybfaces a .av{animation:ybfloat 5s ease-in-out infinite;animation-delay:calc(var(--i) * -1.6s)}
+}
+
+/* Months: one light follows the pointer across the whole strip, each button shows its part of it (year.js) */
+.ystrip button{position:relative}
+.ystrip button>*{position:relative;z-index:3} /* the labels over the red pill, the pill over the button fills */
+/* the fill and its glass sit in a layer of their own under the red pill: glass on the button itself would make the whole
+   button one layer, and the pill could no longer pass between fill and label */
+.ystrip button>.yg{position:absolute;inset:0;z-index:0;border-radius:inherit;background:var(--yb);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);transition:background .22s}
+@media (prefers-reduced-transparency:reduce){.ystrip button>.yg{-webkit-backdrop-filter:none;backdrop-filter:none}}
+.ystrip button::before,.ystrip button::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .35s var(--out)}
+.ystrip button::before{z-index:1}.ystrip button::after{z-index:1;background:radial-gradient(150px circle at var(--x,-999px) var(--y,-999px),color-mix(in srgb,var(--text) 13%,transparent),transparent 70%)}
+.ystrip button::before{padding:1px;background:radial-gradient(110px circle at var(--x,-999px) var(--y,-999px),color-mix(in srgb,var(--text) 55%,transparent),transparent 70%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.ystrip button[aria-pressed=true]::after{background:radial-gradient(150px circle at var(--x,-999px) var(--y,-999px),#ffffff38,transparent 70%)}
+@media(hover:hover) and (pointer:fine){.ystrip.lit button::before,.ystrip.lit button::after{opacity:1}}
+.ystrip button[disabled]::before,.ystrip button[disabled]::after{display:none}
+
+/* Light theme: Signal as a light print of the same colours instead of a dark plate on a light page; classic keeps the photo light */
+:root[data-theme=light] .ybanner[data-edition="signal"]{--bg:#fbf9ff;--text:#14142b;--text-2:#55597a;--fill:#14142b0d;--fill-2:#14142b17;--line:#14142b1f;--raise:#fff;--ring2:#5b8cff38;
+  background:radial-gradient(70% 130% at 0% 0%,#ff5b4729,transparent 70%),radial-gradient(60% 130% at 100% 100%,#a58bff33,transparent 70%),radial-gradient(40% 80% at 100% 0%,#7ee0ff2e,transparent 70%),#fbf9ff;box-shadow:inset 0 0 0 1px #14142b14}
+:root[data-theme=light] .ybanner[data-edition="signal"] .ybyear{background-image:linear-gradient(100deg,#ff6a4d,#e61942 30%,#7b5cff 64%,#1a9fd0)}
+:root[data-theme=light] .ybanner[data-edition="signal"] .ytrail{opacity:.8}
+:root[data-theme=light] .ybbg{display:none} /* a dark photo turns a light banner grey: its colours (--c1, --c2 from year.js) glow instead */
+:root:is([data-theme=light],[data-blur=off]) .ybanner[data-edition="classic"]{background:radial-gradient(60% 130% at 0% 0%,color-mix(in srgb,var(--c1,#e61942) 20%,transparent),transparent 70%),radial-gradient(50% 120% at 50% 110%,color-mix(in srgb,var(--c2,#ff6a3d) 18%,transparent),transparent 70%),radial-gradient(55% 130% at 100% 0%,color-mix(in srgb,var(--c3,#ff9f43) 22%,transparent),transparent 70%),var(--bg)}
+:root[data-theme=light] .ybanner[data-edition="classic"] .ytrail{opacity:.8}
+
+/* The red month pill is one thumb that bounces to the new month, like the top bar (year.js) */
+.ystrip:has(.ythumb){padding-inline:6px;margin-inline:-6px;scroll-padding-inline:6px} /* room for the bounce past January and December */
+.ystrip .ythumb{position:absolute;z-index:2;top:3px;bottom:3px;left:0;border-radius:14px;background:var(--accent-fill);pointer-events:none;will-change:transform}
+.ystrip:has(.ythumb) button[aria-pressed=true]{--yb:var(--fill)} /* keeps its glass until the red pill, which lies over it, arrives */
+/* The year buttons in the banner: frosted glass over the rings and bars */
+.ybanner .yearhead>:last-child:not(.menu),.ybanner .yearhead>.menu>.btn{-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)} /* on the button, not around the menu: the open menu has its own */
+.ybanner .yplay:not([data-edition="signal"]){-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)} /* Rewind before 2026: the same frosted glass as the year buttons */
+.ybanner[data-edition=classic]::before{content:none} /* 2025 and earlier: no rings, the photo and the colours carry it */
+/* the three faces stand centred over the Rewind pill: one column on the right of the banner; the pill a little bigger */
+@media(min-width:561px){
+  .ybanner{--face:clamp(52px,6vw,76px);--span:calc(3 * var(--face) - 32px);--col:max(var(--span),208px)}
+  .ybfaces{padding:0;align-self:center;margin-top:3px;margin-right:calc((var(--col) - var(--span)) / 2)} /* halfway between the year buttons above and the pill below */
+  .ybanner .yplay{width:var(--col);min-height:48px;justify-content:center}
+  .ybanner .yplay .yrw{height:19px} /* the logo grows with the pill */
+}
+
+/* the year: who every month belonged to, and every day of it */
+.ymos,.yheat{margin:0 0 42px} .ymos h2,.yheat h2{margin:0 0 14px}
+.ymogrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.ymo{--mc:#241a21;position:relative;isolation:isolate;height:232px;min-width:0;display:flex;align-items:flex-end;overflow:hidden;padding:14px;border:0;border-radius:18px;clip-path:inset(0 round 18px);background:var(--mc);color:#fff;font:inherit;text-align:left;cursor:pointer;transition:translate .35s var(--out),background-color .4s}
+.ymo::before{content:'';position:absolute;inset:0;z-index:1;border-radius:inherit;box-shadow:inset 0 0 0 1px #ffffff14;pointer-events:none}
+.ymo>.av{position:absolute;inset:0 0 auto;width:100%;height:76%;border-radius:0;z-index:-1;-webkit-mask:linear-gradient(#000 58%,transparent);mask:linear-gradient(#000 58%,transparent)} .ymo>.av::after{content:none} /* the photo runs out into the colour under it */
+.ymo .av img{object-position:center 30%;transition:scale .6s var(--out)}
+.ymot{min-width:0;display:grid;gap:3px}
+.ymo small{font:700 clamp(18px,1.75vw,22px)/1.1 var(--display);letter-spacing:-.02em}
+.ymo b{font-size:14px;font-weight:600;line-height:1.2;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.ymo i{font-style:normal;font-size:12.5px;opacity:.82}
+/* several months: the photo whole on the right, and under it one strip per month */
+.ymo.wide{grid-column:span var(--n);padding:0;align-items:stretch;cursor:default}
+.ymo.wide>.av{inset:0 0 0 auto;width:min(64%,345px);height:calc(100% - 1px);/* its own layer: between two screen pixels it stuck out one under the shade, as a light line */-webkit-mask:linear-gradient(90deg,transparent,#0000000f 7%,#0003 15%,#00000080 27%,#000000cc 38%,#000000f2 47%,#000 56%);mask:linear-gradient(90deg,transparent,#0000000f 7%,#0003 15%,#00000080 27%,#000000cc 38%,#000000f2 47%,#000 56%)} /* eased, so no edge shows where the photo begins */
+.ymoglow{position:absolute;inset:-40px;clip-path:inset(0 0 41px);z-index:-2;opacity:.6;-webkit-mask:linear-gradient(90deg,transparent 8%,#000 70%);mask:linear-gradient(90deg,transparent 8%,#000 70%)} /* the photo's own light, blurred, carries the colour over */
+.ymoglow img{width:100%;height:100%;object-fit:cover;filter:blur(36px)}
+.ymo.wide>.ymot{position:absolute;left:18px;top:18px;max-width:55%;pointer-events:none}
+.ymo.wide small{font-size:clamp(20px,2vw,26px);text-shadow:0 1px 14px var(--mc)}
+.ymo.wide button{flex:1;min-width:0;display:flex;align-items:flex-end;gap:5px;padding:14px 10px 14px 18px;border:0;background:linear-gradient(0deg,color-mix(in srgb,var(--mc) 92%,#000),transparent 46%);color:#ffffffd9;font:500 12.5px var(--text-f);text-align:left;cursor:pointer;position:relative}
+.ymo.wide button span{font-weight:650;color:#fff}
+.ymo.wide button::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#ffffff2e,#ffffff0a);opacity:0;transition:opacity .25s}
+.ymo.wide button+button::before{content:'';position:absolute;left:0;bottom:14px;height:15px;width:1px;background:#ffffff3d}
+.ymo:focus-visible,.ymo button:focus-visible{outline:2px solid #fff;outline-offset:-4px;border-radius:18px}
+@media(hover:hover){.ymo:hover{translate:0 -3px}.ymo:hover>.av img{scale:1.05}.ymo.wide button:hover::after{opacity:1}}
+@media(prefers-reduced-motion:reduce){.ymo:hover{translate:none}.ymo:hover>.av img{scale:none}}
+.yheatx{overflow-x:auto;scrollbar-width:none;margin:0 -3px;padding:0 3px} .yheatx .heatw{margin-top:0;min-width:700px} .yheatx .legend{position:sticky;left:0}
+@media(max-width:930px){.ymos,.yheat{margin-bottom:30px}.ymogrid{display:flex;overflow-x:auto;scrollbar-width:none;margin-inline:calc(var(--pad)*-1);padding-inline:var(--pad)}.ymo{flex:0 0 140px;height:200px}.ymo.wide{flex-basis:calc(var(--n)*104px + 36px)}.ymo.wide button{padding-left:14px}.ymo.wide>.ymot{left:14px;top:14px}}
+/* Records: four columns that are always full (year.js). The number big, and the drawing runs off the edge of its tile. */
+.yrecords{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(204px,auto);gap:12px;margin:16px 0 0}
+.yrecords>.w2{grid-column:span 2}.yrecords>.w4{grid-column:span 4}.yrecords>:is(.rlead,.tall){grid-row:span 2}
+.yrecords>div{position:relative;isolation:isolate;overflow:hidden;box-sizing:border-box;container-type:inline-size;min-width:0;display:flex;flex-direction:column;padding:16px 18px 18px;border-radius:18px;background:radial-gradient(120% 130% at 100% 100%,color-mix(in srgb,var(--rc) 20%,transparent),transparent 70%),var(--fill);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 6%,transparent)}
+/* the hover of the month buttons, wider and softer because the tiles are bigger: lighter fill, up 2px, and one light with a lit edge that runs on from tile to tile */
+.yrecords>div{clip-path:inset(0 round 18px);transition:background-color .22s,translate .22s var(--out)}
+.yrecords>div::before,.yrecords>div::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .35s var(--out)}
+.yrecords>div::after{z-index:-1;background:radial-gradient(260px circle at var(--x,-999px) var(--y,-999px),color-mix(in srgb,var(--text) 8%,transparent),transparent 70%)}
+.yrecords>div::before{padding:1px;background:radial-gradient(200px circle at var(--x,-999px) var(--y,-999px),color-mix(in srgb,var(--text) 30%,transparent),transparent 70%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.rgo{display:inline;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.rgo::after{content:'';position:absolute;inset:0;border-radius:18px} /* the whole tile is the link */
+.rgo:focus-visible{outline:none} .rgo:focus-visible::after{outline:2px solid var(--text);outline-offset:-4px}
+.yrecords dt .rarrow{margin-left:auto;display:flex;opacity:.4} .yrecords dt .rarrow .i{width:15px;height:15px;color:var(--text-2)}
+@media(hover:hover) and (pointer:fine){.yrecords.lit>div::before,.yrecords.lit>div::after{opacity:1}.yrecords>div:has(.rgo):hover{background-color:var(--fill-2);translate:0 -2px}}
+@media(prefers-reduced-motion:reduce){.yrecords>div:hover{translate:none!important}}
+.yheat{scroll-margin-top:88px;border-top:1px solid var(--line);margin:32px 0 0;padding-top:24px} /* the last part of the page, set apart like the records */
+/* Favourite app: a click swaps the name and the bar for every app with its part, in the same place, so nothing around it moves */
+.yrecords>.r-plug:has(.rsplit) dd{min-height:116px}
+.rsplit{position:absolute;left:18px;right:18px;bottom:16px;height:116px;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;justify-content:space-evenly;visibility:hidden;opacity:0;pointer-events:none;font-size:13.5px}
+.rsplit li{display:grid;grid-template-columns:minmax(0,7.5em) 1fr 2.8em;align-items:center;gap:10px} .rsplit li>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rsplit li>i{height:6px;border-radius:3px;overflow:hidden;background:color-mix(in srgb,var(--rc) 18%,transparent)} .rsplit u{display:block;height:100%;border-radius:3px;background:var(--rc)}
+.rsplit li>b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.rsplit,.r-plug .rgo>*,.r-plug dd>small,.r-plug .rart{transition:opacity .22s,visibility .22s} .r-plug .rarrow .i{transition:rotate .35s var(--out)}
+.r-plug:has([aria-expanded=true]) :is(.rgo>*,dd>small,.rart){opacity:0;visibility:hidden}
+.r-plug:has([aria-expanded=true]) .rsplit{opacity:1;visibility:visible} .r-plug:has([aria-expanded=true]) .rarrow .i{rotate:180deg}
+@media(prefers-reduced-motion:reduce){.r-plug .rarrow .i{transition:none}}
+.yrecords dt{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--text-2)}
+.yrecords dt .i{width:17px;height:17px;color:var(--rc)}
+.yrecords dd{margin:8px 0 0;flex:1;display:flex;flex-direction:column;min-width:0}
+.yrecords dd>b{font:700 clamp(25px,13cqi,36px)/1.1 var(--display);letter-spacing:-.03em;overflow-wrap:anywhere}
+.yrecords dd>b.big{font-size:clamp(38px,23cqi,58px);line-height:.95;white-space:nowrap;letter-spacing:-.05em}
+.yrecords dd>b em{font-size:.4em;font-style:normal;font-weight:600;letter-spacing:-.01em;margin-left:.34em;color:var(--text-2)} .yrecords dd>b em.pre{margin:0 .42em 0 0} .yrecords dd>b em.sign{font-size:.62em;margin-left:.12em}
+.yrecords>.rlead dd>b.big{font-size:clamp(104px,31cqi,172px);line-height:.84;margin:6px 0 4px -.03em} .yrecords>.rlead dd>b em{font-size:.22em;margin-left:.45em}
+.yrecords dd>small{margin-top:5px;font-size:13.5px;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.yrecords>.r-refresh small{display:block} .r-refresh small span{display:block;margin-top:2px} .r-refresh small .rt{margin:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+/* the drawing: the lower part of the tile, from edge to edge and behind the words */
+.rart{pointer-events:none;position:absolute;inset:auto 0 0;height:41%;z-index:-1;display:flex;align-items:flex-end;color:var(--rc)}
+.rart>svg{width:100%;height:auto;display:block;fill:currentColor}
+/* names and numbers in the drawings: --ink on the full colour, the normal text on the faint parts */
+.yrecords{--ink:#1a1210} .rart em,.rart b{font-style:normal;font-variant-numeric:tabular-nums}
+.rart text{font:600 3.3px var(--text-f);text-anchor:middle;fill:var(--ink)} .rart text.dim{fill:var(--text)}
+@container(max-width:380px){.rart text{display:none}}
+.yrecords>.rlead .rart{height:auto;inset:auto -5px -5px} /* the outer days run just over the edge */
+.rlead dd{padding-bottom:calc(36cqi + 8px)} /* keeps the words clear of the days, however wide the tile */
+.rbars{display:flex;align-items:flex-end;gap:3px;width:100%;height:100%}
+.rbars i{position:relative;flex:1;min-width:0;border-radius:5px 5px 0 0;background:color-mix(in srgb,currentColor 26%,transparent)} .rbars i.hi{background:currentColor}
+.rbars em{position:absolute;inset:auto -4px 7px;text-align:center;font-size:11px;line-height:1.35;color:var(--text-2)} .rbars em b{display:block;font-weight:600;color:var(--text)} .rbars .hi em,.rbars .hi em b{color:var(--ink);font-weight:650}
+.rart .rrings{position:absolute;right:-88px;bottom:-90px;width:226px}
+.yrecords>.r-refresh small{max-width:calc(100% - 100px)} /* a long title stays clear of the rings */
+.rart .ln{fill:none;stroke:currentColor;stroke-width:1.5}
+.rart .rtally{position:absolute;left:18px;bottom:-7px;width:calc(100% - 36px);height:100%;max-height:76px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.r-chart .rart{height:37%}
+.rvs{display:grid;grid-auto-rows:1fr;gap:3px;width:100%;height:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.rvs span{position:relative;display:flex;align-items:center;gap:10px;padding:0 18px;color:var(--text)} .rvs em{position:relative;font-style:normal} .rvs span:last-child{font-weight:650}
+.rvs u{position:absolute;inset:0 auto 0 0;border-radius:0 5px 5px 0;background:var(--rc);opacity:.2} .rvs span:last-child u{opacity:.5}
+.rline{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;width:100%;padding:0 18px 22px;font-size:12.5px;color:var(--text-2)} .rline i{position:relative;height:6px;border-radius:3px;background:color-mix(in srgb,var(--rc) 28%,transparent)} .rline u{position:absolute;top:50%;width:20px;height:20px;border-radius:50%;background:var(--rc);translate:-50% -50%}
+.rshare{display:flex;gap:3px;width:100%;height:72%} .rshare>i{container-type:inline-size;flex:0 1 0;min-width:4px;display:flex;align-items:center;justify-content:center;gap:7px;overflow:hidden;border-radius:5px 5px 0 0;background:color-mix(in srgb,currentColor 22%,transparent)} .rshare>i:first-child{background:currentColor} .rshare>i:nth-child(2){background:color-mix(in srgb,currentColor 42%,transparent)} .rshare>i:nth-child(3){background:color-mix(in srgb,currentColor 32%,transparent)}
+.rshare :is(em,.app){flex:none;font-size:12.5px;font-weight:600;color:var(--text)} .rshare>i:first-child>*{color:var(--ink)} .rshare .app .ap{width:19px;height:19px}
+:root[data-theme=light] :is(.r-plug,.r-annual) .rart{--ink:#fff}
+@container(max-width:58px){.rshare em{display:none}} @container(max-width:22px){.rshare .app{display:none}}
+@media(max-width:760px){.yrecords{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(196px,auto)}.yrecords>.w4{grid-column:span 2}.yrecords>:is(.rlead,.tall){grid-row:auto}.yrecords>div{padding:14px}.rart,.r-chart .rart{height:36%}.rsplit{left:14px;right:14px;bottom:12px}.rvs span{padding:0 14px}.rart .rtally{left:14px;width:calc(100% - 28px)}.rline{padding-inline:14px}}
+/* a narrow tile, on a phone or in four columns on a small window */
+@container(max-width:330px){.rbars em{font-size:10px}}
+@container(max-width:220px){.r-annual .rbars em{display:none}}
+@container(max-width:180px){.rsplit li{grid-template-columns:minmax(0,1fr) auto}.rsplit li>i{display:none}.rart .rrings{width:120px;right:-44px;bottom:-44px}.yrecords>.r-refresh small{max-width:none}.r-refresh small .rt{-webkit-line-clamp:1}.rart .rtally{max-height:64px}}

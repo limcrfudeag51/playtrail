@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"playtrail/internal/egress"
 	"playtrail/internal/store"
 	"playtrail/internal/textnorm"
 )
@@ -56,7 +57,7 @@ func normTitle(s string) string {
 
 // triggerDiscs starts an asynchronous disc lookup for an album if missing/stale, deduplicated per album id.
 func (s *Server) triggerDiscs(id int64) {
-	if s.Art == nil {
+	if s.Art == nil || !s.May("musicbrainz") {
 		return
 	}
 	var mbid string
@@ -89,7 +90,7 @@ func (s *Server) triggerDiscs(id int64) {
 // ensureDiscs asks MusicBrainz for the disc layout of an album (by its release id) when that is not known yet.
 // The answer, also "single disc" and failures, is remembered so MusicBrainz is asked once per album.
 func (s *Server) ensureDiscs(id int64) {
-	if s.Art == nil {
+	if s.Art == nil || !s.May("musicbrainz") { // off: remember nothing, so the album is still looked up once it is on
 		return
 	}
 	var mbid, title string
@@ -145,7 +146,7 @@ func fetchDiscs(parent context.Context, hc *http.Client, mbid string) ([]mbDisc,
 		case <-t.C:
 		}
 	}
-	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
+	ctx, cancel := context.WithTimeout(egress.To(parent, "musicbrainz"), 5*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, mbBase+"/release/"+url.PathEscape(mbid)+"?inc=recordings&fmt=json", nil)
 	if err != nil {

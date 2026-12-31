@@ -1,0 +1,14 @@
+/* Settings -> Display -> System colours off: the Material shapes take Playtrail's colours, so its themes work too. After m3.css. */
+:root{
+  --m3-surface:var(--bg); --m3-surface-container:var(--group);
+  --m3-surface-container-low:color-mix(in srgb,var(--group) 60%,var(--bg));
+  --m3-surface-container-high:color-mix(in srgb,var(--text) 5%,var(--group)); --m3-surface-container-highest:color-mix(in srgb,var(--text) 10%,var(--group));
+  --m3-on-surface:var(--text); --m3-on-surface-variant:var(--text-2);
+  --m3-outline:color-mix(in srgb,var(--text-2) 75%,var(--bg)); --m3-outline-variant:var(--line);
+  --m3-primary:var(--accent-fill); --m3-on-primary:var(--on-accent); --m3-error:var(--accent-text);
+  --m3-secondary-container:color-mix(in srgb,var(--text) 10%,var(--group)); --m3-on-secondary-container:var(--text);
+}
+/* what is chosen: the accent in the bars, the light glass thumb of the web app in the tabs */
+.ibtn.on{background:var(--accent-fill)!important;color:var(--on-accent)!important}
+.tabbar :is(a,button).on svg{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent-text)}
+.seg .thumb{background:var(--raise)!important}

@@ -17,7 +17,9 @@ type slowYears struct {
 	pic  chan string
 }
 
-func (s *slowYears) ID() string { return "slow" }
+func (s *slowYears) ID() string        { return "slow" }
+func (s *slowYears) yearsFrom() string { return "slow" }
+func (s *slowYears) yearsBusy() bool   { return false }
 func (s *slowYears) Find(_ context.Context, kind string, m store.Missing) (string, error) {
 	if kind == "album" && m.Name == "New" {
 		s.pic <- m.Name

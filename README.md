@@ -28,7 +28,7 @@ Find the song you played on repeat last summer, see which artists you keep comin
 
 [Explore the live demo](https://playtrail-demo.netlify.app) with real albums and fictional listening history. No sign-in required.
 
-> **Curious about 0.6.0?** [Try the beta](https://github.com/limcrfudeag51/playtrail/releases/tag/v0.6.0-beta.7) and [tell me what you think](https://github.com/limcrfudeag51/playtrail/issues/new/choose). `:latest` stays on the stable release.
+> **New in 0.6.0:** a new Year overview, a Home page you arrange yourself, privacy controls, two-step login, single sign-on and following ListenBrainz or Last.fm. [See what changed](https://github.com/limcrfudeag51/playtrail/releases/tag/v0.6.0).
 
 ## Why I built Playtrail
 
@@ -42,7 +42,7 @@ Your year in music, made from your own listening history. Rewind shows your top 
 
 ![Five Playtrail Rewind screens in front of a large 2026: release years, your signal, a Daft Punk Rewind card, top tracks and the most played song](docs/screenshots/rewind.webp)
 
-Open **Year overview**, pick a year and select **Playtrail Rewind**. In December there is a shortcut on **Home**.
+Open **Year overview**, pick a year and select **Playtrail Rewind**. From 15 December to 15 January there is a shortcut on **Home**.
 
 ## What you can do
 
@@ -116,8 +116,8 @@ Choose how new plays reach Playtrail. You can also import older listens separate
 | <img src="app/web/static/logos/spotify.svg" width="18" alt=""> Spotify, Tidal, Jellyfin and Plex | [Use multi-scrobbler](docs/connecting.md#multi-scrobbler) to forward plays. |
 | <img src="app/web/static/logos/apple-music.svg" width="18" alt=""> Apple Music | [Connect through multi-scrobbler](docs/connecting.md#apple-music). |
 | <img src="app/web/static/logos/youtube-music.svg" width="18" alt=""> Android music apps | [Use the Android app](docs/android.md) to track plays on your phone. |
-| ListenBrainz, Last.fm, Spotify, Maloja and Tidal | [Import history files](docs/importing.md) in **Settings → Import**. |
-| Koito | [Migrate an existing database](docs/importing.md#move-from-koito). |
+| ListenBrainz, Last.fm, Spotify, Apple Music, Maloja and Tidal | [Import history files](docs/importing.md) in **Settings → Import and backup**. |
+| Koito | Import `koito_export.json` in **Settings → Import and backup**, or [migrate the whole database](docs/importing.md#move-from-koito). |
 
 <details>
 <summary>Which app logos does Playtrail recognise?</summary>
@@ -145,9 +145,16 @@ Browse your history, compare charts and open an artist to see how your listening
 
 Your listening history lives on your server. Playtrail needs no cloud account or subscription.
 
-- Artwork and release year lookups can send artist and album names to external services. [Disable individual sources](docs/configuration.md) if you prefer. Spotify credentials are optional and only add artwork.
-- Playtrail checks GitHub for updates unless you set `PLAYTRAIL_DISABLE_UPDATES=true`.
-- Forwarding plays to another ListenBrainz server is optional. The [configuration guide](docs/configuration.md) lists the relay settings.
+**Settings → Privacy** lists every outside service Playtrail contacts, what it sends and when that last happened. Each one has its own switch, and **Send nothing out** turns them all off at once.
+
+- Artwork and release year lookups can send artist and album names to external services. Spotify credentials are optional and only add artwork.
+- Playtrail checks GitHub for updates. That request contains nothing about you or your music.
+- Following a ListenBrainz or Last.fm account and forwarding plays are optional.
+- Your own Navidrome, and a [login service](docs/configuration.md#single-sign-on) you set up yourself, stay connected even then. Navidrome has its own switch.
+- Song titles and artist names stay out of the server log.
+- Take your listens with you as CSV or ListenBrainz JSON whenever you like.
+
+To lock everything down from the server itself, set [`PLAYTRAIL_OFFLINE=true`](docs/configuration.md#privacy).
 
 ## FAQ
 
@@ -188,11 +195,12 @@ Read and search everything on the [documentation website](https://limcrfudeag51.
 - [Import your history](docs/importing.md): what to download from each service, and moving from Koito
 - [Android app](docs/android.md): phone setup, supported players and troubleshooting
 - [Settings](docs/configuration.md): every setting of the server
-- [Users](docs/managing.md): adding people
+- [Users and login](docs/managing.md): adding people, two-step login and single sign-on
 - [Updates and backups](docs/updating.md)
 - [Remote access and security](docs/SECURITY.md): HTTPS, running it safely and reporting a problem
 - [Troubleshooting](docs/troubleshooting.md)
 - [Contributing](docs/CONTRIBUTING.md)
+- [Code of conduct](docs/CODE_OF_CONDUCT.md)
 
 ## Translations
 
@@ -212,4 +220,4 @@ You're welcome to use AI when contributing, too. Please test your changes and ma
 
 Playtrail is under the **GNU AGPL-3.0** license, see [LICENSE](LICENSE). Bug reports, pull requests, ideas and translations are all welcome (see [Contributing](docs/CONTRIBUTING.md)). If you fork Playtrail and publish or host a changed version, your changes must stay under AGPL-3.0 with credit to the project.
 
-The fonts Bricolage Grotesque and Inter are under the SIL Open Font License 1.1, and the Go libraries have their own licenses ([app/licenses](app/licenses)). Playtrail is not affiliated with any of the services named here.
+The fonts Mattone, Ronzino, Bricolage Grotesque and Inter are under the SIL Open Font License 1.1, and the Go libraries have their own licenses ([app/licenses](app/licenses)). Playtrail is not affiliated with any of the services named here.
