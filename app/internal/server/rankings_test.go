@@ -340,3 +340,24 @@ func TestLongChartIsWorkedOutInBlocks(t *testing.T) {
 		t.Errorf("after a new listen: worked out %d times, want 7", times)
 	}
 }
+
+// Home asks only whether a year has listens; a year without any, or an empty library, has none.
+func TestYearHasListens(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	has := func(y string) bool {
+		var d struct{ Any bool }
+		json.Unmarshal(e.do("GET", "/api/v1/year?any=1&y="+y, nil, nil).Body.Bytes(), &d)
+		return d.Any
+	}
+	if has("2024") {
+		t.Error("an empty library has no 2024")
+	}
+	for _, ts := range []time.Time{time.Date(2023, 12, 31, 23, 59, 59, 0, e.srv.loc()), time.Date(2025, 1, 1, 0, 0, 0, 0, e.srv.loc())} {
+		e.st.AddListen(store.Listen{Artists: []string{"Band"}, Track: "Song", Album: "Record", TS: ts.Unix()})
+	}
+	e.srv.Changed()
+	if has("2024") || !has("2023") || !has("2025") {
+		t.Error("2023 and 2025 have a listen, 2024 has not")
+	}
+}

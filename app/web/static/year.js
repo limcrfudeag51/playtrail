@@ -1,4 +1,4 @@
-import { html, raw, get, fmtNum, plural, fmtDate, sleeve, avatar, imgTag, hours, AuthError } from './lib.js';
+import { html, raw, get, warm, fmtNum, plural, fmtDate, sleeve, avatar, imgTag, hours, AuthError } from './lib.js';
 import { seg, bounce } from './seg.js';
 import { spring, still } from './spring.js';
 import { appTag, mergeApps } from './apps.js';
@@ -261,6 +261,8 @@ function dissolve(banner, year) {
 const YEAR = -1; // the first button of the bar: the whole year instead of a month
 let extras = {}; // the Rewind numbers and last year, kept while you click through the months
 export async function yearPage(y, onYear, onMonth) {
+  const ask = Number(y) || new Date().getFullYear(); // all at the same time: the answer about the year itself takes a while on a long history
+  if (!extras.key?.startsWith(ask + ':')) { warm('wrapped?y=' + ask); warm('year?y=' + (ask - 1)); }
   const d = await get('year' + (y ? '?y=' + y : ''));
   const title = tr('Year overview');
   const header = html`<div class="yearhead"><h1 class="ttl">${title}</h1>

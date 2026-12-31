@@ -69,6 +69,8 @@ export async function get(path, fresh = false) {
     return structuredClone(data);
   } catch (e) { if (seen.get(path) === now) seen.delete(path); throw e; }
 }
+/** Puts an answer in memory that the next page probably needs. Not noted as something this page asked for. */
+export const warm = (path) => { if (seen.has(path)) return; const mine = asked; asked = new Set(); get(path).catch(() => {}); asked = mine; };
 /** Asks again for everything older than ten seconds; true when an answer changed. Offline: what you see stays. */
 export async function recheck(paths) {
   const old = [...paths].filter((p) => Date.now() - (seen.get(p)?.at ?? Infinity) > 10000), mine = era;

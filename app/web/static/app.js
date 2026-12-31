@@ -1,4 +1,4 @@
-import { html, raw, api, get, inMemory, track, recheck, forget, dropPictures, AuthError, onAuth, fmtNum, hours, announce, toast, confirmModal, keepUpdatesOff, checkUpdate, movedPages } from './lib.js';
+import { html, raw, api, get, warm, inMemory, track, recheck, forget, dropPictures, AuthError, onAuth, fmtNum, hours, announce, toast, confirmModal, keepUpdatesOff, checkUpdate, movedPages } from './lib.js';
 import { initPalette, openPalette } from './palette.js';
 import { initContextMenu, openMenu } from './ctxmenu.js';
 import { spring, project, rubberband } from './spring.js';
@@ -48,8 +48,8 @@ async function home(moving = false) {
   const wy = rewindYear(), wanted = wy && ls.get('playtrail-rewind-hidden') !== String(wy);
   const url = 'home?' + periodQuery(state.period);
   const [nowRes, d, heat, [bigArtists, bigAlbums], tracks, wrap] = await Promise.all([inMemory(url) && !nowAsked ? freshNow() : askNow(), get(url), get('heatmap'), askGrids(), askTracks(),
-    wanted ? get('year?y=' + wy).catch((e) => { if (e instanceof AuthError) throw e; return null; }) : null]);
-  const moves = homeMoves() === 'on', rewind = wrap?.year === wy && wrap.total > 0;
+    wanted ? get('year?any=1&y=' + wy).catch((e) => { if (e instanceof AuthError) throw e; return null; }) : null]);
+  const moves = homeMoves() === 'on', rewind = wrap?.year === wy && (wrap.any ?? wrap.total > 0);
   const comparison = moves && d.period!=='all' && d.total ? html`<p class="rankhint">${comparisonLabel(d.period)}</p>` : '';
   const chartsLink = html`<a class="cplink" href="/charts">${ic('chart')}${tr("All charts")} ${ic('next')}</a>`;
   const sentence = d.total === 0 ? html`${tr(WHEN[d.period][1])}`
@@ -96,6 +96,7 @@ async function home(moving = false) {
   after() {
     chartsSpot(view.querySelector('.top2'));
     bindGrids(view);
+    if (rewind) setTimeout(() => { if (shown === '/' && !document.hidden) for (const path of ['year?y=' + wy, 'year']) warm(path); }, 1500); // the button and Year overview in the menu open at once, and Home did not have to wait for it
     const recent = $('#nowslot').parentElement;
     [...recent.children].slice(1).forEach((r, i) => stamp(r, shownRuns[i]));
     bindRuns(recent); bindDelete(recent, () => {});
