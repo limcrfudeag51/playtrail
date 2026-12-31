@@ -7,8 +7,10 @@ export const step = (day, n) => ymd(new Date(new Date(day + 'T12:00:00').getTime
 export const weekOf = (day) => step(day, -((new Date(day + 'T12:00:00').getDay() + W0) % 7));
 /** The ISO week number: the week belongs to the year its Thursday is in. */
 export const weekNo = (start) => { const t = new Date(step(start, new Date(start + 'T12:00:00').getDay() ? 3 : 4) + 'T12:00:00'); return Math.ceil((Math.round((t - new Date(t.getFullYear(), 0, 1, 12)) / 864e5) + 1) / 7); };
+const formats = new Map(); // making one takes much longer than using it, and five years are 260 weeks
+const format = (year) => { if (!formats.has(year)) formats.set(year, new Intl.DateTimeFormat(LOC, { day: 'numeric', month: 'short', year })); return formats.get(year); };
 /** "21 – 27 Sep", with the year only when it is not this one. */
-export const weekDates = (start) => { const a = new Date(start + 'T12:00:00'), z = new Date(step(start, 6) + 'T12:00:00'); return new Intl.DateTimeFormat(LOC, { day: 'numeric', month: 'short', year: z.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }).formatRange(a, z); };
+export const weekDates = (start) => { const a = new Date(start + 'T12:00:00'), z = new Date(step(start, 6) + 'T12:00:00'); return format(z.getFullYear() === new Date().getFullYear() ? undefined : 'numeric').formatRange(a, z); };
 /** The year only when it is not this one, with a short month so it fits on a phone. */
 const dayText = (day) => { const past = day.slice(0, 4) !== String(new Date().getFullYear()); return new Date(day + 'T12:00:00').toLocaleDateString(LOC, { weekday: 'short', day: 'numeric', month: past ? 'short' : 'long', year: past ? 'numeric' : undefined }); };
 const jumpBar = (day, q) => html`<div class="inline jump" style="margin:14px 0 6px">
@@ -86,8 +88,12 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
   };
   const monthOf = (w) => step(w, 3).slice(0, 7);
   const fade = () => weeks().querySelectorAll('button').forEach((b) => { if (b !== document.activeElement) b.disabled = [0, 1, 2, 3, 4, 5, 6].every((i) => quiet(step(b.dataset.d, i))); });
+  let high = 0, on = null; // the height of a week, and the week at the top
   const atWeek = () => {
-    const list = weeks(), rows = list.children, b = rows[Math.min(rows.length - 1, Math.max(0, Math.round(list.scrollTop / rows[0].offsetHeight)))], ym = monthOf(b.dataset.d);
+    const list = weeks(), rows = list.children; high ||= rows[0].offsetHeight;
+    const b = rows[Math.min(rows.length - 1, Math.max(0, Math.round(list.scrollTop / high)))], ym = monthOf(b.dataset.d);
+    if (b === on) return; // still the same week
+    on = b;
     [y, m] = ym.split('-').map(Number); m -= 1;
     pop.querySelector('.calt').textContent = new Date(y, m, 1).toLocaleDateString(LOC, { month: 'long', year: 'numeric' });
     need(...[Number(b.dataset.d.slice(0, 4)), Number(step(b.dataset.d, -70).slice(0, 4))].filter((v) => v >= first)); // the year you are about to reach as well
@@ -97,6 +103,7 @@ export function calHook(menu, day, pick, unit = 'day', { any = false, float = fa
     for (let w = now; w >= end; w = step(w, -7)) rows.push(`<button type="button" tabindex="-1" data-d="${w}"${same(w) ? ' class="sel" aria-current="true"' : w === now ? ' class="td"' : ''}>${tr('Week {n}', { n: weekNo(w) })} <small>${weekDates(w)}</small></button>`);
     const at = `${y}-${String(m + 1).padStart(2, '0')}`;
     pop.innerHTML = `<div class="calh"><button type="button" class="calt cap" data-pick></button></div><div class="calw calbody calweeks" data-first="${from}">${rows.join('')}</div>`;
+    high = 0;
     const list = weeks(), sel = list.querySelector('.sel'), go = sel && monthOf(sel.dataset.d) === at ? sel : [...list.children].find((b) => monthOf(b.dataset.d) <= at) || list.lastElementChild;
     (sel || list.firstElementChild).tabIndex = 0; // Tab goes to one week, the arrow keys to the others
     list.scrollTop = was ?? go.offsetTop - (go === sel ? go.offsetHeight : 0);

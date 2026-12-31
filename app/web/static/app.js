@@ -907,12 +907,15 @@ function glassIn(root) {
   return [...root.querySelectorAll(glassSel)].filter(isGlass);
 }
 function glassSafe(root) {
+  if (document.documentElement.dataset.blur === 'off') return; // nothing is glass
+  const moving = root.getAnimations({ subtree: true }).filter((a) => a.effect?.target && !a.effect.pseudoElement);
+  if (!moving.length) return; // the page is simply there: no need to look every part up
   const glass = new Set(glassIn(root)), around = new Set(); // around: every element with glass somewhere inside it
   for (const g of glass) for (let p = g.parentElement; p && p !== root && !around.has(p); p = p.parentElement) around.add(p);
   if (!glass.size) return;
-  for (const a of root.getAnimations({ subtree: true })) {
-    const el = a.effect?.target;
-    if (!around.has(el) || a.effect.pseudoElement || glass.has(el)) continue;
+  for (const a of moving) {
+    const el = a.effect.target;
+    if (!around.has(el) || glass.has(el)) continue;
     const kf = a.effect.getKeyframes();
     if (!kf.some((k) => 'opacity' in k)) continue;
     a.effect.setKeyframes(kf.map(({ opacity, computedOffset, ...k }) => k));
