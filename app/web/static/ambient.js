@@ -48,20 +48,20 @@ function soften() {
 
 // the layer follows the page late: s eases towards scrollY, frame-rate independent
 let s = scrollY, last = 0, raf = 0, rt = 0;
-const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
 function step(t) {
   const dt = last ? Math.min(64, t - last) : 16.7; last = t;
   const goal = scrollY;
-  s = still() ? goal : goal + (s - goal) * Math.pow(LAG, dt / 16.7);
+  s = calm.matches ? goal : goal + (s - goal) * Math.pow(LAG, dt / 16.7);
   if (Math.abs(goal - s) < 0.3) s = goal;
   move.style.transform = `translate3d(0,${(-s).toFixed(1)}px,0)`;
   raf = s === goal ? 0 : requestAnimationFrame(step);
   if (!raf) last = 0;
 }
-const kick = () => { if (!raf) raf = requestAnimationFrame(step); };
+const kick = () => { if (!raf && root.dataset.style !== 'shelf') raf = requestAnimationFrame(step); }; // the Record shelf style hides the layer
 const resize = () => { clearTimeout(rt); rt = setTimeout(soften, 200); };
 
-document.addEventListener('playtrail:style', () => { if (layer && move.offsetWidth) soften(); }); // hidden in the Record shelf style, so nothing could be measured there
+document.addEventListener('playtrail:style', () => { if (layer && move.offsetWidth) { soften(); kick(); } }); // hidden in the Record shelf style, so nothing could be measured there
 
 /** Makes the layer once (the background is the same on every page), or takes it away when it is off. */
 export function setAmbient() {

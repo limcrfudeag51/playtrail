@@ -33,6 +33,9 @@ func TestNoHasLooksInsideStyle(t *testing.T) {
 			if strings.Contains(part[:end], "[style") {
 				t.Errorf("%s: :has(%s", f, part[:end])
 			}
+			if strings.Contains(part[:end], "img.on") { // set on every picture that comes in: 3.5 ms each on a long history
+				t.Errorf("%s: :has(%s", f, part[:end])
+			}
 		}
 	}
 }

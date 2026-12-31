@@ -171,7 +171,7 @@ const ROUTES = [
   [/^\/artist\/(\d+)$/, (m) => artistPage(m[1], editHooks)], [/^\/album\/(\d+)$/, (m) => albumPage(m[1], editHooks)],
 ];
 
-document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG') e.target.classList.add('on'); }, true);
+document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG') { e.target.classList.add('on'); e.target.closest('.uav')?.classList.add('loaded'); } }, true);
 document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') { e.target.closest('.sl,.av')?.classList.remove('has-img'); e.target.remove(); } }, true); // keep the generated artwork
 
 const menuItem = (path) => (path.startsWith('/artist/') ? '/artists' : path.startsWith('/album/') ? '/albums' : path.startsWith('/history') ? '/history' : path.startsWith('/year') ? '/year' : path === '/order' ? '/' : path === '/charts' ? `/${state.tab}s` : path); // Charts sits in the library: light up the category it shows
@@ -807,7 +807,7 @@ document.addEventListener('keydown', (e) => {
 /* chart tooltips */
 const tip = $('#tip');
 let tipTimer;
-const hideTip = () => { clearTimeout(tipTimer); tip.style.opacity = 0; };
+const hideTip = () => { clearTimeout(tipTimer); if (tip.style.opacity !== '0') tip.style.opacity = 0; }; // runs on every scroll and every move of the mouse
 function showTip(text, x, y) { // stays inside the window: left/right edge, and below the pointer when there is no room above
   tip.textContent = text; tip.style.opacity = 1;
   const w = tip.offsetWidth, h = tip.offsetHeight;

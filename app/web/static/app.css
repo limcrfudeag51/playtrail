@@ -108,7 +108,7 @@ h1,h2,.lead,.ttl{text-wrap:balance}
 .av.uav{display:grid;place-items:center;background:var(--fill-2);color:var(--text);font-family:var(--display);font-weight:700;letter-spacing:-.02em;line-height:1}
 .av.uav .uav-in{translate:0 .5px}
 .av.uav svg.i{width:54%;height:54%;color:var(--text-2)}
-.av.uav.has-img:has(img.on) .uav-in,.av.uav.has-img:has(img.on) svg.i{opacity:0}
+.av.uav.loaded .uav-in,.av.uav.loaded svg.i{opacity:0} /* a class, not a look at the picture inside: that made the browser go over the whole page for every picture that came in */
 /* checkmark animation on save buttons */
 @keyframes icswap{from{opacity:0;filter:var(--blur-in,blur(4px));transform:scale(.6) rotate(-40deg)}}
 
