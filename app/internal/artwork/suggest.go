@@ -138,7 +138,7 @@ func (f *Fetcher) candidates(ctx context.Context, kind string, m store.Missing) 
 			if err != nil || raw == nil {
 				return nil, err
 			}
-			return []candidate{{title: m.Name, artist: m.Artist, raw: raw, px: 600}}, nil
+			return []candidate{{title: m.Name, artist: m.Artist, raw: raw, px: 640}}, nil
 		}})
 	}
 	for _, src := range f.Sources {
@@ -237,8 +237,15 @@ func (f *Fetcher) previews(ctx context.Context, found []candidate) (out []seenCa
 				return
 			}
 			rgba := sq.(*image.RGBA)
+			side, largest := rgba.Bounds().Dx(), Sizes[len(Sizes)-1]
+			if c.raw != nil && side > largest { // it waits in memory until someone picks it: no larger than what is stored
+				var fit bytes.Buffer
+				if jpeg.Encode(&fit, scale(rgba, largest), &jpeg.Options{Quality: 95}) == nil {
+					c.raw = fit.Bytes()
+				}
+			}
 			var buf bytes.Buffer
-			if jpeg.Encode(&buf, scale(rgba, min(rgba.Bounds().Dx(), 300)), &jpeg.Options{Quality: 82}) == nil {
+			if jpeg.Encode(&buf, scale(rgba, min(side, 300)), &jpeg.Options{Quality: 82}) == nil {
 				got[i] = &seenCandidate{c, buf.Bytes(), scale(rgba, 8)}
 			}
 		})
