@@ -114,7 +114,7 @@ func (s *Store) TopBetween(kind string, since, until int64, limit int, artistID 
 
 // topOf is TopBetween for the listens that meet a condition ("" for all of them).
 func (s *Store) topOf(kind string, since, until int64, limit int, only string, args ...any) ([]Item, error) {
-	if limit <= 0 || limit > 500 {
+	if limit <= 0 {
 		limit = 50
 	}
 	// all time: the totals per track are kept already, so not every listen has to be read

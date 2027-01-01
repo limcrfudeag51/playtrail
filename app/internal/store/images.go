@@ -69,6 +69,10 @@ func missingFrom(kind string) (string, error) {
 const albumArtist = `COALESCE((SELECT ar.name FROM album_artists aa JOIN artists ar ON ar.id=aa.artist_id
 	WHERE aa.album_id=x.id ORDER BY aa.is_primary DESC LIMIT 1),'')`
 
+// albumArtistID is the id of that same artist.
+const albumArtistID = `COALESCE((SELECT ar.id FROM album_artists aa JOIN artists ar ON ar.id=aa.artist_id
+	WHERE aa.album_id=x.id ORDER BY aa.is_primary DESC LIMIT 1),0)`
+
 func scanMissing(rows *sql.Rows, err error) ([]Missing, error) {
 	if err != nil {
 		return nil, err

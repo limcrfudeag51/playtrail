@@ -2,7 +2,7 @@ import {tr,LOC,CALENDAR,WEEK} from './i18n.js'
 import { plural, html, raw, get, avatar, sleeve, fmtNum, imgTag } from './lib.js'
 import {seg} from './seg.js'
 import {calHook,step,weekOf,weekNo,weekDates} from './history.js'
-import {filterMenu,bindFilterMenu,rankChange,state,ls,PERIODS,periodQuery,empty,by,ic,ymd} from './ui.js'
+import {$,addViewObs,reveal,filterMenu,bindFilterMenu,rankChange,state,ls,PERIODS,periodQuery,empty,by,ic,ymd} from './ui.js'
 
 const categories=[['artist',tr('Artists')],['album',tr('Albums')],['track',tr('Tracks')]]
 export const libraryTabs=kind=>seg([...categories.map(([k,t])=>[k,t,'/'+k+'s']),['genre',tr('Genres'),'/genres'],['charts',tr('Charts'),'/charts']],kind,{cls:'libseg',label:tr('Library')})
@@ -15,13 +15,14 @@ const beforeLabel=(period,running)=>running?tr(period==='week'?'Compared with la
 const NOW={day:tr('Today'),week:CALENDAR?tr('This week'):tr('Last 7 days'),month:CALENDAR?tr('This month'):tr('Last 30 days'),year:tr('This year')}
 const key='playtrail-ranking'
 const podiumSize = 3; // 2-1-3 reads as a podium; a fourth and fifth step broke the reading order
-const limits = [10, 25, 50, 100];
-const saved = ls.get(key), savedLimit = Number(ls.get(key + '-limit'));
+const limits = [10, 25, 50, 100, 0]; // 0: everything, a part at a time
+const part = 100, shown = '/charts'; // how many at a time, and where state.kept remembers how far you had loaded
+const saved = ls.get(key), savedLimit = ls.get(key + '-limit');
 state.tab = categories.some(([id]) => id === saved) ? saved : 'artist';
 state.rise = false; // what went up instead of what was played most
 state.vs = {}; // per unit the two periods next to each other, each as its first day
 state.at = ''; // a day in the period you picked under Most played; empty: now
-state.limit = limits.includes(savedLimit) ? savedLimit : 25;
+state.limit = limits.find((n) => String(n) === savedLimit) ?? 25;
 export function setRanking(kind,limit=state.limit){
  state.tab=kind;state.limit=Number(limit)
  ls.set(key,kind);ls.set(key+'-limit',String(limit))
@@ -73,13 +74,18 @@ export function chartsFromUrl(){
  if(categories.some(([k])=>k===q.get('kind')))state.tab=q.get('kind')
 }
 chartsFromUrl()
-export async function chartsPage(changeLimit,change){
+export async function chartsPage(changeLimit,change,redraw){
  const {tab,limit,rise}=state, artist=tab==='artist'
  const units=rise?PERIODS.filter(([k])=>['day','week','month'].includes(k)):PERIODS
  const period=units.some(([k])=>k===state.period)?state.period:'month',today=ymd(new Date())
  if(rise&&!state.vs[period]){const a=startOf(period,today);state.vs[period]={a,b:before(period,a)}}
  const at=rise?'':chosen(period,today),vs=rise?{...state.vs[period]}:null,running=rise&&[vs.a,vs.b].some(x=>last(period,x)>=today)
- const items=await get(rise?`climbers?kind=${tab}&unit=${period}&from=${vs.a}&than=${vs.b}&limit=${limit}`:at?`top?kind=${tab}&period=${period}&from=${at}&calendar=${period==='week'?weekFrom(at):WEEK}&limit=${limit}`:`top?compare=1&kind=${tab}&${periodQuery(period)}&limit=${limit}`)
+ const ask=rise?`climbers?kind=${tab}&unit=${period}&from=${vs.a}&than=${vs.b}`:at?`top?kind=${tab}&period=${period}&from=${at}&calendar=${period==='week'?weekFrom(at):WEEK}`:`top?compare=1&kind=${tab}&${periodQuery(period)}`
+ const from=(offset,fresh)=>get(`${ask}&limit=${part}&offset=${offset}`,fresh),want=limit?0:state.kept[shown]||part // back from an artist or album: as far as you had loaded
+ const all=async fresh=>(await Promise.all(Array.from({length:want/part},(_,i)=>from(i*part,fresh)))).flat(),twice=list=>new Set(list.map(x=>x.id)).size<list.length
+ let items=limit?await get(`${ask}&limit=${limit}`):await all()
+ if(!limit&&twice(items))items=await all(true) // the parts are from before and after a listen: one stands there twice and another is missing
+ const rest=!limit&&items.length>=want // there may be more than is on the page
  const was=x=>html`<span class="cpwas">${fmtNum(x.count-x.up)}× → ${fmtNum(x.count)}×</span>`
  function row(x,i,hero){
   const href=artist?'/artist/'+x.id:'/album/'+x.albumId
@@ -89,23 +95,42 @@ export async function chartsPage(changeLimit,change){
   html`<a href="${href}" class="cpline"><span class="cpno">${i+1}</span>${art}${info}${rise?html`${was(x)}<b class="rankchange up">+${fmtNum(x.up)}×</b>`:html`${rankChange(x)}<b>${fmtNum(x.count)}×</b>`}</a>`
  }
  return {title:tr('Charts'),tint:items[0]?.image,back:['/'+tab+'s',categories.find(([k])=>k===tab)[1]],body:html`
- <div class="cptitle"><h1 class="ttl">${tr("Charts")}</h1>${seg([['off',tr('Most played')],['on',tr('Climbers')]],rise?'on':'off',{attr:'data-rise',label:tr('Charts')})}</div>
- <div class="cpcontrols">${seg(units,period,{attr:'data-per',label:tr('Period')})}<div class="cpright">${seg(categories,tab,{attr:'data-tab',label:tr('Category')})}${filterMenu(limits.map(n => [String(n), 'Top ' + n]), String(limit))}</div></div>
- ${rise?html`<div class="cpvs">${picker('a',period,vs.a)}${bothSizes(tr('compared with'),tr('vs'))}${picker('b',period,vs.b)}</div>`:NOW[period]?html`<div class="cpvs">${picker('at',period,at)}${at?html`<button class="btn ghost" type="button" data-now>${NOW[period]}</button>`:''}</div>`:''}
- ${items.length?html`<p class="cphint">${rise?running?tr('Both counted up to the same moment')+' · ':'':(at?beforeLabel(period,last(period,at)>=today):comparisonLabel(period))+' · '} ${plural(items.length,tab,tab+'s')}</p>`:''}
+ <div class="cptitle"><h1 class="ttl">${tr("Charts")}</h1><div class="cpright">${seg(categories,tab,{attr:'data-tab',label:tr('Category')})}${filterMenu(limits.map(n => [String(n), n ? 'Top ' + n : tr('Everything')]), String(limit))}</div></div>
+ <div class="cpcontrols cptime${rise?' cpvs':''}">${seg(units,period,{attr:'data-per',label:tr('Period')})}${rise?html`${picker('a',period,vs.a)}<span>${tr('vs')}</span>${picker('b',period,vs.b)}<button class="btn ghost sq" type="button" data-rise="off" title="${tr('Stop comparing')}" aria-label="${tr('Stop comparing')}">${ic('close')}</button>`:NOW[period]?html`${picker('at',period,at)}${at?html`<button class="btn ghost sq" type="button" data-now title="${NOW[period]}" aria-label="${NOW[period]}">${ic('close')}</button>`:''}`:''}${rise?'':html`<button class="btn ghost" type="button" data-rise="on">${tr('Compare')}</button>`}</div>
+ ${items.length?html`<p class="cphint">${[rise?running&&tr('Both counted up to the same moment'):at?beforeLabel(period,last(period,at)>=today):comparisonLabel(period),!rest&&plural(items.length,tab,tab+'s')].filter(Boolean).join(' · ')}</p>`:''}
  <div class="cpwrap">
- ${!items.length?(rise?empty('chart','No climbers yet','Nothing was played more than in the other period.'):at&&last(period,at)<today?empty('ear','Nothing played in this period','Choose another period.'):empty('ear','Nothing in this period yet','As soon as you listen to something, it shows up here.')):html`
+ ${!items.length?(rise?empty('chart','Nothing went up','Nothing was played more than in the other period.'):at&&last(period,at)<today?empty('ear','Nothing played in this period','Choose another period.'):empty('ear','Nothing in this period yet','As soon as you listen to something, it shows up here.')):html`
  <div class="cppodium${items[0]?.image?' lit':''}">${items[0]?.image?html`<div class="cpglow" aria-hidden="true">${[items[1],items[0],items[2]].map(x=>raw(x?.image?imgTag(x.image,128):'<i></i>'))}</div>`:''}${items.slice(0, podiumSize).map((x,i)=>row(x,i,true))}</div>
  <div class="cpresults">
  ${items.slice(podiumSize).map((x,i)=>row(x,i+podiumSize,false))}
  ${items.length<limit&&!rise?html`<p class="cpnote">${tr('This is everything you played in this period.')}</p>`:''}
- </div>`}</div>`,after(){
+ </div>
+ ${rest?html`<button class="btn ghost more" type="button" id="more">${tr('Load more')}</button>`:''}`}</div>`,after(){
   if(location.pathname==='/charts')history.replaceState(history.state,'','/charts'+(rise?`?climbers=${period}&from=${vs.a}&than=${vs.b}&kind=${tab}`:at?`?period=${period}&from=${at}&kind=${tab}`:''))
+  bindFilterMenu(value => { if (Number(value) !== limit) changeLimit(value); }); // before the calendars: it clears the clicks outside a menu of the page before, and would take theirs along
   const go=day=>change('at',()=>{state.at=day},(day||today)>(at||today)?1:-1)
   if(!rise&&NOW[period]){
    calHook(document.querySelector('[data-cal=at]'),at||nowStart(period,today),day=>{if(startOf(period,day)!==(at||nowStart(period,today)))go(day)},period)
    document.querySelector('[data-now]')?.addEventListener('click',()=>go(''))
   }
-  bindFilterMenu(value => { if (Number(value) !== limit) changeLimit(value); });
-  if(rise)for(const k of pickers)calHook(document.querySelector(`[data-cal=${k}]`),vs[k],day=>{if(startOf(period,day)!==vs[k])change(k,()=>choose(k,period,day),startOf(period,day)>vs[k]?1:-1)},period)}}
+  if(rise)for(const k of pickers)calHook(document.querySelector(`[data-cal=${k}]`),vs[k],day=>{if(startOf(period,day)!==vs[k])change(k,()=>choose(k,period,day),startOf(period,day)>vs[k]?1:-1)},period)
+  const more=$('#more'),list=document.querySelector('.cpresults')
+  if(!more)return
+  let offset=want,busy=false
+  const load=async()=>{
+   if(busy||more.hidden)return
+   busy=true
+   try{
+    const next=await from(offset,true)
+    if(!more.isConnected)return
+    if(twice([...items,...next])){state.kept[shown]=offset+part;await redraw();return} // moved over the edge of a part meanwhile
+    items.push(...next)
+    list.insertAdjacentHTML('beforeend',next.map((x,i)=>row(x,offset+i,false).__raw).join(''))
+    offset+=part;state.kept[shown]=offset;more.hidden=next.length<part
+    reveal(list)
+   }catch{/* the next scroll or click tries again */}finally{busy=false}
+  }
+  more.addEventListener('click',load)
+  if('IntersectionObserver' in window){const obs=new IntersectionObserver(([e])=>{if(e.isIntersecting)load()},{rootMargin:'600px'});obs.observe(more);addViewObs(obs)}
+ }}
 }

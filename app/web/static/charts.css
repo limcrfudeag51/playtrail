@@ -21,23 +21,24 @@
 .cptitle,.cpcontrols,.cpstat{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .cptitle{margin-bottom:20px}
 .cptitle{flex-wrap:wrap}
-.cptitle .ttl,.cptitle .seg{margin:0}
+.cptitle .ttl,.cptitle .seg{margin:0} /* what the list is about beside the name; everything about the time in the row below, up to Compare */
 .cpwas{color:var(--text-2);font-weight:400;font-size:13px;white-space:nowrap}
 .cpline .up{min-width:48px}
-.cpcontrols{flex-wrap:wrap;margin-bottom:26px}
+.cpcontrols{justify-content:flex-start;margin-bottom:26px}
 .cpcontrols .seg{margin:0}
 .cpright{display:flex;align-items:center;gap:10px}
-.cpvs{display:flex;align-items:center;gap:10px;margin:-10px 0 26px;position:relative;z-index:3} /* under the Top 25 menu, over the podium */
+.cptime{position:relative;z-index:5} /* over what comes below it */
+:is(.cpright,.cptime) .btn.ghost{height:36px;min-height:36px;padding-block:0;border:.5px solid var(--line);font-weight:500;border-radius:calc(var(--r-s) + 2px);font-size:13.5px} :is(.cpright,.cptime) .btn.ghost.sq{width:36px} /* as high and as round as the switches beside them */
 .cpshort{display:none}
 .cpweek small{margin-left:8px;font-size:12.5px;color:var(--text-2)}
-.cpvs>span{color:var(--text-2);font-size:14px;white-space:nowrap}
+.cptime>span{color:var(--text-2);font-size:14px;white-space:nowrap}
 .cphint{font-size:13px;color:var(--text-2);margin:-12px 0 18px}
 .cppodium{display:flex;align-items:start;justify-content:center;position:relative;margin:0 auto 28px;gap:clamp(24px,calc(22% - 124px),116px);isolation:isolate;padding:30px 12px 26px;border-radius:26px;background:radial-gradient(ellipse at 50% 12%,color-mix(in srgb,var(--accent-fill) 18%,transparent),transparent 70%),var(--fill)}
 .cphero,.cpline{text-decoration:none;color:inherit;min-width:0}
 .cphero{width:31%;max-width:200px;text-align:center;padding:0 4px;position:relative;margin-top:38px}
 .cphero.p1{width:38%;margin-top:0;order:2;z-index:1}
 .cphero.p2{order:1}.cphero.p3{order:3}
-.cpimage{position:relative;max-width:142px;margin:auto auto 23px;aspect-ratio:1}
+.cpimage{position:relative;width:100%;max-width:142px;margin:auto auto 23px;aspect-ratio:1}
 .cpimage :is(.av,.sl){width:100%;height:100%;display:block;box-shadow:0 8px 20px #0002}
 .p1 .cpimage{max-width:175px}.cpimage .sl{border-radius:12%}
 .cpimage b{position:absolute;bottom:-12px;left:50%;transform:translateX(-50%);border-radius:50%;width:32px;height:32px;display:grid;place-items:center;background:var(--glass-2);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);color:var(--text);font:700 19px var(--display);box-shadow:0 0 0 .5px var(--line),0 2px 6px #0003}
@@ -54,13 +55,13 @@
 .cpno{min-width:25px;text-align:center;color:var(--text-2)}
 .cpline b{min-width:40px;text-align:right;font-size:14px}
 .cpwrap{font-variant-numeric:tabular-nums}
-@media(max-width:860px){.libperiod .cplink{display:none}.seg.libseg,.cpcontrols .seg,.libperiod .seg{width:100%}.cpcontrols .seg button,.seg.libseg a,.libperiod .seg button{flex:1;justify-content:center;padding-inline:2px;min-height:38px}.cpcontrols{gap:10px;margin-bottom:18px}.cpright{width:100%}.cpright .seg{flex:1;width:auto}.cphint{margin-top:-6px}.cptitle{margin-bottom:14px}.seg.libseg{margin-bottom:10px}.cpentry{margin-top:18px}}
+@media(max-width:860px){.cptime{width:100%;flex-wrap:wrap}.cpvs .seg{flex:1 1 calc(100% - 60px);width:auto}.cpvs [data-rise]{order:1}.cpvs>:is(.menu,span){order:2}.libperiod .cplink{display:none}.seg.libseg,.cpcontrols:not(.cpvs) .seg,.libperiod .seg{width:100%}.cpcontrols .seg button,.cpright .seg button,.seg.libseg a,.libperiod .seg button{flex:1;justify-content:center;padding-inline:2px;min-height:38px}:is(.cpright,.cptime) .btn.ghost{height:42px;min-height:42px}:is(.cpright,.cptime) .btn.ghost.sq{width:42px}.cpcontrols{gap:10px;margin-bottom:18px}.cpright{width:100%}.cpright .seg{flex:1;width:auto}.cphint{margin-top:-6px}.cptitle{margin-bottom:14px}.seg.libseg{margin-bottom:10px}.cpentry{margin-top:18px}}
 @media(max-width:550px){.cppodium{gap:0;padding:24px 10px 20px;border-radius:19px}.cphero:not(.p1) .cpimage{width:84%}.cphero{margin-top:42px;padding:0 5px}.cphero strong{font-size:16px}.cpimage b{width:25px;height:25px;font-size:15px}.p1 .cpimage b{width:30px;height:30px;font-size:18px}.cpstat,.cpstat .rankchange,.cphero small{font-size:12px}.cpline{gap:9px}.cpname strong{font-size:14px}.cpline b{min-width:29px;font-size:13px}.cpno{min-width:20px;font-size:13px}.seg.libseg a{font-size:12px}.cpline :is(.av,.sl){width:40px;height:40px}}
 @media(max-width:370px){.seg.libseg a{font-size:11px}.cpstat{gap:3px}.cphero{padding:0 3px}.cpline{gap:6px}}
 @media(prefers-reduced-motion:no-preference){.enter .cpimage{animation:cpup .46s cubic-bezier(.2,.8,.2,1) backwards}.enter .p2 .cpimage{animation-delay:60ms}.enter .p3 .cpimage{animation-delay:110ms}.enter .cpresults{animation:cpup .32s ease-out backwards}} /* only when the page opens: another period or category slides in (slideIn in app.js) */
 @keyframes cpup{from{opacity:0;translate:0 12px}}
 @media(max-width:370px){.cpstat,.cpstat .rankchange{font-size:11px}}
-.cpright{position:relative;z-index:4}
+.cpright{position:relative;z-index:6} /* its menu opens over the row of the time */
 .cpright .pop{min-width:170px;right:0;left:auto}
 .cpright .pop button{min-height:44px}
 .cpline{position:relative;isolation:isolate}
@@ -73,7 +74,7 @@
 }
 
 /* Podium: the colour of number one fills the stage, and the three stand on steps of their own height */
-.cppodium{align-items:end;overflow:hidden;padding-bottom:0}
+.cppodium{align-items:end;overflow:hidden;clip-path:inset(0 round 26px);padding-bottom:0} /* clip-path: Safari lets the blurred glow through the round corners */
 .cppodium .cphero{margin-top:0;display:flex;flex-direction:column}
 .cpglow{position:absolute;inset:-20% -10%;z-index:-1;pointer-events:none;display:flex;filter:blur(56px) saturate(1.8) brightness(.8);opacity:.55} /* second, first and third side by side: each colours its own part of the stage */
 .cpglow>*{flex:1;min-width:0;height:100%;object-fit:cover;margin:0 -9%;-webkit-mask-image:linear-gradient(to right,transparent,#000 35%,#000 65%,transparent);mask-image:linear-gradient(to right,transparent,#000 35%,#000 65%,transparent)} /* they overlap and fade into each other */
@@ -81,7 +82,7 @@
 .cpimage{max-width:160px}.p1 .cpimage{max-width:200px}
 .cpstep{display:block;height:22px;width:78%;margin:16px auto 0;border-radius:12px 12px 0 0;background:linear-gradient(color-mix(in srgb,var(--text) 12%,transparent),color-mix(in srgb,var(--text) 3%,transparent));box-shadow:inset 0 .5px 0 color-mix(in srgb,var(--text) 18%,transparent)}
 .p2 .cpstep{height:40px}.p1 .cpstep{height:62px;background:linear-gradient(color-mix(in srgb,var(--accent-fill) 34%,transparent),color-mix(in srgb,var(--accent-fill) 6%,transparent))}
-@media(max-width:550px){.cppodium{padding-bottom:0}.cpstep{height:14px;margin-top:10px}.p2 .cpstep{height:26px}.p1 .cpstep{height:40px}.cpglow{filter:blur(36px) saturate(1.8) brightness(.8)}}
+@media(max-width:550px){.cppodium{padding-bottom:0;clip-path:inset(0 round 19px)}.cpstep{height:14px;margin-top:10px}.p2 .cpstep{height:26px}.p1 .cpstep{height:40px}.cpglow{filter:blur(36px) saturate(1.8) brightness(.8)}}
 .cpstep{transform-origin:bottom}
 @media(prefers-reduced-motion:no-preference){.enter .cpstep{animation:cpstep .5s cubic-bezier(.2,.8,.2,1) backwards}.enter .p2 .cpstep{animation-delay:60ms}.enter .p3 .cpstep{animation-delay:110ms}}
 @keyframes cpstep{from{transform:scaleY(0)}}
@@ -110,13 +111,13 @@
 @media(max-width:600px){
   .cpstat:has(.cpwas){flex-direction:column;gap:0} /* all three the same, also where it would just fit */
   .cplong{display:none}.cpshort{display:inline}
-  .cpvs{flex-wrap:wrap;gap:8px;margin-top:-4px} /* side by side; what does not fit wraps */
-  .cpvs .menu{position:static;flex:1 1 0;min-width:max-content}
-  .cpvs .menu .btn{width:100%;justify-content:space-between;padding-inline:12px;font-size:14px;white-space:nowrap}
-  .cpvs>span{font-size:13px}
+  .cptime{gap:10px 8px} /* the periods side by side under the unit; what does not fit wraps */
+  .cptime .menu{position:static;flex:1 1 0;min-width:max-content}
+  .cptime .menu .btn{width:100%;justify-content:space-between;padding-inline:12px;font-size:14px;white-space:nowrap}
+  .cptime>span{font-size:13px}
   .cpweek{text-align:left;line-height:1.25}
   .cpweek small{display:block;margin:0;font-size:11.5px}
-  .cpvs .pop{left:50%;translate:-50% 0;transform-origin:top center}
+  .cptime .pop{left:50%;translate:-50% 0;transform-origin:top center}
 }
 .genres{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
 .genres a{padding:6px 12px;border-radius:99px;background:var(--fill);font-size:13.5px;font-weight:500}
