@@ -33,6 +33,9 @@ func (s *Server) routesAdmin(mux *http.ServeMux) {
 		w("POST /api/v1/follow/"+f.path+"/now", s.followNow(f))
 		w("DELETE /api/v1/follow/"+f.path, s.clearFollow(f))
 	}
+	for _, g := range genreSources {
+		w("POST /api/v1/follow/"+g.path+"/genres", s.setGenres(g))
+	}
 	mux.HandleFunc("GET /api/v1/privacy", s.requireLogin(s.getPrivacy, false))
 	w("POST /api/v1/privacy", s.setPrivacy)
 	mux.HandleFunc("GET /api/v1/images", s.requireLogin(s.imageStatus, false))
@@ -52,6 +55,7 @@ func (s *Server) routesAdmin(mux *http.ServeMux) {
 	w("POST /api/v1/artists/{id}/merge", s.merge("artist"))
 	w("POST /api/v1/artists/{id}/split", s.splitArtist)
 	w("POST /api/v1/artists/{id}/rename", s.rename("artist"))
+	w("POST /api/v1/artists/{id}/genres", s.setOwnGenres)
 	w("POST /api/v1/albums/{id}/rename", s.rename("album"))
 	w("POST /api/v1/tracks/{id}/rename", s.rename("track"))
 	w("POST /api/v1/tracks/{id}/merge", s.merge("track"))
@@ -203,12 +207,14 @@ var tableCols = map[string]string{
 	"heard_too":     "track_id,ts,name,at,near,client,sent",
 	"later_credits": "kind,item_id,artist_id",
 	"not_dupes":     "kind,a,b",
+	"artist_genres": "artist_id,key,name,weight",
+	"genre_tries":   "artist_id,name,at",
 }
 
 var restoreTables = []string{"artists", "albums", "tracks", "track_artists", "album_artists", "aliases", "listens", "settings", "links"}
 
 // optionalTables may be missing in older back-ups; they are emptied and refilled only when present.
-var optionalTables = []string{"artist_splits", "album_years", "merges", "merge_items", "heard_as", "heard_too", "later_credits", "not_dupes"}
+var optionalTables = []string{"artist_splits", "album_years", "merges", "merge_items", "heard_as", "heard_too", "later_credits", "not_dupes", "artist_genres", "genre_tries"}
 
 // resetTables hold state that points at the old data and must not survive a restore.
 var resetTables = []string{"playing", "image_tries", "relay_queue", "unplayed"}

@@ -320,7 +320,7 @@ func isKnownSPARoute(p string) bool {
 	}
 	p = strings.TrimSuffix(p, "/")
 	switch p {
-	case "artists", "albums", "tracks", "history", "charts", "settings", "year", "order":
+	case "artists", "albums", "tracks", "genres", "history", "charts", "settings", "year", "order":
 		return true
 	}
 	parts := strings.Split(p, "/")
@@ -331,6 +331,8 @@ func isKnownSPARoute(p string) bool {
 	case "artist", "album", "year":
 		_, err := strconv.ParseInt(parts[1], 10, 64)
 		return err == nil
+	case "genre":
+		return true
 	case "history":
 		_, err := time.Parse("2006-01-02", parts[1])
 		return err == nil

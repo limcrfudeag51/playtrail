@@ -13,6 +13,7 @@ import { chartsPage, chartsFromUrl, setRanking, comparisonLabel } from './rankin
 import { libraryPage } from './library.js';
 import { historyPage, bindDelete } from './history.js';
 import { artistPage, albumPage, earlyPage, loadEdit } from './detail.js';
+import { genresPage, genrePage } from './genres.js';
 import { askGrids, askTracks, showTracks, moreButton, homeGrid, inOrder, bindGrids } from './homegrids.js';
 import { orderBody, bindOrder } from './homemove.js';
 import { yearPage, wrapCta, holdStrip, holdBanner } from './year.js';
@@ -168,6 +169,7 @@ function switchYear(to, from) {
 const ROUTES = [
   [/^\/$/, () => home()], [/^\/order$/, () => home(Boolean(state.me?.authed && state.me.grids))], [/^\/artists$/, () => libraryPage('artist', tr('Artists'))], [/^\/albums$/, () => libraryPage('album', tr('Albums'))],
   [/^\/tracks$/, () => libraryPage('track', tr('Tracks'))], [/^\/history(?:\/(\d{4}-\d{2}-\d{2}))?$/, (m) => historyPage(m[1], navigate)], [/^\/charts$/, () => chartsPage(changeChartLimit, changeSpan, redrawList)],
+  [/^\/genres$/, () => genresPage(editHooks.refresh)], [/^\/genre\/([^/]+)$/, (m) => genrePage(decodeURIComponent(m[1]))],
   [/^\/settings$/, async () => (await import('./settings.js')).settingsPage()], [/^\/year(?:\/(\d{4}))?$/, (m) => yearPage(m[1], switchYear, switchMonth)],
   [/^\/artist\/(\d+)$/, (m) => artistPage(m[1], editHooks)], [/^\/album\/(\d+)$/, (m) => albumPage(m[1], editHooks)],
 ];
@@ -175,8 +177,8 @@ const ROUTES = [
 document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG') { e.target.classList.add('on'); e.target.closest('.uav')?.classList.add('loaded'); } }, true);
 document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') { e.target.closest('.sl,.av')?.classList.remove('has-img'); e.target.remove(); } }, true); // keep the generated artwork
 
-const menuItem = (path) => (path.startsWith('/artist/') ? '/artists' : path.startsWith('/album/') ? '/albums' : path.startsWith('/history') ? '/history' : path.startsWith('/year') ? '/year' : path === '/order' ? '/' : path === '/charts' ? `/${state.tab}s` : path); // Charts sits in the library: light up the category it shows
-const tabItem = (path) => { const cur = menuItem(path); return ['/charts', '/albums', '/tracks'].includes(cur) ? '/artists' : cur; }; // Library = artists, albums and tracks
+const menuItem = (path) => (path.startsWith('/artist/') ? '/artists' : path.startsWith('/album/') ? '/albums' : path.startsWith('/genre') ? '/artists' : path.startsWith('/history') ? '/history' : path.startsWith('/year') ? '/year' : path === '/order' ? '/' : path === '/charts' ? `/${state.tab}s` : path); // Charts sits in the library: light up the category it shows
+const tabItem = (path) => { const cur = menuItem(path); return ['/charts', '/albums', '/tracks'].includes(cur) ? '/artists' : cur; }; // Library = artists, albums, tracks and genres
 /** The tab lights up on the tap itself, also when the page still has to come from the server. */
 function lightTab(path) {
   $('#tabbar').querySelectorAll('a').forEach((a) => { const on = a.getAttribute('href') === tabItem(path); a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
@@ -1157,7 +1159,7 @@ addEventListener('keydown', (e) => {
   if (e.target.matches?.('input,textarea,select,[contenteditable]') || $('#scrim').classList.contains('open') || $('#editbox:not([hidden])') || $('#login:not([hidden])') || document.documentElement.classList.contains('wr-on') || e.metaKey || e.ctrlKey) return;
   if (e.key === '/') { e.preventDefault(); openPalette(true); return; }
   if (e.key === 'g') { gk = Date.now(); return; }
-  if (Date.now() - gk < 900) { const m = { h: '/', a: '/artists', b: '/albums', t: '/tracks', l: '/history', c: '/charts', s: '/settings' }[e.key]; if (m) { navigate(m); gk = 0; } }
+  if (Date.now() - gk < 900) { const m = { h: '/', a: '/artists', b: '/albums', t: '/tracks', g: '/genres', l: '/history', c: '/charts', s: '/settings' }[e.key]; if (m) { navigate(m); gk = 0; } }
 });
 translateStatic(document.body);
 // A new version of Playtrail waits in the worker. Nobody touched the page yet: take it now and load again. Else the next time you open it,

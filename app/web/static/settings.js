@@ -318,6 +318,12 @@ export async function settingsPage() {
         act(f.querySelector('button[type=submit]'), () => api('follow/' + v.path, { method: 'POST', body }), tr('Connected'))
           .then((ok) => { if (ok) setTimeout(refresh, 1500); }); // the first fetch runs meanwhile, so the status line has news
       });
+      $(`#${v.id}genres`)?.addEventListener('click', async (e) => {
+        const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
+        b.setAttribute('aria-checked', String(on));
+        try { await api(`follow/${v.path}/genres`, { method: 'POST', body: { on } }); }
+        catch (err) { b.setAttribute('aria-checked', String(!on)); if (!(err instanceof AuthError)) toast(why(err)); }
+      });
       $(`#${v.id}off`)?.addEventListener('click', (e) => act(e.currentTarget, async () => { await api('follow/' + v.path, { method: 'DELETE' }); refresh(); }));
     }
     wireImport(why);
@@ -671,9 +677,11 @@ function wireConns(paintPrivacy) {
 /** ListenBrainz and Last.fm: a user name (and for Last.fm a key) whose listens Playtrail fetches every few minutes. */
 const FOLLOW = [
   { id: 'lb', path: 'listenbrainz', card: 'lb-card', name: 'ListenBrainz', short: 'Fetches plays from Spotify and more', intro: 'Playtrail also keeps the app each track was played in.',
+    genres: 'Works without an account. MusicBrainz gets the names of your artists and three songs of each, ListenBrainz their numbers there.',
     user: () => tr('ListenBrainz user name'), hist: 'Off: only what you play from now on. Leave it off if you already imported a ListenBrainz export.',
     note: () => tr('Using Spotify? Connect it once on listenbrainz.org under Settings → Connect services. Spotify asks you to reconnect there every six months.') },
   { id: 'fm', path: 'lastfm', card: 'fm-card', name: 'Last.fm', short: 'Fetches your scrobbles', intro: 'Last.fm does not say which app played them.',
+    genres: 'Sends the names of your artists to Last.fm, one a second.',
     user: () => tr('Last.fm user name'), hist: 'Off: only what you play from now on. Leave it off if you already imported a Last.fm export.',
     note: () => html`${tr('Reading scrobbles needs an API key from a Last.fm Pro account.')} <a href="https://www.last.fm/api/account/create" target="_blank" rel="noopener">${tr('Create a key')}</a>. ${tr('No Pro? Connect Last.fm to ListenBrainz on listenbrainz.org under Settings → Connect services, and connect ListenBrainz here. Your scrobbles then come in that way.')}`, key: true },
 ];
@@ -693,7 +701,7 @@ const followCard = (v, d) => card(v.card, v.name, d.user ? '' : v.intro, d.faile
         <div class="sfrom" id="${v.id}from" ${d.history ? '' : 'hidden'}>${srow('From', html`<div class="inline"><button class="btn ghost sq" type="button" id="${v.id}clr" aria-label="${tr('Everything')}" hidden>${ic('close')}</button><div class="menu" id="${v.id}cal"><button class="btn ghost" type="button" aria-haspopup="dialog" aria-expanded="false"><span>${tr('Everything')}</span>${ic('down')}</button><div class="pop cal" role="dialog" aria-label="${tr('Fetch listens from')}" hidden></div></div></div>`)}
           <div id="${v.id}at" hidden>${srow('Time', html`<div class="menu" id="${v.id}clk"><input type="hidden" name="at" value="${followFrom(d)[1]}"><button class="btn ghost" type="button" aria-haspopup="dialog" aria-expanded="false"><span></span>${ic('down')}</button><div class="pop clk" role="dialog" aria-label="${tr('Fetch listens from')}: ${tr('Time')}" hidden></div></div>`)}</div></div>
         <p class="note">${v.note()}</p>
-        <div class="inline"><button class="btn" type="submit" ${d.user && d.off ? 'disabled' : ''}>${ic('plug')}${tr(d.user ? 'Reconnect' : 'Connect')}</button>${d.user ? html`<button class="btn ghost" type="button" id="${v.id}off">${tr('Disconnect')}</button>` : ''}</div></form>`)}`, ...followHead(v, d));
+        <div class="inline"><button class="btn" type="submit" ${d.user && d.off ? 'disabled' : ''}>${ic('plug')}${tr(d.user ? 'Reconnect' : 'Connect')}</button>${d.user ? html`<button class="btn ghost" type="button" id="${v.id}off">${tr('Disconnect')}</button>` : ''}</div></form>`)}${!v.key || d.user ? srow('Look up genres', html`<button type="button" role="switch" class="tgl" id="${v.id}genres" aria-checked="${String(Boolean(d.genres))}" aria-label="${tr('Look up genres')}"><i></i></button>`, v.genres) : ''}`, ...followHead(v, d));
 // shortcut: username and password still work in 0.6.0; remove them, this notice and the password code in navidrome.go in 0.6.1
 const PW_GOES = 'Username and password stop working in Playtrail 0.6.1, because Playtrail moves to API keys, which are safer. Create a key in Navidrome under Players & API keys.';
 const ndHead = (nd) => [nd.failed ? 'Not working' : !nd.on && !nd.env ? 'Not connected' : nd.off ? 'Paused' : nd.env ? 'Set on the server' : 'Connected',

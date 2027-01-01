@@ -5,6 +5,7 @@ import { seg, place, activate } from './seg.js';
 import { tr } from './i18n.js';
 import { suggestBox, suggest, bindSuggest, forgetSuggestions, linksOff, takePictures } from './pictures.js';
 import { mergeInto, mergeList } from './merge.js';
+import { genrePane, bindGenrePane } from './genres.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -18,7 +19,7 @@ const renameForm = (kind, id, name) => html`<form class="inline e-name" data-kin
 
 export function editPanel(kind, item) {
   const artist = kind === 'artist', name = item.name || item.title, timed = item.tracks?.some((t) => t.dur);
-  const tabs = [['img', tr('Picture')], ['name', tr('Name')], ['merge', tr('Merge')], ...(artist ? [['split', tr('Split')]] : [])];
+  const tabs = [['img', tr('Picture')], ['name', tr('Name')], ['merge', tr('Merge')], ...(artist ? [['split', tr('Split')], ['genres', tr('Genres')]] : [])];
   const opt = (icon, title, body) => html`<div class="e-opt"><span class="cic">${ic(icon)}</span><div><h4>${tr(title)}</h4>${body}</div></div>`;
   return html`<div class="sheet" id="editbox" hidden role="dialog" aria-modal="true" aria-labelledby="editTitle">
     <div class="sheet-card">
@@ -48,7 +49,8 @@ export function editPanel(kind, item) {
       ${artist ? html`<form class="sheet-b" data-pane="split" id="e-split" role="tabpanel" hidden>
         <p>${tr('Are there several artists in this one name? Put each name on its own line. New scrobbles with this name are split too.')}</p>
         <textarea class="field" name="names" rows="4" aria-label="${tr('Names, one per line')}">${splitGuess(item.name).join('\n')}</textarea>
-        <div><button class="btn" type="submit">${ic('copy')}${tr('Split')}</button></div></form>` : ''}
+        <div><button class="btn" type="submit">${ic('copy')}${tr('Split')}</button></div></form>
+      ${genrePane(item)}` : ''}
     </div>
   </div>`;
 }
@@ -193,6 +195,7 @@ export function bindEdit(kind, item, { refresh, go }) {
     if (!name || name === f.dataset.was) { nudge(e.submitter || f.querySelector('[type=submit]'), tr('Enter a new name')); return; }
     call(() => api(`${f.dataset.kind}s/${f.dataset.id}/rename`, { method: 'POST', body: { name } }), tr('Renamed'), refresh, e.submitter);
   });
+  if (kind === 'artist') bindGenrePane(item, (body, ok, btn) => call(() => api(`artists/${item.id}/genres`, { method: 'POST', body }), ok, refresh, btn));
   $('#e-split')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const names = e.target.names.value.split('\n').map((s) => s.trim()).filter(Boolean);

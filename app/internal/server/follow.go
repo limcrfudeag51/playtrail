@@ -423,6 +423,7 @@ func (s *Server) RunFollow(stop <-chan struct{}) {
 		for _, f := range followers {
 			s.followOnce(ctx, f)
 		}
+		s.jobs.Go(func() { s.lookupGenres(ctx) }) // it can take longer than the next round of listens can wait
 		select {
 		case <-ctx.Done():
 			return
@@ -458,7 +459,7 @@ func (s *Server) followNow(f follower) http.HandlerFunc {
 
 func (s *Server) getFollow(f follower) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
-		out := map[string]any{"user": s.St.Setting(f.k("user"), ""), "off": !s.May(f.path)}
+		out := map[string]any{"user": s.St.Setting(f.k("user"), ""), "off": !s.May(f.path), "genres": s.St.Setting(f.k("genres"), "") == "1"}
 		var st followStatus
 		if json.Unmarshal([]byte(s.St.Setting(f.k("status"), "")), &st) == nil && st.At > 0 {
 			out["status"] = st
@@ -541,7 +542,7 @@ func (s *Server) setFollow(f follower) http.HandlerFunc {
 
 func (s *Server) clearFollow(f follower) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
-		for _, k := range []string{"user", "since", "floor", "history", "status", "key"} {
+		for _, k := range []string{"user", "since", "floor", "history", "status", "key", "genres"} {
 			if err := s.St.DeleteSetting(f.k(k)); err != nil {
 				jsonErr(w, 500, "Saving failed")
 				return

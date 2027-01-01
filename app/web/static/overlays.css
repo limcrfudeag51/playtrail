@@ -131,7 +131,7 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 .sheet-card{width:min(460px,100%);max-height:calc(100dvh - 12dvh - 24px);overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;isolation:isolate;background:var(--group);border-radius:var(--r-sheet);padding:20px;box-shadow:var(--overlay);display:flex;flex-direction:column;gap:14px}
 .sheet-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .sheet-h h2,.sheet-h h3{display:block;min-width:0;margin:0;font:650 19px var(--display);letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sheet .seg{margin:0;align-self:stretch;display:flex} .sheet .seg button{flex:1;justify-content:center}
+.sheet .seg{margin:0;align-self:stretch;display:flex;overflow-x:auto;scrollbar-width:none} .sheet .seg button{flex:1 0 auto;justify-content:center}
 .sheet-b{display:flex;flex-direction:column;gap:10px;align-items:stretch}
 .sheet-b p{margin:0;color:var(--text-2);font-size:14px}
 .sheet-b h4.e-sub{margin:8px 0 0;font-size:14px;color:var(--text-2)}

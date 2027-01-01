@@ -5,7 +5,7 @@ import {calHook,step,weekOf,weekNo,weekDates} from './history.js'
 import {$,addViewObs,reveal,filterMenu,bindFilterMenu,rankChange,state,ls,PERIODS,periodQuery,empty,by,ic,ymd} from './ui.js'
 
 const categories=[['artist',tr('Artists')],['album',tr('Albums')],['track',tr('Tracks')]]
-export const libraryTabs=kind=>seg([...categories.map(([k,t])=>[k,t,'/'+k+'s']),['charts',tr('Charts'),'/charts']],kind,{cls:'libseg',label:tr('Library')})
+export const libraryTabs=kind=>seg([...categories.map(([k,t])=>[k,t,'/'+k+'s']),['genre',tr('Genres'),'/genres'],['charts',tr('Charts'),'/charts']],kind,{cls:'libseg',label:tr('Library')})
 export function comparisonLabel(period){
  const label={day:'Compared with yesterday so far',week:CALENDAR?'Compared with last week so far':'Compared with the previous 7 days',month:CALENDAR?'Compared with last month so far':'Compared with the previous 30 days',year:'Compared with the same period last year',all:'All listens'}
  return tr(label[period])

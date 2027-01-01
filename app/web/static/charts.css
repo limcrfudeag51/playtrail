@@ -119,3 +119,9 @@
   .cpweek small{display:block;margin:0;font-size:11.5px}
   .cptime .pop{left:50%;translate:-50% 0;transform-origin:top center}
 }
+.genres{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.genres a{padding:6px 12px;border-radius:99px;background:var(--fill);font-size:13.5px;font-weight:500}
+.genres[data-chips]{margin-top:0} .genres[data-chips] button{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:6px 10px 6px 12px;border:0;border-radius:99px;background:var(--fill);font-size:13.5px;font-weight:500} .genres .i{width:13px;height:13px;opacity:.6}
+@media(hover:hover){.genres :is(a,button):hover{background:var(--fill-2)}}
+.gper{margin-top:28px}
+.gon{display:flex;justify-content:center;margin-top:18px}

@@ -24,7 +24,7 @@ export async function libraryPage(kind, title) {
   const box = kind === 'track' ? 'list' : 'tiles';
   return { title, body: html`<h1 class="ttl">${title}</h1><p class="muted" style="margin:6px 0 20px">${plural(c[kind+'s'],...KIND_WORD[kind])} · ${plural(c.listens,'listen','listens')}</p>
     ${libraryTabs(kind)}
-    <div class="libperiod">${seg(PERIODS, period, {attr:'data-per',label:tr('Period')})}<a class="cplink" href="/charts">${ic('chart')}${tr("Charts")} ${ic('next')}</a></div>
+    <div class="libperiod">${seg(PERIODS, period, {attr:'data-per',label:tr('Period')})}<a class="cplink" href="/genres">${tr('Genres')} ${ic('next')}</a><a class="cplink" href="/charts">${ic('chart')}${tr("Charts")} ${ic('next')}</a></div>
     <div class="inline lbar" style="margin-bottom:24px"><input class="field" id="filter" value="${query}" placeholder="${tr('Filter by name')}" aria-label="${tr('Filter by name')}">
     ${filterMenu(SORTS, sort)}</div>
     <div class="${box}" id="tiles" data-kind="${kind}" data-sort="${sort}">${d.length ? d.map((it) => libCell(it, kind, sort)) : query ? empty('search','Nothing found','Try another name or filter.') : empty('ear','Nothing in this period yet','As soon as you listen to something, it shows up here.')}</div>

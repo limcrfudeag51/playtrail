@@ -76,6 +76,19 @@ Choose **ListenBrainz** in your player and select a custom server. Enter your Pl
 | Full ListenBrainz API address | `http://192.168.1.100:4110/apis/listenbrainz/1` |
 | Server address when the app adds `/1` itself | `http://192.168.1.100:4110` |
 
+## Genres
+
+Your apps do not send genres, so Playtrail asks Last.fm or ListenBrainz for them. Open one of them in **Settings → Connections** and switch on **Look up genres**.
+
+| Service | What it needs | What it gets |
+| --- | --- | --- |
+| Last.fm | A connected account and an API key | The names of your artists |
+| ListenBrainz | No account, but MusicBrainz has to be on in **Settings → Privacy** | MusicBrainz gets the names of your artists and three songs of each, as several artists can share a name. ListenBrainz gets the MusicBrainz numbers of the artists. |
+
+With both on, ListenBrainz only fills in the artists Last.fm has no genres for.
+
+Your most played artists go first, and new artists follow within minutes. Looking up 5 000 artists takes about 2 hours with Last.fm and 4 with ListenBrainz, longer when MusicBrainz is busy.
+
 ## Check your first play
 
 Play a track through to the end. Open **History** in Playtrail and look under today's date. The logo next to it shows which app reported the listen.
