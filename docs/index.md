@@ -4,7 +4,7 @@ Playtrail keeps track of what you listen to, in every app, on your own server. B
 
 [Install Playtrail](install.md) · [Try the live demo](https://playtrail-demo.netlify.app)
 
-![The Year overview on a desktop, with Home and Charts on two phones](screenshots/beta-hero.webp)
+![The Year overview on a desktop, with Home and Charts on two phones](screenshots/overview.webp)
 
 ## Start here
 

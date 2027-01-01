@@ -18,6 +18,9 @@ var Sizes = []int{64, 128, 300, 640}
 // maxPixels: a small file can unpack to gigabytes of memory, so the size is checked before decoding.
 const maxPixels = 25_000_000
 
+// Readable reports whether Playtrail can use this picture.
+func Readable(b []byte) bool { _, err := decode(b); return err == nil }
+
 // decode accepts JPEG/PNG/GIF and returns the centre square crop, the right way up and without see-through parts.
 func decode(b []byte) (image.Image, error) {
 	if c, _, err := image.DecodeConfig(bytes.NewReader(b)); err == nil && int64(c.Width)*int64(c.Height) > maxPixels {
@@ -159,20 +162,21 @@ func scale(src *image.RGBA, n int) *image.RGBA {
 	return dst
 }
 
-// Thumbnails returns JPEG bytes per size; sizes larger than the source are skipped.
+// Thumbnails returns JPEG bytes per size. A source between two sizes keeps its own size under the larger one, so 600 pixels do not become 300.
 func Thumbnails(raw []byte) (map[int][]byte, error) {
 	sq, err := decode(raw)
 	if err != nil {
 		return nil, err
 	}
 	rgba := sq.(*image.RGBA)
-	out := map[int][]byte{}
+	out, side, last := map[int][]byte{}, rgba.Bounds().Dx(), 0
 	for _, n := range Sizes {
-		if n > rgba.Bounds().Dx() {
-			continue
+		if side <= last {
+			break
 		}
+		last = n
 		var buf bytes.Buffer
-		if err := jpeg.Encode(&buf, scale(rgba, n), &jpeg.Options{Quality: 82}); err != nil {
+		if err := jpeg.Encode(&buf, scale(rgba, min(n, side)), &jpeg.Options{Quality: 82}); err != nil {
 			return nil, err
 		}
 		out[n] = buf.Bytes()

@@ -1,8 +1,8 @@
 import {libraryTabs} from './rankings.js';
-import { html, get, plural, ago, sleeve } from './lib.js';
+import { html, get, plural, ago, sleeve, AuthError } from './lib.js';
 import { seg } from './seg.js';
 import { tr } from './i18n.js';
-import { $, PERIODS, state, ls, ic, empty, by, tile, filterMenu, bindFilterMenu, addViewObs, reveal, swapAnimated } from './ui.js';
+import { $, PERIODS, periodQuery, state, ls, ic, empty, by, tile, filterMenu, bindFilterMenu, addViewObs, reveal, swapAnimated, trouble } from './ui.js';
 
 const SORTS = [['plays', tr('Most played')], ['recent', tr('Recently played')], ['least', tr('Least played')], ['oldest', tr('Not played for longest')], ['new', tr('Newly added')], ['az', 'A–Z']];
 const KIND_WORD = { artist: ['artist', 'artists'], album: ['album', 'albums'], track: ['track', 'tracks'] };
@@ -13,7 +13,7 @@ const libCell = (it, kind, sort) => {
 };
 
 export async function libraryPage(kind, title) {
-  const period=state.libPeriod, per=period==='all'?'':'period='+period+'&'; // all: the plain library lists, no counting per period
+  const period=state.libPeriod, per=period==='all'?'':periodQuery(period)+'&'; // all: the plain library lists, no counting per period
   const searches=state.librarySearch??={};
   const query=searches[kind]||'';
   let sort = ls.get('playtrail-sort-' + kind) || 'plays';
@@ -34,7 +34,13 @@ export async function libraryPage(kind, title) {
     const grid = $('#tiles'), more = $('#more');
     const load = async (reset) => {
       const mine = ++seq; // a slow earlier answer must not overwrite a newer one
-      const rows = await part(reset ? 0 : offset, q, true);
+      let rows;
+      try { rows = await part(reset ? 0 : offset, q, true); } catch (e) {
+        if (!reset) throw e;
+        if (mine !== seq || !grid.isConnected || e instanceof AuthError) return;
+        if (more) more.hidden = true; // more of what was there before would not fit under this
+        trouble(grid, e, () => load(true)); return;
+      }
       if (mine !== seq || !grid.isConnected) return;
       const h = rows.map((it) => libCell(it, kind, sort).__raw).join('') || (reset ? empty('search', 'Nothing found', 'Try another name or filter.').__raw : '');
       if (reset) { swapAnimated(grid, h); offset = 60; } else { grid.insertAdjacentHTML('beforeend', h); offset += 60; }
@@ -53,11 +59,11 @@ export async function libraryPage(kind, title) {
       obs.observe(more);
       addViewObs(obs); // keeps loading by itself and cleans up on a page change
     }
-    $('#filter').addEventListener('input', (e) => { clearTimeout(t); searches[kind] = e.target.value; t = setTimeout(() => { if (!grid.isConnected) return; q = e.target.value; load(true).catch(() => {}); }, 200); });
+    $('#filter').addEventListener('input', (e) => { clearTimeout(t); searches[kind] = e.target.value; t = setTimeout(() => { if (!grid.isConnected) return; q = e.target.value; load(true); }, 200); });
     bindFilterMenu(value => {
       sort = value;
       ls.set('playtrail-sort-' + kind, sort); $('#tiles').dataset.sort = sort;
-      load(true).catch(() => {});
+      load(true);
     });
   } };
 }

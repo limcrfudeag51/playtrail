@@ -90,11 +90,10 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .sset .btn > .i{width:17px;height:17px;margin-left:-2px}
 
 /* a window: its name on top, the largest; a small name above settings that belong together */
-.nb{white-space:nowrap} /* Beta stays with the last word */
 .sset .card .chead.win h3,#phone-card.card .chead h3{font:650 20px/1.2 var(--text-f);letter-spacing:-.015em}
 .gh{margin:30px 0 0;font:600 12px/1.35 var(--text-f);letter-spacing:.04em;text-transform:uppercase;color:var(--text-3)} /* as in the menu */
 .chead + .gh,.srow + .gh{margin-top:16px}
-.gh + .srow{padding-top:12px} .gh + .avrow{margin-top:12px}
+.gh + .srow{padding-top:12px} .gh + .avrow{margin-top:-2px}
 .part:has(> .gh:last-child){padding-bottom:0} .part:has(> .gh:last-child) + .part{border-top:0}
 
 /* several blocks on one surface, with a line between them; a .fold is one line that opens */
@@ -104,7 +103,6 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .fh{margin:0;font:inherit}
 .fh>button{display:flex;align-items:center;gap:10px;width:100%;min-height:66px;padding:12px 0;border:0;background:none;color:var(--text);font:400 14px/1.35 var(--text-f);text-align:left;cursor:pointer}
 .ft{flex:1;min-width:0} .ft>span{display:block;font-size:16px;font-weight:600;letter-spacing:-.01em} .ft small{display:block;margin-top:2px;font-size:14px;color:var(--text-2);overflow-wrap:anywhere;text-wrap:pretty} .ft small.danger-t{color:var(--accent-text)}
-:is(.fh,.chead h3,.srow h4,.sub h4) .badge{position:static;inset:auto;-webkit-backdrop-filter:none;backdrop-filter:none;/* on a panel that has blur already: it would jump on at the end of a fade */display:inline-block;margin-left:8px;vertical-align:1.5px;line-height:1.25;font:600 11px var(--text-f);padding:3px 8px;border-radius:999px;background:var(--fill);color:var(--text-2);letter-spacing:0}
 .fs{flex:none;color:var(--text-2);transition:color var(--mid)} .fh>button>.i{flex:none;width:18px;height:18px;color:var(--text-3);transition:transform .3s var(--out),color var(--mid)}
 .fold.open .fh>button>.i{transform:rotate(180deg)}
 @media (hover:hover){.fh>button:hover>:is(.fs,.i){color:var(--text)}}
@@ -206,6 +204,7 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .updnotes-b ul{margin:4px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
 .updnotes-b b{color:var(--text);font-weight:600}
 .updnotes-b code{font-family:var(--mono);font-size:12.5px;padding:1px 5px;border-radius:5px;background:var(--fill-2);color:var(--text)}
+.updnotes-b pre{margin:8px 0;padding:10px 12px;border-radius:var(--r-s);background:var(--fill-2);overflow-x:auto} .updnotes-b pre code{padding:0;background:none} .updnotes-b a{color:var(--accent-text);text-underline-offset:2px;overflow-wrap:anywhere} .updnotes-b a:hover{text-decoration:underline}
 .updnotes-more{display:inline-flex;align-items:center;gap:4px;margin-top:10px;padding:4px 0;border:0;background:none;font:600 14px var(--text-f);color:var(--accent-text);cursor:pointer}
 .updnotes-more .i{width:14px;height:14px;transition:transform var(--mid) var(--ease)}
 .updnotes-more.open .i{transform:rotate(180deg)}
@@ -213,7 +212,8 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 .sset.has-upd [data-go=updates] .udot{display:inline-block}
 
 /* account profile picture */
-.avrow{display:flex;align-items:center;gap:18px;margin-top:14px}
+.avrow{display:flex;align-items:center;gap:18px;margin:0 0 -14px;padding:14px 0} /* room for the box you drop a photo on */
+.avrow>.dz{left:-12px;right:-12px;flex-direction:row}
 .avprev{flex:none}
 .avprev .uav{width:56px;height:56px;font-size:22px}
 .avact{flex:1;min-width:0}
@@ -224,8 +224,8 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
 
 /* mobile & reduced motion */
 @media (max-width:860px){
-  :is(#view-card,#lang-card) .srow:not(:has(> .tgl)){flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:10px} /* choices always sit under their name, full width */
-  :is(#view-card,#lang-card) .srow .seg{display:flex} :is(#view-card,#lang-card) .srow .seg button{flex:1;justify-content:center}
+  :is(#view-card,#lang-card,#grids-card) .srow:not(:has(> .tgl)){flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:10px} /* choices always sit under their name, full width */
+  :is(#view-card,#lang-card,#grids-card) .srow .seg{display:flex;gap:2px} :is(#view-card,#lang-card,#grids-card) .srow .seg button{flex:1 1 auto;justify-content:center;padding-inline:4px;white-space:nowrap}
   #users .row,#gone .row{flex-wrap:wrap;gap:8px 10px} #users .row .meta,#gone .row .meta{flex:1 1 100%} /* the name gets the whole line */
   /* the languages do not fit side by side: two per row. The page reloads on a choice, so the thumb has nothing to slide to */
   #lang-card #lang .seg{display:grid;grid-template-columns:1fr 1fr;gap:2px} #lang .thumb{display:none} #lang button{white-space:nowrap} #lang button.on{background:var(--raise);box-shadow:0 .5px 1px rgba(0,0,0,.12),0 1px 4px rgba(0,0,0,.08)}
@@ -238,7 +238,7 @@ h2.grp{font-family:var(--display);font-size:22px;font-weight:650;letter-spacing:
   .sset .sec.card{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--group)}
 }
 .dupnames label:has(.sl,.av){display:flex;align-items:center;gap:10px;padding-left:8px} .dupnames :is(.sl,.av){width:32px}
-.sec p.err{color:var(--accent-text)} .dup>div{flex:1} #splitout .duplist{margin-top:18px} .dup .splitrow{display:flex;align-items:flex-start;gap:12px;overflow-wrap:anywhere} .splitrow .av{width:40px;flex:none} .splitrow b{font-weight:600} .splitrow>div{min-width:0} .dupno,.linkbtn{border:0;background:none;padding:0;font:500 13.5px var(--text-f);color:var(--text-2);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line);cursor:pointer} .dupno{flex:none;min-height:36px;padding:0 4px}
+.sec p.err{color:var(--accent-text)} .dup>div{flex:1} .dup .splitrow{display:flex;align-items:flex-start;gap:12px;overflow-wrap:anywhere} .splitrow .av{width:40px;flex:none} .splitrow b{font-weight:600} .sset #dup-card{scroll-margin-top:84px;outline:0} .splitdup{margin-top:18px;padding-top:14px;border-top:.5px solid var(--line)} .splitdup p{margin:0 0 12px} .splitrow>div{min-width:0} .dupno,.linkbtn{border:0;background:none;padding:0;font:500 13.5px var(--text-f);color:var(--text-2);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line);cursor:pointer} .dupno{flex:none;min-height:36px;padding:0 4px}
 @media (hover:hover){:is(.dupno,.linkbtn):hover{color:var(--text)}} @media (max-width:600px){.dup{flex-wrap:wrap}.dup>div{flex:1 1 calc(100% - 44px)}.dupno{margin-left:32px}}
 #merged .e-find{max-width:320px;margin-bottom:6px}
 /* What an import would bring in, before it does */

@@ -57,7 +57,7 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 .inline:has(.menu){position:relative;z-index:5}
 .inline:has(.menu) .field,.inline:has(.menu) .btn,.menu .btn{height:46px;min-height:46px;box-sizing:border-box;padding-top:0;padding-bottom:0}
 .inline:has(.menu) .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:.5px solid var(--line);border-radius:var(--r-m);font:500 15px var(--text-f)} /* links next to the menu: same height, centred, same look */
-.btn.sq{width:46px;padding:0;flex:none}
+.btn.sq{width:46px;padding:0;flex:none} .btn.sq:not([hidden]){display:inline-grid;place-items:center}
 .menu{position:relative}
 .menu .btn{display:inline-flex;align-items:center;gap:6px;background:var(--fill);color:var(--text);border:.5px solid var(--line);border-radius:var(--r-m);font:500 15px var(--text-f);padding:0 14px}
 .menu .btn .i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;transition:transform var(--mid) var(--ease)}
@@ -65,17 +65,16 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 .pop{position:absolute;top:calc(100% + 6px);left:0;min-width:230px;padding:6px;border-radius:var(--r-card);background:var(--glass-2);border:.5px solid var(--line);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--overlay);z-index:60;transform-origin:top left;animation:pop .16s var(--out)}
 .pop.out{animation:popout .12s ease-out forwards}
 .pop{max-width:calc(100vw - 36px)} #sortmenu .pop{left:auto;right:0;transform-origin:top right}
-@media (max-width:600px){#calmenu .pop{left:50%;translate:-50% 0;transform-origin:top center}} /* the day bar sits mid-screen on a phone */
+@media (max-width:600px){.jump:not(:has(.e-find)){position:relative} .jump:not(:has(.e-find))>#calmenu{position:static} #calmenu .pop{left:50%;translate:-50% 0;transform-origin:top center} .e-find+#calmenu .pop{left:auto;right:0;translate:none;transform-origin:top right}} /* the day bar sits mid-screen on a phone; next to the search field the button is on the right */
 .pop button{display:flex;width:100%;align-items:center;justify-content:space-between;border:0;background:none;color:var(--text);font:500 14.5px var(--text-f);padding:9px 12px;border-radius:var(--r-s);cursor:pointer;text-align:left;transition:background var(--mid),transform var(--mid) var(--ease)}
 @media (hover:hover){.pop button:hover{background:var(--fill)}}
 .pop.ctx{position:fixed;min-width:220px;z-index:90;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent} .pop.ctx hr{border:0;border-top:.5px solid var(--line);margin:5px 8px} .pop.ctx button.danger{color:var(--accent-text)} /* right-click menu (ctxmenu.js) */
 .pop.ctx button{justify-content:flex-start;gap:10px} .pop.ctx button[aria-checked]{justify-content:space-between} .pop.ctx:has([aria-checked]){min-width:0}
 .pop.ctx button .i{width:17px;height:17px;color:var(--text-2)} .pop.ctx button.danger .i{color:inherit}
-.pop button[aria-checked=true]{font-weight:650}
-.pop button[aria-checked=true]::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.pop button[aria-checked=true],.pop.cal :is(.calw,.calm) button.sel{font-weight:650;background:color-mix(in srgb,var(--text) 20%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 14%,transparent)} /* what you chose: the same quiet pill in every menu */
 
 /* calendar popup */
-.pop.cal{width:296px;padding:12px}
+.pop.cal{width:296px;padding:12px;touch-action:none;outline:0} /* a swipe turns its pages (scrollPages) */
 .calh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 .calh b{font:650 15px var(--text-f)}
 .pop.cal .calh button{width:32px;height:32px;padding:0;justify-content:center}
@@ -92,17 +91,18 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 .calg span{font:600 11.5px var(--text-f);color:var(--text-3);padding:4px 0}
 .pop.cal .calg button{justify-content:center;padding:0;width:36px;height:36px;margin:0 auto;border-radius:50%;font:500 14px var(--text-f)}
 .calw button{min-height:42px}
+.calweeks{position:relative;max-height:min(315px,50vh);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;margin-right:-6px;padding:0 6px 16px 0;box-sizing:border-box;-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent);scrollbar-width:thin;scrollbar-color:var(--line) transparent} .calweeks button{height:42px;outline-offset:-2px} /* seven and a half weeks: you see that it goes on */
 .calw small{font:500 12.5px var(--text-f);color:var(--text-2)}
 .pop.cal .calw button:disabled{opacity:.3;pointer-events:none}
-.pop.cal .calw button.td{color:var(--accent-text);font-weight:700}
-.pop.cal .calw button.sel{background:var(--accent-fill);color:var(--on-accent);font-weight:700}
-.pop.cal .calw button.sel small{color:inherit}
+.calw small{margin-left:auto}
+.calw .sel small{color:inherit}
 .calm{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 .pop.cal .calm button{justify-content:center;height:44px;border-radius:var(--r-s);font:500 14.5px var(--text-f);text-transform:capitalize}
 .pop.cal .calg button:disabled,.pop.cal .calm button:disabled{opacity:.3;pointer-events:none}
-.pop.cal .calg button.td,.pop.cal .calm button.td{color:var(--accent-text);font-weight:700}
-.pop.cal .calg button.sel,.pop.cal .calm button.sel{background:var(--accent-fill);color:var(--on-accent);font-weight:700}
-.pop.cal .calg button.sel::after,.pop.cal .calm button.sel::after{display:none}
+.pop.cal .calg button[style]{background:color-mix(in srgb,var(--heat6) var(--h),transparent)} /* the more you played, the stronger; faint enough to read the number */
+@media (hover:hover){.pop.cal .calg button[style]:hover{box-shadow:0 0 0 1.5px var(--text-3)}}
+.pop.cal .calg button.td{font-weight:650;box-shadow:inset 0 0 0 1.5px var(--text-3)} /* today: a quiet ring */
+.pop.cal .calg button.sel{background:var(--text);color:var(--bg);font-weight:650;box-shadow:none} /* the days have shades of their own: a full circle stands out */
 @media (pointer:coarse){
   .pop.cal{width:332px}
   .pop.cal .calh button{height:44px;min-width:44px} .pop.cal .calg button{width:100%;max-width:44px;height:44px}
@@ -161,12 +161,13 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 .sug{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 10px}
 .sg{display:block;min-width:0;padding:0;border:0;background:none;text-align:left;color:inherit;border-radius:var(--r-s)} button.sg{cursor:pointer}
 .sg .sk,.sg-p{display:block;aspect-ratio:1;border-radius:var(--r-s);overflow:hidden} .sg.round :is(.sk,.sg-p),.sg.round .sg-p::after{border-radius:50%}
-.sg>.sk{margin-bottom:38px} /* the two lines of text that will be there, so nothing moves */
-.sg-p{position:relative;background:var(--fill);margin-bottom:6px;transition:transform var(--mid) var(--ease),box-shadow var(--mid)}
+.sg>.sk{margin-bottom:38px} .sg.round>.sk{margin-bottom:22px} /* the lines of text that will be there, so nothing moves */
+.sg-p{position:relative;overflow:visible;background:var(--fill);margin-bottom:6px;transition:transform var(--mid) var(--ease),box-shadow var(--mid)}
 .sg-p::after{content:"";position:absolute;inset:0;border-radius:var(--r-s);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent)}
-.sg-p img{display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity var(--mid)} .sg-p img.on{opacity:1}
+.sg-p>img{display:block;width:100%;height:100%;border-radius:inherit;object-fit:cover;opacity:0;transition:opacity var(--mid)} .sg-p>img.on{opacity:1}
 .sg :is(.t,.s){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;line-height:16px} .sg .t{font-weight:600} .sg .s{color:var(--text-2)}
-.sg.round{text-align:center}
+.sg-from{position:absolute;right:4px;bottom:4px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:rgba(20,20,22,.82);color:#fff} .sg .sg-from .i{width:12px;height:12px;filter:none} /* where it comes from; dark in every theme, because it lies on a picture */
+.sg.round{text-align:center} .sg.round .sg-from{right:4%;bottom:4%}
 .sg:focus-visible{outline-offset:4px}
 @media (hover:hover){button.sg:not(:disabled):hover .sg-p{transform:translateY(-3px);box-shadow:0 4px 16px rgba(0,0,0,.16)}} button.sg:active .sg-p{transform:scale(.97)}
 .sg-none{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:44px} .sg-none .btn{margin:0}
@@ -198,6 +199,8 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 @media (prefers-reduced-transparency:reduce){.dz,.dz.on{background:#0a0a0c} .blurred>:not(.dz){filter:none}}
 @media (prefers-reduced-motion:reduce){.dz,.dz .i,.dropping>:not(.dz){transition:none} .dz.on .i{transform:none}}
 .pic-h{display:flex;align-items:center;gap:16px} .pic-h :is(.sl,.av){width:76px} .pic-h .meta{flex:1;min-width:0} .pic-h h3{margin:0;font:650 20px/1.2 var(--display);letter-spacing:-.02em;outline:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden} .pic-h p{margin:4px 0 0;color:var(--text-2);font-size:14px}
+.pic-h a{color:inherit;text-decoration:none;transition:color var(--mid),opacity var(--mid)} .pic-a{flex:none} .pic-h p a{position:relative} .pic-h p a::after{content:"";position:absolute;inset:-7px 0} .pic-h h3 a:focus-visible{outline-offset:-2px} /* the title cuts off what is around it */
+@media (hover:hover){.pic-h p a:hover{color:var(--text)} .pic-h h3 a:hover,.pic-a:hover{opacity:.75}}
 .pics .pic-back{display:none}
 .pic-own{display:flex;gap:10px;margin-top:auto;padding-top:4px} .pic-own .inline{flex:1;flex-wrap:nowrap;margin:0} .pic-own .field{flex:1;min-width:0} .pic-own .btn{flex:none;min-height:44px}
 .pic-tip{margin:-8px 0 0;font-size:13px;color:var(--text-2)}
@@ -223,6 +226,7 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 @media (prefers-reduced-motion:no-preference){
   .sheet:not([hidden])::before{animation:scrim .2s ease-out}
   .sheet:not([hidden]) .sheet-card{animation:sheetin .2s var(--out)}
+  .sheet.here:not([hidden]):not(.out)::before,.sheet.here:not([hidden]):not(.out) .sheet-card{animation:none} /* back in the Pictures window: only the picture moves */
   .sheet.out::before{animation:scrimout .14s ease-out forwards}
   .sheet.out .sheet-card{animation:sheetout .14s ease-out forwards}
 }
@@ -231,7 +235,7 @@ html:has(body.pal-open),html:has(.sheet:not([hidden])){overflow:hidden}
 dialog.confirm-dlg{margin:auto;width:min(400px,calc(100vw - 32px));padding:22px;border:0;border-radius:var(--r-sheet);background:var(--group);color:var(--text);box-shadow:var(--overlay);animation:sheetin .18s var(--out)}
 dialog.confirm-dlg.out{animation:sheetout .14s ease-out forwards} dialog.confirm-dlg.out::backdrop{animation:scrimout .14s ease-out forwards}
 dialog.confirm-dlg::backdrop{background:var(--scrim);-webkit-backdrop-filter:var(--blur-scrim);backdrop-filter:var(--blur-scrim)}
-.confirm-msg{margin:0 0 18px;font-size:15px;line-height:1.45;color:var(--text)}
+.confirm-pw{margin:-4px 0 18px} .confirm-msg{margin:0 0 18px;font-size:15px;line-height:1.45;color:var(--text)}
 .confirm-check{display:flex;align-items:center;gap:10px;margin:0 0 18px;min-height:44px;font-size:14.5px;cursor:pointer} .confirm-check input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--accent)}
 .confirm-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
 

@@ -251,12 +251,7 @@ func (s *Server) confirmed(w http.ResponseWriter, r *http.Request, pw, code stri
 		jsonErr(w, 400, "This is not possible")
 		return false
 	}
-	if !s.loginLimit.allow(s.clientIP(r)) {
-		jsonErr(w, 429, "Too many attempts, try again in a minute")
-		return false
-	}
-	if !s.hub.passwordOK(s, pw) {
-		jsonErr(w, 403, "Your current password is wrong") // not 401: the app takes that as logged out
+	if !s.knowsPassword(w, r, pw) {
 		return false
 	}
 	if needCode {
@@ -270,6 +265,24 @@ func (s *Server) confirmed(w http.ResponseWriter, r *http.Request, pw, code stri
 	}
 	s.loginLimit.undo(s.clientIP(r))
 	return true
+}
+
+// knowsPassword checks the password of whoever is logged in, as often as a login may be tried. It answers itself when that fails.
+func (s *Server) knowsPassword(w http.ResponseWriter, r *http.Request, pw string) bool {
+	if !s.loginLimit.allow(s.clientIP(r)) {
+		jsonErr(w, 429, "Too many attempts, try again in a minute")
+		return false
+	}
+	ok := false
+	if s.hub == nil {
+		ok = s.mainPasswordOK(pw)
+	} else {
+		ok = s.hub.passwordOK(s, pw)
+	}
+	if !ok {
+		jsonErr(w, 403, "Your current password is wrong") // not 401: the app takes that as logged out
+	}
+	return ok
 }
 
 // setupTwoFactor makes a new secret and shows it once. Nothing changes until startTwoFactor gets a code that fits it.

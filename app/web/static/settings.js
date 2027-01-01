@@ -1,23 +1,24 @@
-import { seg, activate, segs, place, bounce } from './seg.js';
+import { seg, activate, segs, placeAll, bounce } from './seg.js';
 import { MODES, appMode, setAppMode, LOGOS, logoMode, setLogoMode, logo, KNOWN, shownApp, setAppName, spell, oneEach } from './apps.js';
-import { SCHEMES, PALETTES, STYLES, style, setStyle, scheme, palette, setScheme, setPalette, banner, setBanner, homeMoves, setHomeMoves, trackTimes, setTrackTimes, clearGlass, setClearGlass, blur, setBlur, FONTS, font, setFont } from './theme.js';
+import { SCHEMES, PALETTES, STYLES, style, setStyle, scheme, palette, setScheme, setPalette, banner, setBanner, homeMoves, setHomeMoves, trackTimes, setTrackTimes, HEATS, heatColor, setHeatColor, blur, setBlur } from './theme.js';
 import { AMBIENTS, ambient, setAmbientPref } from './ambient.js';
 import { dupesCard, wireDupes } from './dupes.js';
 import { splitsCard, wireSplits } from './splits.js';
 import { wireImport } from './importing.js';
-import { openPictures } from './pictures.js';
+import { openPictures, picturesLeft } from './pictures.js';
 import { mergeList } from './merge.js';
 import { usersCard, wireUsers } from './users.js';
 import { privacyCard, wirePrivacy } from './privacy.js';
+import { gridsCard, wireGrids } from './homegrids.js';
 import { twoStepCard, ssoCard, devicesCard, wireAccount } from './account.js';
-import { tr, LANG, LANGS, setLang, WEEK, CLOCK, NUMS, setPref, LOC } from './i18n.js';
+import { tr, LANG, LANGS, setLang, WEEK, CALENDAR, CLOCK, NUMS, setPref, LOC } from './i18n.js';
 import { ic, syncAvatar } from './app.js';
 import { spring, still } from './spring.js';
 import { picker, wirePickers } from './ctxmenu.js';
-import { state, userAvatar, profileName, reveal, ls, ymd, betaTitle, foldSays, rewindYear } from './ui.js';
+import { state, userAvatar, profileName, reveal, ls, ymd, foldSays, rewindYear, addViewObs } from './ui.js';
 import { calHook } from './history.js';
 import { timeHook } from './timepick.js';
-import { html, raw, api, apiDownload, dropPictures, AuthError, fmtNum, plural, fmtDate, ago, toast, confirmModal, checkUpdate, morph, nudge } from './lib.js';
+import { html, raw, api, era, apiDownload, dropPictures, AuthError, fmtNum, plural, fmtDate, ago, toast, confirmModal, checkUpdate, morph, nudge } from './lib.js';
 import { dropZone } from './drop.js';
 
 const $ = (s) => document.querySelector(s);
@@ -27,6 +28,26 @@ const why = (e) => e.message || tr('Something went wrong');
 
 /** Loads one block; if it fails the rest of the page still works and that block says so. */
 const load = async (path) => { try { return await api(path); } catch (e) { if (e instanceof AuthError) throw e; return { failed: why(e) }; } };
+
+/** Everything the page shows, in one request: { path: answer }. A server that does not answer that gets asked part by part. */
+const loadAll = async () => {
+  try {
+    const all = await api('settings');
+    return Object.fromEntries(Object.entries(all).map(([k, p]) => {
+      if (p.status === 401) throw new AuthError('login');
+      return [k, p.status === 200 ? p.data : { failed: tr(p.data.error || 'Something went wrong') }];
+    }));
+  } catch (e) {
+    if (e instanceof AuthError) throw e;
+    const paths = ['privacy', '2fa', 'oidc', 'sessions', 'tokens', 'importers', 'navidrome', 'images', 'me', 'apps', 'follow/listenbrainz', 'follow/lastfm', 'merges'];
+    const all = Object.fromEntries(await Promise.all(paths.map(async (p) => [p, await load(p)])));
+    if (all.me.admin) all.users = await load('users');
+    return all;
+  }
+};
+let early = null; // asked for while the finger was still on the cog; used once, and only when it is this fresh
+export const askEarly = () => { if (early?.era === era && Date.now() - early.at < 1500) return; const e = early = { at: Date.now(), era, all: loadAll() }; e.all.catch(() => {}); };
+const takeEarly = () => { const e = early; early = null; return e && e.era === era && Date.now() - e.at < 3000 ? e.all : loadAll(); };
 
 /** Runs a button action once at a time, always re-enables the button and never swallows a failure.
  * With `done` the button spins and then says it (for saving). Resolves true when it worked. */
@@ -40,14 +61,13 @@ async function act(btn, fn, done) {
 
 const bad = (what, msg) => html`<div class="warn" role="alert"><div><b>${tr('{what} failed to load.', { what: tr(what) })}</b><div>${msg}</div></div><button class="btn ghost" type="button" data-reload>${tr('Try again')}</button></div>`;
 
-const CARD_IC = { 'tokens-card': 'key', 'nd-card': 'navidrome', 'img-card': 'image', 'imp-card': 'inbox', 'dup-card': 'copy', 'split-card': 'split', 'merged-card': 'clock', 'bk-card': 'box', 'view-card': 'palette', 'lang-card': 'globe', 'upd-card': 'refresh', 'apps-card': 'music', 'users-card': 'users', 'acc-card': 'user', 'priv-card': 'shield', 'look-card': 'search', 'conn-card': 'plug', 'tfa-card': 'lock', 'sso-card': 'link', 'dev-card': 'devices', 'exp-card': 'table', 'res-card': 'upload', 'pw-card': 'key', 'idp-card': 'link' };
+const CARD_IC = { 'tokens-card': 'key', 'nd-card': 'navidrome', 'img-card': 'image', 'imp-card': 'inbox', 'dup-card': 'copy', 'split-card': 'split', 'merged-card': 'clock', 'bk-card': 'box', 'view-card': 'palette', 'grids-card': 'home', 'lang-card': 'globe', 'upd-card': 'refresh', 'apps-card': 'music', 'users-card': 'users', 'acc-card': 'user', 'priv-card': 'shield', 'look-card': 'search', 'conn-card': 'plug', 'tfa-card': 'lock', 'sso-card': 'link', 'dev-card': 'devices', 'exp-card': 'table', 'res-card': 'upload', 'pw-card': 'key', 'idp-card': 'link' };
 /** The menu: per group its parts as [section, title, icon, the cards it shows]. The Android app adds "This phone" to the group 'connect'. */
 const GROUPS = [
-  ['you', 'You', [['account', 'Account', 'user', ['acc-card', 'pw-card', 'tfa-card', 'sso-card', 'dev-card']], ['privacy', 'Privacy', 'shield', ['priv-card', 'look-card', 'conn-card', 'idp-card']], ['display', 'Display', 'palette', ['view-card']], ['language', 'Language and format', 'globe', ['lang-card']]]],
+  ['you', 'You', [['account', 'Account', 'user', ['acc-card', 'pw-card', 'tfa-card', 'sso-card', 'dev-card']], ['privacy', 'Privacy', 'shield', ['priv-card', 'look-card', 'conn-card', 'idp-card']], ['display', 'Display', 'palette', ['view-card']], ['homepage', 'Home page', 'home', ['grids-card']], ['language', 'Language and format', 'globe', ['lang-card']]]],
   ['connect', 'Music', [['connections', 'Connections', 'plug', ['tokens-card', 'nd-card', 'lb-card', 'fm-card']], ['library', 'Library', 'disc', ['dup-card', 'split-card', 'merged-card', 'img-card', 'apps-card']], ['import', 'Import and backup', 'inbox', ['imp-card', 'exp-card', 'bk-card', 'res-card']]]],
   ['server', 'Server', [['users', 'Users', 'users', ['users-card']], ['updates', 'Updates', 'refresh', ['upd-card']]]]];
 const SEC_OF = Object.fromEntries(GROUPS.flatMap(([, , xs]) => xs.flatMap(([sec, , , cards]) => cards.map((c) => [c, sec]))));
-const BETA = ['priv-card', 'tfa-card', 'sso-card', 'dev-card', 'lb-card', 'fm-card', 'exp-card']; // these cards say Beta behind their name
 let cur = ls.get('playtrail-settings') || 'display'; // the open part is remembered on this device
 /** Opens settings on one part. */
 export function openSettings(sec, go) {
@@ -61,7 +81,7 @@ const MANY = GROUPS.flatMap(([, , xs]) => xs.map(([, , , cards]) => cards)).filt
 let openPart = ''; // the part that is unfolded, so it stays open when the page is drawn again
 /** One block of settings. In a stack it is a part of the shared surface; with `fold` ({ note, alarm }) that part is one line that unfolds. */
 function card(id, title, intro, body, badge = '', fold = null) {
-  const label = betaTitle(tr(title), BETA.includes(id));
+  const label = tr(title);
   const inner = html`${intro ? html`<p>${typeof intro === 'string' ? tr(intro) : intro}</p>` : ''}${body}`;
   if (fold) {
     const on = id === openPart;
@@ -71,14 +91,17 @@ function card(id, title, intro, body, badge = '', fold = null) {
   const many = MANY.includes(id);
   return html`<section class="${many ? 'part' : 'sec card'}" id="${id}"${many ? '' : raw(` data-s="${SEC_OF[id]}"`)} aria-labelledby="${id}-h"><div class="chead${WINDOW.includes(id) ? ' win' : ''}"><h3 id="${id}-h">${cic(id)}<span>${label}</span></h3>${badge ? html`<span class="badge">${tr(badge)}</span>` : ''}</div>${inner}</section>`;
 }
-const WINDOW = ['acc-card', 'priv-card', 'view-card', 'lang-card', 'users-card', 'upd-card']; // their name is the name of the window
+const WINDOW = ['acc-card', 'priv-card', 'view-card', 'grids-card', 'lang-card', 'users-card', 'upd-card']; // their name is the name of the window
 /** The name on top of a window whose blocks have names of their own; the same name and icon as in the menu. */
 const winHead = (sec) => { const [, t, icon] = GROUPS.flatMap(([, , xs]) => xs).find(([s]) => s === sec); return html`<div class="part"><div class="chead win"><h3><span class="cic">${ic(icon)}</span><span>${tr(t)}</span></h3></div></div>`; };
 /** A small name above a few settings that belong together. */
 const gh = (title) => html`<h4 class="gh">${tr(title)}</h4>`;
 const stack = (sec, ...parts) => html`<div class="sec card stack" data-s="${sec}">${parts}</div>`;
-/** A setting with its name on the left and the control on the right (wraps under it on a phone). beta: still being fine-tuned, says so behind the name. */
-const srow = (title, control, note = '', beta = false) => html`<div class="srow"><div><h4>${betaTitle(tr(title), beta)}</h4>${note ? html`<p>${tr(note)}</p>` : ''}</div>${control}</div>`;
+/** A setting with its name on the left and the control on the right (wraps under it on a phone). */
+const srow = (title, control, note = '') => html`<div class="srow"><div><h4>${tr(title)}</h4>${note ? html`<p>${tr(note)}</p>` : ''}</div>${control}</div>`;
+/** What Home shows on this device only; it stands with the rest of the home page. */
+const onHome = () => html`${srow('Rank changes on Home', html`<button type="button" role="switch" class="tgl" id="homemoves" aria-checked="${String(homeMoves() === 'on')}" aria-label="${tr('Rank changes on Home')}"><i></i></button>`, 'The arrows next to Artists and Tracks that show how many places something moved.')}
+      ${rewindYear() ? srow('Rewind on Home', html`<button type="button" role="switch" class="tgl" id="homerewind" aria-checked="${String(ls.get('playtrail-rewind-hidden') !== String(rewindYear()))}" aria-label="${tr('Rewind on Home')}"><i></i></button>`, 'The Playtrail Rewind button on Home from mid-December to mid-January.') : ''}`;
 /** A file picker that looks like a button; the chosen file name replaces the label. */
 const filePick = (attrs, label) => html`<label class="btn ghost filebtn"><input class="vh" type="file" name="file" ${raw(attrs)}>${ic('clip')}<span data-fname>${tr(label)}</span></label>`;
 /** One app from the history with the name it is shown as. */
@@ -90,11 +113,11 @@ function appRow(a) {
 const group = (id, title, cards) => html`<section class="sgroup" id="${id}" aria-labelledby="${id}-h"><h2 class="grp" id="${id}-h">${tr(title)}</h2><div class="sgrid">${cards}</div></section>`;
 
 export async function settingsPage() {
-  const [privacy, twoStep, sso, sessions, tokens, importers, nd, img, me, appList, lb, fm] = await Promise.all([load('privacy'), load('2fa'), load('oidc'), load('sessions'), load('tokens'), load('importers'), load('navidrome'), load('images'), load('me'), load('apps'), load('follow/listenbrainz'), load('follow/lastfm')]);
+  const { privacy, '2fa': twoStep, oidc: sso, sessions, tokens, importers, navidrome: nd, images: img, me, apps: appList, 'follow/listenbrainz': lb, 'follow/lastfm': fm, merges, users } = await takeEarly();
   const apps = Array.isArray(appList) ? oneEach(appList) : appList;
   for (const [id, d] of [['listenbrainz', lb], ['lastfm', fm]]) d.locked = connLocked(privacy, id);
   if (!me.failed) { state.me = me; syncAvatar(); }
-  const people = me.admin ? await load('users') : null;
+  const people = me.admin ? users : null;
   const url = location.origin + '/apis/listenbrainz/1';
   const imp = Array.isArray(importers) ? importers : [];
   const showUpdates = Boolean(me.admin && me.updates !== false);
@@ -114,8 +137,7 @@ export async function settingsPage() {
         <button class="btn ghost danger-t" type="button" id="avdel"${me.avatar ? '' : raw(' hidden')}>${tr('Remove')}</button>
       </div>
     </div>
-      <form class="sub" id="pname"><h4>${betaTitle(tr('Profile name'))}</h4><p>${tr('How Playtrail calls you. You still log in as {name}.', { name: me.username })}</p>
-        <div class="inline"><input class="field" name="name" value="${me.name || ''}" placeholder="${me.username}" maxlength="40" aria-label="${tr('Profile name')}" autocomplete="nickname" enterkeyhint="done"><button class="btn" type="submit">${tr('Save name')}</button></div></form>${gh('Logging in')}` : ''}`)}
+      ${gh('Logging in')}` : ''}`)}
     ${me.authed && !me.admin ? card('pw-card', 'Change password', '', html`<form id="ownpw"><input type="text" name="username" value="${me.username}" autocomplete="username" hidden>
         <div class="sfields"><input class="field" name="current" type="password" placeholder="${tr('Current password')}" required aria-label="${tr('Current password')}" autocomplete="current-password">
         <input class="field" name="password" type="password" placeholder="${tr('New password')}" required minlength="8" aria-label="${tr('New password')}" autocomplete="new-password"></div><div class="inline"><button class="btn" type="submit">${tr('Save password')}</button></div></form>`, '', { note: tr('This logs you out on your other devices.') }) : ''}
@@ -124,21 +146,20 @@ export async function settingsPage() {
     ${me.authed ? devicesCard(sessions, card, bad) : ''}
     <section class="part"><div class="inline"><button class="btn ghost danger-t" id="logout" type="button">${ic('logout')}${tr('Log out')}</button></div></section>`)}
     ${stack('privacy', privacyCard(privacy, card, bad))}
-    ${card('view-card', 'Display', '', html`${gh('Appearance')}${srow('Style', html`<div id="look">${seg(STYLES, style(), { attr: 'data-look', label: tr('Style') })}</div>`, 'Record shelf shows your covers and photos large.', true)}
+    ${card('view-card', 'Display', '', html`${gh('Appearance')}${srow('Style', html`<div id="look">${seg(STYLES, style(), { attr: 'data-look', label: tr('Style') })}</div>`, 'Record shelf shows your covers and photos large.')}
       ${srow('Light or dark', html`<div id="scheme">${seg(SCHEMES, scheme(), { attr: 'data-scheme', label: tr('Light or dark') })}</div>`)}
       <div class="sub"><h4>${tr('Theme')}</h4><p>${tr('Every theme has a light and a dark side.')}</p><div class="sws" id="pals">${PALETTES.map(swatch)}</div></div>
-      ${srow('Background', html`<div id="ambient">${seg(AMBIENTS, ambient(), { attr: 'data-ambient-pick', label: tr('Background') })}</div>`, 'New: soft colour behind every page. Classic: the glow at the top.', true)}
-      ${srow('Font', html`<div id="font">${seg(FONTS, font(), { attr: 'data-font-pick', label: tr('Font') })}</div>`, 'New: Mattone and Ronzino. Classic: Bricolage Grotesque and Inter, as before.', true)}
-      ${srow('Blur', html`<button type="button" role="switch" class="tgl" id="blur" aria-checked="${String(blur() === 'on')}" aria-label="${tr('Blur')}"><i></i></button>`, 'Frosted menus and windows, and soft photos in the background. Off: plain solid surfaces.', true)}
-      ${srow('Clear glass', html`<button type="button" role="switch" class="tgl" id="clearglass" aria-checked="${String(clearGlass() === 'on')}" aria-label="${tr('Clear glass')}"><i></i></button>`, 'Menus, windows and bars let more of the page show through. Off: the frosted glass of before.', true)}
+      <fieldset class="gboth" id="heatset"${palette() === 'std' ? '' : raw(' disabled')}>${srow('Heatmap colour', html`<div id="heatcolor">${seg(HEATS, heatColor(), { attr: 'data-heat-pick', label: tr('Heatmap colour') })}</div>`, 'The days on Home and in the Year overview. Only for the Default theme.')}</fieldset>
+      ${srow('Background', html`<div id="ambient">${seg(AMBIENTS, ambient(), { attr: 'data-ambient-pick', label: tr('Background') })}</div>`, 'New: soft colour behind every page. Classic: the glow at the top.')}
+      ${srow('Blur', html`<button type="button" role="switch" class="tgl" id="blur" aria-checked="${String(blur() === 'on')}" aria-label="${tr('Blur')}"><i></i></button>`, 'Frosted menus and windows, and soft photos in the background. Off: plain solid surfaces.')}
       ${srow('Picture banner', html`<button type="button" role="switch" class="tgl" id="banner" aria-checked="${String(banner() === 'on')}" aria-label="${tr('Picture banner')}"><i></i></button>`, 'A large cover or artist photo on artist and album pages.')}
-      ${gh('History')}${srow('App logos', html`<div id="logos">${seg(LOGOS, logoMode(), { attr: 'data-logo', label: tr('App logos') })}</div>`, 'How the app logos in your history look.')}
+      ${gh('History')}${srow('App logos', html`<div id="logos">${seg(LOGOS, logoMode(), { attr: 'data-logo', label: tr('App logos') })}</div>`, 'How app logos look in your history and on suggested pictures.')}
       ${srow('Apps in your history', html`<div id="appmode">${seg(MODES, appMode(), { attr: 'data-appmode', label: tr('Show apps as') })}</div>`, 'Shown as an icon, a name or both.')}
-      ${srow('Listening dates on albums', html`<button type="button" role="switch" class="tgl" id="tracktimes" aria-checked="${String(trackTimes() === 'on')}" aria-label="${tr('Listening dates on albums')}"><i></i></button>`, 'When you last played each track of an album. Click a track to see every time.', true)}
-      ${gh('Home')}${srow('Rank changes on Home', html`<button type="button" role="switch" class="tgl" id="homemoves" aria-checked="${String(homeMoves() === 'on')}" aria-label="${tr('Rank changes on Home')}"><i></i></button>`, 'The arrows next to Artists and Tracks that show how many places something moved.', true)}
-      ${rewindYear() ? srow('Rewind on Home', html`<button type="button" role="switch" class="tgl" id="homerewind" aria-checked="${String(ls.get('playtrail-rewind-hidden') !== String(rewindYear()))}" aria-label="${tr('Rewind on Home')}"><i></i></button>`, 'The Playtrail Rewind button on Home from mid-December to mid-January.', true) : ''}`)}
+      ${srow('Listening dates on albums', html`<button type="button" role="switch" class="tgl" id="tracktimes" aria-checked="${String(trackTimes() === 'on')}" aria-label="${tr('Listening dates on albums')}"><i></i></button>`, 'When you last played each track of an album. Click a track to see every time.')}`)}
+    ${gridsCard(card, srow, gh, onHome())}
     ${card('lang-card', 'Language and format', '', html`${srow('Language', html`<div id="lang">${seg(LANGS, LANG, { attr: 'data-lang', label: tr('Language') })}</div>`)}
       ${srow('Week starts on', html`<div data-pref="playtrail-week">${seg([['mon', tr('Monday')], ['sun', tr('Sunday')]], WEEK, { attr: 'data-v', label: tr('Week starts on') })}</div>`, 'For the calendar and the grid of days on Home.')}
+      ${srow('Count week and month as', html`<div data-pref="playtrail-periods">${seg([['rolling', tr('Last 7 and 30 days')], ['calendar', tr('Calendar')]], CALENDAR ? 'calendar' : 'rolling', { attr: 'data-v', label: tr('Count week and month as') })}</div>`, WEEK === 'sun' ? 'Calendar starts on Sunday and on the 1st.' : 'Calendar starts on Monday and on the 1st.')}
       ${srow('Time', html`<div data-pref="playtrail-clock">${seg([['24', '13:46'], ['12', '1:46 PM']], CLOCK, { attr: 'data-v', label: tr('Time') })}</div>`)}
       ${srow('Numbers', html`<div data-pref="playtrail-nums">${seg([['dot', '1.044'], ['comma', '1,044'], ['space', '1 044'], ['none', '1044']], NUMS, { attr: 'data-v', label: tr('Numbers') })}</div>`)}`)}`)}
     ${group('connect', 'Music', html`
@@ -161,7 +182,8 @@ export async function settingsPage() {
     ${stack('library', html`${winHead('library')}
       ${card('dup-card', 'Duplicates', '', dupesCard)}
       ${card('split-card', 'Split artists', '', splitsCard)}
-      ${card('merged-card', 'Merged earlier', 'Every merge from version 0.6 on can be undone, also much later.', html`<div id="merged"></div>`)}
+      ${card('merged-card', 'Merged earlier', 'Every merge from version 0.6 on can be undone, also much later.', merges.failed ? bad('Merged earlier', merges.failed) : html`<div id="merged"></div>`,
+    merges.failed ? 'Not working' : tr('{n} merged', { n: fmtNum(merges.total) }), { note: tr('See what you merged and undo it'), alarm: Boolean(merges.failed) })}
       ${card('img-card', 'Pictures', '', img.failed ? bad('Pictures', img.failed) : html`<p id="imgstate" aria-live="polite">${imgText(img)}</p>
       <div class="inline"><button class="btn" id="imgpick" type="button">${ic('image')}<span>${pickText(img)}</span></button><button class="btn ghost" id="imgretry" type="button">${ic('refresh')}${tr('Search again')}</button><button class="btn ghost" id="imgcheck" type="button">${ic('search')}${tr('Check covers')}</button></div>
       <p class="note">${tr('Runs in the background. "Check covers" looks for better covers for singles.')}</p>`)}
@@ -172,7 +194,7 @@ export async function settingsPage() {
         <p id="hint" class="note">${tr(imp[0].hint)}</p><p class="note droptip">${tr('You can also drop the files here.')}</p><div id="impout" class="muted" aria-live="polite"></div></form>` : bad('Import sources', importers.failed || tr('No sources found.')))}
       ${card('exp-card', 'Export', 'All your listens in an open format, for a spreadsheet, another app or simply to keep.', html`<form id="exp"><div class="inline">${picker('name="format"', tr('Format'), [['csv', tr('Table (CSV)')], ['json', 'ListenBrainz (JSON)']])}<button class="btn ghost" type="submit">${ic('download')}${tr('Download')}</button></div></form>`)}
       ${card('bk-card', 'Backup', 'One file with your listens, settings and pictures. Navidrome, API keys and the look of this browser, such as the theme, are left out.', html`
-      <form id="backup">${srow('Protect with a password', html`<button type="button" role="switch" class="tgl" id="bklock" aria-checked="false" aria-controls="bkpw" aria-label="${tr('Protect with a password')}"><i></i></button>`, 'Nobody can open the file without it, on your computer or in the cloud.', true)}
+      <form id="backup">${srow('Protect with a password', html`<button type="button" role="switch" class="tgl" id="bklock" aria-checked="false" aria-controls="bkpw" aria-label="${tr('Protect with a password')}"><i></i></button>`, 'Nobody can open the file without it, on your computer or in the cloud.')}
         <div id="bkpw" hidden><div class="sfields"><input class="field" type="password" name="password" placeholder="${tr('Password for this backup')}" aria-label="${tr('Password for this backup')}" autocomplete="new-password"><input class="field" type="password" name="again" placeholder="${tr('The same password again')}" aria-label="${tr('The same password again')}" autocomplete="new-password"></div>
           <p class="note">${tr('Keep it somewhere safe: without this password nobody can restore the backup, not even you.')}</p></div>
         <div class="inline"><button class="btn ghost" id="expbtn" type="submit">${ic('download')}${tr('Download backup')}</button></div></form>`)}
@@ -193,10 +215,14 @@ export async function settingsPage() {
     reveal(root);
     const glide = wireLayout(root);
     let doubles;
-    const merged = () => mergeList(document.querySelector('#merged'), { done: () => doubles?.() }).catch((e) => { if (!(e instanceof AuthError)) document.querySelector('#merged').textContent = why(e); });
-    if (document.querySelector('#merged')) merged();
+    const merged = async (first) => {
+      const box = root.querySelector('#merged'); if (!box) return; // it failed to load
+      await mergeList(box, { first, done: () => doubles?.(), count: (n) => foldSays(root.querySelector('#merged-card'), null, tr('{n} merged', { n: fmtNum(n) })) }).catch((e) => { if (!(e instanceof AuthError)) box.textContent = why(e); });
+    };
+    merged(merges);
     doubles = wireDupes(why, merged);
     wireSplits(why);
+    wireGrids(why, () => gridsCard(card, srow, gh, ''), () => { reveal(root); glide(); });
     wirePickers(root);
     wireUsers(act, refresh);
     wireAccount(act, refresh, me.username);
@@ -261,7 +287,10 @@ export async function settingsPage() {
     $('#imgretry')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
       const r = await api('images/retry', { method: 'POST', body: {} }); showImages(r);
     }, tr('Searching again')));
-    $('#imgpick')?.addEventListener('click', () => openPictures({ all: !img.albums && !img.artists, done: () => api('images').then((r) => { Object.assign(img, r); showImages(r); }).catch(() => {}) }));
+    const pictures = (more) => openPictures({ all: !img.albums && !img.artists, done: () => api('images').then((r) => { Object.assign(img, r); showImages(r); }).catch(() => {}), ...more });
+    $('#imgpick')?.addEventListener('click', () => pictures());
+    const before = picturesLeft(); // back from the page of an artist or album
+    if (before && $('#imgpick')) pictures(before);
     $('#imgcheck')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
       return api('images/recheck', { method: 'POST', body: {} });
     }, (r) => tr('Checking {n}', { n: plural(r.checking, 'album', 'albums') }))); // the button says how many it checks
@@ -297,7 +326,7 @@ export async function settingsPage() {
       act(e.target.querySelector('[type=submit]'), () => apiDownload('export/listens', 'playtrail-listens.' + format, { format }), tr('Downloaded'));
     });
     /** Files dropped on a card are chosen, as with its button; importing or restoring still takes a click. */
-    const dropFiles = (f, many) => { if (f) dropZone(f.closest('.part'), { text: many ? 'Drop your files here' : 'Drop your backup here', ready: () => !f.file.disabled, drop: (dt) => {
+    const dropFiles = (f, many) => { if (f) dropZone(f.closest('.part'), { signal: leaves(), text: many ? 'Drop your files here' : 'Drop your backup here', ready: () => !f.file.disabled, drop: (dt) => {
       if ([...dt.items].some((i) => i.webkitGetAsEntry?.()?.isDirectory)) { toast(tr('Drop the files themselves, not the folder')); return; }
       if (!many && dt.files.length > 1) { toast(tr('Drop one file')); return; }
       f.file.files = dt.files; f.file.dispatchEvent(new Event('change'));
@@ -421,16 +450,12 @@ export async function settingsPage() {
     $('#ambient')?.addEventListener('click', (e) => {
       const b = e.target.closest('[data-ambient-pick]'); if (b && !b.classList.contains('on')) { activate(b.closest('.seg'), b); setAmbientPref(b.dataset.ambientPick); toast(tr('Saved')); }
     });
-    $('#font')?.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-font-pick]'); if (b && !b.classList.contains('on')) { activate(b.closest('.seg'), b); setFont(b.dataset.fontPick); toast(tr('Saved')); }
+    $('#heatcolor')?.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-heat-pick]'); if (b && !b.classList.contains('on')) { activate(b.closest('.seg'), b); setHeatColor(b.dataset.heatPick); toast(tr('Saved')); }
     });
     $('#blur')?.addEventListener('click', (e) => {
       const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
       b.setAttribute('aria-checked', String(on)); setBlur(on ? 'on' : 'off'); toast(tr('Saved'));
-    });
-    $('#clearglass')?.addEventListener('click', (e) => {
-      const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
-      b.setAttribute('aria-checked', String(on)); setClearGlass(on ? 'on' : 'off'); toast(tr('Saved'));
     });
     $('#homemoves')?.addEventListener('click', (e) => {
       const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true';
@@ -458,17 +483,17 @@ export async function settingsPage() {
     });
     $('#pals')?.addEventListener('click', (e) => {
       const b = e.target.closest('[data-skin]'); if (!b || b.classList.contains('on')) return;
-      setPalette(b.dataset.skin);
+      setPalette(b.dataset.skin); $('#heatset').disabled = b.dataset.skin !== 'std'; // the other themes have a heatmap of their own colour
       $('#pals').querySelectorAll('.sw').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
     });
+    const avText = () => { const l = root.querySelector('#avlabel'); if (l) l.textContent = tr(me.avatar ? 'Change photo' : 'Choose photo'); };
     const paintAvatar = (id) => {
       me.avatar = id || '';
       if (state.me) state.me.avatar = me.avatar;
       syncAvatar();
       const prev = root.querySelector('#avprev');
       if (prev) { prev.innerHTML = userAvatar(me, 300).__raw; reveal(prev); }
-      const lbl = root.querySelector('#avlabel');
-      if (lbl) lbl.textContent = tr(me.avatar ? 'Change photo' : 'Choose photo');
+      avText();
       const del = root.querySelector('#avdel');
       if (del) del.hidden = !me.avatar;
     };
@@ -483,22 +508,18 @@ export async function settingsPage() {
           paintAvatar((await api('avatar', { method: 'POST', body })).avatar);
         }, tr('Updated'));
       } catch (err) { if (!(err instanceof AuthError)) toast(why(err)); }
-      finally { input.value = ''; input.disabled = false; }
+      finally { input.value = ''; input.disabled = false; avText(); } // removed again while the button still said "Updated"
     });
+    const avFile = root.querySelector('#avfile');
+    if (avFile) dropZone(avFile.closest('.avrow'), { signal: leaves(), text: 'Drop your picture here', ready: () => !avFile.disabled, drop: (dt) => { // a dropped photo goes the way of a chosen one
+      if (!/^image\/(png|jpeg|gif)$/.test(dt.files[0]?.type)) { toast(tr('Choose a JPEG, PNG or GIF')); return; }
+      avFile.files = dt.files; avFile.dispatchEvent(new Event('change'));
+    } });
     root.querySelector('#avdel')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
       await api('avatar', { method: 'DELETE' });
       paintAvatar('');
       toast(tr('Profile picture removed'));
     }));
-    $('#pname')?.addEventListener('submit', (e) => {
-      e.preventDefault(); const f = e.target;
-      act(f.querySelector('button'), async () => {
-        me.name = f.elements.name.value = (await api('profile', { method: 'POST', body: { name: f.elements.name.value } })).name;
-        if (state.me) state.me.name = me.name;
-        $('#accname').textContent = profileName(me);
-        paintAvatar(me.avatar); // without a picture it shows the first letter
-      }, tr('Saved'));
-    });
     $('#ownpw')?.addEventListener('submit', (e) => {
       e.preventDefault(); const f = e.target;
       act(f.querySelector('button'), async () => {
@@ -526,11 +547,12 @@ function wireLayout(root) {
     else pillSpring = spring({ ...bounce(y - pillY), from: pillY, to: y, velocity, onUpdate: set });
   };
   const glide = () => { // the menu highlight moves to the chosen one
-    segs(root).forEach((s) => place(s, s)); // cards that just became visible or changed width were measured at width 0 or at another size
+    placeAll(segs(root)); // cards that just became visible or changed width were measured at width 0 or at another size
     const on = root.querySelector('.snav .on'), pill = root.querySelector('.spill');
     if (on && pill) { movePill(pill, on.offsetTop); pill.style.height = on.offsetHeight + 'px'; const t = on.children[1]; pill.style.setProperty('--x', t.offsetLeft + 'px'); pill.style.setProperty('--w', t.offsetWidth + 'px'); } // --x, --w: the words, for the line under them (shelf.css)
   };
-  document.addEventListener('playtrail:style', function restyle() { if (root.isConnected) glide(); else document.removeEventListener('playtrail:style', restyle); }); // the words have moved
+  const gone = new AbortController();
+  document.addEventListener('playtrail:style', () => { if (root.isConnected) glide(); }, { signal: gone.signal }); // the words have moved
   let growing = null, settle = () => {}; // the running change of part; settle() finishes it at once
   /** Another part: the window itself stays and springs to its new height. The old content fades out, the new one comes in from the side of the menu you go to. */
   const change = (was, height, dir) => {
@@ -549,6 +571,7 @@ function wireLayout(root) {
       { duration: 280, delay: 70 + Math.min(k, 6) * 20, easing: EASE, fill: 'backwards' })));
     growing = spring({ ...bounce(full - height), from: height, to: full, velocity: speed, onUpdate: (h) => { now.style.height = h + 'px'; }, onDone: () => Promise.allSettled(moves.map((m) => m.finished)).then(() => { if (settle === mine) settle(); }) });
   };
+  root.addEventListener('click', (e) => { if (growing && e.target.closest('.sec [aria-expanded]')) settle(); }, true); // what unfolds needs a height that is free
   const paint = () => {
     root.querySelectorAll('[data-go]').forEach((b) => {
       const on = b.dataset.go === cur; b.classList.toggle('on', on);
@@ -582,7 +605,9 @@ function wireLayout(root) {
   paint();
   requestAnimationFrame(() => root.classList.add('ready')); // from now on the highlight glides; not on the first paint
   let width = 0; // only when the width changes: the height moves along with every change of part
-  new ResizeObserver(() => { if (root.offsetWidth !== width) { width = root.offsetWidth; glide(); } }).observe(root);
+  const sized = new ResizeObserver(() => { if (root.isConnected && root.offsetWidth !== width) { width = root.offsetWidth; glide(); } });
+  sized.observe(root);
+  addViewObs({ disconnect() { gone.abort(); sized.disconnect(); } }); // otherwise every visit to Settings stays in memory
   return glide;
 }
 
@@ -677,27 +702,34 @@ const ndHead = (nd) => [nd.failed ? 'Not working' : !nd.on && !nd.env ? 'Not con
   sw: nd.on || nd.env ? connSw('navidrome', 'Navidrome', nd) : '' }];
 const ndState = (nd) => html`<p>${nd.off ? tr('Paused. What Navidrome sends itself with an API key still comes in.') : nd.env ? tr('Shows which app is playing. Set through the server\'s environment variables.') : tr('Shows which app is playing, from {url}.', { url: nd.url })}</p>${nd.on && !nd.env && !nd.usesKey ? html`<p>${tr(PW_GOES)}</p>` : ''}`;
 
-/** Turns simple GitHub release notes (headings, bullets, **bold**, `code`) into escaped HTML. */
+/** Goes off when you leave the page, so a drop zone does not keep its card in memory. */
+const leaves = () => { const c = new AbortController(); addViewObs({ disconnect: () => c.abort() }); return c.signal; };
+
+/** Turns simple GitHub release notes (headings, bullets, code blocks, links, **bold**, `code`) into escaped HTML. */
 function releaseNotes(md) {
   const inline = (s) => {
     const out = []; let i = 0;
-    for (const m of s.matchAll(/\*\*([^*\n]+)\*\*|`([^`\n]+)`/g)) {
+    for (const m of s.matchAll(/\*\*([^*\n]+)\*\*|`([^`\n]+)`|\[([^\]\n]+)\]\((https:\/\/[^)\s]+)\)/g)) { // another kind of link stays text
       if (m.index > i) out.push(html`${s.slice(i, m.index)}`);
-      out.push(m[1] ? html`<b>${m[1]}</b>` : html`<code>${m[2]}</code>`);
+      out.push(m[1] ? html`<b>${inline(m[1])}</b>` : m[2] ? html`<code>${m[2]}</code>` : html`<a href="${m[4]}" target="_blank" rel="noopener">${m[3]}</a>`);
       i = m.index + m[0].length;
     }
     if (i < s.length) out.push(html`${s.slice(i)}`);
     return out;
   };
-  const blocks = []; let items = [];
+  const blocks = []; let items = [], code = null;
   const flush = () => { if (items.length) { blocks.push(html`<ul>${items}</ul>`); items = []; } };
+  const endCode = () => { blocks.push(html`<pre><code>${code.join('\n')}</code></pre>`); code = null; };
   for (const rawLine of String(md || '').replace(/\r/g, '').split('\n')) {
     const line = rawLine.trim();
-    if (!line || /^full changelog:/i.test(line)) { flush(); continue; }
+    if (line.startsWith('```')) { flush(); if (code) endCode(); else code = []; continue; }
+    if (code) { code.push(rawLine); continue; }
+    if (!line || /^full changelog:/i.test(line) || /^!\[[^\]]*\]\([^)]*\)$/.test(line)) { flush(); continue; } // a picture is only for GitHub
     if (/^#{1,4}\s+/.test(line)) { flush(); blocks.push(html`<h5>${inline(line.replace(/^#{1,4}\s+/, ''))}</h5>`); continue; }
     if (/^[-*•]\s+/.test(line)) { items.push(html`<li>${inline(line.replace(/^[-*•]\s+/, ''))}</li>`); continue; }
     flush(); blocks.push(html`<p>${inline(line)}</p>`);
   }
+  if (code) endCode();
   flush();
   return blocks;
 }

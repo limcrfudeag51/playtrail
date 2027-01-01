@@ -47,6 +47,7 @@ type Server struct {
 	hub        *Hub // everyone's servers; nil in single-server tests
 	ver        atomic.Int64
 	cacheMu    sync.RWMutex
+	gridsMu    sync.Mutex // see setHomeGrids
 	wallMu     sync.Mutex
 	wall       []string
 	wallAt     time.Time
@@ -59,6 +60,7 @@ type Server struct {
 	ctx        context.Context
 	nd         *http.Client   // Navidrome client (blocked addresses checked on every dial)
 	jobs       sync.WaitGroup // short background jobs (Navidrome covers); Wait before closing the store
+	fullCover  sync.Map       // albums that got their Navidrome cover at full size since the start (navcover.go)
 	following  sync.Map       // services being fetched right now, one run each (follow.go)
 	outMu      sync.Mutex
 	outAt      map[string]int64 // when each service was last contacted (privacy.go)
@@ -319,7 +321,7 @@ func isKnownSPARoute(p string) bool {
 	}
 	p = strings.TrimSuffix(p, "/")
 	switch p {
-	case "artists", "albums", "tracks", "history", "charts", "settings", "year":
+	case "artists", "albums", "tracks", "history", "charts", "settings", "year", "order":
 		return true
 	}
 	parts := strings.Split(p, "/")

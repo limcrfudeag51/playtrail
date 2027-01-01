@@ -6,7 +6,7 @@ import (
 	"playtrail/internal/store"
 )
 
-// listSplits shows the artists stored as "A, B" that look like two. Nothing is split until someone chooses to.
+// listSplits shows the artists stored as one name that look like several, sure or not. Nothing is split until someone chooses to.
 func (s *Server) listSplits(w http.ResponseWriter, r *http.Request) {
 	found, err := s.St.StoredCredits()
 	if err != nil {
@@ -64,6 +64,15 @@ func (s *Server) splitChosen(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	joined := make([]int64, len(todo))
+	for i, c := range todo {
+		joined[i] = c.ID
+	}
+	albums, tracks, dupErr := s.St.Credited(joined)
+	var before store.Dupes // two of the joined artists can have the same album: only together they make it double
+	if len(todo) > 1 && dupErr == nil {
+		before, dupErr = s.St.FindDuplicates()
+	}
 	for _, c := range todo {
 		ids, err := s.St.SplitArtist(c.ID, c.Names)
 		if err != nil {
@@ -80,7 +89,17 @@ func (s *Server) splitChosen(w http.ResponseWriter, r *http.Request) {
 	if split > 0 {
 		s.Changed()
 	}
-	jsonOK(w, map[string]any{"split": split, "skipped": len(in.Items) - split, "moved": moved})
+	doubles := false // whether something is in the library twice since the split; only a hint, the split itself is done
+	if split > 0 && dupErr == nil {
+		var d store.Dupes
+		if d, dupErr = s.St.FindDuplicates(); dupErr == nil {
+			doubles = d.Meets(albums, tracks) || len(todo) > 1 && d.NewSince(before)
+		}
+	}
+	if dupErr != nil {
+		s.Log.Warn("looking for duplicates after splitting failed", "err", dupErr)
+	}
+	jsonOK(w, map[string]any{"split": split, "skipped": len(in.Items) - split, "moved": moved, "doubles": doubles})
 }
 
 // keepWhole remembers that such a name is one artist, or with undo forgets it again.

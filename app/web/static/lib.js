@@ -52,7 +52,7 @@ async function ask(path, opts) {
    app.js asks again behind it (recheck). Pages use get(); everything that must be up to date uses api(). */
 const seen = new Map(), SEEN_MAX = 80; // path -> { at, data: promise }
 export let era = 0; // goes up when that may be old: something changed
-let asked = new Set();
+let asked = new Set(), turn = 0;
 export const forget = () => { era++; seen.clear(); };
 export const inMemory = (path) => seen.has(path);
 /** From here on get() notes what the next page asks for; returns that list. */
@@ -61,14 +61,16 @@ export async function get(path, fresh = false) {
   asked.add(path);
   const had = seen.get(path);
   if (had && !fresh) return structuredClone(await had.data); // a copy: a page may change what it gets
-  const now = { at: Date.now(), data: ask(path, {}) }, mine = era;
+  const now = { at: Date.now(), n: ++turn, data: ask(path, {}) }, mine = era;
   if (!had) seen.set(path, now); // the same question meanwhile waits for this answer
   try {
     const data = await now.data;
-    if (mine === era) { seen.delete(path); seen.set(path, now); if (seen.size > SEEN_MAX) seen.delete(seen.keys().next().value); }
+    if (mine === era && !(seen.get(path)?.n > now.n)) { seen.delete(path); seen.set(path, now); if (seen.size > SEEN_MAX) seen.delete(seen.keys().next().value); } // a slow answer never replaces the one to a later question
     return structuredClone(data);
   } catch (e) { if (seen.get(path) === now) seen.delete(path); throw e; }
 }
+/** Puts an answer in memory that the next page probably needs. Not noted as something this page asked for. */
+export const warm = (path) => { if (seen.has(path)) return; const mine = asked; asked = new Set(); get(path).catch(() => {}); asked = mine; };
 /** Asks again for everything older than ten seconds; true when an answer changed. Offline: what you see stays. */
 export async function recheck(paths) {
   const old = [...paths].filter((p) => Date.now() - (seen.get(p)?.at ?? Infinity) > 10000), mine = era;
@@ -171,7 +173,7 @@ export const sleeve = (id, title, image, size = 128) => html`<span class="sl${im
 export const avatar = (id, name, image, size = 128) => html`<span class="av${image ? ' has-img' : ''}">${raw(avatarSvg(id, name))}${raw(imgTag(image, size))}</span>`;
 
 /** 4500 s -> "1 h 15 min", 1800 s -> "30 min". */
-export const hours = (sec) => { const m = Math.round((sec || 0) / 60); return m >= 60 ? `${fmtNum(Math.floor(m / 60))} ${tr('h')}${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`; };
+export const hours = (sec) => { const m = Math.round((sec || 0) / 60); return m >= 60 ? `${fmtNum(Math.floor(m / 60))} ${tr('h')}${m % 60 ? ` ${m % 60} ${tr('min')}` : ''}` : `${m} ${tr('min')}`; };
 
 /** Singular/plural count, e.g. plural(1, 'track', 'tracks') -> "1 track". */
 export const plural = (n, one, many) => `${fmtNum(n)} ${tr(single(n) ? one : many)}`;
@@ -201,11 +203,12 @@ const CHECK = '<svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="m5
 export async function morph(btn, fn, done) {
   if (!btn) return fn();
   unnudge(btn);
-  const was = label(btn);
+  let was = label(btn);
   btn.style.minWidth = btn.offsetWidth + 'px'; // the spinner keeps the button's width
   btn.classList.add('busy'); btn.setAttribute('aria-busy', 'true');
   try {
     const r = await fn(), text = typeof done === 'function' ? done(r) : done;
+    was = label(btn); // fn may have given the button a new text ("Change photo"): that one comes back
     btn.classList.remove('busy'); btn.removeAttribute('aria-busy'); btn.style.minWidth = '';
     relabel(btn, CHECK + '<span>' + esc(text) + '</span>'); btn.classList.add('done');
     say(text);
@@ -223,19 +226,28 @@ function unnudge(btn) {
   if (btn.isConnected) relabel(btn, n.was);
 }
 /** What is still missing ("Choose a file first"), said for a moment by the button you pressed. */
-export function nudge(btn, text) {
+export function nudge(btn, text, ms = 2200) {
   const on = nudged.get(btn), was = on ? on.was : label(btn);
   clearTimeout(on?.timer);
   if (on?.text !== text) {
     const { offsetTop: top, offsetWidth: w, offsetHeight: h } = btn;
     btn.classList.add('done');
     relabel(btn, '<span>' + esc(text) + '</span>', () => {
-      if (btn.offsetTop === top) return; // else too wide to stay beside its neighbour (phone): it keeps its size, with the text on two lines, so the page stays still
+      if (btn.offsetTop === top && btn.offsetHeight <= h) return; // else too wide for its line (phone): it keeps its size, with the text on two lines, so the page stays still
       btn.classList.add('tight'); btn.style.flex = `0 0 ${w}px`; btn.style.height = h + 'px';
     });
   }
   say(text);
-  nudged.set(btn, { was, text, timer: setTimeout(unnudge, 2200, btn) });
+  nudged.set(btn, { was, text, timer: setTimeout(unnudge, ms, btn) });
+}
+/** A search button: spins while `fn` looks. `fn` says itself what it found, or with nudge() that there is nothing. */
+export async function seek(btn, fn) {
+  unnudge(btn);
+  btn.style.minWidth = btn.offsetWidth + 'px'; btn.disabled = true;
+  btn.classList.add('busy'); btn.setAttribute('aria-busy', 'true');
+  say(tr('Searching…'));
+  const stop = () => { btn.classList.remove('busy'); btn.removeAttribute('aria-busy'); btn.style.minWidth = ''; btn.disabled = false; };
+  try { return await fn(stop); } finally { stop(); }
 }
 /** New label, with the width eased from the old one to the new one. */
 const label = (btn) => [...btn.childNodes].filter((n) => n.nodeName !== 'INPUT').map((n) => n.outerHTML ?? esc(n.textContent)).join('');
@@ -249,8 +261,8 @@ function relabel(btn, html, fit) { // `fit` may still adjust the button before i
   btn.animate([{ width: from + 'px' }, { width: to + 'px' }], { duration: 340, easing: 'cubic-bezier(.2,.8,.2,1)' })
     .finished.catch(() => {}).finally(() => { btn.style.whiteSpace = btn.style.overflow = ''; });
 }
-/** Screen readers hear the new label even when the button lost focus. */
-function say(text) {
+/** Screen readers hear this. One box that stays: many of them miss a message that comes with its own box. */
+export function say(text) {
   let box = document.getElementById('say');
   if (!box) { box = Object.assign(document.createElement('div'), { id: 'say', className: 'vh' }); box.setAttribute('role', 'status'); document.body.append(box); }
   box.textContent = ''; requestAnimationFrame(() => { box.textContent = text; });
@@ -267,7 +279,6 @@ export function toast(msg, { action, onDrop } = {}) {
   }
   const el = document.createElement('div');
   el.className = 'toast';
-  el.setAttribute('role', 'status');
   el.textContent = msg;
   el.onDrop = onDrop;
   if (action) {
@@ -279,6 +290,7 @@ export function toast(msg, { action, onDrop } = {}) {
   box.append(el);
   live(box).slice(0, -TOAST_MAX).forEach((t) => drop(t, box)); // no hidden pile under the stack
   restack(box);
+  say(action ? `${msg}. ${action[0]}` : msg);
   arm(el, box, action ? 8000 : 4000); // time to read it and still reach the button
 }
 const live = (box) => [...box.children].filter((t) => !t.classList.contains('out'));

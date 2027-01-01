@@ -27,7 +27,7 @@ To read a value from a mounted file, append `_FILE` to the variable name. For ex
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `PLAYTRAIL_LOGIN_GATE` | `true` | Require sign-in to view the main history. With `false`, anyone who can reach the server can read it, and a link to it shows a card with your name, photo and covers on social media. Editing still requires a password. |
+| `PLAYTRAIL_LOGIN_GATE` | `true` | Require sign-in to view the main account's history. With `false`, anyone who can reach the server can read it, and a link to it shows a card with your name, photo and covers on social media. Editing still requires a password. Only the main account can be public: added accounts always require sign-in. |
 | `PLAYTRAIL_SECURE_COOKIES` | `false` | Set to `true` when serving Playtrail over HTTPS. |
 | `PLAYTRAIL_TRUSTED_PROXIES` | `127.0.0.1/32,::1/128` | Comma-separated addresses or networks of proxies allowed to forward visitor details. Limit this to your own proxies. |
 
@@ -35,7 +35,7 @@ Read [Running it safely](SECURITY.md#running-it-safely) before setting up remote
 
 ## Single sign-on
 
-Beta. Let people log in through your own login service: Pocket ID, Authentik, Authelia, Keycloak or another one that supports OpenID Connect (OIDC).
+Let people log in through your own login service: Pocket ID, Authentik, Authelia, Keycloak or another one that supports OpenID Connect (OIDC).
 
 | Variable | Default | Purpose |
 | --- | --- | --- |

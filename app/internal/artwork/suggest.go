@@ -94,25 +94,36 @@ func rank(kind string, m store.Missing, title, artist string) int {
 	return -1
 }
 
-// Suggest returns up to maxOffered different pictures, the best first. partly: not every source answered.
-func (f *Fetcher) Suggest(ctx context.Context, kind string, id int64) (offers []Offer, partly bool, err error) {
+// Suggestions is what Suggest found.
+type Suggestions struct {
+	Offers  []Offer
+	Partly  bool   // not every source answered
+	Library string // what the user's own library said: "found", "none", "failed", or "" when it was not asked
+}
+
+// Suggest returns up to maxOffered different pictures, the best first.
+func (f *Fetcher) Suggest(ctx context.Context, kind string, id int64) (out Suggestions, err error) {
 	ctx = f.pin(ctx)
 	m, err := f.Store.MissingFor(kind, id)
 	if err != nil {
-		return nil, false, err
+		return out, err
 	}
-	found, partly := f.candidates(ctx, kind, m)
+	found, partly, library := f.candidates(ctx, kind, m)
+	out.Partly, out.Library = partly, library
 	epoch := f.epoch.Load()
 	for _, c := range f.previews(ctx, found) {
-		offers = append(offers, Offer{ID: uuid.NewString(), Title: c.title, Artist: c.artist, Source: c.source, Sure: c.rank == 0,
+		if c.source == "navidrome" {
+			out.Library = "found"
+		}
+		out.Offers = append(out.Offers, Offer{ID: uuid.NewString(), Title: c.title, Artist: c.artist, Source: c.source, Sure: c.rank == 0,
 			kind: kind, item: id, epoch: epoch, full: c.full, raw: c.raw, preview: c.preview})
 	}
-	f.offers.add(offers)
-	return offers, partly, ctx.Err()
+	f.offers.add(out.Offers)
+	return out, ctx.Err()
 }
 
 // candidates asks all sources at the same time.
-func (f *Fetcher) candidates(ctx context.Context, kind string, m store.Missing) (out []candidate, partly bool) {
+func (f *Fetcher) candidates(ctx context.Context, kind string, m store.Missing) (out []candidate, partly bool, library string) {
 	ctx, cancel := context.WithTimeout(ctx, askTime)
 	defer cancel()
 	type asked struct {
@@ -121,12 +132,13 @@ func (f *Fetcher) candidates(ctx context.Context, kind string, m store.Missing) 
 	}
 	var all []asked
 	if f.hasLibrary(kind) {
+		library = "none"
 		all = append(all, asked{"navidrome", func(ctx context.Context) ([]candidate, error) {
 			raw, _, err := f.Library.Cover(ctx, m)
 			if err != nil || raw == nil {
 				return nil, err
 			}
-			return []candidate{{title: m.Name, artist: m.Artist, raw: raw, px: 600}}, nil
+			return []candidate{{title: m.Name, artist: m.Artist, raw: raw, px: 640}}, nil
 		}})
 	}
 	for _, src := range f.Sources {
@@ -160,6 +172,9 @@ func (f *Fetcher) candidates(ctx context.Context, kind string, m store.Missing) 
 	for i, err := range errs {
 		if err != nil && err != errNone {
 			partly = true
+			if all[i].source == "navidrome" {
+				library = "failed"
+			}
 			if !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, context.Canceled) {
 				f.why(err, all[i].source, kind, m.Name)
 			}
@@ -175,6 +190,9 @@ func (f *Fetcher) candidates(ctx context.Context, kind string, m store.Missing) 
 			more = true
 			c := list[n]
 			c.source, c.rank = all[i].source, rank(kind, m, c.title, c.artist)
+			if c.source == "navidrome" { // matched already, and what people have themselves goes first
+				c.rank = 0
+			}
 			if c.rank < 0 || c.raw == nil && (c.full == "" || seen[c.full]) {
 				continue
 			}
@@ -186,7 +204,7 @@ func (f *Fetcher) candidates(ctx context.Context, kind string, m store.Missing) 
 	if kind == "artist" && len(out) > 0 && out[0].rank < 2 { // other names only help when nothing looks like it, such as after a typing error
 		out = slices.DeleteFunc(out, func(c candidate) bool { return c.rank == 2 })
 	}
-	return out, partly
+	return out, partly, library
 }
 
 type seenCandidate struct {
@@ -219,8 +237,15 @@ func (f *Fetcher) previews(ctx context.Context, found []candidate) (out []seenCa
 				return
 			}
 			rgba := sq.(*image.RGBA)
+			side, largest := rgba.Bounds().Dx(), Sizes[len(Sizes)-1]
+			if c.raw != nil && side > largest { // it waits in memory until someone picks it: no larger than what is stored
+				var fit bytes.Buffer
+				if jpeg.Encode(&fit, scale(rgba, largest), &jpeg.Options{Quality: 95}) == nil {
+					c.raw = fit.Bytes()
+				}
+			}
 			var buf bytes.Buffer
-			if jpeg.Encode(&buf, scale(rgba, min(rgba.Bounds().Dx(), 300)), &jpeg.Options{Quality: 82}) == nil {
+			if jpeg.Encode(&buf, scale(rgba, min(side, 300)), &jpeg.Options{Quality: 82}) == nil {
 				got[i] = &seenCandidate{c, buf.Bytes(), scale(rgba, 8)}
 			}
 		})
@@ -311,6 +336,11 @@ func (d *deezer) Suggest(ctx context.Context, kind string, m store.Missing) (out
 	if kind == "artist" {
 		hits, err := d.search(ctx, "artist", m.Name)
 		for _, h := range hits {
+			if same(m.Name, h.Name) { // only this one is likely to be chosen, and each check is a question more
+				if u, err := d.photo(ctx, h); err == nil && u == "" {
+					continue
+				}
+			}
 			out = append(out, candidate{title: h.Name, full: dzPic(h.PictureXL), small: h.PictureMedium, px: 1000})
 		}
 		return out, err

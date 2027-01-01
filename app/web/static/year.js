@@ -1,4 +1,4 @@
-import { html, raw, get, fmtNum, plural, fmtDate, sleeve, avatar, imgTag, hours, AuthError } from './lib.js';
+import { html, raw, get, warm, fmtNum, plural, fmtDate, sleeve, avatar, imgTag, hours, AuthError } from './lib.js';
 import { seg, bounce } from './seg.js';
 import { spring, still } from './spring.js';
 import { appTag, mergeApps } from './apps.js';
@@ -131,7 +131,7 @@ function calendar(year, month, days) {
 
 /** The poster with the top artists next to it, the albums, and the tracks with `side` next to them: a month and the whole year look the same.
  *  `months` is only there for the year and comes right under the poster. */
-function story(z, small, title, share, side, months = '') {
+function story(z, small, lead, share, side, months = '') {
   const artist = z.artists[0];
   if (!artist) return empty('ear','Nothing in this period yet','As soon as you listen to something, it shows up here.');
   const heading = (kind, list) => tr(kind, { n: list.length });
@@ -139,7 +139,7 @@ function story(z, small, title, share, side, months = '') {
     <a class="yposter" href="/artist/${artist.id}">
       ${avatar(artist.id, artist.title, artist.image, 640)}
       <div><small>${small}</small>
-      <h2>${tr('{month} belonged to', { month: title })}<span>${artist.title}</span></h2>
+      <h2>${lead}<span>${artist.title}</span></h2>
       <p>${plural(artist.count, 'listen', 'listens')} · ${share(artist.count)}</p></div>
     </a>
     <section><h2>${heading('Top {n} artists', z.artists)}</h2>${topList(z.artists,'artist')}</section>
@@ -152,7 +152,7 @@ function story(z, small, title, share, side, months = '') {
 
 function monthStory(d, m, z) {
   const total = z.days.reduce((a,b) => a+b, 0);
-  return story(z, html`${monthName(m)} · ${plural(total, 'listen', 'listens')}`, capital(monthName(m)),
+  return story(z, html`${monthName(m)} · ${plural(total, 'listen', 'listens')}`, tr('{month} belonged to', { month: capital(monthName(m)) }),
     (n) => tr('{n}% of your month', { n: Math.round(100 * n / total) }), total ? calendar(d.year,m,z.days) : '');
 }
 
@@ -193,7 +193,7 @@ function yearStory(d, w, p) {
   const summer = d.summer[0] ? html`<h2>${tr('Summer hit')}</h2>${topList(d.summer, 'track')}` : '';
   const ends = html`<h2>${tr('First and last listen')}</h2><div class="list">${play(d.firstPlay?.[0])}${d.lastPlay?.[0] && d.lastPlay[0].ts !== d.firstPlay?.[0]?.ts ? play(d.lastPlay[0]) : ''}</div>`;
   const found = d.discoveries.length && d.years.at(-1) !== d.year; // in the first year with listens every artist is new: the top five again
-  return html`${story(d, tr('Artist of the year'), String(d.year), (n) => tr('{p}% of everything you heard', { p: Math.round(100 * n / d.total) }),
+  return html`${story(d, tr('Artist of the year'), tr('{year} belonged to', { year: d.year }), (n) => tr('{p}% of everything you heard', { p: Math.round(100 * n / d.total) }),
     found ? html`<section><h2>${tr('Discovered in {y}', { y: d.year })}</h2><p class="sub muted small">${plural(d.discoveryCount, 'new artist', 'new artists')}</p>${topList(d.discoveries, 'artist')}</section>` : html`<section>${summer}${ends}</section>`, monthPosters(d))}
     <div class="yfoot"><h2>${tr('Records of {y}',{y:d.year})}</h2>
     ${records(d,w,d.prevSoFar ?? p?.total)}
@@ -261,6 +261,8 @@ function dissolve(banner, year) {
 const YEAR = -1; // the first button of the bar: the whole year instead of a month
 let extras = {}; // the Rewind numbers and last year, kept while you click through the months
 export async function yearPage(y, onYear, onMonth) {
+  const ask = Number(y) || new Date().getFullYear(); // all at the same time: the answer about the year itself takes a while on a long history
+  if (!extras.key?.startsWith(ask + ':')) { warm('wrapped?y=' + ask); warm('year?y=' + (ask - 1)); }
   const d = await get('year' + (y ? '?y=' + y : ''));
   const title = tr('Year overview');
   const header = html`<div class="yearhead"><h1 class="ttl">${title}</h1>
@@ -270,7 +272,7 @@ export async function yearPage(y, onYear, onMonth) {
     yearNav(d,onYear);
     if ($('#sortmenu')) bindFilterMenu((y) => { if (Number(y) !== d.year) onYear(Number(y), d.year); }); // the same menu as sorting the library
   }
-  if (!d.total) return { title, body: html`${header}${empty('ear', tr('Nothing played in {y} yet', { y: d.year }), 'Choose another year, or come back later.')}`, after: bindYear };
+  if (!d.total) return { title, body: html`${header}${empty('ear', tr('Nothing played in {y} yet', { y: d.year }), d.years.some((x) => x !== d.year) ? 'Choose another year, or come back later.' : 'As soon as you listen to something, it shows up here.')}`, after: bindYear };
   const requested = history.state?.yearMonth;
   const m = d.months[requested] ? requested : YEAR; // opens on the whole year; a month is something you pick
   const key = d.year + ':' + d.total; // new listens make a new key, so nothing stale stays
@@ -290,7 +292,7 @@ export async function yearPage(y, onYear, onMonth) {
       <div class="ybfaces">${d.artists.slice(0, 3).map((a, i) => html`<a href="/artist/${a.id}" style="--i:${i}" data-tip="${a.title}" aria-label="${a.title}">${avatar(a.id, a.title, a.image, 256)}</a>`)}</div></div>
     <div class="yannual"><div class="ystats">
       <div><b>${fmtNum(d.total)}</b>${tr(d.total===1?'listen':'listens')}</div>
-      ${d.seconds ? html`<div><b>${hours(d.seconds)}</b>${tr('Listening time')}</div>` : ''}
+      ${d.seconds ? html`<div><b>${hours(d.seconds)}</b>${tr('listening time')}</div>` : ''}
       <div><b>${fmtNum(d.activeDays)}</b>${tr(d.activeDays===1?'active day':'active days')}</div>
     </div><button class="yplay" data-wrap="${d.year}" data-edition="${editionOf(d.year)}" aria-label="Playtrail Rewind">${rewindInner(editionOf(d.year))}</button></div>
     </section>
@@ -312,12 +314,18 @@ export async function yearPage(y, onYear, onMonth) {
       else put(active.offsetLeft);
       pill = null;
       const light = (box) => { // one light that runs on from month to month or tile to tile, each shows its part of it
+        let at = null; // where the pointer is; drawn once per frame, however often the mouse reports
+        const draw = () => {
+          const spots = [...box.children].map((b) => [b, b.getBoundingClientRect()]); // measure them all before changing one: in turns the browser works out the page again for each
+          for (const [b, r] of spots) { b.style.setProperty('--x', `${at.x - r.left}px`); b.style.setProperty('--y', `${at.y - r.top}px`); }
+          box.classList.add('lit'); at = null;
+        };
         box.onpointermove = (e) => {
           if (e.pointerType !== 'mouse') return;
-          for (const b of box.children) { const r = b.getBoundingClientRect(); b.style.setProperty('--x', `${e.clientX - r.left}px`); b.style.setProperty('--y', `${e.clientY - r.top}px`); }
-          box.classList.add('lit');
+          if (!at) requestAnimationFrame(() => { if (at) draw(); });
+          at = { x: e.clientX, y: e.clientY };
         };
-        box.onpointerleave = () => box.classList.remove('lit');
+        box.onpointerleave = () => { at = null; box.classList.remove('lit'); };
       };
       light(strip);
       const heat = $('.yheatx');

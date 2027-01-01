@@ -1,11 +1,20 @@
 import { html, raw, esc, plural, hm, ago, dayLabel, sleeve, avatar, imgTag } from './lib.js';
 import { still } from './spring.js';
 import { appTag, shownApp } from './apps.js';
-import { tr, LOC, WEEK } from './i18n.js';
+import { tr, LOC, WEEK, CALENDAR } from './i18n.js';
 
 export const $ = (s) => document.querySelector(s);
 export const PERIODS = [['day', tr('Day')], ['week', tr('Week')], ['month', tr('Month')], ['year', tr('Year')], ['all', tr('All')]];
-export const WHEN = { day: 'Today', week: 'This week', month: 'This month', year: 'This year', all: 'In total' };
+/** Per period: the start of the sentence on Home, and what it says when there is nothing. */
+export const WHEN = {
+  day: ['Today you listened', 'Nothing played yet today.'],
+  week: CALENDAR ? ['This week you listened', 'Nothing played yet this week.'] : ['In the last 7 days you listened', 'Nothing played in the last 7 days.'],
+  month: CALENDAR ? ['This month you listened', 'Nothing played yet this month.'] : ['In the last 30 days you listened', 'Nothing played in the last 30 days.'],
+  year: ['This year you listened', 'Nothing played yet this year.'],
+  all: ['In total you listened', 'Nothing played yet.'],
+};
+/** A period as the server wants it, with the way to count a week and a month from Settings. */
+export const periodQuery = (p) => 'period=' + p + (CALENDAR ? '&calendar=' + WEEK : '');
 export const anim = { charts: true, still: false }; // chart bars only grow on a page change, not on Day/Week/Month
 export const ls = { // storage can be blocked (private window): then nothing is remembered
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
@@ -47,6 +56,7 @@ const IC = {
   moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
   down: '<path d="m6 9.5 6 6 6-6"/>',
+  up: '<path d="M12 19V5M6 11l6-6 6 6"/>', under: '<path d="M12 5v14M6 13l6 6 6-6"/>', // arrows that move something
   next: '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>',
   back: '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3"/>',
@@ -66,6 +76,7 @@ const IC = {
   logout: '<path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14M10 16.5 5.5 12 10 7.5M5.5 12H15"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   split: '<path d="M12 21v-6.5l-7-7M12 14.5l7-7M5 12.5v-5h5M19 12.5v-5h-5"/>',
+  grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>',
   check: '<path d="m5.5 12.5 4.5 4.5 9-10"/>',
   plug: '<path d="M9 3v5M15 3v5M6.5 8h11v3a5.5 5.5 0 0 1-11 0zM12 16.5V21"/>',
   open: '<path d="M5 12h13M13 6.5l5.5 5.5-5.5 5.5"/>',
@@ -78,7 +89,7 @@ const CHEVRONS = ['down', 'next', 'back']; // drawn a little firmer, see svg.i.c
 export const ic = (n) => raw(`<svg class="i${CHEVRONS.includes(n) ? ' cv' : ''}" aria-hidden="true" viewBox="0 0 24 24">${IC[n]}</svg>`);
 
 /** The name someone chose for themselves, else the name they log in with. */
-export const profileName = (me) => me?.name || me?.username || '';
+export const profileName = (me) => me?.username || '';
 /** Logged-in user's circular avatar: uploaded picture, else their initial or a person icon. */
 export function userAvatar(me, size = 128) {
   const ch = [...profileName(me).trim()][0]?.toUpperCase() || '';
@@ -88,6 +99,12 @@ export function userAvatar(me, size = 128) {
 
 /* ---------- small building blocks ---------- */
 export const empty = (icon, title, sub = '') => html`<div class="void"><span class="ring">${ic(icon)}</span><b>${tr(title)}</b>${sub ? html`<span>${tr(sub)}</span>` : ''}</div>`;
+
+/** What was asked did not come: says so in place of the old answer, with a button to ask again. */
+export function trouble(box, e, again) {
+  box.innerHTML = html`<div class="void" role="alert"><span class="ring">${ic('search')}</span><b>${tr('Something went wrong')}</b><span>${e.message}</span><button class="btn" type="button" style="margin-top:8px">${tr('Try again')}</button></div>`.__raw;
+  box.querySelector('button').addEventListener('click', again);
+}
 
 export function bars(counts, labelAt, opts = {}) {
   const max = Math.max(...counts, 0), top = max || 1, last = counts.length - 1, hi = opts.hi ?? last;
@@ -333,8 +350,6 @@ export function bindFilterMenu(select) {
   });
 }
 
-/** A settings title with Beta behind it; the label stays on the line of the last word. */
-export const betaTitle = (title, on = true) => { const at = title.lastIndexOf(' ') + 1; return on ? html`${title.slice(0, at)}<span class="nb">${title.slice(at)}<span class="badge">Beta</span></span>` : title; };
 /** What a folded settings card says: its explanation and its status. On a phone the status sits before the explanation (data-st, settings.css). */
 export function foldSays(card, note, status) {
   const small = card.querySelector('.ft small');

@@ -33,6 +33,9 @@
   --live:#ff4d68; --accent:#ff4d68; --accent-text:#ff4d68; --accent-fill:#e61942; --bar:#5a5a60; --heat0:#1a1a1c;--heat1:#2a2a2e;--heat2:#3e3e44;--heat3:#585860;--heat4:#7a7a84;--heat5:#a4a4ae;--heat6:#dcdce4;
   --glass:rgba(28,28,30,.74); --glass-2:rgba(58,58,62,.74); --raise:rgba(255,255,255,.16); --scrim:rgba(0,0,0,.5); --overlay:0 0 0 .5px rgba(255,255,255,.12),0 24px 70px rgba(0,0,0,.7);
 }}
+/* Settings → Display → Heatmap colour: the red instead of the greys above. Every other theme (themes.css) has squares in its own colour. */
+:root[data-heat=color]:not([data-palette]){--heat0:rgba(230,25,66,.07);--heat1:rgba(230,25,66,.22);--heat2:rgba(230,25,66,.36);--heat3:rgba(230,25,66,.5);--heat4:rgba(230,25,66,.66);--heat5:rgba(230,25,66,.83);--heat6:#e61942;}
+:root[data-heat=color][data-theme=dark]:not([data-palette]){--heat0:rgba(255,77,104,.1);--heat1:rgba(255,77,104,.26);--heat2:rgba(255,77,104,.4);--heat3:rgba(255,77,104,.55);--heat4:rgba(255,77,104,.7);--heat5:rgba(255,77,104,.85);--heat6:#ff4d68;}
 /* the one grey of everything you can click that is not open or hovered: the menu, tabs, Day/Week/Month, the settings list, back links, and the hint in an empty field.
    Where --text changes, it is worked out again. */
 :root,.ybanner,.wr{--quiet:color-mix(in srgb,var(--text) 10%,var(--text-2))}
@@ -105,11 +108,11 @@ h1,h2,.lead,.ttl{text-wrap:balance}
 .av.uav{display:grid;place-items:center;background:var(--fill-2);color:var(--text);font-family:var(--display);font-weight:700;letter-spacing:-.02em;line-height:1}
 .av.uav .uav-in{translate:0 .5px}
 .av.uav svg.i{width:54%;height:54%;color:var(--text-2)}
-.av.uav.has-img:has(img.on) .uav-in,.av.uav.has-img:has(img.on) svg.i{opacity:0}
+.av.uav.loaded .uav-in,.av.uav.loaded svg.i{opacity:0} /* a class, not a look at the picture inside: that made the browser go over the whole page for every picture that came in */
 /* checkmark animation on save buttons */
 @keyframes icswap{from{opacity:0;filter:var(--blur-in,blur(4px));transform:scale(.6) rotate(-40deg)}}
 
-main{margin:0 auto;padding:32px 32px 64px;max-width:1180px}
+main{--pad:32px;margin:0 auto;padding:32px var(--pad) 64px;max-width:1180px}
 .foot{display:flex;justify-content:center;gap:8px;max-width:1180px;margin:0 auto;padding:0 32px 36px;font-size:13px;color:var(--text-3)} .foot a{color:inherit;transition:color var(--mid)} .foot a:hover{color:var(--text)}
 .ttl{font-family:var(--display);font-weight:700;font-size:40px;letter-spacing:-.035em;line-height:1.05}
 .lead{font-family:var(--display);font-weight:600;font-size:clamp(34px,4.6vw,54px);letter-spacing:-.035em;line-height:1.08;max-width:24ch}
@@ -141,6 +144,10 @@ a.row{color:inherit}
 .row>.rl{display:flex;align-items:center;gap:inherit;flex:1;min-width:0;align-self:stretch;color:inherit} /* link inside a row that also has buttons */
 .row.hit{border:0;background:none;text-align:left;width:100%;font:inherit;color:inherit}
 .list.rank .row .s:empty::before{content:"\200b"} /* equal row heights in the two columns on Home */
+/* with rank changes ("↑ 20+", "New entry") every row uses the same columns, so all bars are equally long */
+:root:not([data-style=shelf]) .list.rank:has(>.row>.rankchange){display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;column-gap:14px}
+:root:not([data-style=shelf]) .list.rank:has(>.row>.rankchange)>.row{display:grid;grid-template-columns:subgrid;grid-column:1/-1}
+.list.rank>.row>.rankchange{text-align:right}
 .row::before{content:"";position:absolute;inset:0 -12px;border-radius:var(--r-m);background:var(--fill);opacity:0;transition:opacity var(--fast);z-index:-1}
 @media (hover:hover){.row:hover::before,.row.trk:hover::before{opacity:.7}} .row:active::before{opacity:1}
 .row.static::before{display:none}
@@ -183,7 +190,7 @@ i.mono{display:inline-block;width:18px;height:18px;flex:none;vertical-align:midd
 @media (pointer:coarse){.row.sub{min-height:44px} .row.sub .del{width:44px;height:44px}}
 /* a track on its album: the same timeline, under the track number */
 .row.trk{min-height:52px} .tk:not(.run){border-bottom:.5px solid var(--line)} .tk:last-child{border-bottom:0}
-.run.tk{--col:-9px} .tk .runbtn{margin-left:0;min-width:66px;justify-content:flex-end} .tk .row.sub{padding-left:34px;cursor:pointer;color:inherit}
+.run.tk{--col:-9px} .tk .runbtn{margin-left:0;min-width:66px;justify-content:center} .tk .row.sub{padding-left:34px;cursor:pointer;color:inherit}
 @media (hover:hover){.tk .row.sub:hover .s{color:var(--text)}}
 .tkmore{display:block;margin:0 0 8px 34px;min-height:36px;padding:0;border:0;background:none;color:var(--accent-text);font:600 13.5px var(--text-f);cursor:pointer} .tkmore:disabled{opacity:.5}
 @media (pointer:coarse){.tkmore{min-height:44px}}
@@ -467,6 +474,9 @@ body.tinted .chart .b.z{background:var(--line)}
 .btn.pri{background:var(--accent-fill);color:var(--on-accent)}
 @media (hover:hover){.btn:hover:not(:disabled){opacity:.88} .btn.ghost:hover:not(:disabled){opacity:1;background:var(--fill-2)} .find:hover{background:var(--fill-2);color:var(--text)}}
 .btn.danger{background:none;color:var(--accent-text);padding:6px 10px;min-height:44px}
+/* everything red you can click (All charts, Load more, Log out) lights up under the pointer; in light it gets deeper, where lighter would fade away */
+:is(.cplink,.stats a,.stats button,.tkmore,.tbtn,.updnotes-gh,.updnotes-more,.sset p.note a){transition:color var(--fast)}
+@media (hover:hover){html :is(.cplink,.stats a,.stats button,.tkmore,.tbtn,.updnotes-gh,.updnotes-more,.sset p.note a,.btn.danger,.btn.danger-t):hover:not(:disabled){color:color-mix(in srgb,var(--accent-text) 50%,var(--text));opacity:1}}
 .btn .br{width:18px;height:18px;margin-right:7px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
 .err{color:var(--accent-text);font-size:14px;min-height:20px}
 .inline{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -524,7 +534,7 @@ main.slide,#app:has(.sset){overflow-x:clip}
   main.enter>:nth-child(4){animation-delay:120ms} main.enter>:nth-child(5){animation-delay:160ms}
   main.enter>:nth-child(n+6){animation-delay:200ms}
   main.enter>.list{animation:none} /* its rows stagger themselves below; the block must not also fade in */
-  main.enter>.list>:is(.row,.run)[style*="--i"],main.enter>.list>#nowslot>.row[style*="--i"],main.enter .st :is(.dayh,.row,.run)[style*="--i"]{animation:enter .36s var(--out) backwards;animation-delay:calc(var(--i)*30ms)}
+  main.enter>.list>:is(.row,.run)[style*="--i"],main.enter>.list>#nowslot>.row[style*="--i"],main.enter .st :is(.dayh,.row,.run)[style*="--i"]{animation:enter .36s var(--out) backwards;animation-delay:calc(var(--at,0ms) + var(--i)*30ms)}
   main.enter>.st{animation:none}
   main.enter.m>.hero{animation:none} /* the cover flies in from the list (view transition) */
   main.slide>*:not(.seg,.sheet,.back,.jump){animation:slidein .5s var(--out) backwards}
@@ -533,9 +543,12 @@ main.slide,#app:has(.sset){overflow-x:clip}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
 ::view-transition-group(hero){animation-duration:.4s;animation-timing-function:cubic-bezier(.16,1,.3,1)}
 ::view-transition-old(hero),::view-transition-new(hero){height:100%}
+/* one end is out of view (inSight in app.js): no flight, the picture comes up or goes in its own place */
+::view-transition-new(hero):only-child{animation:heroin .4s cubic-bezier(.16,1,.3,1) both} ::view-transition-old(hero):only-child{animation:heroout .2s ease-in both}
+@keyframes heroin{from{opacity:0;transform:scale(.84)}} @keyframes heroout{to{opacity:0;transform:scale(1.06)}}
 ::view-transition-new(medal){animation-duration:.12s}
-::view-transition-group(tabbar){z-index:1}
-::view-transition-group(tabbar),::view-transition-old(tabbar),::view-transition-new(tabbar){animation-duration:.2s}
+::view-transition-group(topbar),::view-transition-group(tabbar){z-index:3} /* above all that flies */
+::view-transition-group(topbar),::view-transition-old(topbar),::view-transition-new(topbar),::view-transition-group(tabbar),::view-transition-old(tabbar),::view-transition-new(tabbar){animation-duration:.2s}
 @keyframes fade{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){
   /* less motion is not no feedback: fades and colour changes stay, everything that moves or scales goes */
@@ -557,7 +570,7 @@ main.slide,#app:has(.sset){overflow-x:clip}
   body::after{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);z-index:19;pointer-events:none;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
   body::before{position:absolute;top:calc(54px + env(safe-area-inset-top))} /* the glow starts below the bar and scrolls with the page */
   body:has(#login:not([hidden]))::before{top:0} /* the login screen has no bar */
-  main{margin:0 auto;padding:18px 18px 40px} .foot{padding:0 18px calc(92px + env(safe-area-inset-bottom))}
+  main{--pad:18px;margin:0 auto;padding:18px var(--pad) 40px} .foot{padding:0 18px calc(92px + env(safe-area-inset-bottom))}
   .ttl{font-size:34px} .lead{font-size:31px}
   .cols{grid-template-columns:1fr}
   .hero{grid-template-columns:1fr;gap:20px;align-items:start} .hero .sl,.hero .av{width:min(240px,62vw)}

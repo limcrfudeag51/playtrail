@@ -2,9 +2,6 @@
 
 The recommended way is Docker Compose, on a server or NAS with an Intel, AMD or 64-bit ARM processor. You can also use [Umbrel](#umbrel), an [Android phone](#android) or [build it yourself](#build-from-source).
 
-> [!WARNING]
-> This installs a beta. Do you already use Playtrail? [Download a backup](updating.md#backup) before you switch. The image tag `:latest` stays on the stable release.
-
 ## Docker Compose
 
 1. On a server, create a file named `docker-compose.yml` in a new folder. On a NAS, open the Compose editor. It may be called **Custom install**, **Custom app**, **Project** or **Stack**.
@@ -14,7 +11,7 @@ The recommended way is Docker Compose, on a server or NAS with an Intel, AMD or 
    ```yaml
    services:
      playtrail:
-       image: ghcr.io/limcrfudeag51/playtrail:v0.6.0-beta.6
+       image: ghcr.io/limcrfudeag51/playtrail:latest
        ports:
          - "4110:4110"
        environment:
@@ -79,7 +76,7 @@ Playtrail is in [dennysubke's community store](https://appstore.subke.cloud/), p
 
 The Android app sends what you play on your phone to your Playtrail server. Without a server, it can keep your history on the phone itself. You need Android 10 or newer on a 64-bit ARM phone.
 
-Download `playtrail.apk` from the [beta release](https://github.com/limcrfudeag51/playtrail/releases/tag/v0.6.0-beta.6) and follow the [Android guide](android.md).
+Download `playtrail.apk` from the [latest release](https://github.com/limcrfudeag51/playtrail/releases/latest) and follow the [Android guide](android.md).
 
 ## Build from source
 
