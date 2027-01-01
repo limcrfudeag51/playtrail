@@ -83,7 +83,8 @@ func (m markPlain) RoundTrip(r *http.Request) (*http.Response, error) {
 	return m.next.RoundTrip(r)
 }
 
-func (s *Server) subsonicClient() *http.Client {
+// checkedDial connects only to addresses that are allowed, and gives an answer this long to start.
+func (s *Server) checkedDial(wait time.Duration) http.RoundTripper {
 	dialer := &net.Dialer{
 		Timeout: 5 * time.Second,
 		ControlContext: func(ctx context.Context, network, address string, c syscall.RawConn) error {
@@ -101,19 +102,19 @@ func (s *Server) subsonicClient() *http.Client {
 			return nil
 		},
 	}
-	return &http.Client{
-		Timeout: 8 * time.Second,
-		Transport: markPlain{&http.Transport{
-			DialContext:           dialer.DialContext,
-			MaxIdleConns:          4,
-			IdleConnTimeout:       30 * time.Second,
-			TLSHandshakeTimeout:   5 * time.Second,
-			ResponseHeaderTimeout: 5 * time.Second,
-		}},
-		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return errors.New("redirects are not allowed for Navidrome")
-		},
-	}
+	return markPlain{&http.Transport{
+		DialContext:           dialer.DialContext,
+		MaxIdleConns:          4,
+		IdleConnTimeout:       30 * time.Second,
+		TLSHandshakeTimeout:   5 * time.Second,
+		ResponseHeaderTimeout: wait,
+	}}
+}
+
+func noRedirect(*http.Request, []*http.Request) error { return errors.New("redirects are not allowed") }
+
+func (s *Server) subsonicClient() *http.Client {
+	return &http.Client{Timeout: 8 * time.Second, Transport: s.checkedDial(5 * time.Second), CheckRedirect: noRedirect}
 }
 
 type navSettings struct {

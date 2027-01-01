@@ -85,7 +85,7 @@ function mark(text, q) {
 function build(hits) {
   const q = $('#q').value.trim().toLowerCase();
   if (!q && split()) return []; // nothing typed: only the bar
-  const pages = deps.NAV.map(([i, l, h]) => ({ g: tr('Go to'), t: l, s: '', href: h, lead: html`<span class="ic">${deps.ic(i)}</span>` }))
+  const pages = deps.menu().map(([i, l, h]) => ({ g: tr('Go to'), t: l, s: '', href: h, lead: html`<span class="ic">${deps.ic(i)}</span>` }))
     .filter((p) => !q || p.t.toLowerCase().includes(q));
   const found = hits.map((h) => ({
     g: tr({ artist: 'Artists', album: 'Albums', track: 'Tracks' }[h.kind]), t: h.title, q: true, s: h.sub ? html`${by(h)}` : '',

@@ -133,6 +133,7 @@ func (s *Server) routesAPI(mux *http.ServeMux) {
 		jsonOK(w, map[string]any{"now": n, "ver": s.ver.Load()}) // ver goes up on every change, so the page knows when to reload the list
 	})
 	r("home", s.apiHome)
+	mux.HandleFunc("GET /api/v1/foryou", s.requireLogin(s.apiForYou, false)) // also on a public profile
 	r("counts", func(w http.ResponseWriter, r *http.Request) {
 		if period := r.URL.Query().Get("period"); period != "" {
 			if _, ok := periodDays[period]; !ok {
@@ -214,15 +215,15 @@ func (s *Server) apiHome(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		ta, err := s.ranked("artist", p, cal, 5)
+		ta, err := s.shown("artist")(s.ranked("artist", p, cal, 5))
 		if err != nil {
 			return nil, err
 		}
-		tt, err := s.ranked("track", p, cal, 5)
+		tt, err := s.shown("track")(s.ranked("track", p, cal, 5))
 		if err != nil {
 			return nil, err
 		}
-		tal, err := s.St.Top("album", from, 8, 0)
+		tal, err := s.shown("album")(s.St.Top("album", from, 8, 0))
 		if err != nil {
 			return nil, err
 		}
@@ -308,12 +309,12 @@ func (s *Server) apiTop(w http.ResponseWriter, r *http.Request) {
 	part := kind + ":" + p + ":" + cal + ":" + strconv.Itoa(off) + "+" + strconv.Itoa(lim)
 	if r.URL.Query().Get("compare") == "1" {
 		s.cachedJSON(w, "ranking:"+part, func() (any, error) {
-			return s.chartPart("compare:"+kind+":"+p+":"+cal, off, lim, func(n int) ([]store.Item, error) { return s.ranked(kind, p, cal, n) })
+			return s.shown(kind)(s.chartPart("compare:"+kind+":"+p+":"+cal, off, lim, func(n int) ([]store.Item, error) { return s.ranked(kind, p, cal, n) }))
 		})
 		return
 	}
 	s.cachedJSON(w, "top:"+part, func() (any, error) {
-		return s.chartPart("top:"+kind+":"+p+":"+cal, off, lim, func(n int) ([]store.Item, error) { return s.St.Top(kind, s.since(p, cal), n, 0) })
+		return s.shown(kind)(s.chartPart("top:"+kind+":"+p+":"+cal, off, lim, func(n int) ([]store.Item, error) { return s.St.Top(kind, s.since(p, cal), n, 0) }))
 	})
 }
 
@@ -431,7 +432,7 @@ func (s *Server) apiList(kind string) http.HandlerFunc {
 				return s.St.PeriodList(k, q, sort, s.since(p, calendar(r)), limit, offset)
 			}
 		}
-		rows, err := list(kind, q, r.URL.Query().Get("sort"), qInt(r, "limit", 60), qInt(r, "offset", 0))
+		rows, err := s.shown(kind)(list(kind, q, r.URL.Query().Get("sort"), qInt(r, "limit", 60), qInt(r, "offset", 0)))
 		if err != nil {
 			jsonErr(w, 500, "Something went wrong")
 			return

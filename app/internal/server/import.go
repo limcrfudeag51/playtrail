@@ -104,7 +104,7 @@ func (s *Server) runImport(w http.ResponseWriter, r *http.Request) {
 	}
 	s.RestoreMu.RLock() // a restore must not swap the data while an import is writing
 	defer s.RestoreMu.RUnlock()
-	defer s.Changed() // also when it stopped halfway
+	defer func() { s.forgetPicks(); s.Changed() }() // also when it stopped halfway
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<30)
 	total, ok := s.readImport(w, r, s.St, imp, "Importing stopped halfway. Try again: what is already in is skipped", nil)
 	if !ok {

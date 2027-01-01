@@ -25,15 +25,19 @@ type Missing struct {
 const retryAfter = 7 * 24 * time.Hour
 
 // MissingImages lists items without a picture that were not tried recently: the ones never tried first (newest first),
-// then the retries, longest waiting first. That way items that keep failing do not hold up the rest.
-func (s *Store) MissingImages(kind string, limit int) ([]Missing, error) {
+// then the retries, longest waiting first. That way items that keep failing do not hold up the rest. With `only`, just those ids.
+func (s *Store) MissingImages(kind string, limit int, only ...int64) ([]Missing, error) {
 	cutoff := time.Now().Add(-retryAfter).Unix()
 	from, err := missingFrom(kind)
 	if err != nil {
 		return nil, err
 	}
+	among := ""
+	if len(only) > 0 {
+		among = ` AND x.id IN (` + idList(only) + `)`
+	}
 	return scanMissing(s.DB.Query(from+` LEFT JOIN image_tries t ON t.kind=? AND t.item_id=x.id
-		WHERE (x.image IS NULL OR x.image='') AND (t.at IS NULL OR t.at<=?) AND coalesce(`+ownPicture(kind)+`,'')!='none'
+		WHERE (x.image IS NULL OR x.image='') AND (t.at IS NULL OR t.at<=?) AND coalesce(`+ownPicture(kind)+`,'')!='none'`+among+`
 		ORDER BY t.at NULLS FIRST, x.id DESC LIMIT ?`, kind, cutoff, limit))
 }
 

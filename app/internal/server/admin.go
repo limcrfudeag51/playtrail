@@ -33,6 +33,11 @@ func (s *Server) routesAdmin(mux *http.ServeMux) {
 		w("POST /api/v1/follow/"+f.path+"/now", s.followNow(f))
 		w("DELETE /api/v1/follow/"+f.path, s.clearFollow(f))
 	}
+	mux.HandleFunc("GET /api/v1/ai", s.requireLogin(s.getAI, false))
+	w("POST /api/v1/ai", s.setAI)
+	w("DELETE /api/v1/ai", s.clearAI)
+	w("POST /api/v1/foryou/ai", s.askAI)
+	w("POST /api/v1/follow/lastfm/new", s.setNew)
 	mux.HandleFunc("GET /api/v1/privacy", s.requireLogin(s.getPrivacy, false))
 	w("POST /api/v1/privacy", s.setPrivacy)
 	mux.HandleFunc("GET /api/v1/images", s.requireLogin(s.imageStatus, false))
@@ -214,7 +219,7 @@ var optionalTables = []string{"artist_splits", "album_years", "merges", "merge_i
 var resetTables = []string{"playing", "image_tries", "relay_queue", "unplayed"}
 
 // Private settings stay on this server: a backup leaves them out, and a restore keeps the ones that are here.
-const privateSettings = `(k LIKE 'subsonic\_%' ESCAPE '\' OR k='follow_fm_key' OR k LIKE 'out\_last:%' ESCAPE '\')`
+const privateSettings = `(k LIKE 'subsonic\_%' ESCAPE '\' OR k IN ('follow_fm_key','ai_url','ai_key','ai_model') OR k LIKE 'out\_last:%' ESCAPE '\')`
 
 func scrubBackupDB(path string) error {
 	db, err := sql.Open("sqlite", "file:"+path)
@@ -414,6 +419,7 @@ func (s *Server) restore(w http.ResponseWriter, r *http.Request) {
 	if s.Art != nil {
 		missing = s.Art.RepairBroken()
 	}
+	s.forgetPicks()
 	s.Changed()
 	jsonOK(w, map[string]any{"ok": true, "listens": n, "missing": missing})
 }

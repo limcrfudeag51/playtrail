@@ -35,6 +35,7 @@ Playtrail keeps track of what you listen to, in every app, on your own server. B
 | --- | --- |
 | **History** | Jump to a date and see what you played, when and in which app. |
 | **Charts** | Your top artists, albums and tracks by day, week, month, year or all time. |
+| **For you** | Forgotten albums and artists that go with what you play now, worked out on your own server, and artists you do not know yet through Last.fm. |
 | **Year overview** | This year next to the last, from your busiest day to the artists you discovered. |
 | **Playtrail Rewind** | Your year as a story, with a card to save or share. |
 | **Households** | Everyone their own history, settings and keys on one server. |
