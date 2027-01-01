@@ -55,6 +55,7 @@ type lbRow struct {
 			Artists    []string `json:"artist_mbids"`
 			Names      []string `json:"artist_names"` // tells "Tyler, The Creator" from two artists
 			Player     string   `json:"media_player"`
+			Client     string   `json:"submission_client"` // "Playtrail": our own export
 			Recording  string   `json:"recording_mbid"`
 			Release    string   `json:"release_mbid"`
 		} `json:"additional_info"`
@@ -77,7 +78,8 @@ func (listenbrainz) Parse(r io.Reader, emit func(store.Listen) error, _ func(str
 			app = "listenbrainz"
 		}
 		return emit(store.Listen{Artists: artists, Exact: len(row.Meta.Info.Names) > 1, ArtistMBIDs: row.Meta.Info.Artists, Track: row.Meta.Track, Album: row.Meta.Release,
-			TrackMBID: row.Meta.Info.Recording, AlbumMBID: row.Meta.Info.Release, TS: int64(row.ListenedAt), Client: app, Duration: d})
+			TrackMBID: row.Meta.Info.Recording, AlbumMBID: row.Meta.Info.Release, TS: int64(row.ListenedAt), Client: app, Duration: d,
+			Own: row.Meta.Info.Client == "Playtrail"})
 	}
 	first, err := peekJSON(br)
 	if err != nil {

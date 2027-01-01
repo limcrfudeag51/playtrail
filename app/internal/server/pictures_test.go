@@ -96,6 +96,10 @@ func TestPictureList(t *testing.T) {
 			t.Errorf("%q: got %s, want %s", q, got, want)
 		}
 	}
+	var out struct{ Items []store.PictureItem } // the name under an album links to that artist
+	if err := json.Unmarshal(e.do("GET", "/api/v1/images/items?limit=2", nil, nil).Body.Bytes(), &out); err != nil || len(out.Items) != 2 || out.Items[0].ArtistID != 0 || out.Items[1].ArtistID != e.artist {
+		t.Errorf("artist of the album: %+v %v, want %d", out.Items, err, e.artist)
+	}
 	e.upload(e.album)
 	if got := e.list("q=often"); got != "0" {
 		t.Errorf("has a picture now: %s", got)
