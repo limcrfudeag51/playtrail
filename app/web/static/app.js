@@ -8,7 +8,7 @@ import { setAmbient } from './ambient.js';
 import { seg, segs, measure, place, placeAll } from './seg.js';
 import { syncMeta, homeMoves } from './theme.js';
 import { tr, LOC, TIME, translateStatic, softIn } from './i18n.js';
-import { albumRail, $, PERIODS, WHEN, periodQuery, anim, ls, state, reduced, ic, userAvatar, profileName, empty, runs, recentRow, bindRuns, topList, tile, nowCard, notNow, heatmap, clearObs, menuClear, reveal, riseIn, rewindYear } from './ui.js';
+import { albumRail, $, PERIODS, WHEN, periodQuery, anim, ls, state, reduced, ic, userAvatar, profileName, empty, runs, recentRow, bindRuns, topList, tile, nowCard, setNow, notNow, heatmap, clearObs, menuClear, reveal, riseIn, rewindYear } from './ui.js';
 import { chartsPage, chartsFromUrl, setRanking, comparisonLabel } from './rankings.js';
 import { libraryPage } from './library.js';
 import { historyPage, bindDelete } from './history.js';
@@ -41,7 +41,7 @@ const clock = () => { const d = new Date(); return `${d.toLocaleTimeString(LOC, 
 setInterval(() => document.querySelectorAll('[data-clock]').forEach((el) => { el.textContent = clock(); }), 10000);
 
 let nowAsked = null; // the question what plays now, while it is under way
-const askNow = () => (nowAsked ||= api('now').then((r) => { state.now = r.now; return r; }).finally(() => { nowAsked = null; }));
+const askNow = () => (nowAsked ||= api('now').then((r) => { setNow(r); return r; }).finally(() => { nowAsked = null; }));
 /** From memory Home is there at once, with what played last. Coming from Settings there is time to ask while that page leaves: else the card opens up in the middle of the entrance and pushes the list down. */
 const freshNow = () => { const known = { now: state.now }; return shown === '/settings' ? Promise.race([askNow().catch(() => known), new Promise((r) => setTimeout(r, 100, known))]) : known; };
 async function home(moving = false) {
@@ -982,7 +982,7 @@ async function pollNow() {
   pollBusy = true;
   try {
     const r = await api('now'), verChanged = r.ver !== pollVer;
-    state.now = r.now; pollVer = r.ver;
+    setNow(r); pollVer = r.ver;
     const slot = $('#nowslot'), key = nowKey(state.now), changed = slot && slot.dataset.key !== key;
     if ((changed || verChanged) && $('#welcome')) { document.dispatchEvent(new Event('playtrail:refresh')); return; } // the first listen may be in
     if (changed) slot.dataset.key = key;

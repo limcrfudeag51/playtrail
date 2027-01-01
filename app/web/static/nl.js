@@ -549,4 +549,6 @@ export default globalThis.playtrailWords = { // boot.js puts only the chosen lan
   'Change': 'Aanpassen',
   'This week': 'Deze week', 'This month': 'Deze maand',
   'Enter your password to log out this device.': 'Vul je wachtwoord in om dit apparaat uit te loggen.', 'Enter your password to log out all other devices.': 'Vul je wachtwoord in om alle andere apparaten uit te loggen.', 
+  'Show what plays now': 'Toon wat er nu speelt',
+  'With how far the track is. Asks Last.fm every 10 seconds while a page is open.': 'Met hoe ver het nummer is. Vraagt het Last.fm elke 10 seconden zolang er een pagina open is.',
 };

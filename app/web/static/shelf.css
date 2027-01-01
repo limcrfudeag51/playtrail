@@ -73,7 +73,7 @@
   & .top2 .perrow{margin:0;gap:12px 22px} & .top2 .stats{margin:14px 0 0;font-size:13.5px} & .top2 .stats .num>.i{display:none}
   & .col-r{& .h2s,& .sub,& .legend,& .heatd{display:none} & .heatw{grid-template-columns:0 1fr;gap:4px 0;margin:0} & .heat{grid-column:2;gap:2px} & .heat button{border-radius:1px}}
   & .cpentry{margin:0 0 8px} & .hcols{gap:28px;margin:0} & .hcols h2,& .cpentry+.hcols.cols h2{margin:0 0 10px;font-size:17px;line-height:24px} & #view:has(>.top2)>h2{margin:40px 0 14px;font-size:17px;line-height:24px} & .hcols h2 .hl,& h2 .hl{color:var(--text)}
-  & #nowslot:has(.row){display:contents;& .row{border:0} & .r{color:var(--accent-text)!important}}
+  & #nowslot:has(.row){display:contents;& .row{border:0} & .nowp{bottom:-6px} & .r{color:var(--accent-text)!important}}
   & .hcols .rankchange{display:none} & .cpentry .rankhint{display:none}
   & .more{margin-top:12px}
 
