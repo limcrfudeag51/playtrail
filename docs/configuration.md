@@ -75,6 +75,8 @@ Online lookups can send artist and album names to a provider. You can switch eac
 
 Spotify artwork is optional. Set both `PLAYTRAIL_SPOTIFY_CLIENT_ID` and `PLAYTRAIL_SPOTIFY_CLIENT_SECRET` to enable it. Both are unset by default. To track Spotify plays, see [Music sources](connecting.md).
 
+With a Last.fm account under **Settings → Connections** and an API key, Playtrail also asks Last.fm for album covers. It is asked last, for what the other sources do not have.
+
 ## Privacy
 
 | Variable | Default | Purpose |

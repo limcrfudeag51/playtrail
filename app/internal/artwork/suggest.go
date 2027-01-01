@@ -142,7 +142,7 @@ func (f *Fetcher) candidates(ctx context.Context, kind string, m store.Missing) 
 		}})
 	}
 	for _, src := range f.Sources {
-		if s, ok := src.(suggester); ok && !egress.Off(ctx, src.ID()) {
+		if s, ok := src.(suggester); ok && usable(ctx, src) {
 			all = append(all, asked{src.ID(), func(ctx context.Context) ([]candidate, error) {
 				ctx = egress.To(ctx, src.ID())
 				got, err := s.Suggest(ctx, kind, m)

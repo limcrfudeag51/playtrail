@@ -280,7 +280,7 @@ export default globalThis.playtrailWords = { // boot.js puts only the chosen lan
   'Only when you paste a link yourself. That website sees one download.': 'Alleen als je zelf een link plakt. Die website ziet één download.',
   'Looks for a new version of Playtrail. Gets nothing about you or your music.': 'Kijkt of er een nieuwe versie van Playtrail is. Krijgt niets over jou of je muziek.',
   'Fetches your listens. Gets your user name there.': 'Haalt je luisterbeurten op. Krijgt je gebruikersnaam daar.',
-  'Fetches your listens. Gets your user name and API key there.': 'Haalt je luisterbeurten op. Krijgt je gebruikersnaam en API-sleutel daar.', 'Forwarding': 'Doorsturen',
+  'Fetches your listens, and album covers. Gets your user name and API key there, and the names of artists and albums.': 'Haalt je luisterbeurten en albumhoezen op. Krijgt je gebruikersnaam en API-sleutel daar, en de namen van artiesten en albums.', 'Forwarding': 'Doorsturen',
   'Passes on every listen: artist, track, album and time. What you play while it is off is not sent later.': 'Stuurt elke luisterbeurt door: artiest, nummer, album en tijd. Wat je luistert terwijl het uit staat, wordt later niet alsnog verstuurd.', 'Switched off on the server.': 'Uitgezet op de server.',
   'Switched off by the main user.': 'Uitgezet door de hoofdgebruiker.', 'Last contact: {when}.': 'Laatste contact: {when}.', 'No contact yet.': 'Nog geen contact.',
   'Your own server, at {url}. “Send nothing out” leaves it on.': 'Je eigen server, op {url}. “Niets naar buiten” laat hem aan.', 'Your own server.': 'Je eigen server.',

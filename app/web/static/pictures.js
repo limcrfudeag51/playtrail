@@ -7,7 +7,7 @@ import { ic, empty, reduced, reveal } from './ui.js';
 import { seg, place, activate } from './seg.js';
 import { logo, logoMode } from './apps.js';
 
-const SOURCE = { navidrome: 'Navidrome', spotify: 'Spotify', caa: 'Cover Art Archive', deezer: 'Deezer', itunes: 'Apple Music' };
+const SOURCE = { navidrome: 'Navidrome', spotify: 'Spotify', caa: 'Cover Art Archive', deezer: 'Deezer', itunes: 'Apple Music', lastfm: 'Last.fm' };
 /** Where a suggestion comes from: a small logo on the picture, drawn or original as chosen in Settings → Display; the name is in the tooltip and the label of the button. */
 const origin = (from) => html`<span class="sg-from" aria-hidden="true">${from === SOURCE.caa ? ic('image') : raw(logo(from, 'i ap', logoMode() === 'real'))}</span>`;
 const PAGE = 60;

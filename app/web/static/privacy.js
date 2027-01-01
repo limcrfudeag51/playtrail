@@ -18,7 +18,7 @@ const LOOKUPS = {
 };
 const CONNECTIONS = {
   listenbrainz: ['ListenBrainz', 'Fetches your listens. Gets your user name there.'],
-  lastfm: ['Last.fm', 'Fetches your listens. Gets your user name and API key there.'],
+  lastfm: ['Last.fm', 'Fetches your listens, and album covers. Gets your user name and API key there, and the names of artists and albums.'],
   relay: ['Forwarding', 'Passes on every listen: artist, track, album and time. What you play while it is off is not sent later.'],
 };
 

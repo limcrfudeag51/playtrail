@@ -698,6 +698,7 @@ export default globalThis.playtrailWords = { // boot.js puts only the chosen lan
   'Passes on every listen: artist, track, album and time. What you play while it is off is not sent later.': 'Transmet chaque écoute : artiste, titre, album et heure. Ce que tu écoutes pendant qu’il est désactivé n’est pas envoyé plus tard.', 'Switched off on the server.': 'Désactivé sur le serveur.',
   'Switched off by the main user.': 'Désactivé par l’utilisateur principal.', 'Last contact: {when}.': 'Dernier contact : {when}.', 'No contact yet.': 'Aucun contact pour l’instant.',
   'Your own server, at {url}. “Send nothing out” leaves it on.': 'Ton propre serveur, à l’adresse {url}. « Ne rien envoyer » le laisse actif.',
+  'Fetches your listens, and album covers. Gets your user name and API key there, and the names of artists and albums.': 'Récupère tes écoutes et les pochettes d’albums. Reçoit ton nom d’utilisateur et ta clé API sur ce service, et les noms des artistes et des albums.', 'Forwarding': 'Transfert',
   'Your own server.': 'Ton propre serveur.', 'This is switched off in Settings → Privacy': 'C’est désactivé dans Réglages → Confidentialité',
   'Switched off in Privacy': 'Désactivé dans Confidentialité', 'Paused': 'En pause',
   'Fetch now': 'Récupérer maintenant', 'Nothing new': 'Rien de nouveau', '{n} new': 'Nouvelles écoutes : {n}', 'Still fetching': 'Encore en cours', '{n} playing': '{n} en lecture', 'Nothing playing': 'Rien en lecture',

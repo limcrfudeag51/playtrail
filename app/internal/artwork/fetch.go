@@ -80,7 +80,13 @@ func (f *Fetcher) gated(ctx context.Context) context.Context {
 // Searching reports whether any source is switched on, so whether looking for pictures makes sense.
 func (f *Fetcher) Searching() bool {
 	ctx := f.gated(context.Background())
-	return slices.ContainsFunc(f.Sources, func(s Source) bool { return !egress.Off(ctx, s.ID()) })
+	return slices.ContainsFunc(f.Sources, func(s Source) bool { return usable(ctx, s) })
+}
+
+// usable reports whether a source is switched on and has what it needs.
+func usable(ctx context.Context, s Source) bool {
+	r, ok := s.(interface{ Ready() bool })
+	return !egress.Off(ctx, s.ID()) && (!ok || r.Ready())
 }
 
 func (f *Fetcher) stale(ctx context.Context) bool {
@@ -343,7 +349,7 @@ func (f *Fetcher) questions(kind string, m store.Missing, library bool) (out []q
 	}
 	online := func(src Source, find func(context.Context) (string, error)) {
 		out = append(out, question{src.ID(), func(ctx context.Context) ([]byte, error) {
-			if egress.Off(ctx, src.ID()) {
+			if !usable(ctx, src) {
 				return nil, nil
 			}
 			ctx = egress.To(ctx, src.ID())

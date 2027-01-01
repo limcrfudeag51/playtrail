@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -161,6 +162,9 @@ func send(ctx context.Context, hc *http.Client, req *http.Request, v any) (statu
 	}
 	resp, err := c.Do(req)
 	if err != nil {
+		if u, ok := err.(*url.Error); ok && req.URL.Query().Has("api_key") { // the key stays out of the log
+			u.URL, _, _ = strings.Cut(u.URL, "?")
+		}
 		return 0, "", err
 	}
 	defer resp.Body.Close()
