@@ -45,7 +45,7 @@ Keep the Compose file, server data directory and downloaded backups private. You
 
 ### Check where a release came from
 
-From 0.6.0-beta.3, GitHub signs the Docker image and the Android app while building them. With the [GitHub CLI](https://cli.github.com) you can check that a file was built in this repository:
+From 0.6.0, GitHub signs the Docker image and the Android app while building them. With the [GitHub CLI](https://cli.github.com) you can check that a file was built in this repository:
 
 ```bash
 gh attestation verify oci://ghcr.io/limcrfudeag51/playtrail:VERSION -R limcrfudeag51/playtrail

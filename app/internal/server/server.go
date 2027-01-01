@@ -58,6 +58,7 @@ type Server struct {
 	ctx        context.Context
 	nd         *http.Client   // Navidrome client (blocked addresses checked on every dial)
 	jobs       sync.WaitGroup // short background jobs (Navidrome covers); Wait before closing the store
+	fullCover  sync.Map       // albums that got their Navidrome cover at full size since the start (navcover.go)
 	following  sync.Map       // services being fetched right now, one run each (follow.go)
 	bioMu      sync.Mutex     // one bio at a time (bios.go)
 	outMu      sync.Mutex
