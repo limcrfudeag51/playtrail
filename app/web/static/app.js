@@ -1,4 +1,4 @@
-import { html, raw, api, get, inMemory, track, recheck, forget, dropPictures, AuthError, onAuth, fmtNum, hours, announce, toast, confirmModal, keepUpdatesOff, checkUpdate, movedPages } from './lib.js';
+import { html, raw, api, get, warm, inMemory, track, recheck, forget, dropPictures, AuthError, onAuth, fmtNum, hours, announce, toast, confirmModal, keepUpdatesOff, checkUpdate, movedPages } from './lib.js';
 import { initPalette, openPalette } from './palette.js';
 import { initContextMenu, openMenu } from './ctxmenu.js';
 import { spring, project, rubberband } from './spring.js';
@@ -49,8 +49,8 @@ async function home(moving = false) {
   const wy = rewindYear(), wanted = wy && ls.get('playtrail-rewind-hidden') !== String(wy);
   const url = 'home?' + periodQuery(state.period);
   const [nowRes, d, heat, [bigArtists, bigAlbums], tracks, wrap] = await Promise.all([inMemory(url) && !nowAsked ? freshNow() : askNow(), get(url), get('heatmap'), askGrids(), askTracks(),
-    wanted ? get('year?y=' + wy).catch((e) => { if (e instanceof AuthError) throw e; return null; }) : null]);
-  const moves = homeMoves() === 'on', rewind = wrap?.year === wy && wrap.total > 0;
+    wanted ? get('year?any=1&y=' + wy).catch((e) => { if (e instanceof AuthError) throw e; return null; }) : null]);
+  const moves = homeMoves() === 'on', rewind = wrap?.year === wy && (wrap.any ?? wrap.total > 0);
   const comparison = moves && d.period!=='all' && d.total ? html`<p class="rankhint">${comparisonLabel(d.period)}</p>` : '';
   const chartsLink = html`<a class="cplink" href="/charts">${ic('chart')}${tr("All charts")} ${ic('next')}</a>`;
   const sentence = d.total === 0 ? html`${tr(WHEN[d.period][1])}`
@@ -78,7 +78,10 @@ async function home(moving = false) {
     ${!now && !d.recent.length ? empty('clock', 'Nothing played yet', 'Your listens show up here as soon as they come in.') : ''}`,
   };
   if (moving) return { title: tr('Order of Home'), tint: d.topArtists[0]?.image || d.topAlbums[0]?.image, body: orderBody(lists, blocks),
-    after: () => bindOrder(view, () => { history.replaceState(history.state, '', '/'); navigate('/', false); }) };
+    after: () => bindOrder(view, () => {
+      if (trail.at(-1) === '/settings') { history.back(); return; } // where you came from, at the same spot
+      import('./settings.js').then((m) => m.openSettings('homepage', () => { history.replaceState(history.state, '', '/settings'); navigate('/settings', false); }));
+    }) };
   return { title: tr('Home'), tint: d.topArtists[0]?.image || d.topAlbums[0]?.image, body: html`
     <div class="top2"><div class="col-l">
       <div class="date" data-clock>${clock()}</div>
@@ -94,6 +97,7 @@ async function home(moving = false) {
   after() {
     chartsSpot(view.querySelector('.top2'));
     bindGrids(view);
+    if (rewind) setTimeout(() => { if (shown === '/' && !document.hidden) for (const path of ['year?y=' + wy, 'year']) warm(path); }, 1500); // the button and Year overview in the menu open at once, and Home did not have to wait for it
     const recent = $('#nowslot').parentElement;
     [...recent.children].slice(1).forEach((r, i) => stamp(r, shownRuns[i]));
     bindRuns(recent); bindDelete(recent, () => {});
@@ -105,7 +109,8 @@ async function home(moving = false) {
       state.kept['/'] = state.recentN += 10; state.recentLimit = Math.min(200, state.recentLimit + 60);
       try {
         const end = await addFresh($('#nowslot'), true, false);
-        const rows = $('#nowslot').parentElement.querySelectorAll(':scope > .row, :scope > .run');
+        if (!recent.isConnected) return; // on another page meanwhile
+        const rows = recent.querySelectorAll(':scope > .row, :scope > .run');
         riseIn([...rows].slice(had), 0);
         if (end) more.hidden = true;
       } finally { more.disabled = false; }
@@ -121,6 +126,9 @@ function changeChartLimit(value) {
 function changeSpan(which, change, dir) {
   switchView(change).then(() => { $(`[data-cal=${which}] .btn`)?.focus({ preventScroll: true }); slideIn(dir); });
 }
+
+/** The ranking changed while a next part came in: the same list again, where you are. */
+const redrawList = () => render(location.pathname, scrollY, false, 0, { quiet: true, still: true });
 
 /* ---------- router ---------- */
 const editHooks = { refresh: () => { forget(); return render(location.pathname, scrollY, false, 0, { quiet: true }); }, go: (p, gone) => (gone && gone === location.pathname ? makeWay(gone, p) : navigate(p)) };
@@ -160,12 +168,12 @@ function switchYear(to, from) {
 
 const ROUTES = [
   [/^\/$/, () => home()], [/^\/order$/, () => home(Boolean(state.me?.authed && state.me.grids))], [/^\/artists$/, () => libraryPage('artist', tr('Artists'))], [/^\/albums$/, () => libraryPage('album', tr('Albums'))],
-  [/^\/tracks$/, () => libraryPage('track', tr('Tracks'))], [/^\/loved$/, lovedPage], [/^\/history(?:\/(\d{4}-\d{2}-\d{2}))?$/, (m) => historyPage(m[1], navigate)], [/^\/charts$/, () => chartsPage(changeChartLimit, changeSpan)],
+  [/^\/tracks$/, () => libraryPage('track', tr('Tracks'))], [/^\/loved$/, lovedPage], [/^\/history(?:\/(\d{4}-\d{2}-\d{2}))?$/, (m) => historyPage(m[1], navigate)], [/^\/charts$/, () => chartsPage(changeChartLimit, changeSpan, redrawList)],
   [/^\/settings$/, async () => (await import('./settings.js')).settingsPage()], [/^\/year(?:\/(\d{4}))?$/, (m) => yearPage(m[1], switchYear, switchMonth)],
   [/^\/artist\/(\d+)$/, (m) => artistPage(m[1], editHooks)], [/^\/album\/(\d+)$/, (m) => albumPage(m[1], editHooks)],
 ];
 
-document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG') e.target.classList.add('on'); }, true);
+document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG') { e.target.classList.add('on'); e.target.closest('.uav')?.classList.add('loaded'); } }, true);
 document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') { e.target.closest('.sl,.av')?.classList.remove('has-img'); e.target.remove(); } }, true); // keep the generated artwork
 
 const menuItem = (path) => (path.startsWith('/artist/') ? '/artists' : path.startsWith('/album/') ? '/albums' : path.startsWith('/history') ? '/history' : path.startsWith('/year') ? '/year' : path === '/order' ? '/' : path === '/loved' ? '/tracks' : path === '/charts' ? `/${state.tab}s` : path); // Charts sits in the library: light up the category it shows
@@ -295,6 +303,11 @@ function recordAt(hero) {
 /** While a cover flies the browser gives every click to <html>. Such a click ends the flight and goes to what is under it.
  *  The second click of a double click does not: that one was still meant for the page before. */
 let flight = null;
+/** Enough of it in view to fly from or to: a cover that is scrolled away would drop in from above, right across the page. */
+function inSight(el) {
+  const r = el.getBoundingClientRect(), top = $('.top')?.getBoundingClientRect().bottom || 0, bar = $('#tabbar')?.getBoundingClientRect(), low = bar?.height ? bar.top : innerHeight;
+  return Math.min(r.bottom, low) - Math.max(r.top, top) > r.height / 3;
+}
 addEventListener('click', async (e) => {
   if (!flight || !e.isTrusted || e.target !== document.documentElement || e.detail > 1 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   const { clientX, clientY } = e, vt = flight;
@@ -306,7 +319,9 @@ addEventListener('click', async (e) => {
 }, true);
 let clearPortrait;
 /** A named group paints above the flying photo; the root snapshot would sit below it. */
-const titleAbove = () => view.querySelector('.hero h1')?.style.setProperty('view-transition-name', 'hero-title');
+const titleAbove = () => flyAs(view.querySelector('.hero h1'), 'hero-title');
+/** Names a part of the flight from page to page; without a name it is over. The class is for shelf.css: a :has() that looks inside style would have the browser go over the whole page again at every style that changes, also of what merely moves. */
+function flyAs(el, name = '') { if (!el) return; el.style.viewTransitionName = name; el.classList.toggle('vt', Boolean(name)); }
 /** The rest of an early page. The banner, the cover (it may still be flying) and the title element stay as they are. */
 function fillEarly(page) {
   const t = document.createElement('template'); t.innerHTML = page.body.__raw;
@@ -366,8 +381,10 @@ let shown = location.pathname; // the page on screen: going back flies its cover
 let segPrev = null;
 /** opts.quiet: stay on the current page while loading (no skeleton); opts.morph: the cover element that grows into the detail page. */
 let tinted; // the picture the page colour comes from
+let leaving = null; // the window Settings → Pictures, on the way to another page
 async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
   const token = ++navToken, asks = track();
+  if (path !== shown) leaving = pictures(); // goes when the new page is there, also when you are back before that
   lightTab(path);
   clearPortrait?.(); clearPortrait = null;
   const prevThumbs = segPrev; segPrev = null; // belongs to this render only; a render that gets overtaken must not leave it behind
@@ -385,7 +402,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     } else page = hit ? await load : { title: tr('Not found'), body: html`<h1 class="ttl">${tr('Not found')}</h1><p class="muted">${tr('This page does not exist.')} <a href="/" style="text-decoration:underline">${tr('Back to home')}</a></p>` };
   } catch (e) {
     clearTimeout(wait);
-    if (e instanceof AuthError) return; // the login screen is already open (see onAuth)
+    if (e instanceof AuthError) { leaving?.remove(); leaving = null; return; } // the login screen is already open (see onAuth)
     page = failed(e);
   }
   clearTimeout(wait);
@@ -402,6 +419,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     const was = shown; shown = path; if (page.title) titles.set(path, page.title);
     if (path !== was && !opts.swiped) farewell(view.querySelector(':scope>.banner'));
     const prev = cameFrom.get(path), back = page.back && prev && prev !== path ? [prev, titles.get(prev) || page.back[1]] : page.back;
+    leaving?.remove(); leaving = null;
     document.querySelectorAll('#app > :not(#view)').forEach((el) => { el.inert = false; }); // the edit window may have been left open
     view.innerHTML = (back ? html`<a class="back" href="${back[0]}" data-back>${ic('back')}${back[1]}</a>`.__raw : '') + page.body.__raw;
     if (!ready && small()) sharpen(hero(), small());
@@ -418,6 +436,7 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
     else if (enter && !opts.still) { void view.offsetWidth; view.classList.add('enter'); if (opts.morph) view.classList.add('m'); } // 'm': the hero must not fade in while the cover flies to it
     if (before) slideDay(before, dir);
     anim.still = Boolean(opts.still); page.after?.(); anim.still = false;
+    keepList(path);
     if (toCog && path === '/settings') enterSettings();
     if ((enter || dir) && !opts.still && !opts.hold) { countUp(view); stagger(view); } // hold: the totals did not change, so they do not count up again
     glassSafe(view);
@@ -454,50 +473,51 @@ async function render(path, scroll = 0, enter = true, dir = 0, opts = {}) {
   if (from && flies) {
     const big = !opts.back && page.tint && new Image();
     if (big) { big.src = `/img/${encodeURIComponent(page.tint)}/640`; ready = await Promise.race([big.decode().then(() => true, () => false), new Promise((r) => setTimeout(r, small() ? 30 : 250, false))]); if (token !== navToken) return; } // the small one can fly (sharpen); without it the sharp one must be ready when it lands
-    document.querySelectorAll('[style*="view-transition-name"]').forEach((x) => x.style.removeProperty('view-transition-name')); // a quick second click left one behind
-    const image = from.querySelector('img');
-    const start = image?.naturalWidth && (from.closest('.yposter') || (opts.back && path.startsWith('/year'))) ?
+    document.querySelectorAll('.vt').forEach((x) => flyAs(x)); // a quick second click left one behind
+    const image = from.querySelector('img'), near = inSight(from); // out of view: only the other end is named, and that one comes up in its own place (app.css)
+    const start = near && image?.naturalWidth && (from.closest('.yposter') || (opts.back && path.startsWith('/year'))) ?
       portraitFrame(from, image) : null;
-    if (start && from.closest('.yposter')) from.nextElementSibling.style.viewTransitionName = 'month-caption';
+    if (start && from.closest('.yposter')) flyAs(from.nextElementSibling, 'month-caption');
     if (start && opts.back) titleAbove(); // the shrinking photo passes under the artist name, not over it
     const a = from.getBoundingClientRect();
-    const disc = opts.back ? recordAt(from.parentElement) : null; let slide = null; // the record slides into its sleeve on the way back
-    from.style.viewTransitionName = 'hero';
+    const disc = near && opts.back ? recordAt(from.parentElement) : null; let slide = null; // the record slides into its sleeve on the way back
+    if (near) flyAs(from, 'hero');
     const bars = [[$('.top'), 'topbar'], [$('#tabbar'), 'tabbar']];
-    bars.forEach(([bar, name]) => { bar.style.viewTransitionName = name; }); // the cover flies under the bars at the top and the bottom
+    if (!from.closest('#picbox')) bars.forEach(([bar, name]) => { flyAs(bar, name); }); // the cover flies under the bars at the top and the bottom
     const vt = document.startViewTransition(() => {
-      from.style.viewTransitionName = '';
+      flyAs(from);
       if (token !== navToken) return;
       commit();
       const h = landing();
-      if (!h) return;
-      h.style.viewTransitionName = 'hero';
+      if (!h || !inSight(h)) return;
+      flyAs(h, 'hero');
+      if (h.closest('#picbox')) bars.forEach(([bar]) => flyAs(bar)); // they lie behind that window
       if (disc) {
         const c = h.getBoundingClientRect(), at = (x, y, k) => `translate(${x - disc.size / 2}px,${y - disc.size / 2}px) scale(${k})`;
         slide = [at(disc.x, disc.y, 1), at(c.x + c.width / 2, c.y + c.height / 2, c.width / a.width)];
       }
-      const no = opts.back && h.parentElement.matches('.cpimage') && h.parentElement.querySelector(':scope>b');
+      const no = near && opts.back && h.parentElement.matches('.cpimage') && h.parentElement.querySelector(':scope>b');
       if (no) {
         const c = h.getBoundingClientRect(), m = no.getBoundingClientRect(), k = a.width / c.width; // as far below the big cover as below the small one
-        no.style.viewTransitionName = 'medal';
+        flyAs(no, 'medal');
         medal = [no, `translate(${a.x + a.width / 2 + (m.x + m.width / 2 - c.x - c.width / 2) * k - m.width / 2}px,${a.y + a.height / 2 + (m.y + m.height / 2 - c.y - c.height / 2) * k - m.height / 2}px) scale(${k})`, `translate(${m.x}px,${m.y}px)`];
       }
       if (start && (!opts.back || h.closest('.yposter')) && h.querySelector('img')?.src === image.src) {
-        if (opts.back) h.nextElementSibling.style.viewTransitionName = 'month-caption'; else titleAbove();
+        if (opts.back) flyAs(h.nextElementSibling, 'month-caption'); else titleAbove();
         clearPortrait = preparePortrait(image, start, portraitFrame(h, image));
       }
     });
-    flight = vt; vt.finished.catch(() => {}).then(() => { if (flight === vt) { flight = null; bars.forEach(([bar]) => bar.style.removeProperty('view-transition-name')); } });
+    flight = vt; vt.finished.catch(() => {}).then(() => { if (flight === vt) { flight = null; bars.forEach(([bar]) => flyAs(bar)); } });
     const rest = vt.updateCallbackDone.then(fill, () => {});
     vt.ready.then(() => medal && document.documentElement.animate({ transform: medal.slice(1) }, { pseudoElement: '::view-transition-group(medal)', duration: 400, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' })).catch(() => {}); // the same flight as group(hero) in app.css
     vt.ready.then(() => slide && document.documentElement.animate({ transform: slide }, { pseudoElement: '::view-transition-group(record)', duration: 400, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' })).catch(() => {});
     await vt.finished.catch(() => {});
-    medal?.[0].style.removeProperty('view-transition-name');
+    flyAs(medal?.[0]);
     if (token === navToken) {
       const target = landing();
-      target?.style.removeProperty('view-transition-name');
-      if (target?.closest('.yposter')) target.nextElementSibling.style.removeProperty('view-transition-name');
-      view.querySelector('.hero h1')?.style.removeProperty('view-transition-name');
+      flyAs(target);
+      if (target?.closest('.yposter')) flyAs(target.nextElementSibling);
+      flyAs(view.querySelector('.hero h1'));
       clearPortrait?.(); clearPortrait = null;
     }
     await rest;
@@ -594,15 +614,17 @@ const isDetail = (p) => /^\/(album|artist)\/\d+$/.test(p);
 const cameFrom = new Map(); // detail page -> page that opened it, for the back link
 const titles = new Map(); // path -> page title, for the back link's label
 const picked = new Map(); // "from|to" -> which of the covers linking to "to" was clicked on "from"
+/** The window Settings → Pictures, when it is open: its covers and names fly to their page and back, like those on a page. */
+const pictures = () => document.getElementById('picbox');
 /** The cover on the current page that leads to href: the one clicked last time, else the first. */
 function coverIn(href, from) {
-  const links = [...view.querySelectorAll(`a[href="${href}"]`)].filter((a) => a.querySelector('.sl,.av'));
+  const links = [...(pictures() || view).querySelectorAll(`a[href="${href}"]`)].filter((a) => a.querySelector('.sl,.av'));
   return (links[picked.get(from + '|' + href)] || links[0])?.querySelector('.sl,.av') || null;
 }
 const viaName = new Set(); // "from|to": the artist page was opened from a name, so back and forward fly to that name
 /** The artist name on the current page that leads to href: the one clicked last time, else the first. */
 function nameIn(href, from) {
-  const spans = view.querySelectorAll(`.by[data-artist="${href.split('/').pop()}"]`);
+  const spans = (pictures() || view).querySelectorAll(`.by[data-artist="${href.split('/').pop()}"]`);
   return spans[picked.get(from + '|' + href + '|n')] || spans[0] || null;
 }
 let hIdx = history.state?.i ?? 0; // position in the browser history: tells back from forward on popstate
@@ -624,6 +646,14 @@ function navigate(path, push = true, opts = {}) {
   return render(path, 0, true, dir, dir ? { ...opts, quiet: true } : opts);
 }
 
+/** Home and the charts share the chosen period. Each step in the history remembers its own, so back shows the one you left there. */
+const listed = (path) => path === '/' || path === '/charts';
+const keepList = (path) => { if (listed(path) && path === location.pathname) history.replaceState({ ...history.state, list: { period: state.period, tab: state.tab } }, ''); };
+function ownList() {
+  const l = listed(location.pathname) && history.state?.list;
+  if (l && PERIODS.some(([k]) => k === l.period)) { state.period = l.period; state.tab = l.tab; }
+}
+
 /** What builds this page; it also puts its answers in memory. Never for the settings: those must be up to date. */
 const pageFor = (path) => { const [m, fn] = ROUTES.map(([re, f]) => [path.match(re), f]).find(([x]) => x) || []; return m && path !== '/settings' ? async () => fn(m) : null; };
 /** A finger on a link: its page is fetched while the tap still goes on. On a cover it waits a moment, because a scroll starts there too. */
@@ -634,7 +664,7 @@ function ahead(e) {
   const path = a.dataset.artist ? '/artist/' + a.dataset.artist : a.getAttribute('href');
   aheadTimer = setTimeout(() => {
     if (path === location.pathname) return;
-    if (path === '/settings') { import('./settings.js').catch(() => {}); return; } // never from memory
+    if (path === '/settings') { import('./settings.js').then((m) => m.askEarly()).catch(() => {}); return; } // never from memory
     pageFor(path)?.().catch(() => {}); // the tap itself shows what went wrong
     const src = isDetail(path) && a.querySelector('.sl img,.av img')?.getAttribute('src');
     if (src) new Image().src = src.replace(/^(\/img\/[^/]+)\/\d+$/, '$1/640'); // the sharp cover it opens with
@@ -646,8 +676,9 @@ addEventListener('pointercancel', () => clearTimeout(aheadTimer), { passive: tru
 /** Day/Week/Month and Artists/Tracks/Albums: same page, the scroll position stays, no intro animation. */
 function switchView(change) {
   segPrev = segs(view).map(measure);
-  const f = document.activeElement?.closest?.('.seg :is([data-per],[data-tab],[data-rise])'), at = f && ['per', 'tab', 'rise'].find((k) => k in f.dataset), refocus = f && `[data-${at}="${f.dataset[at]}"]`;
+  const f = document.activeElement?.closest?.('.seg :is([data-per],[data-tab]),[data-rise]'), at = f && ['per', 'tab', 'rise'].find((k) => k in f.dataset), refocus = f && (at === 'rise' ? '[data-rise]' : `[data-${at}="${f.dataset[at]}"]`); // Compare turns into its ✕, and back
   change?.();
+  delete state.kept['/charts']; // another list starts at the top again
   anim.charts = false;
   return render(location.pathname, scrollY, false, 0, { quiet: true }).finally(() => { anim.charts = true; if (refocus) view.querySelector(refocus)?.focus({ preventScroll: true }); }); // keyboard focus stays on the chosen tab
 }
@@ -744,6 +775,7 @@ document.addEventListener('click', (e) => {
   navigate(href, true, cover ? { morph: cover } : {}).then(() => { if (a.dataset.to) document.getElementById(a.dataset.to)?.scrollIntoView(); });
 });
 addEventListener('popstate', (e) => { // back/forward: the same intro animations as a click, at the old scroll position
+  ownList();
   const now = movedPages.get(location.pathname);
   if (now) { trail.forEach((p, k) => { if (p === location.pathname) trail[k] = now; }); history.replaceState(history.state, '', now); }
   chartsFromUrl();
@@ -779,7 +811,7 @@ document.addEventListener('keydown', (e) => {
 /* chart tooltips */
 const tip = $('#tip');
 let tipTimer;
-const hideTip = () => { clearTimeout(tipTimer); tip.style.opacity = 0; };
+const hideTip = () => { clearTimeout(tipTimer); if (tip.style.opacity !== '0') tip.style.opacity = 0; }; // runs on every scroll and every move of the mouse
 function showTip(text, x, y) { // stays inside the window: left/right edge, and below the pointer when there is no room above
   tip.textContent = text; tip.style.opacity = 1;
   const w = tip.offsetWidth, h = tip.offsetHeight;
@@ -872,18 +904,21 @@ let glassSel;
 function glassIn(root) {
   if (!glassSel) {
     const found = new Set(), read = (rules) => { for (const r of rules) { if (r.selectorText && /blur|var/.test(r.style.backdropFilter || r.style.webkitBackdropFilter || '') && !r.selectorText.includes('::')) found.add(r.selectorText); if (r.cssRules) read(r.cssRules); } };
-    for (const s of document.styleSheets) read(s.cssRules);
+    for (const s of document.styleSheets) { try { read(s.cssRules); } catch { /* added by a browser extension: not ours to read */ } }
     glassSel = [...found].join(',');
   }
   return [...root.querySelectorAll(glassSel)].filter(isGlass);
 }
 function glassSafe(root) {
+  if (document.documentElement.dataset.blur === 'off') return; // nothing is glass
+  const moving = root.getAnimations({ subtree: true }).filter((a) => a.effect?.target && !a.effect.pseudoElement);
+  if (!moving.length) return; // the page is simply there: no need to look every part up
   const glass = new Set(glassIn(root)), around = new Set(); // around: every element with glass somewhere inside it
   for (const g of glass) for (let p = g.parentElement; p && p !== root && !around.has(p); p = p.parentElement) around.add(p);
   if (!glass.size) return;
-  for (const a of root.getAnimations({ subtree: true })) {
-    const el = a.effect?.target;
-    if (!around.has(el) || a.effect.pseudoElement || glass.has(el)) continue;
+  for (const a of moving) {
+    const el = a.effect.target;
+    if (!around.has(el) || glass.has(el)) continue;
     const kf = a.effect.getKeyframes();
     if (!kf.some((k) => 'opacity' in k)) continue;
     a.effect.setKeyframes(kf.map(({ opacity, computedOffset, ...k }) => k));
@@ -1069,6 +1104,7 @@ const ssoSays = (how, name) => new Map([
   ['failed', tr('Something went wrong with {name}. Use your password for now; the server log has the reason.', { name })],
 ]).get(how) || '';
 
+let firstPage;
 async function start() {
   try {
     const sso = new URLSearchParams(location.search).get('sso');
@@ -1089,6 +1125,7 @@ async function start() {
     syncPoll();
     const soft = document.documentElement.classList.contains('soft'); // after a new language: the same place on the page
     const opened = soft ? render(location.pathname, Number(document.documentElement.dataset.scroll), false, 0, { quiet: true }).finally(softIn) : render(location.pathname);
+    firstPage = opened.catch(() => {});
     opened.then(() => state.me.authed && loadEdit()).catch(() => {}); // after the first page, so it does not slow that one down
     pollNow();
     if (allowed) toast(allowed);
@@ -1133,7 +1170,6 @@ addEventListener('keydown', (e) => {
   if (Date.now() - gk < 900) { const m = { h: '/', a: '/artists', b: '/albums', t: '/tracks', l: '/history', c: '/charts', s: '/settings' }[e.key]; if (m) { navigate(m); gk = 0; } }
 });
 translateStatic(document.body);
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 // A new version of Playtrail waits in the worker. Nobody touched the page yet: take it now and load again. Else the next time you open it,
 // because the page you are using still needs its own files (Settings, Rewind and editing load later).
 if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!touchedAt) location.reload(); }, { once: true });
@@ -1142,6 +1178,9 @@ navigator.serviceWorker?.ready.then((reg) => {
   const watch = () => reg.installing?.addEventListener('statechange', take);
   take(); watch(); reg.addEventListener('updatefound', watch);
 }).catch(() => {});
-start();
+const keepFiles = () => {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+};
+start().then(() => Promise.race([firstPage, new Promise((r) => setTimeout(r, 8000))])).finally(() => setTimeout(keepFiles, 500)); // it fetches every file of Playtrail, so the first page goes first
 if (navigator.standalone === false && matchMedia('(pointer:coarse)').matches) import('./startup.js').then((m) => m.startupImage()).catch(() => {}); // Safari on iPhone and iPad: ready for "Add to Home Screen"
 export { ic, state, navigate, start, showLogin, syncAvatar };

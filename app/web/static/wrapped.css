@@ -4,8 +4,11 @@ html.wr-on{overflow:hidden} /* keep the scrollbar space, so the page and its pil
 .wr{position:fixed;inset:0;z-index:100;background:var(--bg);color:var(--text);touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;--ink:var(--text);--wave:color-mix(in srgb,var(--accent-fill) 68%,var(--bg))}
 /* Edition 2026 · "Signaal". Every year gets its own block here; wrapart.js and the share card (wrapcard.js) read these colours too.
    The story keeps this palette in every app theme, so a Rewind looks like its year everywhere. */
+/* The letters this edition was drawn with; only fetched when a Rewind opens. */
+@font-face{font-family:"Inter";src:url(/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Bricolage Grotesque";src:url(/bricolage.woff2) format("woff2");font-weight:200 800;font-stretch:75% 100%;font-display:swap}
 .wr[data-edition="signal"]{color-scheme:dark;
- --ed-display:"Mattone Story";--ed-year:"Year 2026";/* the year and the big figures (year.css) */--ed-text:Ronzino;--ed-width:75%;--ed-label:#ffac98;
+ --ed-display:"Bricolage Grotesque";--ed-text:Inter;--ed-width:75%;--ed-label:#ffac98;
  --ed-night:#c0a4ff;--ed-morning:#7ee0ff;--ed-afternoon:#ffc199;--ed-evening:#ff654f;
  --display:var(--ed-display),system-ui,sans-serif;--text-f:var(--ed-text),system-ui,sans-serif;
  --ed-bg:#070a1c;--ed-ink:#f3f1ff;--ed-1:#ff5b47;--ed-2:#7ee0ff;--ed-3:#a58bff;--ed-soft:#ffb3a3;
@@ -191,7 +194,7 @@ html.wr-on{overflow:hidden} /* keep the scrollbar space, so the page and its pil
 .wr-slide[data-scene=intro]{gap:0}
 .wr-rewind-title p{display:flex;justify-content:center;margin-bottom:min(1.3cqh,12px)}
 .wr-rewind-title img{display:block;width:min(74cqw,40cqh,420px);height:auto;max-width:100%}
-.wr-rewind-title h2{font:800 min(46cqw,24cqh,240px)/.95 var(--ed-year),var(--display);letter-spacing:-.065em;padding-right:.065em;font-stretch:var(--ed-width);letter-spacing:-.045em;background:var(--ed-sheen);-webkit-background-clip:text;background-clip:text;color:transparent}
+.wr-rewind-title h2{font:800 min(46cqw,24cqh,240px)/.95 var(--display);letter-spacing:-.065em;padding-right:.065em;font-stretch:var(--ed-width);letter-spacing:-.045em;background:var(--ed-sheen);-webkit-background-clip:text;background-clip:text;color:transparent}
 .wr-reel{display:grid;place-items:center;isolation:isolate;width:100cqw;height:min(68cqw,44cqh,460px);mask-image:linear-gradient(to right,transparent,#000 12% 88%,transparent)}
 .wr-reel .sl{grid-area:1/1;width:min(53cqw,34cqh,360px);border-radius:6%;box-shadow:0 12px 26px #0004}
 .wr-reel .sl[hidden]{display:none}
@@ -204,7 +207,6 @@ html.wr-on{overflow:hidden} /* keep the scrollbar space, so the page and its pil
 
 /* Type hierarchy, usable with the same motion and control layout in every edition. */
 .wr .big.word,.wr .wr-ranking .big{font-stretch:100%;color:var(--text);background:none;letter-spacing:-.043em}
-.wr .wr-fact .big:not(.word),.wr-year h2,.wr-picture strong,.wr-years b,.wr-clue{font-family:var(--ed-year),var(--display);letter-spacing:-.008em} /* figures, with the word that belongs to them */
 .wr .big.word{font-size:min(12.4cqw,10cqh,80px);line-height:1.04}
 .wr .wr-ranking .big{font-size:min(14cqw,10cqh,74px)}
 .wr .k,.wr .wr-ranking .num{font-variant-numeric:tabular-nums}

@@ -1,15 +1,12 @@
 // Language: English, Dutch, French or Traditional Chinese (Taiwan). The English text is the key; nl.js, fr.js and zh-TW.js hold the translations.
 // Chosen in Settings → Language and format; a switch reloads the page, so lists built at load time follow too.
-import NL from './nl.js';
-import FR from './fr.js';
-import ZH_TW from './zh-TW.js';
-
+// boot.js loads just that one file, ahead of app.js: together they are a fifth of all the code. An import() with await in here would do the same,
+// but Safari may then start a module that needs this one before it is ready.
 const KEY = 'playtrail-lang';
 const saved = (() => { try { return localStorage.getItem(KEY); } catch { return null; } })(); // storage blocked: English
 export const LANGS = [['en', 'English'], ['nl', 'Nederlands'], ['fr', 'Français'], ['zh-TW', '繁體中文（台灣）']];
-const DICTS = { nl: NL, fr: FR, 'zh-TW': ZH_TW };
-export const LANG = saved && Object.hasOwn(DICTS, saved) ? saved : 'en'; // English unless another language was picked in Settings
-const DICT = DICTS[LANG] || {};
+const DICT = globalThis.playtrailWords || {};
+export const LANG = globalThis.playtrailWords && LANGS.some(([k]) => k === saved) ? saved : 'en'; // English unless another language was picked in Settings
 export const LOC = { nl: 'nl-NL', fr: 'fr-FR', 'zh-TW': 'zh-TW' }[LANG] || 'en-GB';
 document.documentElement.lang = LANG;
 
