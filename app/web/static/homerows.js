@@ -6,6 +6,13 @@ export const rowsOf = ({ order, side = [] }) => order.reduce((rows, k) => {
   if (side.includes(k) && last?.length === 1) last.push(k); else rows.push([k]);
   return rows;
 }, []);
+/** What a part shows and from which period: fallback steps in when period has fewer than amount, and only when it has more. */
+export async function filled(ask, amount, period, fallback) {
+  const items = await ask(period);
+  if (!fallback || fallback === period || items.length >= amount) return { items, period };
+  const more = await ask(fallback);
+  return more.length > items.length ? { items: more, period: fallback } : { items, period };
+}
 /** Runs jobs one after the other, also when one fails: a slower answer to an older change never comes last. */
 export function inTurn() {
   let tail = Promise.resolve();

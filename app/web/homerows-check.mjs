@@ -1,6 +1,6 @@
 //   node app/web/homerows-check.mjs
 // Dragging the parts of Home may never lose one, and must be able to make every layout, with the mouse and with the keyboard.
-import { inTurn, keeper, rowsOf, toSaved, reshape, placeOf, dropAt, tidy, stepTo, withHidden } from './static/homerows.js';
+import { filled, inTurn, keeper, rowsOf, toSaved, reshape, placeOf, dropAt, tidy, stepTo, withHidden } from './static/homerows.js';
 const ALL = ['artist', 'track', 'album', 'recent'], START = [['artist', 'track'], ['album'], ['recent']];
 let bad = 0, checked = 0;
 const fail = (...what) => { bad++; console.error(...what.map((x) => JSON.stringify(x))); };
@@ -41,4 +41,12 @@ same(await saves(false, false), [[], 0, [false, true]], 'two that fail go back t
 same(await saves(true, false), [[1], 1, [false, true]], 'back to the last one that was saved');
 same(await saves(false, true), [[2], 2, [false, true]], 'the newest one counts');
 same(await saves(true, true, true), [[1, 2, 3], 3, [false, false, true]], 'in order, also when the first is slow');
+
+// A quiet week: the other period steps in, but only when it has more.
+const part = async (week, month, fallback) => { const asked = [], { items, period } = await filled(async (p) => { asked.push(p); return Array(p === 'week' ? week : month); }, 7, 'week', fallback); return [items.length, period, asked.length]; };
+same(await part(7, 9, 'month'), [7, 'week', 1], 'enough: nothing else is asked');
+same(await part(3, 7, 'month'), [7, 'month', 2], 'too few');
+same(await part(3, 3, 'month'), [3, 'week', 2], 'the other one has no more');
+same(await part(3, 7, ''), [3, 'week', 1], 'off');
+same(await part(3, 7, 'week'), [3, 'week', 1], 'the same period twice');
 console.log(checked, 'layouts,', bad, 'wrong'); process.exitCode = bad ? 1 : 0;

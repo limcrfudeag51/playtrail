@@ -932,6 +932,7 @@ export default globalThis.playtrailWords = { // boot.js puts only the chosen lan
   'One row of covers, or a grid of large covers.': 'Une rangée de pochettes, ou une grille de grandes pochettes.',
   'A short list, or a grid of large photos.': 'Une courte liste, ou une grille de grandes photos.',
   'Size of the pictures': 'Taille des images',
+  'When there are too few': 'S’il y en a trop peu', 'Shows this period when the one above cannot fill the number you chose.': 'Affiche cette période quand celle du dessus n’atteint pas le nombre choisi.',
   'Same as Home follows the period you choose at the top of Home.': '« Comme sur l’accueil » suit la période choisie en haut de l’accueil.',
   'Button for more': 'Bouton pour en voir plus',
   'Under the list, to see what you played before that.': 'Sous la liste, pour voir ce que tu as écouté avant.',

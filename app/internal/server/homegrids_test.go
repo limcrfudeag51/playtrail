@@ -80,6 +80,17 @@ func TestHomeGrids(t *testing.T) {
 	if set(admin, `{"side":[]}`); grids(admin).Side == nil || len(grids(admin).Side) != 0 {
 		t.Fatalf("all below each other must stay chosen: %v", grids(admin).Side)
 	}
+	if code := set(admin, `{"artist":{"period":"week","fallback":"month"},"track":{"period":"month","fallback":"all"}}`); code != 200 {
+		t.Fatalf("saving the periods: %d", code)
+	}
+	for _, bad := range []string{`{"artist":{"fallback":"home"}}`, `{"album":{"fallback":"x"}}`, `{"track":{"period":"x"}}`, `{"track":{"period":""}}`, `{"track":{"fallback":"x"}}`} {
+		if code := set(admin, bad); code != 400 {
+			t.Fatalf("%s: %d, want 400", bad, code)
+		}
+	}
+	if g := grids(admin); g.Artist.Period != "week" || g.Artist.Fallback != "month" || g.Album.Fallback != "" || g.Track.Period != "month" || g.Track.Fallback != "all" || g.Track.Amount != 20 {
+		t.Fatalf("periods: %+v", g)
+	}
 	fresh := defaultGrids()
 	fresh.Side = []string{"track"}
 	if code, _, _ := call(h, "DELETE", "/api/v1/home-grids", "", "", ""); code != 401 {

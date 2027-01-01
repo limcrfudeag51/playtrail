@@ -12,16 +12,19 @@ import (
 const maxGridAmount = 200 // what /top gives at most
 
 type homeGrid struct {
-	On      bool   `json:"on"`
-	Amount  int    `json:"amount"`
-	Columns int    `json:"columns"` // pictures next to each other on a wide screen
-	Layout  string `json:"layout"`
-	Period  string `json:"period"` // "home" follows the period chosen on Home
+	On       bool   `json:"on"`
+	Amount   int    `json:"amount"`
+	Columns  int    `json:"columns"` // pictures next to each other on a wide screen
+	Layout   string `json:"layout"`
+	Period   string `json:"period"`   // "home" follows the period chosen on Home
+	Fallback string `json:"fallback"` // the period to show when Period has too few to fill Amount; "" is off
 }
 
 type homeTracks struct {
-	On     bool `json:"on"`
-	Amount int  `json:"amount"`
+	On       bool   `json:"on"`
+	Amount   int    `json:"amount"`
+	Period   string `json:"period"`
+	Fallback string `json:"fallback"`
 }
 
 type homeGrids struct {
@@ -40,9 +43,14 @@ var moreStyles = map[string]bool{"button": true, "link": true, "off": true}
 
 var gridLayouts = map[string]bool{"even": true, "lead": true, "steps": true, "mix": true}
 
+func validPeriods(period, fallback string) bool {
+	_, one := periodDays[period]
+	_, two := periodDays[fallback]
+	return (one || period == "home") && (two || fallback == "")
+}
+
 func (g homeGrid) valid() bool {
-	_, period := periodDays[g.Period]
-	return g.Amount >= 1 && g.Amount <= maxGridAmount && g.Columns >= 2 && g.Columns <= 10 && gridLayouts[g.Layout] && (period || g.Period == "home")
+	return g.Amount >= 1 && g.Amount <= maxGridAmount && g.Columns >= 2 && g.Columns <= 10 && gridLayouts[g.Layout] && validPeriods(g.Period, g.Fallback)
 }
 
 func (g homeGrids) valid() bool {
@@ -59,12 +67,12 @@ func (g homeGrids) valid() bool {
 			return false
 		}
 	}
-	return g.Artist.valid() && g.Album.valid() && g.Track.Amount >= 1 && g.Track.Amount <= maxGridAmount && moreStyles[g.More] && slices.Equal(order, []string{"album", "artist", "recent", "track"})
+	return g.Artist.valid() && g.Album.valid() && g.Track.Amount >= 1 && g.Track.Amount <= maxGridAmount && validPeriods(g.Track.Period, g.Track.Fallback) && moreStyles[g.More] && slices.Equal(order, []string{"album", "artist", "recent", "track"})
 }
 
 func defaultGrids() homeGrids {
 	one := homeGrid{Amount: 8, Columns: 4, Layout: "even", Period: "home"}
-	return homeGrids{Artist: one, Album: one, Track: homeTracks{On: true, Amount: 5}, More: "button", Order: []string{"artist", "track", "album", "recent"}, Names: true}
+	return homeGrids{Artist: one, Album: one, Track: homeTracks{On: true, Amount: 5, Period: "home"}, More: "button", Order: []string{"artist", "track", "album", "recent"}, Names: true}
 }
 
 // beside says what stands next to what until someone chooses: the artists and the tracks, when both are lists.

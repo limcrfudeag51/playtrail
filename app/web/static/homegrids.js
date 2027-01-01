@@ -6,13 +6,14 @@ import { state, periodQuery, ic, empty, by, addViewObs, reduced } from './ui.js'
 import { seg, activate } from './seg.js';
 import { picker, setPicker, wirePickers } from './ctxmenu.js';
 import { gridRows } from './gridrows.js';
-import { rowsOf, toSaved, inTurn, keeper, reshape } from './homerows.js';
+import { rowsOf, toSaved, inTurn, keeper, reshape, filled } from './homerows.js';
 
 const KINDS = ['artist', 'album'];
 const TITLES = { artist: 'Top artists', album: 'Top albums', track: 'Top tracks', recent: 'Recently played' };
 export const ORDER = ['artist', 'track', 'album', 'recent'], SIDE = ['track'], TRACKS = 5; // as the server sends them with /home
 const MORE = { artist: 'More artists', album: 'More albums' };
 const PERIODS = [['home', tr('Same as Home')], ['day', tr('Today')], ['week', CALENDAR ? tr('This week') : tr('Last 7 days')], ['month', CALENDAR ? tr('This month') : tr('Last 30 days')], ['quarter', tr('Last 90 days')], ['year', tr('This year')], ['all', tr('All time')]];
+const FALLBACKS = [['', tr('Off')], ...PERIODS.slice(1)];
 const LAYOUTS = [['even', tr('Even')], ['lead', tr('Big first')], ['steps', tr('Big to small')], ['mix', tr('Mixed')]];
 const COLUMNS = [2, 3, 4, 5, 6, 8, 10].map((n) => [String(n), String(n)]);
 const looks = (kind) => [['list', kind === 'album' ? tr('Row') : tr('List')], ['grid', tr('Picture grid')]];
@@ -23,12 +24,15 @@ const phone = matchMedia('(max-width:860px)');
 const PAGE = 1116; // px, the width of the page without its margins
 
 /** Asks for what the grids on Home show, together with the rest of the page. */
-export const askGrids = () => Promise.all(KINDS.map((kind) => (state.me?.grids?.[kind].on ? ask(kind) : null)));
-/** The top tracks, when Home shows another number than the server sends along. */
+export const askGrids = () => Promise.all(KINDS.map((kind) => (state.me?.grids?.[kind].on ? askPart(kind) : null)));
+/** The top tracks, when Home shows others than the server sends along. Only the period of Home itself says what moved. */
 export const askTracks = () => {
   const t = state.me?.grids?.track;
-  return t?.on && t.amount !== TRACKS ? get(`top?compare=1&kind=track&${periodQuery(state.period)}&limit=${t.amount}`) : null;
+  return t?.on && (t.amount !== TRACKS || t.period !== 'home' || t.fallback) ? askPart('track', (p) => (p === state.period ? 'compare=1&' : '')) : null;
 };
+const periodName = (p) => PERIODS.find(([k]) => k === p)[1];
+/** Next to Tracks on Home, when they are not from the period of Home. */
+export const periodNote = (period) => (period === state.period ? '' : html`<small class="hgnow">${periodName(period)}</small>`);
 export const showTracks = () => state.me?.grids?.track.on !== false;
 
 /** "Load more" under Recently played. */
@@ -48,9 +52,10 @@ export function inOrder(lists, blocks, entry) {
   });
   return html`${at ? entry(true, false) : ''}${out}`;
 }
-const ask = (kind) => {
+const chosen = (kind) => { const { period } = state.me.grids[kind]; return period === 'home' ? state.period : period; };
+const askPart = (kind, extra = () => '') => {
   const g = state.me.grids[kind];
-  return get(`top?kind=${kind}&${periodQuery(g.period === 'home' ? state.period : g.period)}&limit=${g.amount}`);
+  return filled((p) => get(`top?${extra(p)}kind=${kind}&${periodQuery(p)}&limit=${g.amount}`), g.amount, chosen(kind), g.fallback);
 };
 
 /** The browser picks the file that fits: share is the part of the width a picture takes. */
@@ -71,12 +76,12 @@ function rows(items, kind) {
   })}`;
 }
 
-export function homeGrid(kind, items) {
-  if (!items) return '';
+export function homeGrid(kind, part) {
+  if (!part) return '';
   const { gap, names } = state.me.grids, wide = state.me.grids.wide && !isHalf(kind), name = tr(TITLES[kind]);
-  return html`<section class="hg${gap ? ' gap' : ''}${names ? '' : ' bare'}${wide ? ' wide' : ''}" data-hg="${kind}"><div class="hgtop"><h2><a class="hl" href="/${kind}s">${name} ${ic('next')}</a></h2>
+  return html`<section class="hg${gap ? ' gap' : ''}${names ? '' : ' bare'}${wide ? ' wide' : ''}" data-hg="${kind}" data-now="${part.period}"><div class="hgtop"><h2><a class="hl" href="/${kind}s">${name} ${ic('next')}</a></h2>
     <div class="hgset">${picker(`data-hgper="${kind}"`, `${name}, ${tr('Period')}`, PERIODS, state.me.grids[kind].period)}${state.me.authed ? html`<a class="ibtn" href="/settings" data-to="homepage" aria-label="${tr('Settings')}" title="${tr('Settings')}">${ic('gear')}</a>` : ''}</div></div>
-    <div class="hgrows">${rows(items, kind)}</div>
+    <div class="hgrows">${rows(part.items, kind)}</div>
     <div class="hgmore"><a class="cplink" href="/${kind}s">${tr(MORE[kind])} ${ic('next')}</a></div></section>`;
 }
 
@@ -95,13 +100,20 @@ export function bindGrids(view) {
   if (!boxes.length) return;
   const widths = new ResizeObserver(() => view.style.setProperty('--page', document.body.clientWidth + 'px')); // 100vw would count the room for the scrollbar
   widths.observe(document.body); addViewObs(widths);
+  /** The button names the period you see, the menu marks the one you chose. */
+  const sayPeriod = (box) => {
+    const kind = box.dataset.hg, { now } = box.dataset;
+    box.querySelector('.hgset [data-value]').textContent = periodName(now === chosen(kind) ? state.me.grids[kind].period : now);
+  };
   const asked = {}, picked = {};
   const draw = async (box) => {
-    const kind = box.dataset.hg, mine = asked[kind] = (asked[kind] || 0) + 1, items = await ask(kind);
-    if (mine === asked[kind] && box.isConnected) box.querySelector('.hgrows').innerHTML = rows(items, kind).__raw;
+    const kind = box.dataset.hg, mine = asked[kind] = (asked[kind] || 0) + 1, { items, period } = await askPart(kind);
+    if (mine !== asked[kind] || !box.isConnected) return;
+    box.querySelector('.hgrows').innerHTML = rows(items, kind).__raw;
+    box.dataset.now = period; sayPeriod(box);
   };
   boxes.forEach((box) => {
-    wirePickers(box);
+    wirePickers(box); sayPeriod(box);
     box.addEventListener('change', async (e) => {
       const kind = e.target.dataset.hgper; if (!kind) return;
       const sel = e.target, mine = picked[kind] = (picked[kind] || 0) + 1;
@@ -109,7 +121,7 @@ export function bindGrids(view) {
         if (state.me.authed) await save({ [kind]: { period: sel.value } }); else state.me.grids[kind].period = sel.value;
         await draw(box);
       } catch (err) {
-        if (mine === picked[kind]) setPicker(sel, state.me.grids[kind].period); // back to what the grid shows
+        if (mine === picked[kind]) { setPicker(sel, state.me.grids[kind].period); sayPeriod(box); } // back to what the grid shows
         if (!(err instanceof AuthError)) toast(err.message || tr('Something went wrong'));
       }
     });
@@ -136,17 +148,22 @@ export function gridsCard(card, srow, gh, device) {
   const tgl = (key, on, label) => html`<button type="button" role="switch" class="tgl" data-g="${key}" aria-checked="${String(on)}" aria-label="${label}"><i></i></button>`;
   const pick = (key, options, now, label) => html`<div data-g="${key}">${seg(options, now, { attr: 'data-gv', label })}</div>`;
   const amount = (kind) => srow('How many', html`<input class="field gnum num" type="number" inputmode="numeric" min="1" max="${AMOUNT_MAX}" step="1" required list="gamounts" value="${g[kind].amount}" data-g="${kind}.amount" aria-label="${partName(kind)}: ${tr('How many')}">`, 'Any number from 1 to 200.');
+  const periods = (kind) => {
+    const one = (key, label, options, hint) => srow(label, html`<div class="gper">${picker(`data-g="${kind}.${key}"`, `${partName(kind)}: ${tr(label)}`, options, g[kind][key])}</div>`, hint);
+    return html`${one('period', 'Period', PERIODS, 'Same as Home follows the period you choose at the top of Home.')}
+      ${one('fallback', 'When there are too few', FALLBACKS, 'Shows this period when the one above cannot fill the number you chose.')}`;
+  };
   const grid = (kind) => {
     const x = g[kind], of = (what) => `${partName(kind)}: ${tr(what)}`;
     return html`${srow('Show as', pick(kind + '.on', looks(kind), x.on ? 'grid' : 'list', of('Show as')), kind === 'album' ? 'One row of covers, or a grid of large covers.' : 'A short list, or a grid of large photos.')}
       <div data-gmore="${kind}"${x.on ? '' : raw(' hidden')}>${amount(kind)}
       ${srow('Pictures in a row', pick(kind + '.columns', COLUMNS, String(x.columns), of('Pictures in a row')), 'Fewer means larger. A phone shows two or three.')}
       ${srow('Size of the pictures', pick(kind + '.layout', LAYOUTS, x.layout, of('Size of the pictures')), 'Big first makes number one four times as large.')}
-      ${srow('Period', html`<div class="gper">${picker(`data-g="${kind}.period"`, of('Period'), PERIODS, x.period)}</div>`, 'Same as Home follows the period you choose at the top of Home.')}</div>`;
+      ${periods(kind)}</div>`;
   };
   const inside = {
     artist: () => grid('artist'), album: () => grid('album'),
-    track: () => html`${srow('Show on Home', tgl('track.on', g.track.on, `${partName('track')}: ${tr('Show on Home')}`))}<div data-gmore="track"${g.track.on ? '' : raw(' hidden')}>${amount('track')}</div>`,
+    track: () => html`${srow('Show on Home', tgl('track.on', g.track.on, `${partName('track')}: ${tr('Show on Home')}`))}<div data-gmore="track"${g.track.on ? '' : raw(' hidden')}>${amount('track')}${periods('track')}</div>`,
     recent: () => srow('Button for more', pick('more', MORES, g.more, `${partName('recent')}: ${tr('Button for more')}`), 'Under the list, to see what you played before that.'),
   };
   const arrow = (kind, by, off) => html`<button type="button" class="ibtn" data-move="${kind}" data-by="${by}"${off ? raw(' disabled') : ''} aria-label="${tr(by < 0 ? '{name}: move up' : '{name}: move down', { name: partName(kind) })}">${ic(by < 0 ? 'up' : 'under')}</button>`;
