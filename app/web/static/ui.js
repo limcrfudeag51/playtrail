@@ -2,6 +2,7 @@ import { html, raw, esc, plural, hm, ago, dayLabel, sleeve, avatar, imgTag } fro
 import { still } from './spring.js';
 import { appTag, shownApp } from './apps.js';
 import { tr, LOC, WEEK, CALENDAR } from './i18n.js';
+import { heart } from './loved.js';
 
 export const $ = (s) => document.querySelector(s);
 export const PERIODS = [['day', tr('Day')], ['week', tr('Week')], ['month', tr('Month')], ['year', tr('Year')], ['all', tr('All')]];
@@ -124,9 +125,9 @@ const delBtn = (p) => (state.me?.authed ? html`<button class="del" type="button"
 /** A row that has buttons is a div with a link inside (a button inside a link is invalid HTML); other rows are plain links. */
 export const trackRow = (p, withTime, n = 1) => withTime
   ? html`<div class="row"><a class="rl" href="/album/${p.albumId}"><span class="time num">${hm(p.ts)}</span>${sleeve(p.albumId, p.title, p.image, 128)}
-  <div class="meta"><div class="t">${p.title}</div><div class="s">${by(p)}</div></div><div class="r" title="${shownApp(p.client) || ''}">${appTag(p.client)}</div></a>${delBtn(p)}</div>`
-  : html`<a class="row" href="/album/${p.albumId}" ${raw(state.me?.authed ? `data-listen="${p.trackId}/${p.ts}"` : '')}>${sleeve(p.albumId, p.title, p.image, 128)}
-  <div class="meta"><div class="t">${p.title}</div><div class="s">${by(p)}</div></div><div class="r">${n > 1 ? html`<b>${n}×</b> · ` : ''}${ago(p.ts)}</div></a>`;
+  <div class="meta"><div class="t">${p.title}</div><div class="s">${by(p)}</div></div><div class="r" title="${shownApp(p.client) || ''}">${appTag(p.client)}</div></a>${heart(p.trackId, p.loved)}${delBtn(p)}</div>`
+  : html`<div class="row" ${raw(state.me?.authed ? `data-listen="${p.trackId}/${p.ts}"` : '')}><a class="rl" href="/album/${p.albumId}">${sleeve(p.albumId, p.title, p.image, 128)}
+  <div class="meta"><div class="t">${p.title}</div><div class="s">${by(p)}</div></div><div class="r">${n > 1 ? html`<b>${n}×</b> · ` : ''}${ago(p.ts)}</div></a>${heart(p.trackId, p.loved)}</div>`;
 
 /** Same track several times in a row (a loop, a repeat) becomes one group; items are newest first. */
 export const runs = (items) => items.reduce((out, p) => { const g = out[out.length - 1]; if (g && g[0].trackId === p.trackId && dayLabel(g[0].ts) === dayLabel(p.ts)) g.push(p); else out.push([p]); return out; }, []); // a repeat over midnight splits per day
@@ -139,7 +140,7 @@ const runRow = (g, home = false) => {
   g.forEach((p) => inRun.set(p.trackId + '/' + p.ts, p));
   const app = oneApp(g);
   return html`<div class="run${home ? ' home' : ''}"><div class="row head" ${raw(home && state.me?.authed ? `data-listen="${g[0].trackId}/${g[0].ts}"` : '')}><a class="rl" href="/album/${g[0].albumId}">${home ? '' : html`<span class="time num rng">${rng(g)}</span>`}${sleeve(g[0].albumId, g[0].title, g[0].image, 128)}
-  <div class="meta"><div class="t">${g[0].title}</div><div class="s">${by(g[0])}</div></div><div class="r">${home ? ago(g[0].ts) : app ? appTag(app) : ''}</div></a><button class="runbtn num" type="button" aria-expanded="false" aria-label="${tr('{n} plays, show when', { n: g.length })}"><b>${g.length}×</b>${ic('down')}</button></div>
+  <div class="meta"><div class="t">${g[0].title}</div><div class="s">${by(g[0])}</div></div><div class="r">${home ? ago(g[0].ts) : app ? appTag(app) : ''}</div></a>${heart(g[0].trackId, g.some((p) => p.loved))}<button class="runbtn num" type="button" aria-expanded="false" aria-label="${tr('{n} plays, show when', { n: g.length })}"><b>${g.length}×</b>${ic('down')}</button></div>
   <div class="subs" inert><div>${g.map((p) => html`<div class="row sub" data-ts="${p.ts}"><span class="time num">${hm(p.ts)}</span><div class="meta"><div class="s">${app ? '' : p.client ? appTag(p.client) : tr('Played')}</div></div>${delBtn(p)}</div>`)}</div></div></div>`;
 };
 export const histRow = (g) => (g.length > 1 ? runRow(g) : trackRow(g[0], true));
@@ -170,7 +171,8 @@ export function topList(items, kind) {
     const href = kind === 'artist' ? `/artist/${it.id}` : `/album/${it.albumId || it.id}`;
     const movement=rankChange(it);
     const lead = kind === 'artist' ? avatar(it.id, it.title, it.image) : sleeve(it.albumId || it.id, it.title, it.image);
-    return html`<a class="row" href="${href}"><span class="rk num">${i + 1}</span>${lead}<div class="meta"><div class="t">${it.title}</div>${it.sub ? html`<div class="s">${by(it)}</div>` : ''}${items.length > 1 ? html`<div class="bar2"><i style="width:${Math.max(3, Math.round(100 * it.count / top))}%"></i></div>` : ''}</div>${movement}<div class="r num">${it.count}×</div></a>`;
+    const inner = html`<span class="rk num">${i + 1}</span>${lead}<div class="meta"><div class="t">${it.title}</div>${it.sub ? html`<div class="s">${by(it)}</div>` : ''}${items.length > 1 ? html`<div class="bar2"><i style="width:${Math.max(3, Math.round(100 * it.count / top))}%"></i></div>` : ''}</div>${movement}<div class="r num">${it.count}×</div>`;
+    return kind === 'track' ? html`<div class="row"><a class="rl" href="${href}">${inner}</a>${heart(it.id, it.loved)}</div>` : html`<a class="row" href="${href}">${inner}</a>`;
   })}</div>`;
 }
 
@@ -181,7 +183,7 @@ export const tile = (it, kind, extra = '', plays = false, rank = '') => kind ===
 export const nowCard = (now) => {
   if (!now) return html``;
   const inner = html`${sleeve(now.albumId, now.title, now.image, 128)}<div class="meta"><div class="t">${now.title}</div><div class="s">${by(now)}</div></div><div class="r"><span class="eq"><i></i><i></i><i></i></span>${tr('Now')}</div>`;
-  return now.albumId ? html`<a class="row" href="/album/${now.albumId}">${inner}</a>` : html`<div class="row static">${inner}</div>`; // a track not yet in the library has no album page
+  return now.albumId ? html`<div class="row"><a class="rl" href="/album/${now.albumId}">${inner}</a>${heart(now.trackId, now.loved)}</div>` : html`<div class="row static"><div class="rl">${inner}</div>${heart(0, false)}</div>`; // a track not yet in the library has no album page
 };
 
 /** A listen of the track that plays right now is already shown as "Now": the list leaves it out until it stops. */

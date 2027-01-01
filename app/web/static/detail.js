@@ -3,6 +3,7 @@ import { tr, LOC } from './i18n.js';
 import { appTag } from './apps.js';
 import { trackTimes } from './theme.js';
 import { state, ic, ymd, bars, monthAt, monthLabelAt, topList, tile, facts } from './ui.js';
+import { heart, ownLoved } from './loved.js';
 
 let editMod = null;
 /** Edit, once. app.js asks for it as soon as the app is open, so the first artist or album does not wait for it. No connection: the next page tries again. */
@@ -17,7 +18,7 @@ export async function artistPage(id, editHooks) {
       ${facts([[fmtNum(a.plays), a.plays === 1 ? 'listen' : 'listens'], [hours(a.seconds), 'listening time'], [fmtNum(a.albums.length), a.albums.length === 1 ? 'album' : 'albums'], [a.first ? fmtDate(a.first) : '-', 'first listen'], [a.last ? ago(a.last) : '-', 'last listen']])}${ed ? html`<div class="inline actions">${ed.editButton()}</div>` : ''}</div></div>
     ${ed ? ed.editPanel('artist', a) : ''}
     <h2>${tr('Per month')}</h2>${bars(m.counts, monthLabelAt(m.from), { wide: true, month: monthAt(m.from) })}
-    <h2>${tr('Top tracks')}</h2>${topList(a.tracks, 'track')}
+    <h2>${tr('Top tracks')}</h2>${topList(ownLoved(a.tracks), 'track')}
     <h2>${tr('Albums')}</h2><div class="scroll">${a.albums.map((x) => tile(x, 'album'))}</div>`,
   after: () => ed?.bindEdit('artist', a, editHooks) };
 }
@@ -26,7 +27,7 @@ const day = (ts, opts) => { const d = new Date(ts * 1000); return d.toLocaleDate
 const heard = (ts) => (Date.now() / 1000 - ts < 7 * 86400 ? ago(ts) : day(ts));
 /** A track on its album: the last time you played it, and a click shows every time. */
 const trackLine = (t, n, timed) => {
-  const line = html`<span class="rk num">${n}</span><div class="meta"><div class="t">${t.title}</div></div>`, length = timed ? html`<div class="r num" style="width:44px">${dur(t.dur)}</div>` : '';
+  const line = html`<span class="rk num">${n}</span>${heart(t.id, t.loved)}<div class="meta"><div class="t">${t.title}</div></div>`, length = timed ? html`<div class="r num" style="width:44px">${dur(t.dur)}</div>` : '';
   if (!t.count || trackTimes() === 'off') return html`<div class="tk"><div class="row trk" style="cursor:default">${line}<div class="r num">${t.count}×</div>${length}</div></div>`;
   return html`<div class="run tk" data-of="${t.id}"><div class="row trk head">${line}<div class="r last">${heard(t.last)}</div><button class="runbtn num" type="button" aria-expanded="false" aria-label="${tr('Show when you played {title}', { title: t.title })}"><b>${t.count}×</b>${ic('down')}</button>${length}</div><div class="subs" inert><div></div></div></div>`;
 };
@@ -45,7 +46,8 @@ function bindTimes(view) {
   view.querySelectorAll('.run.tk').forEach((run) => {
     const head = run.querySelector('.head'), btn = run.querySelector('.runbtn'), subs = run.querySelector('.subs');
     head.addEventListener('pointerdown', () => first(run));
-    head.addEventListener('click', async () => {
+    head.addEventListener('click', async (e) => {
+      if (e.target.closest('[data-love]')) return;
       const open = btn.getAttribute('aria-expanded') !== 'true';
       btn.setAttribute('aria-expanded', String(open)); subs.inert = !open;
       if (open && !subs.querySelector('.sub')) {
@@ -66,8 +68,9 @@ function bindTimes(view) {
 /** Tracks of an album; multi-disc albums (layout from MusicBrainz) get a heading per disc and number from 1 on each disc. */
 function discList(a) {
   const timed = a.tracks.some((t) => t.dur); // no empty column when no length is known
-  if (!a.discs?.length) return html`<div class="list">${a.tracks.map((t) => trackLine(t, t.n, timed))}</div>`;
-  const byId = new Map(a.tracks.map((t) => [t.id, t]));
+  const tracks = ownLoved(a.tracks);
+  if (!a.discs?.length) return html`<div class="list">${tracks.map((t) => trackLine(t, t.n, timed))}</div>`;
+  const byId = new Map(tracks.map((t) => [t.id, t]));
   return html`${a.discs.map((d) => html`<h3 class="disc">${d.n ? `${tr('Disc')} ${d.n}${d.title ? ` · ${d.title}` : ''}` : tr('Other')}</h3><div class="list">${d.ids.map((id) => byId.get(id)).filter(Boolean).map((t, i) => trackLine(t, i + 1, timed))}</div>`)}`;
 }
 

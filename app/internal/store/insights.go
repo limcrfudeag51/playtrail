@@ -69,7 +69,7 @@ func (s *Store) RangePlays(from, to int64, newestFirst bool, limit int) ([]Play,
 	rows, err := s.DB.Query(`SELECT l.ts,l.client,t.id,t.title,`+artistRefs+`,al.id,al.image FROM listens l
 		JOIN tracks t ON t.id=l.track_id JOIN albums al ON al.id=t.album_id
 		WHERE l.ts>=? AND l.ts<? ORDER BY l.ts `+order+` LIMIT ?`, from, to, limit)
-	return scanPlays(rows, err)
+	return s.markLovedPlays(scanPlays(rows, err))
 }
 
 // AllPlays is RangePlays for a whole year: every listen in [from,to), oldest first. Title, album and artists are read once per

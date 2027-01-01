@@ -174,7 +174,7 @@ func (s *Server) getNavidrome(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 500, "Could not read settings")
 		return
 	}
-	jsonOK(w, map[string]any{"url": n.base, "user": n.user, "on": n.key != "" || n.token != "", "usesKey": n.key != "", "env": s.Cfg.SubsonicURL != "", "off": s.navidromeOff()})
+	jsonOK(w, map[string]any{"url": n.base, "user": n.user, "on": n.key != "" || n.token != "", "usesKey": n.key != "", "env": s.Cfg.SubsonicURL != "", "off": s.navidromeOff(), "loved": s.heartsOf(navidromeHearts())})
 }
 
 func (s *Server) setNavidrome(w http.ResponseWriter, r *http.Request) {

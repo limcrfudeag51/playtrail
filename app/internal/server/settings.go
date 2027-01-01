@@ -9,7 +9,7 @@ import (
 )
 
 // settingsParts is everything the settings page shows, each with an address of its own.
-var settingsParts = []string{"me", "privacy", "2fa", "oidc", "sessions", "tokens", "importers", "navidrome", "images", "apps", "follow/listenbrainz", "follow/lastfm", "merges", "users"}
+var settingsParts = []string{"me", "privacy", "2fa", "oidc", "sessions", "tokens", "importers", "navidrome", "images", "apps", "follow/listenbrainz", "follow/lastfm", "merges", "users", "jellyfin"}
 
 // answer keeps what a handler sends, instead of sending it.
 type answer struct {
