@@ -162,20 +162,21 @@ func scale(src *image.RGBA, n int) *image.RGBA {
 	return dst
 }
 
-// Thumbnails returns JPEG bytes per size; sizes larger than the source are skipped.
+// Thumbnails returns JPEG bytes per size. A source between two sizes keeps its own size under the larger one, so 600 pixels do not become 300.
 func Thumbnails(raw []byte) (map[int][]byte, error) {
 	sq, err := decode(raw)
 	if err != nil {
 		return nil, err
 	}
 	rgba := sq.(*image.RGBA)
-	out := map[int][]byte{}
+	out, side, last := map[int][]byte{}, rgba.Bounds().Dx(), 0
 	for _, n := range Sizes {
-		if n > rgba.Bounds().Dx() {
-			continue
+		if side <= last {
+			break
 		}
+		last = n
 		var buf bytes.Buffer
-		if err := jpeg.Encode(&buf, scale(rgba, n), &jpeg.Options{Quality: 82}); err != nil {
+		if err := jpeg.Encode(&buf, scale(rgba, min(n, side)), &jpeg.Options{Quality: 82}); err != nil {
 			return nil, err
 		}
 		out[n] = buf.Bytes()
