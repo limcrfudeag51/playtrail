@@ -10,7 +10,7 @@ const $ = (s) => document.querySelector(s);
 const LOOKUPS = {
   musicbrainz: ['MusicBrainz', 'Covers, release years and discs. Gets the names of artists and albums.'],
   caa: ['Cover Art Archive', 'Covers. Gets the MusicBrainz number of an album.'],
-  deezer: ['Deezer', 'Covers and artist photos. Gets the names of artists and albums.'],
+  deezer: ['Deezer', 'Covers and artist photos, and similar artists if you switch those on. Gets the names of artists and albums.'],
   itunes: ['iTunes', 'Covers and release years. Gets the names of artists and albums.'],
   spotify: ['Spotify', 'Covers and artist photos. Gets the names of artists and albums.'],
   link: ['Pictures from a link', 'Only when you paste a link yourself. That website sees one download.'],
@@ -18,8 +18,9 @@ const LOOKUPS = {
 };
 const CONNECTIONS = {
   listenbrainz: ['ListenBrainz', 'Fetches your listens. Gets your user name there.'],
-  lastfm: ['Last.fm', 'Fetches your listens. Gets your user name and API key there.'],
+  lastfm: ['Last.fm', 'Fetches your listens, and new music and similar artists if you switch those on. Gets your user name and API key there, and for the rest the names of your artists.'],
   relay: ['Forwarding', 'Passes on every listen: artist, track, album and time. What you play while it is off is not sent later.'],
+  ai: ['AI suggestions', 'Suggests new music when you ask for it on For you. Gets the names of your most played artists.'],
 };
 
 const locked = (p, s) => !s.own && Boolean(p.offline || p.by || s.by);

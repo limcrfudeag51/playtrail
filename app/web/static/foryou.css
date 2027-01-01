@@ -1,0 +1,9 @@
+/* For you (foryou.js) */
+.fy{margin-top:34px}
+.fy h2{margin:0}
+.fy .sub{margin:4px 0 16px}
+.fy .btn{margin-top:16px}
+.fywhy{max-width:46%;white-space:normal;text-align:right;color:var(--muted)}
+#fymore,#fyask{display:inline-flex;align-items:center;gap:7px}
+:is(#fymore,#fyask)>.i{width:17px;height:17px}
+@media (max-width:700px){#fyai .row{flex-wrap:wrap}#fyai .fywhy{flex:0 0 100%;max-width:none;margin-top:-6px;padding-left:58px;box-sizing:border-box;text-align:left}}

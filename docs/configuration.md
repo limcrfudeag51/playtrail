@@ -79,7 +79,7 @@ Spotify artwork is optional. Set both `PLAYTRAIL_SPOTIFY_CLIENT_ID` and `PLAYTRA
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `PLAYTRAIL_OFFLINE` | `false` | Set to `true` to contact no outside service at all: no artwork, release years or update checks, and no ListenBrainz, Last.fm or forwarding. Your own Navidrome and [login service](#single-sign-on) keep working. Listens played in the meantime are not forwarded later. |
+| `PLAYTRAIL_OFFLINE` | `false` | Set to `true` to contact no outside service at all: no artwork, release years or update checks, and no ListenBrainz, Last.fm, forwarding or AI suggestions. Your own Navidrome and [login service](#single-sign-on) keep working. Listens played in the meantime are not forwarded later. |
 | `PLAYTRAIL_LOG_TITLES` | `false` | The server log leaves out track, album and artist names. Set to `true` for a while if you need them to find out why a listen is missing. |
 
 ## Updates and forwarding

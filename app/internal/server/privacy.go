@@ -23,7 +23,7 @@ const (
 var lookups = []string{"musicbrainz", "caa", "deezer", "itunes", "spotify", "link", "github"}
 
 // connections belong to one account, so for the other accounts only the big switch of the main user counts.
-var connections = []string{"listenbrainz", "lastfm", "relay"}
+var connections = []string{"listenbrainz", "lastfm", "relay", "ai"}
 
 // The user's own Navidrome also has a switch (offOne + "navidrome"), but stays on when nothing may go out: it is
 // not an outside service, so it does not pass this gate. See navidromeOff.
@@ -99,6 +99,8 @@ func (s *Server) getPrivacy(w http.ResponseWriter, _ *http.Request) {
 			set = s.St.Setting(lbFollow.k("user"), "") != ""
 		case "lastfm":
 			set = s.St.Setting(fmFollow.k("user"), "") != ""
+		case "ai":
+			set = s.St.Setting(aiURL, "") != ""
 		}
 		o := outService{ID: id, On: s.St.Setting(offOne+id, "") == "", Set: set}
 		if s.setOff(id) {
@@ -153,7 +155,8 @@ func (s *Server) setPrivacy(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 500, "Saving failed")
 		return
 	}
-	if in.On { // what was not found while it was off may be there
+	s.Changed() // For you shows what these services found
+	if in.On {  // what was not found while it was off may be there
 		who := []*Server{s}
 		if s.isAdmin() {
 			who = s.everyone()

@@ -269,3 +269,54 @@ func TestNothingIsSavedAfterARestore(t *testing.T) {
 		t.Fatalf("done=%v ok=%v err=%v", done, ok, err)
 	}
 }
+
+// What someone looks at now goes before the rest of the queue.
+func TestWantedGoesFirst(t *testing.T) {
+	dir := t.TempDir()
+	st, err := store.Open(filepath.Join(dir, "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	for i, name := range []string{"Old one", "Second", "Third", "Newest"} {
+		if _, _, err := st.AddListen(store.Listen{Track: "Song", Album: name + " album", Artists: []string{name}, TS: int64(1700000000 + i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var asked []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, r.URL.Path+" "+r.URL.Query().Get("q"))
+		fmt.Fprint(w, `{"data":[]}`)
+	}))
+	defer srv.Close()
+	f := &Fetcher{Store: st, Dir: filepath.Join(dir, "images"), Gate: egress.Open{}, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Sources: Sources(map[string]bool{"deezer": true}, Endpoints{Deezer: srv.URL}, srv.Client())}
+	f.Want("artist", 1)
+	if !f.kicked() {
+		t.Error("the queue did not wake up")
+	}
+	<-f.kicks()
+	if f.Want("artist", 1); f.kicked() {
+		t.Error("asking for the same one again woke the queue up")
+	}
+	f.round(t.Context(), 10)
+	if len(asked) == 0 || asked[0] != "/search/artist Old one" {
+		t.Fatalf("asked %q", asked)
+	}
+	n := 0
+	for _, a := range asked {
+		if a == "/search/artist Old one" {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("looked %d times for the same artist", n)
+	}
+	if id, err := f.Lookup(t.Context(), "artist", "Nobody", ""); id != "" || err != nil {
+		t.Errorf("a miss: %q %v", id, err)
+	}
+	srv.Close()
+	if _, err := f.Lookup(t.Context(), "artist", "Nobody", ""); err == nil {
+		t.Error("a source that does not answer is no miss")
+	}
+}

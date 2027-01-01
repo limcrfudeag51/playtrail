@@ -423,6 +423,8 @@ func (s *Server) RunFollow(stop <-chan struct{}) {
 		for _, f := range followers {
 			s.followOnce(ctx, f)
 		}
+		s.jobs.Go(func() { s.lookupNew(ctx) })
+		s.jobs.Go(func() { s.lookupSimilar(ctx) })
 		select {
 		case <-ctx.Done():
 			return
@@ -469,6 +471,8 @@ func (s *Server) getFollow(f follower) http.HandlerFunc {
 			out["from"], _ = strconv.ParseInt(floor, 10, 64)
 		}
 		if f.pre == fmFollow.pre { // only whether there is a key, never the key
+			out["new"] = s.St.Setting(newSwitch, "") == "1"
+			out["similar"] = s.St.Setting(similarSwitch, "") == "1"
 			out["hasKey"], out["serverKey"] = s.St.Setting(f.k("key"), "") != "", s.Cfg.LastfmKey != ""
 		}
 		jsonOK(w, out)
@@ -541,12 +545,13 @@ func (s *Server) setFollow(f follower) http.HandlerFunc {
 
 func (s *Server) clearFollow(f follower) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
-		for _, k := range []string{"user", "since", "floor", "history", "status", "key"} {
+		for _, k := range []string{"user", "since", "floor", "history", "status", "key", "new", "similar"} {
 			if err := s.St.DeleteSetting(f.k(k)); err != nil {
 				jsonErr(w, 500, "Saving failed")
 				return
 			}
 		}
+		s.Changed()
 		jsonOK(w, map[string]any{"ok": true})
 	}
 }
