@@ -630,3 +630,7 @@ html.wgrow :is(.wr,.wc){visibility:hidden} /* the Rewind waits for its grow-out-
 :root.theme-fallback,:root.theme-fallback :is(body,.top,.tabbar,.card,.menu,.btn,main,.seg,.tgl,.muted,.sub){
   transition:background-color .3s ease,color .3s ease,border-color .3s ease
 }
+.bio{max-width:760px} .bio:not(:empty){margin-top:32px}
+.biotext{max-height:7.8em;overflow:hidden;line-height:1.55;color:var(--text-2)} .biotext.cut:not(.open){-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)} .biotext.open{max-height:none}
+.biotext p{margin:0 0 .8em;overflow-wrap:anywhere} .biotext p:last-child{margin-bottom:0}
+.biofoot{display:flex;align-items:center;gap:14px;margin:12px 0 0} .biofoot a{text-decoration:underline}

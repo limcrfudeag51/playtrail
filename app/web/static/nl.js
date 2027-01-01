@@ -549,4 +549,13 @@ export default globalThis.playtrailWords = { // boot.js puts only the chosen lan
   'Change': 'Aanpassen',
   'This week': 'Deze week', 'This month': 'Deze maand',
   'Enter your password to log out this device.': 'Vul je wachtwoord in om dit apparaat uit te loggen.', 'Enter your password to log out all other devices.': 'Vul je wachtwoord in om alle andere apparaten uit te loggen.', 
+  "Show artist bios": "Biografieën van artiesten tonen",
+  "Sends the name of an artist to Last.fm when you open its page.": "Stuurt de naam van een artiest naar Last.fm als je de pagina opent.",
+  "Fetches your listens, and artist bios if you switch that on. Gets your user name and API key there, and for bios the names of the artists you open.": "Haalt je luisterbeurten op, en biografieën van artiesten als je dat aanzet. Krijgt je gebruikersnaam en API-sleutel daar, en voor biografieën de namen van de artiesten die je opent.",
+  "Show more": "Meer tonen",
+  "Write your own text about this artist. It is shown in every language, and Last.fm does not change it.": "Schrijf je eigen tekst over deze artiest. Die staat er in elke taal, en Last.fm verandert hem niet.",
+  "Bio": "Bio",
+  "Use the one of Last.fm": "Die van Last.fm gebruiken",
+  "Bio saved": "Bio opgeslagen",
+  "This bio is too long": "Deze bio is te lang",
 };

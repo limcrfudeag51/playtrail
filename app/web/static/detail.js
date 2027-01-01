@@ -3,6 +3,7 @@ import { tr, LOC } from './i18n.js';
 import { appTag } from './apps.js';
 import { trackTimes } from './theme.js';
 import { state, ic, ymd, bars, monthAt, monthLabelAt, topList, tile, facts } from './ui.js';
+import { getBio, bioBox, bindBio } from './bio.js';
 
 let editMod = null;
 /** Edit, once. app.js asks for it as soon as the app is open, so the first artist or album does not wait for it. No connection: the next page tries again. */
@@ -10,16 +11,18 @@ export const loadEdit = () => (editMod ||= import('./edit.js').catch((e) => { ed
 
 // The banner takes the size of the cover next to it (640, the largest size Playtrail makes): one download for both.
 export async function artistPage(id, editHooks) {
-  const [a, m, ed] = await Promise.all([get('artist/' + id), get('monthly?artist=' + id), state.me?.authed ? loadEdit() : null]);
+  const [a, m, ed, bio] = await Promise.all([get('artist/' + id), get('monthly?artist=' + id), state.me?.authed ? loadEdit() : null, getBio(id)]);
+  a.bio = bio;
   return { title: a.name, tint: a.image, back: ['/artists', tr('Artists')], body: html`
     ${a.image ? html`<div class="banner ar" aria-hidden="true">${raw(imgTag(a.image, 640))}</div>` : ''}
     <div class="hero">${avatar(a.id, a.name, a.image, 640)}<div><h1 class="ttl" style="font-size:clamp(34px,6vw,56px)">${a.name}</h1>
       ${facts([[fmtNum(a.plays), a.plays === 1 ? 'listen' : 'listens'], [hours(a.seconds), 'listening time'], [fmtNum(a.albums.length), a.albums.length === 1 ? 'album' : 'albums'], [a.first ? fmtDate(a.first) : '-', 'first listen'], [a.last ? ago(a.last) : '-', 'last listen']])}${ed ? html`<div class="inline actions">${ed.editButton()}</div>` : ''}</div></div>
     ${ed ? ed.editPanel('artist', a) : ''}
+    ${bioBox(bio)}
     <h2>${tr('Per month')}</h2>${bars(m.counts, monthLabelAt(m.from), { wide: true, month: monthAt(m.from) })}
     <h2>${tr('Top tracks')}</h2>${topList(a.tracks, 'track')}
     <h2>${tr('Albums')}</h2><div class="scroll">${a.albums.map((x) => tile(x, 'album'))}</div>`,
-  after: () => ed?.bindEdit('artist', a, editHooks) };
+  after: () => { ed?.bindEdit('artist', a, editHooks); bindBio(id, bio); } };
 }
 
 const day = (ts, opts) => { const d = new Date(ts * 1000); return d.toLocaleDateString(LOC, { day: 'numeric', month: 'short', ...opts, ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }); };

@@ -76,6 +76,12 @@ Choose **ListenBrainz** in your player and select a custom server. Enter your Pl
 | Full ListenBrainz API address | `http://192.168.1.100:4110/apis/listenbrainz/1` |
 | Server address when the app adds `/1` itself | `http://192.168.1.100:4110` |
 
+## Artist bios
+
+With a connected Last.fm account and an API key, artist pages can show the bio from Last.fm. Open **Settings → Connections → Last.fm** and switch on **Show artist bios**.
+
+Playtrail looks up a bio when you open the page of an artist for the first time, in your own language if there is one, and keeps it on your server. Last.fm gets the name of that artist. The text is written by Last.fm listeners and shared under CC BY-SA.
+
 ## Check your first play
 
 Play a track through to the end. Open **History** in Playtrail and look under today's date. The logo next to it shows which app reported the listen.
