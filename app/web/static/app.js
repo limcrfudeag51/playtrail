@@ -13,6 +13,7 @@ import { chartsPage, chartsFromUrl, setRanking, comparisonLabel } from './rankin
 import { libraryPage } from './library.js';
 import { historyPage, bindDelete } from './history.js';
 import { artistPage, albumPage, earlyPage, loadEdit } from './detail.js';
+import { askObsession, obsessionBanner, obsessionHead, bindObsession } from './obsession.js';
 import { askGrids, askTracks, showTracks, moreButton, homeGrid, inOrder, bindGrids } from './homegrids.js';
 import { orderBody, bindOrder } from './homemove.js';
 import { yearPage, wrapCta, holdStrip, holdBanner } from './year.js';
@@ -47,7 +48,7 @@ const freshNow = () => { const known = { now: state.now }; return shown === '/se
 async function home(moving = false) {
   const wy = rewindYear(), wanted = wy && ls.get('playtrail-rewind-hidden') !== String(wy);
   const url = 'home?' + periodQuery(state.period);
-  const [nowRes, d, heat, [bigArtists, bigAlbums], tracks, wrap] = await Promise.all([inMemory(url) && !nowAsked ? freshNow() : askNow(), get(url), get('heatmap'), askGrids(), askTracks(),
+  const [nowRes, d, heat, [bigArtists, bigAlbums], tracks, obsession, wrap] = await Promise.all([inMemory(url) && !nowAsked ? freshNow() : askNow(), get(url), get('heatmap'), askGrids(), askTracks(), askObsession(),
     wanted ? get('year?any=1&y=' + wy).catch((e) => { if (e instanceof AuthError) throw e; return null; }) : null]);
   const moves = homeMoves() === 'on', rewind = wrap?.year === wy && (wrap.any ?? wrap.total > 0);
   const comparison = moves && d.period!=='all' && d.total ? html`<p class="rankhint">${comparisonLabel(d.period)}</p>` : '';
@@ -81,14 +82,14 @@ async function home(moving = false) {
       if (trail.at(-1) === '/settings') { history.back(); return; } // where you came from, at the same spot
       import('./settings.js').then((m) => m.openSettings('homepage', () => { history.replaceState(history.state, '', '/settings'); navigate('/settings', false); }));
     }) };
-  return { title: tr('Home'), tint: d.topArtists[0]?.image || d.topAlbums[0]?.image, body: html`
+  return { title: tr('Home'), tint: obsession.item?.image || d.topArtists[0]?.image || d.topAlbums[0]?.image, body: html`${obsessionBanner(obsession)}
     <div class="top2"><div class="col-l">
       <div class="date" data-clock>${clock()}</div>
       <h1 class="lead">${first ? tr('Nothing played yet.') : sentence}</h1>
       <div class="perrow">${seg(PERIODS, state.period, { attr: 'data-per', label: tr('Period') })}${rewind ? wrapCta(wy, { href: '/year/' + wy }) : ''}${linkUp ? chartsLink : inStats ? html`<span class="pcharts">${chartsLink}</span>` : ''}</div>
       ${first ? steps() : html`<div class="stats"><span class="num r-annual">${ic('clock')}<b>${hours(d.seconds)}</b> ${tr('listened')}</span>${d.streak ? html`<span class="num r-flame">${ic('flame')}<b>${d.streak}</b> ${tr(d.streak === 1 ? 'day in a row' : 'days in a row')}</span>` : ''}${d.bestStreak > d.streak ? html`<span class="num r-trophy">${ic('trophy')}${tr('record')} <b>${d.bestStreak}</b> ${tr(d.bestStreak === 1 ? 'day' : 'days')}</span>` : ''}</div>${inStats ? html`<div class="lcharts">${chartsLink}</div>` : ''}`}
     </div><div class="col-r">
-      <h2 class="h2s">${tr('Per day')}</h2><p class="sub muted small">${tr('Last 26 weeks')}</p>
+      <div class="dayhead"><div><h2 class="h2s">${tr('Per day')}</h2><p class="sub muted small">${tr('Last 26 weeks')}</p></div>${obsessionHead(obsession)}</div>
       ${heatmap(heat)}
       ${inStats ? html`<div class="hcharts">${chartsLink}</div>` : ''}
     </div></div>
@@ -96,6 +97,7 @@ async function home(moving = false) {
   after() {
     chartsSpot(view.querySelector('.top2'));
     bindGrids(view);
+    bindObsession(view, obsession, editHooks.refresh);
     if (rewind) setTimeout(() => { if (shown === '/' && !document.hidden) for (const path of ['year?y=' + wy, 'year']) warm(path); }, 1500); // the button and Year overview in the menu open at once, and Home did not have to wait for it
     const recent = $('#nowslot').parentElement;
     [...recent.children].slice(1).forEach((r, i) => stamp(r, shownRuns[i]));
