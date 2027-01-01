@@ -73,6 +73,7 @@ func everythingThatGoesOut(t *testing.T, e *tenv, tok string) {
 	var wg sync.WaitGroup
 	wg.Go(func() { e.srv.Art.Run(stop, time.Hour) })
 	e.do("GET", "/api/v1/album/1", nil, nil) // looks up the discs
+	e.do("GET", "/api/v1/spotify/track/1", nil, nil)
 	for _, f := range followers {
 		e.srv.followOnce(t.Context(), f)
 	}
@@ -116,7 +117,7 @@ func TestNothingGoesOut(t *testing.T) {
 	everythingThatGoesOut(t, e, tok)
 	hosts := o.reset()
 	for _, want := range []string{"api.deezer.com", "itunes.apple.com", "coverartarchive.org", "musicbrainz.org", "accounts.spotify.com",
-		"api.listenbrainz.org", "ws.audioscrobbler.com", "relay.example", "api.github.com", "pictures.example"} {
+		"api.listenbrainz.org", "ws.audioscrobbler.com", "relay.example", "api.github.com", "pictures.example", "labs.api.listenbrainz.org"} {
 		if !slices.Contains(hosts, want) {
 			t.Errorf("switched on again, but %s was not contacted (%v)", want, slices.Compact(slices.Sorted(slices.Values(hosts))))
 		}

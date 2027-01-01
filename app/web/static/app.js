@@ -18,6 +18,7 @@ import { orderBody, bindOrder } from './homemove.js';
 import { yearPage, wrapCta, holdStrip, holdBanner } from './year.js';
 import { editionOf } from './wrapedition.js';
 import { followPointer, growFrom } from './wrappill.js';
+import { initPlay } from './play.js';
 
 const view = $('#view');
 const scrollAt = new Map();
@@ -708,6 +709,7 @@ function chartsSpot(top) {
 const side = (order, from, to) => (order.indexOf(to) < order.indexOf(from) ? -1 : 1);
 
 followPointer();
+initPlay();
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-android-connect]')) { e.preventDefault(); window.PlaytrailAndroid.connectMusic(); return; }
   const dayCell = e.target.closest('[data-day],[data-ym]'); // a day in the heatmap or a month in an artist's chart

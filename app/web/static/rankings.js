@@ -91,8 +91,9 @@ export async function chartsPage(changeLimit,change,redraw){
   const href=artist?'/artist/'+x.id:'/album/'+x.albumId
   const art=artist?avatar(x.id,x.title,x.image,hero?500:128):sleeve(x.albumId,x.title,x.image,hero?500:128)
   const info=html`<div class="cpname"><strong>${x.title}</strong>${x.sub?html`<small>${by(x)}</small>`:''}</div>`
-  return hero?html`<a href="${href}" class="cphero p${i+1}"><div class="cpimage">${art}<b>${i+1}</b></div>${info}<div class="cpstat">${rise?html`<span class="rankchange up">+${fmtNum(x.up)}×</span> ${was(x)}`:html`${fmtNum(x.count)}× ${rankChange(x)}`}</div><i class="cpstep" aria-hidden="true"></i></a>`:
-  html`<a href="${href}" class="cpline"><span class="cpno">${i+1}</span>${art}${info}${rise?html`${was(x)}<b class="rankchange up">+${fmtNum(x.up)}×</b>`:html`${rankChange(x)}<b>${fmtNum(x.count)}×</b>`}</a>`
+  const song=raw(tab==='track'?`data-track="${x.id}"`:'')
+  return hero?html`<a href="${href}" class="cphero p${i+1}" ${song}><div class="cpimage">${art}<b>${i+1}</b></div>${info}<div class="cpstat">${rise?html`<span class="rankchange up">+${fmtNum(x.up)}×</span> ${was(x)}`:html`${fmtNum(x.count)}× ${rankChange(x)}`}</div><i class="cpstep" aria-hidden="true"></i></a>`:
+  html`<a href="${href}" class="cpline" ${song}><span class="cpno">${i+1}</span>${art}${info}${rise?html`${was(x)}<b class="rankchange up">+${fmtNum(x.up)}×</b>`:html`${rankChange(x)}<b>${fmtNum(x.count)}×</b>`}</a>`
  }
  return {title:tr('Charts'),tint:items[0]?.image,back:['/'+tab+'s',categories.find(([k])=>k===tab)[1]],body:html`
  <div class="cptitle"><h1 class="ttl">${tr("Charts")}</h1><div class="cpright">${seg(categories,tab,{attr:'data-tab',label:tr('Category')})}${filterMenu(limits.map(n => [String(n), n ? 'Top ' + n : tr('Everything')]), String(limit))}</div></div>

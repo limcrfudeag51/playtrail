@@ -97,3 +97,9 @@ curl -H "Authorization: Token YOUR-KEY" http://192.168.1.100:4110/apis/listenbra
 ## <a id="moving-from-koito"></a><a id="import-files"></a><a id="apple-music-history"></a>Bring in past plays
 
 Connecting an app only collects plays from now on. To add what you played before, [import your history](importing.md).
+
+## Play on Spotify
+
+Move the pointer over a cover and press the play button to open the track, album or artist on Spotify. On a phone it is in the menu of a long press, and as a button on artist and album pages. It needs no key and no Spotify login: Playtrail asks ListenBrainz for the track, reads the album and artist on its public Spotify page, and remembers the link. When there is no match, it opens a Spotify search.
+
+Choose the app, the website or no button under **Settings → Display**. The choice is for the device you are on. Visitors get the website. The lookups can be switched off under **Settings → Privacy**; the button then opens a search.

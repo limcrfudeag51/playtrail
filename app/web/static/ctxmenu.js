@@ -3,6 +3,7 @@
 import { html, raw, toast } from './lib.js';
 import { tr } from './i18n.js';
 import { ic } from './app.js';
+import { play, playKey, playMode } from './play.js';
 
 const TARGET = 'a[href^="/album/"], a[href^="/artist/"]';
 let menu = null, ctl = null, remove = null; // remove(key, title): deletes a listen (from app.js)
@@ -24,6 +25,7 @@ function itemsFor(a) {
   return [
     [tr('Open'), () => a.click(), false, 'open'],
     [tr('Open in new tab'), () => open(a.href, '_blank', 'noopener'), false, 'newtab'],
+    ...(playMode() !== 'off' && playKey(a) ? [[tr('Play on Spotify'), () => play(playKey(a)), false, 'play']] : []),
     '-',
     [tr('Copy name'), () => copy(title).then(() => toast(tr('Name copied')), () => toast(tr('Copying failed'))), false, 'copy'],
     [tr('Copy link'), () => copy(a.href).then(() => toast(tr('Link copied')), () => toast(tr('Copying failed'))), false, 'link'],

@@ -3,10 +3,13 @@ import { tr, LOC } from './i18n.js';
 import { appTag } from './apps.js';
 import { trackTimes } from './theme.js';
 import { state, ic, ymd, bars, monthAt, monthLabelAt, topList, tile, facts } from './ui.js';
+import { heroPlay, rowPlay } from './play.js';
 
 let editMod = null;
 /** Edit, once. app.js asks for it as soon as the app is open, so the first artist or album does not wait for it. No connection: the next page tries again. */
 export const loadEdit = () => (editMod ||= import('./edit.js').catch((e) => { editMod = null; throw e; }));
+
+const actions = (key, ed) => (heroPlay(key) || ed ? html`<div class="inline actions">${heroPlay(key)}${ed ? ed.editButton() : ''}</div>` : '');
 
 // The banner takes the size of the cover next to it (640, the largest size Playtrail makes): one download for both.
 export async function artistPage(id, editHooks) {
@@ -14,7 +17,7 @@ export async function artistPage(id, editHooks) {
   return { title: a.name, tint: a.image, back: ['/artists', tr('Artists')], body: html`
     ${a.image ? html`<div class="banner ar" aria-hidden="true">${raw(imgTag(a.image, 640))}</div>` : ''}
     <div class="hero">${avatar(a.id, a.name, a.image, 640)}<div><h1 class="ttl" style="font-size:clamp(34px,6vw,56px)">${a.name}</h1>
-      ${facts([[fmtNum(a.plays), a.plays === 1 ? 'listen' : 'listens'], [hours(a.seconds), 'listening time'], [fmtNum(a.albums.length), a.albums.length === 1 ? 'album' : 'albums'], [a.first ? fmtDate(a.first) : '-', 'first listen'], [a.last ? ago(a.last) : '-', 'last listen']])}${ed ? html`<div class="inline actions">${ed.editButton()}</div>` : ''}</div></div>
+      ${facts([[fmtNum(a.plays), a.plays === 1 ? 'listen' : 'listens'], [hours(a.seconds), 'listening time'], [fmtNum(a.albums.length), a.albums.length === 1 ? 'album' : 'albums'], [a.first ? fmtDate(a.first) : '-', 'first listen'], [a.last ? ago(a.last) : '-', 'last listen']])}${actions('artist/' + a.id, ed)}</div></div>
     ${ed ? ed.editPanel('artist', a) : ''}
     <h2>${tr('Per month')}</h2>${bars(m.counts, monthLabelAt(m.from), { wide: true, month: monthAt(m.from) })}
     <h2>${tr('Top tracks')}</h2>${topList(a.tracks, 'track')}
@@ -26,7 +29,7 @@ const day = (ts, opts) => { const d = new Date(ts * 1000); return d.toLocaleDate
 const heard = (ts) => (Date.now() / 1000 - ts < 7 * 86400 ? ago(ts) : day(ts));
 /** A track on its album: the last time you played it, and a click shows every time. */
 const trackLine = (t, n, timed) => {
-  const line = html`<span class="rk num">${n}</span><div class="meta"><div class="t">${t.title}</div></div>`, length = timed ? html`<div class="r num" style="width:44px">${dur(t.dur)}</div>` : '';
+  const line = html`<span class="rk num"><span>${n}</span>${rowPlay(t.id, t.title)}</span><div class="meta"><div class="t">${t.title}</div></div>`, length = timed ? html`<div class="r num" style="width:44px">${dur(t.dur)}</div>` : '';
   if (!t.count || trackTimes() === 'off') return html`<div class="tk"><div class="row trk" style="cursor:default">${line}<div class="r num">${t.count}×</div>${length}</div></div>`;
   return html`<div class="run tk" data-of="${t.id}"><div class="row trk head">${line}<div class="r last">${heard(t.last)}</div><button class="runbtn num" type="button" aria-expanded="false" aria-label="${tr('Show when you played {title}', { title: t.title })}"><b>${t.count}×</b>${ic('down')}</button>${length}</div><div class="subs" inert><div></div></div></div>`;
 };
@@ -77,7 +80,7 @@ export async function albumPage(id, editHooks) {
     ${a.image ? html`<div class="banner" aria-hidden="true">${raw(imgTag(a.image, 640))}</div>` : ''}
     <div class="hero">${sleeve(a.id, a.title, a.image, 640)}<div><h1 class="ttl" style="font-size:clamp(32px,5.5vw,52px)">${a.title}</h1>
       <div style="margin-top:6px">${a.artists.map((x, i) => html`${i ? ', ' : ''}<a href="/artist/${x.id}" class="muted" style="font-size:20px;font-weight:600">${x.title}</a>`)}</div>
-      ${facts([[fmtNum(a.plays), a.plays === 1 ? 'listen' : 'listens'], [hours(a.seconds), 'listening time'], [fmtNum(a.tracks.length), a.tracks.length === 1 ? 'track' : 'tracks'], [a.last ? ago(a.last) : '-', 'last played']])}${ed ? html`<div class="inline actions">${ed.editButton()}</div>` : ''}</div></div>
+      ${facts([[fmtNum(a.plays), a.plays === 1 ? 'listen' : 'listens'], [hours(a.seconds), 'listening time'], [fmtNum(a.tracks.length), a.tracks.length === 1 ? 'track' : 'tracks'], [a.last ? ago(a.last) : '-', 'last played']])}${actions('album/' + a.id, ed)}</div></div>
     ${ed ? ed.editPanel('album', a) : ''}
     <h2>${tr('Tracks')}</h2>${discList(a)}`,
   after: () => { bindTimes(document.querySelector('#view')); ed?.bindEdit('album', a, editHooks); } };

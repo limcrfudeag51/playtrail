@@ -157,6 +157,7 @@ func (s *Server) routesAPI(mux *http.ServeMux) {
 	r("top", s.apiTop)
 	r("history", s.apiHistory)
 	r("monthly", s.apiMonthly)
+	r("spotify/{kind}/{id}", s.apiSpotify)
 	r("heatmap", s.apiHeatmap)
 	r("apps", func(w http.ResponseWriter, _ *http.Request) {
 		s.cachedJSON(w, "apps", func() (any, error) { return s.St.Clients() })

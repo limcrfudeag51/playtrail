@@ -549,4 +549,11 @@ export default globalThis.playtrailWords = { // boot.js puts only the chosen lan
   'Change': 'Aanpassen',
   'This week': 'Deze week', 'This month': 'Deze maand',
   'Enter your password to log out this device.': 'Vul je wachtwoord in om dit apparaat uit te loggen.', 'Enter your password to log out all other devices.': 'Vul je wachtwoord in om alle andere apparaten uit te loggen.', 
+  'Play on Spotify': 'Afspelen in Spotify',
+  'Play {title} on Spotify': '{title} afspelen in Spotify',
+  'Could not open Spotify': 'Spotify openen is mislukt',
+  'What the play button opens on this device.': 'Wat de afspeelknop op dit apparaat opent.',
+  'Website': 'Website',
+  'App': 'App',
+  'Only when you press play. ListenBrainz and Spotify get the track, album and artist.': 'Alleen als je op afspelen drukt. ListenBrainz en Spotify krijgen het nummer, het album en de artiest.',
 };
