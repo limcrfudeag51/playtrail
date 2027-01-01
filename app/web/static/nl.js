@@ -511,6 +511,7 @@ export default globalThis.playtrailWords = { // boot.js puts only the chosen lan
   'One row of covers, or a grid of large covers.': 'Eén rij hoezen, of een raster met grote hoezen.',
   'A short list, or a grid of large photos.': 'Een korte lijst, of een raster met grote foto’s.',
   'Size of the pictures': 'Grootte van de foto’s',
+  'When there are too few': 'Als er te weinig zijn', 'Shows this period when the one above cannot fill the number you chose.': 'Toont deze periode als de periode hierboven het gekozen aantal niet haalt.',
   'Same as Home follows the period you choose at the top of Home.': 'Zoals op Start volgt de periode die je bovenaan Start kiest.',
   'Button for more': 'Knop voor meer',
   'Under the list, to see what you played before that.': 'Onder de lijst, om te zien wat je daarvoor hebt gespeeld.',

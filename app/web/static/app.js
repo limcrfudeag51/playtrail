@@ -13,7 +13,7 @@ import { chartsPage, chartsFromUrl, setRanking, comparisonLabel } from './rankin
 import { libraryPage } from './library.js';
 import { historyPage, bindDelete } from './history.js';
 import { artistPage, albumPage, earlyPage, loadEdit } from './detail.js';
-import { askGrids, askTracks, showTracks, moreButton, homeGrid, inOrder, bindGrids } from './homegrids.js';
+import { askGrids, askTracks, showTracks, periodNote, moreButton, homeGrid, inOrder, bindGrids } from './homegrids.js';
 import { orderBody, bindOrder } from './homemove.js';
 import { yearPage, wrapCta, holdStrip, holdBanner } from './year.js';
 import { editionOf } from './wrapedition.js';
@@ -50,7 +50,8 @@ async function home(moving = false) {
   const [nowRes, d, heat, [bigArtists, bigAlbums], tracks, wrap] = await Promise.all([inMemory(url) && !nowAsked ? freshNow() : askNow(), get(url), get('heatmap'), askGrids(), askTracks(),
     wanted ? get('year?any=1&y=' + wy).catch((e) => { if (e instanceof AuthError) throw e; return null; }) : null]);
   const moves = homeMoves() === 'on', rewind = wrap?.year === wy && (wrap.any ?? wrap.total > 0);
-  const comparison = moves && d.period!=='all' && d.total ? html`<p class="rankhint">${comparisonLabel(d.period)}</p>` : '';
+  const compared = !bigArtists || (showTracks() && (!tracks || tracks.period === state.period)); // some list shows what moved
+  const comparison = compared && moves && d.period!=='all' && d.total ? html`<p class="rankhint">${comparisonLabel(d.period)}</p>` : '';
   const chartsLink = html`<a class="cplink" href="/charts">${ic('chart')}${tr("All charts")} ${ic('next')}</a>`;
   const sentence = d.total === 0 ? html`${tr(WHEN[d.period][1])}`
     : html`${tr(WHEN[d.period][0])} <span class="num cnt" data-count="${d.total}">${fmtNum(d.total)}</span> ${tr(d.total === 1 ? 'time' : 'times')}${d.topArtists[0] ? tr(', mostly to {name}', { name: d.topArtists[0].title }) : ''}.`;
@@ -66,7 +67,7 @@ async function home(moving = false) {
   const entry = (link, note) => { const says = note && comparison, way = link && !linkUp && !inStats; return says || way ? html`<div class="cpentry${moves ? '' : ' solo'}">${way ? chartsLink : ''}${says}</div>` : ''; };
   const lists = { // first: nothing played yet, so grey rows and no grids
     artist: bigArtists && !first ? '' : html`<div><h2><a class="hl" href="/artists">${tr('Artists')} ${ic('next')}</a></h2>${first ? ghosts('artist') : topList(d.topArtists, 'artist')}</div>`,
-    track: !first && !showTracks() ? '' : html`<div><h2><a class="hl" href="/tracks">${tr('Tracks')} ${ic('next')}</a></h2>${first ? ghosts('track') : topList(tracks || d.topTracks, 'track')}</div>`,
+    track: !first && !showTracks() ? '' : html`<div><h2><a class="hl" href="/tracks">${tr('Tracks')} ${ic('next')}</a>${tracks && !first ? periodNote(tracks.period) : ''}</h2>${first ? ghosts('track') : topList(tracks?.items || d.topTracks, 'track')}</div>`,
   };
   const blocks = {
     artist: first ? '' : homeGrid('artist', bigArtists),
