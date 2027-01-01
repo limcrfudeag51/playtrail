@@ -220,6 +220,12 @@ func (s *Store) Counts() (listens, artists, albums, tracks int, err error) {
 	return
 }
 
+// Span is how many listens there are and when the first one was.
+func (s *Store) Span() (listens int, first int64, err error) {
+	err = s.DB.QueryRow(`SELECT count(*),coalesce(min(ts),0) FROM listens`).Scan(&listens, &first)
+	return
+}
+
 // Timestamps lists listen times in [from,to) for one scope (artist/album, or 0 for everything).
 func (s *Store) Timestamps(from, to int64, artistID, albumID int64) ([]int64, error) {
 	q := `SELECT l.ts FROM listens l WHERE l.ts>=? AND l.ts<?`
