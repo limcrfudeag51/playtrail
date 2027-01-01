@@ -63,17 +63,20 @@ const row = (m, brief) => html`<div class="mrow" data-merge="${m.id}">${pic(m.ki
   ${m.why ? html`<div class="s why">${m.first ? tr('First undo: {x}', { x: m.first }) : tr(m.why)}</div>` : ''}</div>
   <button class="btn ghost" type="button" data-undo ${m.why ? 'disabled' : ''} aria-label="${tr('Undo')}: ${m.name} → ${m.into}">${tr('Undo')}</button></div>`;
 
-/** Fills box with earlier merges: all, or those that went into one item (of). done runs after one was undone, with what came back. */
-export async function mergeList(box, { of, done, head = '' }) {
+const MORE = 30; // the list opens short; the server says how short
+/** Fills box with earlier merges: all, or those that went into one item (of). done runs after one was undone, with what came back.
+ *  first: the start of the list, when it is here already. count gets how many there are in all, also after an undo. */
+export async function mergeList(box, { of, done, head = '', first, count }) {
   let items = [], more = false, q = '', turn = 0;
-  const load = async (add) => {
-    const mine = ++turn;
-    const d = await api(`merges?offset=${add ? items.length : 0}&q=${encodeURIComponent(q)}${of ? `&kind=${of.kind}&into=${of.id}` : ''}`);
+  const load = async ({ add, here, keep } = {}) => { // keep: as many as there are now, so the list stays as long as it was
+    const mine = ++turn, old = items.length, limit = add ? MORE : keep && old;
+    const d = here || await api(`merges?offset=${add ? items.length : 0}&q=${encodeURIComponent(q)}${limit ? `&limit=${limit}` : ''}${of ? `&kind=${of.kind}&into=${of.id}` : ''}`);
     if (mine !== turn) return;
-    items = add ? [...items, ...d.items] : d.items; more = d.more;
+    items = add ? [...items, ...d.items] : d.items; more = d.more; count?.(d.total);
     box.querySelector('.mrows').innerHTML = (items.length ? html`${items.map((m) => row(m, Boolean(of)))}${more ? html`<button class="btn ghost mmore" type="button">${tr('Load more')}</button>` : ''}` : html`<p class="muted">${tr(q ? 'No results found.' : 'Nothing merged yet.')}</p>`).__raw;
     const find = box.querySelector('.e-find');
     if (find && (more || q)) find.hidden = false;
+    if (add) box.querySelectorAll('.mrow')[old]?.querySelector('[data-undo]').focus({ preventScroll: true }); // the button that was pressed is gone
     if (of) box.hidden = !items.length;
   };
   box.innerHTML = html`${head}${of ? '' : html`<label class="e-find" hidden>${ic('search')}<input class="field" placeholder="${tr('Search by name')}" aria-label="${tr('Search by name')}" autocomplete="off"></label>`}<div class="mrows"></div>`.__raw;
@@ -81,15 +84,15 @@ export async function mergeList(box, { of, done, head = '' }) {
   box.querySelector('.e-find input')?.addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { q = e.target.value.trim(); load().catch(oops); }, 200); });
   box.onclick = async (e) => { // not addEventListener: the same box is filled again
     const btn = e.target.closest('button'); if (!btn || btn.disabled || asking) return;
-    if (btn.matches('.mmore')) { btn.disabled = true; await load(true).catch((err) => { btn.disabled = false; oops(err); }); return; }
+    if (btn.matches('.mmore')) { btn.disabled = true; await load({ add: true }).catch((err) => { btn.disabled = false; oops(err); }); return; }
     const m = items.find((i) => String(i.id) === btn.closest('[data-merge]')?.dataset.merge); if (!m) return;
     asking = true;
     const yes = await confirmModal(tr('Take "{a}" out of "{b}" again? Every listen goes back to the name it came in with. What you changed since then stays.', { a: m.name, b: m.into }), { okLabel: tr('Undo merge') });
     asking = false;
     if (!yes) return;
     btn.disabled = true;
-    try { const back = await undoMerge(m.id); toast(tr('Merge undone')); if (done) done(back); if (box.isConnected) await load(); }
+    try { const back = await undoMerge(m.id); toast(tr('Merge undone')); if (done) done(back); if (box.isConnected) await load({ keep: true }); }
     catch (err) { btn.disabled = false; oops(err); }
   };
-  await load();
+  await load({ here: first });
 }

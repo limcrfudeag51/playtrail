@@ -1,5 +1,5 @@
 // Settings → Library → Duplicates: find artists, albums and tracks that are in the library twice, pick, merge.
-import { html, api, AuthError, fmtNum, plural, toast, confirmModal, nudge, sleeve, avatar, movedPages } from './lib.js';
+import { html, api, AuthError, fmtNum, plural, toast, confirmModal, nudge, seek, sleeve, avatar, movedPages } from './lib.js';
 import { tr } from './i18n.js';
 import { ic } from './app.js';
 import { undoMerge } from './merge.js';
@@ -19,8 +19,7 @@ export function wireDupes(why, onMerge) {
   const fail = (e) => { if (!(e instanceof AuthError)) out.textContent = why(e); };
   const idsOf = (el) => { const b = el.querySelector('[data-apart]'); return found[KINDS.find(([x]) => x === b.dataset.kind)[1]][b.dataset.apart].map((it) => it.id).join(); };
   /** Looks again. quiet: after one group came or went, so the list stays where it is, with what was chosen in it. */
-  async function show(quiet) {
-    if (!quiet) out.textContent = tr('Searching…');
+  async function show(quiet, ready) {
     const next = await api('duplicates'), was = new Map(), tops = {};
     if (quiet) {
       out.querySelectorAll('.dup').forEach((el) => was.set(idsOf(el), [el.querySelector('[data-g]').checked, el.querySelector('[type=radio]:checked').value]));
@@ -28,16 +27,18 @@ export function wireDupes(why, onMerge) {
     }
     found = next;
     const parts = KINDS.filter(([, k]) => found[k].length);
-    out.innerHTML = (parts.length ? html`${parts.map(([kind, k, label]) => html`<div class="sub"><h4>${tr(label)} <span class="muted">${fmtNum(found[k].length)}</span></h4>
+    ready?.();
+    if (!parts.length && (!quiet || was.size)) nudge(find, tr('No duplicates found'), 4000);
+    out.innerHTML = html`${parts.map(([kind, k, label]) => html`<div class="sub"><h4>${tr(label)} <span class="muted">${fmtNum(found[k].length)}</span></h4>
       <p class="muted">${tr('Choose the name to keep; the rest is merged into it with all listens.')}</p>
-      <div class="duplist">${found[k].map(group(kind))}</div><button class="btn" type="button" data-merge="${kind}">${tr('Merge selected')}</button></div>`)}`
-      : html`<p style="margin-top:12px">${tr('No duplicate artists, albums or tracks found.')}</p>`).__raw
+      <div class="duplist">${found[k].map(group(kind))}</div><button class="btn" type="button" data-merge="${kind}">${tr('Merge selected')}</button></div>`)}`.__raw
       + (found.hidden ? html`<p class="note">${tr(found.hidden === 1 ? '1 group is hidden because you said it is not the same.' : '{n} groups are hidden because you said they are not the same.', { n: fmtNum(found.hidden) })} <button class="linkbtn" type="button" data-again>${tr('Suggest them again')}</button></p>`.__raw : '');
     if (!quiet) return;
     out.querySelectorAll('.dup').forEach((el) => { const w = was.get(idsOf(el)); if (w) { el.querySelector(`[type=radio][value="${w[1]}"]`).checked = true; el.querySelector('[data-g]').checked = w[0]; } });
     out.querySelectorAll('[data-merge]').forEach((b) => { b.parentElement.querySelector('.duplist').scrollTop = tops[b.dataset.merge] || 0; });
   }
-  find.addEventListener('click', () => { find.disabled = true; show().catch(fail).finally(() => { find.disabled = false; }); });
+  const look = () => seek(find, (ready) => show(false, ready));
+  find.addEventListener('click', () => { look().catch(fail); });
   out.addEventListener('change', (e) => { if (e.target.type === 'radio') e.target.closest('.dup').querySelector('[data-g]').checked = true; }); // choosing a name means merging it
   out.addEventListener('click', async (e) => {
     const no = e.target.closest('[data-apart]');
@@ -76,7 +77,7 @@ export function wireDupes(why, onMerge) {
       toast(r.skipped ? tr('{a} merged, {b} skipped.', { a: fmtNum(r.merged), b: fmtNum(r.skipped) }) : tr('{a} merged.', { a: fmtNum(r.merged) }), r.merges.length ? { action: [tr('Undo'), back] } : {});
       if (kind !== 'track' && !r.skipped) groups.forEach(([keep, ...gone]) => gone.forEach((id) => movedPages.set(`/${kind}/${id}`, `/${kind}/${keep}`)));
       onMerge?.();
-      await show(); // merging artists can turn up new double albums, merging albums new double tracks
+      await look(); // merging artists can turn up new double albums, merging albums new double tracks
     } catch (err) { fail(err); btn.disabled = false; }
   });
   return () => { if (found) show(true).catch(fail); };

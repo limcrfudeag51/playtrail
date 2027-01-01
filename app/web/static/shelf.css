@@ -9,14 +9,15 @@
 :root[data-style=shelf]{
   /* ===== everywhere ===== */
   & body{background:var(--bg)} & #mist,& body::before,& .banner,& .hl svg{display:none!important}
-  & #view{max-width:1480px;padding-inline:32px}
+  & #view{--pad:32px;max-width:1480px;padding-inline:var(--pad)}
   & .av:not(.uav,.wr *),& .sg.round :is(.sk,.sg-p),& .sg.round .sg-p::after{border-radius:var(--r-cover)}
-  & .sg.round{text-align:left}
+  & .sg.round{text-align:left} & .sg.round .sg-from{right:4px;bottom:4px}
   & h2{letter-spacing:-.02em}
 
   /* the choices: plain words, a line slides under the chosen one (seg.js moves it) */
   & .seg{background:none;padding:0 2px;gap:18px;-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:0}
   & .seg :is(button,a){padding:4px 0;border-radius:0} & .seg :is(button,a).on{color:var(--text)}
+  @media (max-width:860px){& #lang button.on{background:none;box-shadow:inset 0 -2px var(--accent)}} /* no thumb there (settings.css) */
   & .seg .thumb{top:auto;bottom:0;height:2px;border-radius:0;background:var(--accent);box-shadow:none}
 
   /* top bar */
@@ -44,7 +45,7 @@
   /* the library: the first one is only larger when it is the most played */
   & #tiles[data-sort=plays]>.tile:first-child:not(:only-child){grid-area:span 2/span 2;& .t{font:700 26px/1.1 var(--display);white-space:normal;letter-spacing:-.02em} & .s{font-size:14px;line-height:20px} & .t{left:16px;right:16px;bottom:38px} & .s{left:16px;bottom:14px;right:16px} & .badge.badge{left:12px;top:12px;font-size:13px}}
   & #tiles.tiles>.tile{& .t{position:absolute;z-index:2;left:10px;right:10px;bottom:24px} & .s{position:absolute;z-index:2;left:10px;right:10px;bottom:8px} & .badge{z-index:2;left:8px;right:auto;transform:none}}
-  & .badge{-webkit-backdrop-filter:none;backdrop-filter:none} & .badge:not(.fh *,.chead *,.srow *,.sub *){border-radius:3px}
+  & .badge{-webkit-backdrop-filter:none;backdrop-filter:none} & .badge:not(.chead *){border-radius:3px}
 
   /* ===== a shelf of singles: sleeve, title, artist ===== */
   & :is(#tiles.list:has(>.row),#hist .list,#view:has(>.top2) .recents){display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:0 14px;margin:0;padding:0;border:0;background:none;box-shadow:none;grid-auto-flow:row dense;-webkit-backdrop-filter:none;backdrop-filter:none}
@@ -89,7 +90,7 @@
   }
 
   /* ===== Charts: three large ones, the rest on the shelf ===== */
-  & .cppodium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap);padding:0;margin:0 0 28px;border-radius:0;background:none;overflow:visible;-webkit-backdrop-filter:none;backdrop-filter:none} & .cppodium.lit::before,& .cpglow,& .cpstep,& .cphero::before,& .cpimage::after{display:none}
+  & .cppodium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap);padding:0;margin:0 0 28px;border-radius:0;background:none;overflow:visible;clip-path:none;-webkit-backdrop-filter:none;backdrop-filter:none} & .cppodium.lit::before,& .cpglow,& .cpstep,& .cphero::before,& .cpimage::after{display:none}
   & .cppodium.cppodium .cphero.cphero{order:0;width:auto;max-width:none;margin:0;padding:0;display:block;position:relative;aspect-ratio:1;overflow:hidden;color:#fff;text-align:left;isolation:isolate;border-radius:var(--r-cover);opacity:1;translate:none!important}
   & .cphero{&::after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(transparent,#000000cc);pointer-events:none} & .cpimage{position:absolute;inset:0;max-width:none;width:100%!important;margin:0;aspect-ratio:auto;animation:none} & .cpimage :is(.av,.sl){border-radius:0;box-shadow:none} & .cpimage :is(.av,.sl)::after{display:none}
     & .cpimage b,&.p1 .cpimage b{left:14px;top:12px;bottom:auto;transform:none;width:34px;height:34px;border-radius:3px;font-size:19px;-webkit-backdrop-filter:none;backdrop-filter:none} /* no glass in here: the photo, its shade and its name then fade in as one */
@@ -140,13 +141,13 @@
   @media (hover:none){& :is(#hist .list,#view .recents) .row:not(.sub) .del{width:26px;height:26px;opacity:var(--tag-seen,.75);background:var(--tag,#14141680);& .i{width:14px;height:14px} &::after{content:"";position:absolute;inset:-6px -6px -14px -14px}}}
   @media (max-width:1100px){& .top2{grid-template-columns:minmax(0,1fr) 300px;gap:32px} & .hero{grid-template-columns:260px 1fr} & .hero :is(.sl,.av){width:260px} & .hero:has(>.sl){gap:128px} & .hero:has(>.sl)::before{left:102px;width:248px;height:248px;bottom:6px}}
   @media (max-width:860px){
-    & #view{padding-inline:16px} & .top{height:calc(54px + env(safe-area-inset-top));padding-inline:16px}
+    & #view{--pad:16px} & .top{height:calc(54px + env(safe-area-inset-top));padding-inline:16px}
     & .top2,& .hcols{grid-template-columns:minmax(0,1fr);gap:22px} & .hcols{margin-inline:-16px} & .hcols h2{padding-left:16px} & .hcols .row .r{opacity:1!important}
     & #tiles.tiles:has(>.tile){grid-template-columns:repeat(3,minmax(0,1fr));margin-inline:-16px} & :is(.hcols .list.rank,#tiles.tiles){--gap:2px}
     & :is(#tiles.list:has(>.row),#hist .list,#view:has(>.top2) .recents,.cpresults){grid-template-columns:repeat(3,minmax(0,1fr));column-gap:12px}
     & .rail{margin-inline:-16px} & .rail::after{bottom:52px} & .rail .scroll{padding:6px 16px 8px;scroll-padding:0 16px} & .scroll-in .tile{width:150px} & .scroll-in{gap:12px} & .rail .tile .sl{margin:0 0 22px} & .rail .tile .t{line-height:18px} & .rail .tile .s{line-height:16px}
     & .rail-b{display:none}
-    & .seg{gap:18px} & .seg.libseg,& .cpcontrols .seg,& .libperiod .seg{gap:0}
+    & .seg{gap:18px} & .seg.libseg,& :is(.cpcontrols,.cpright) .seg,& .libperiod .seg{gap:0}
     & .cppodium{grid-template-columns:repeat(2,minmax(0,1fr));margin-inline:-16px;--gap:2px} & .cppodium .cphero.p1{grid-column:1/-1} & .cphero .cpname{left:14px;right:14px} & .cphero .cpstat{left:14px}
     /* a long name stays under the medal and the count */
     & #view :is(.hcols,.ymain:not(:has(.yposter))) .list.rank>.row:first-child:nth-last-child(n+5) .t,& .cphero strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;padding-bottom:.14em;margin-bottom:-.14em} & .cphero small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -166,11 +167,11 @@
   & .wr{--r-s:8px;--r-m:12px;--r-l:20px;--r-cover:8px;--r-cover-lg:14px} & .wr .av{border-radius:50%}
 }
 /* back to the list: the record slides into its sleeve while that flies away (recordAt in app.js) */
-:root[data-style=shelf] .hero:has(>.sl):has([style*=view-transition-name])::before{view-transition-name:record}
+:root[data-style=shelf] .hero:has(>.sl):has(.vt)::before{view-transition-name:record}
 ::view-transition-old(record){animation:shelfout .25s ease-in both}
 @keyframes shelfout{to{opacity:0}}
 /* on a wall the name, the shade and the number stand on the picture: they come up while it lands, instead of all at once after it */
-:root[data-style=shelf] #view :is(.hcols .list.rank>.row,.ymain:not(:has(.yposter)) .list.rank>.row,#tiles.tiles>.tile,.cphero):has(:is(.sl,.av)[style*=view-transition-name]){
+:root[data-style=shelf] #view :is(.hcols .list.rank>.row,.ymain:not(:has(.yposter)) .list.rank>.row,#tiles.tiles>.tile,.cphero):has(:is(.sl,.av).vt){
   &::after{view-transition-name:wall-shade} & :is(.meta,.cpname),&.tile .t{view-transition-name:wall-name} &.tile .s{view-transition-name:wall-by} & :is(.r,.badge,.cpstat){view-transition-name:wall-count}}
 ::view-transition-old(wall-shade),::view-transition-old(wall-name),::view-transition-old(wall-by),::view-transition-old(wall-count){animation-duration:.1s}
 ::view-transition-new(wall-shade),::view-transition-new(wall-name),::view-transition-new(wall-by),::view-transition-new(wall-count){animation-duration:.22s;animation-delay:.12s}

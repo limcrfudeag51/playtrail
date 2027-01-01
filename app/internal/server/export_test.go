@@ -70,6 +70,22 @@ func TestOpenExport(t *testing.T) {
 		t.Fatalf("after export and import:\n got %s\nwant %s", strings.Join(got, "\n     "), strings.Join(want, "\n     "))
 	}
 
+	// a short song twice in a row is two listens, also on the way back; the same file again adds nothing
+	for _, ts := range []int64{1700003000, 1700003090} {
+		if _, _, err := e.st.AddListen(store.Listen{Artists: []string{"Solo"}, Track: "Short", Album: "Other", TS: ts, Duration: 90}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	js = get("json")
+	for i, added := range []int{2, 0} {
+		if sum, err := importers.Run(st, imp, strings.NewReader(js), nil); err != nil || sum.Added != added || sum.Skipped != 5-added {
+			t.Fatalf("repeats, import %d: %+v %v", i+1, sum, err)
+		}
+	}
+	if _, err := e.st.DB.Exec(`DELETE FROM listens WHERE ts>=1700003000`); err != nil {
+		t.Fatal(err)
+	}
+
 	rows, err := csv.NewReader(strings.NewReader(get("csv"))).ReadAll()
 	if err != nil || len(rows) != 4 {
 		t.Fatalf("csv: %d rows, %v", len(rows), err)

@@ -38,7 +38,7 @@ Google does not describe a way to install an app anyway after this message. The 
 <details>
 <summary>Check on a computer that the APK was built by this project</summary>
 
-This works for the APKs of v0.6.0-beta.4 and later betas. With the [GitHub CLI](https://cli.github.com) installed and signed in, run this in the folder with the download:
+This works for the APKs of v0.6.0 and later. With the [GitHub CLI](https://cli.github.com) installed and signed in, run this in the folder with the download:
 
 ```bash
 gh attestation verify playtrail.apk -R limcrfudeag51/playtrail

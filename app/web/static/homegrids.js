@@ -2,11 +2,11 @@
 // Artists and albums are lists until you choose Picture grid in Settings → Home page. The server keeps the choices (server/homegrids.go); gridrows.js says how the pictures are divided.
 import { html, raw, api, get, plural, sleeveSvg, avatarSvg, toast, AuthError } from './lib.js';
 import { tr, CALENDAR } from './i18n.js';
-import { state, periodQuery, ic, empty, by, addViewObs } from './ui.js';
+import { state, periodQuery, ic, empty, by, addViewObs, reduced } from './ui.js';
 import { seg, activate } from './seg.js';
 import { picker, setPicker, wirePickers } from './ctxmenu.js';
 import { gridRows } from './gridrows.js';
-import { rowsOf, toSaved, inTurn, keeper } from './homerows.js';
+import { rowsOf, toSaved, inTurn, keeper, reshape } from './homerows.js';
 
 const KINDS = ['artist', 'album'];
 const TITLES = { artist: 'Top artists', album: 'Top albums', track: 'Top tracks', recent: 'Recently played' };
@@ -15,7 +15,7 @@ const MORE = { artist: 'More artists', album: 'More albums' };
 const PERIODS = [['home', tr('Same as Home')], ['day', tr('Today')], ['week', CALENDAR ? tr('This week') : tr('Last 7 days')], ['month', CALENDAR ? tr('This month') : tr('Last 30 days')], ['quarter', tr('Last 90 days')], ['year', tr('This year')], ['all', tr('All time')]];
 const LAYOUTS = [['even', tr('Even')], ['lead', tr('Big first')], ['steps', tr('Big to small')], ['mix', tr('Mixed')]];
 const COLUMNS = [2, 3, 4, 5, 6, 8, 10].map((n) => [String(n), String(n)]);
-const LOOKS = [['list', tr('List')], ['grid', tr('Picture grid')]];
+const looks = (kind) => [['list', kind === 'album' ? tr('Row') : tr('List')], ['grid', tr('Picture grid')]];
 const WIDTHS = [['page', tr('Container')], ['full', tr('Full width')]];
 const MORES = [['button', tr('Button')], ['link', tr('Text link')], ['off', tr('Hidden')]];
 const AMOUNTS = [4, 8, 12, 20, 30, 50, 100], AMOUNT_MAX = 200;
@@ -120,29 +120,46 @@ export function bindGrids(view) {
 }
 
 /* ---------- Settings → Home page ---------- */
-export function gridsCard(card, srow, gh) {
+const anyGrid = () => KINDS.some((k) => state.me.grids[k].on);
+/** What a part shows now, in a few words under its name. */
+function says(kind) {
+  const g = state.me.grids, x = g[kind];
+  if (kind === 'track' && !x.on) return tr('Hidden');
+  const other = !phone.matches && isHalf(kind) && rowsOf(g).find((r) => r.includes(kind)).find((k) => k !== kind);
+  const now = kind === 'recent' ? '' : kind === 'track' ? 'Top ' + x.amount : x.on ? `${tr('Picture grid')}, ${x.amount}` : kind === 'album' ? tr('Row') : tr('List');
+  return [now, other && tr('next to {name}', { name: partName(other) })].filter(Boolean).join(' · ');
+}
+/** device: the settings of Home that only count here; settings.js listens to them. */
+export function gridsCard(card, srow, gh, device) {
   const g = state.me?.grids;
   if (!g) return '';
   const tgl = (key, on, label) => html`<button type="button" role="switch" class="tgl" data-g="${key}" aria-checked="${String(on)}" aria-label="${label}"><i></i></button>`;
   const pick = (key, options, now, label) => html`<div data-g="${key}">${seg(options, now, { attr: 'data-gv', label })}</div>`;
-  const part = (kind) => {
-    const x = g[kind], name = tr(TITLES[kind]), of = (what) => `${name}: ${tr(what)}`;
-    return html`${gh(TITLES[kind])}${srow('Show as', pick(kind + '.on', LOOKS, x.on ? 'grid' : 'list', of('Show as')))}
-      <div data-gmore="${kind}"${x.on ? '' : raw(' hidden')}>${srow('How many', amount(kind, x.amount), 'Any number from 1 to 200.')}
-      ${srow('Layout', pick(kind + '.layout', LAYOUTS, x.layout, of('Layout')), 'Big first makes number one four times as large.')}
+  const amount = (kind) => srow('How many', html`<input class="field gnum num" type="number" inputmode="numeric" min="1" max="${AMOUNT_MAX}" step="1" required list="gamounts" value="${g[kind].amount}" data-g="${kind}.amount" aria-label="${partName(kind)}: ${tr('How many')}">`, 'Any number from 1 to 200.');
+  const grid = (kind) => {
+    const x = g[kind], of = (what) => `${partName(kind)}: ${tr(what)}`;
+    return html`${srow('Show as', pick(kind + '.on', looks(kind), x.on ? 'grid' : 'list', of('Show as')), kind === 'album' ? 'One row of covers, or a grid of large covers.' : 'A short list, or a grid of large photos.')}
+      <div data-gmore="${kind}"${x.on ? '' : raw(' hidden')}>${amount(kind)}
       ${srow('Pictures in a row', pick(kind + '.columns', COLUMNS, String(x.columns), of('Pictures in a row')), 'Fewer means larger. A phone shows two or three.')}
-      ${srow('Period', html`<div class="gper">${picker(`data-g="${kind}.period"`, of('Period'), PERIODS, x.period)}</div>`)}</div>`;
+      ${srow('Size of the pictures', pick(kind + '.layout', LAYOUTS, x.layout, of('Size of the pictures')), 'Big first makes number one four times as large.')}
+      ${srow('Period', html`<div class="gper">${picker(`data-g="${kind}.period"`, of('Period'), PERIODS, x.period)}</div>`, 'Same as Home follows the period you choose at the top of Home.')}</div>`;
   };
-  const amount = (kind, now) => html`<input class="field gnum num" type="number" inputmode="numeric" min="1" max="${AMOUNT_MAX}" step="1" required list="gamounts" value="${now}" data-g="${kind}.amount" aria-label="${tr(TITLES[kind])}: ${tr('How many')}">`;
-  return card('grids-card', 'Home page', 'What Home shows and in which order. On all your devices, and for everyone who can open your page.', html`${srow('Order', html`<a class="btn ghost" href="/order">${tr('Change')}</a>`, 'Drag the parts of Home to where you want them, also two next to each other.')}
-    ${KINDS.map(part)}
-    ${gh(TITLES.track)}${srow('Show on Home', tgl('track.on', g.track.on, `${tr(TITLES.track)}: ${tr('Show on Home')}`))}
-    <div data-gmore="track"${g.track.on ? '' : raw(' hidden')}>${srow('How many', amount('track', g.track.amount), 'Any number from 1 to 200.')}</div>
-    ${gh(TITLES.recent)}${srow('Load more', pick('more', MORES, g.more, `${tr(TITLES.recent)}: ${tr('Load more')}`), 'The link stands on the left.')}
-    ${gh('Both picture grids')}<p class="gwhy"${g.artist.on || g.album.on ? raw(' hidden') : ''}>${tr('Only for a picture grid. Choose one for artists or albums above.')}</p><fieldset class="gboth"${g.artist.on || g.album.on ? '' : raw(' disabled')}>${srow('Names on the pictures', tgl('names', g.names, tr('Names on the pictures')))}
+  const inside = {
+    artist: () => grid('artist'), album: () => grid('album'),
+    track: () => html`${srow('Show on Home', tgl('track.on', g.track.on, `${partName('track')}: ${tr('Show on Home')}`))}<div data-gmore="track"${g.track.on ? '' : raw(' hidden')}>${amount('track')}</div>`,
+    recent: () => srow('Button for more', pick('more', MORES, g.more, `${partName('recent')}: ${tr('Button for more')}`), 'Under the list, to see what you played before that.'),
+  };
+  const arrow = (kind, by, off) => html`<button type="button" class="ibtn" data-move="${kind}" data-by="${by}"${off ? raw(' disabled') : ''} aria-label="${tr(by < 0 ? '{name}: move up' : '{name}: move down', { name: partName(kind) })}">${ic(by < 0 ? 'up' : 'under')}</button>`;
+  const line = (kind, i) => html`<section class="part fold" id="gp-${kind}" data-part="${kind}" aria-labelledby="gp-${kind}-h"><div class="fh"><button type="button" aria-expanded="false" aria-controls="gp-${kind}-b"><span class="ft"><span id="gp-${kind}-h">${partName(kind)}</span><small>${says(kind)}</small></span><span class="fs room"></span>${ic('down')}</button><div class="gord">${arrow(kind, -1, !i)}${arrow(kind, 1, i === g.order.length - 1)}</div></div>
+      <div class="fw"><div class="fb" id="gp-${kind}-b">${inside[kind]()}</div></div></section>`;
+  return card('grids-card', 'Home page', 'What you see on Home, from top to bottom. Open a part for its settings.', html`${srow('Order', html`<a class="btn ghost" href="/order">${tr('Drag the parts')}</a>`, phone.matches ? 'Drag the parts to where you want them.' : 'Drag the parts of Home to where you want them, also two next to each other.')}
+    <div class="gparts">${g.order.map(line)}</div>
+    <div class="gboth"${anyGrid() ? '' : raw(' hidden')}>${gh('All picture grids')}${srow('Names on the pictures', tgl('names', g.names, tr('Names on the pictures')))}
     ${srow('Space between the pictures', tgl('gap', g.gap, tr('Space between the pictures')))}
-    ${srow('Width', pick('wide', WIDTHS, g.wide ? 'full' : 'page', tr('Width')), 'Full width runs from one side of the window to the other. Not for a grid next to another part.')}</fieldset>
-    ${srow('Back to default', html`<button class="btn ghost" type="button" data-greset>${tr('Reset')}</button>`, 'Everything on this page, also the order.')}
+    ${srow('Width', pick('wide', WIDTHS, g.wide ? 'full' : 'page', tr('Width')), 'Full width runs from one side of the window to the other. Not for a grid next to another part.')}</div>
+    ${srow('Back to default', html`<button class="btn ghost" type="button" data-greset>${tr('Reset')}</button>`, 'The parts, their order and their settings.')}
+    <p class="gall">${tr('Everything above counts on all your devices, and for everyone who can open your page.')}</p>
+    <div class="gdev">${gh('Only on this device')}${device}</div>
     <datalist id="gamounts">${AMOUNTS.map((n) => html`<option value="${n}"></option>`)}</datalist>`);
 }
 
@@ -154,7 +171,7 @@ export function wireGrids(why, draw, shown) {
   /** Saves one setting. back: shows what the server has, when this was the last try and it failed. */
   const send = (key, value, back) => {
     const [kind, one] = key.split('.'), mine = sent[key] = (sent[key] || 0) + 1;
-    return save(one ? { [kind]: { [one]: value } } : { [kind]: value }).then(() => toast(tr('Saved')), (err) => {
+    return save(one ? { [kind]: { [one]: value } } : { [kind]: value }).then(() => { told(); toast(tr('Saved')); }, (err) => {
       const g = state.me.grids;
       if (mine === sent[key]) back(one ? g[kind][one] : g[kind]);
       if (!(err instanceof AuthError)) toast(why(err));
@@ -165,14 +182,43 @@ export function wireGrids(why, draw, shown) {
     const part = box.querySelector(`[data-gmore="${key.split('.')[0]}"]`);
     if (!part) return;
     part.hidden = !on;
-    const grids = Boolean(box.querySelector('[data-g$=".on"] [data-gv=grid].on')); // without a grid the rest of the card does nothing
-    box.querySelector('.gboth').disabled = !grids; box.querySelector('.gwhy').hidden = grids;
+    box.querySelector('.gboth').hidden = !box.querySelector('[data-g$=".on"] [data-gv=grid].on'); // without a grid there is nothing to set
     if (on) dispatchEvent(new Event('resize')); // the pills could not find their place while hidden
   };
   const redraw = () => {
-    const t = document.createElement('template');
+    const t = document.createElement('template'), open = box.querySelector('.fold.open')?.id, device = box.querySelector('.gdev');
     t.innerHTML = draw().__raw; box.replaceChildren(...t.content.firstElementChild.childNodes);
+    box.querySelector('.gdev').replaceWith(device); // not from the server, and settings.js already listens to it
+    if (open) { const part = box.querySelector('#' + open); part.classList.add('open'); part.querySelector('.fh>button').setAttribute('aria-expanded', 'true'); }
     shown(); // the period menus work already: wirePickers listens to the whole page
+  };
+  const parts = () => [...box.querySelectorAll('.gparts>.part')];
+  const told = () => parts().forEach((p) => { p.querySelector('.ft small').textContent = says(p.dataset.part); });
+  /** The parts in the order of Home; they glide to their new place. */
+  const inLine = () => {
+    const { order } = state.me.grids, list = box.querySelector('.gparts'), was = new Map(parts().map((p) => [p, p.getBoundingClientRect().top]));
+    const at = document.activeElement?.dataset?.move && list.contains(document.activeElement) ? document.activeElement : null;
+    order.forEach((k, i) => {
+      const p = list.querySelector(`[data-part="${k}"]`); list.append(p);
+      p.querySelector('[data-by="-1"]').disabled = !i; p.querySelector('[data-by="1"]').disabled = i === order.length - 1;
+    });
+    told();
+    if (at) (at.disabled ? at.parentElement.querySelector('.ibtn:not(:disabled)') : at).focus({ preventScroll: true }); // at the top or bottom only the way back is left
+    if (!reduced()) was.forEach((top, p) => { const d = top - p.getBoundingClientRect().top; if (d) p.animate([{ translate: `0 ${d}px` }, { translate: '0 0' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
+  };
+  /** One place up or down. What stands next to each other on Home keeps its shape: the parts change places in it. */
+  let wanted;
+  const step = (b) => {
+    const was = rowsOf(state.me.grids), flat = was.flat(), i = flat.indexOf(b.dataset.move), to = i + Number(b.dataset.by);
+    if (to < 0 || to >= flat.length) return;
+    [flat[i], flat[to]] = [flat[to], flat[i]];
+    const next = wanted = reshape(was, flat);
+    Object.assign(state.me.grids, toSaved(next)); inLine(); // it moves before it is saved
+    keepRows(was, next).then(({ err, sure, newest }) => {
+      Object.assign(state.me.grids, toSaved(newest ? sure : wanted));
+      if (!newest) return;
+      if (err) { if (box.isConnected) inLine(); oops(err); } else toast(tr('Saved'));
+    });
   };
   const oops = (err) => { if (!(err instanceof AuthError)) toast(why(err)); };
   const reset = async () => {
@@ -184,6 +230,8 @@ export function wireGrids(why, draw, shown) {
   const valueOf = (key, v) => (key === 'wide' ? v === 'full' : key.endsWith('.on') ? v === 'grid' : key.endsWith('columns') ? Number(v) : v);
   box.addEventListener('click', (e) => {
     if (e.target.closest('[data-greset]')) return void reset();
+    const arrow = e.target.closest('[data-move]'); if (arrow) return void step(arrow);
+    if (e.target.closest('.gdev')) return;
     const sw = e.target.closest('.tgl'), b = e.target.closest('[data-gv]');
     if (sw) {
       const key = sw.dataset.g, on = sw.getAttribute('aria-checked') !== 'true';
