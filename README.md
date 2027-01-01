@@ -19,7 +19,7 @@ Find the song you played on repeat last summer, see which artists you keep comin
   <a href="#playtrail-rewind">Rewind</a> ·
   <a href="#music-sources">Connect your music</a> ·
   <a href="#faq">FAQ</a> ·
-  <a href="https://limcrfudeag51.github.io/playtrail/beta/"><b>Documentation</b></a>
+  <a href="https://limcrfudeag51.github.io/playtrail/"><b>Documentation</b></a>
 </p>
 
 </div>
@@ -28,9 +28,7 @@ Find the song you played on repeat last summer, see which artists you keep comin
 
 [Explore the live demo](https://playtrail-demo.netlify.app) with real albums and fictional listening history. No sign-in required.
 
-> You are on the `beta` branch. The stable release is on [`main`](https://github.com/limcrfudeag51/playtrail).
->
-> **Playtrail 0.6.0 beta** brings a new Year overview, privacy controls, two-step login, single sign-on and following ListenBrainz or Last.fm. Try it with the image tag `v0.6.0-beta.7` or the APK from the [beta release](https://github.com/limcrfudeag51/playtrail/releases/tag/v0.6.0-beta.7). `:latest` stays on the stable release. Found a bug or something that feels off? [Open an issue](https://github.com/limcrfudeag51/playtrail/issues/new/choose).
+> **New in 0.6.0:** a new Year overview, a Home page you arrange yourself, privacy controls, two-step login, single sign-on and following ListenBrainz or Last.fm. [See what changed](https://github.com/limcrfudeag51/playtrail/releases/tag/v0.6.0).
 
 ## Why I built Playtrail
 
@@ -66,7 +64,7 @@ Open **Year overview**, pick a year and select **Playtrail Rewind**. From 15 Dec
 | --- | --- |
 | Server or NAS, Intel/AMD or 64-bit ARM | [Docker Compose](#docker-compose) · recommended |
 | Umbrel | [Install from the community store](docs/install.md#umbrel) |
-| Android phone, standalone or connected to your server | [Android guide](docs/android.md) and the APK from the [beta release](https://github.com/limcrfudeag51/playtrail/releases/tag/v0.6.0-beta.7) |
+| Android phone, standalone or connected to your server | [Android guide](docs/android.md) and the APK from the [latest release](https://github.com/limcrfudeag51/playtrail/releases/latest) |
 | From source | [Build it with Go](docs/install.md#build-from-source) |
 
 ### Docker Compose
@@ -192,7 +190,7 @@ Yes. Open your server in Safari and use **Share → Add to Home Screen**. To col
 
 ## Documentation
 
-Read and search everything on the [documentation website](https://limcrfudeag51.github.io/playtrail/beta/), or open a page here:
+Read and search everything on the [documentation website](https://limcrfudeag51.github.io/playtrail/), or open a page here:
 
 - [Install](docs/install.md) and [your first listen](docs/first-listen.md)
 - [Connect your music](docs/connecting.md): Navidrome, multi-scrobbler, Apple Music and other apps

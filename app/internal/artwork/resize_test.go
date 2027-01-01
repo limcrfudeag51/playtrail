@@ -100,3 +100,26 @@ func TestPhotoIsTurnedUpright(t *testing.T) {
 		}
 	}
 }
+
+// A picture between two sizes keeps its own size: 600 pixels must not become 300.
+func TestPictureKeepsItsSize(t *testing.T) {
+	for side, want := range map[int]int{1400: 640, 640: 640, 600: 600, 301: 301, 300: 300, 100: 100} {
+		var b bytes.Buffer
+		png.Encode(&b, image.NewRGBA(image.Rect(0, 0, side, side)))
+		out, err := Thumbnails(b.Bytes())
+		if err != nil {
+			t.Fatal(err)
+		}
+		largest := 0
+		for _, raw := range out {
+			c, err := jpeg.DecodeConfig(bytes.NewReader(raw))
+			if err != nil {
+				t.Fatal(err)
+			}
+			largest = max(largest, c.Width)
+		}
+		if largest != want {
+			t.Errorf("%d pixels: stored at most %d, want %d", side, largest, want)
+		}
+	}
+}

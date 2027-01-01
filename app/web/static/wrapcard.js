@@ -10,7 +10,6 @@ function poster(theme, colors) {
   const layout = theme.poster;
   const rgb = (hex) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
   const display = (size, weight = 800) => `${weight} ${size}px ${colors.display}, system-ui, sans-serif`;
-  const yearFont = `800 ${layout.yearSize}px ${colors.year}, ${colors.display}, system-ui, sans-serif`;
   const inter = (size, weight = 600) => `${weight} ${size}px ${colors.text}, system-ui, sans-serif`;
 
   function load(src) {
@@ -187,7 +186,7 @@ function poster(theme, colors) {
     const [pic, mark] = await Promise.all([
       load(ar?.image ? `/img/${encodeURIComponent(ar.image)}/1000` : ''),
       load('/icons/rewind-mono.svg'),
-      ...[yearFont, display(82), display(20, 700), inter(15), inter(13, 700)].map(f => document.fonts.load(f).catch(() => {})),
+      ...[display(82), display(20, 700), inter(15), inter(13, 700)].map(f => document.fonts.load(f).catch(() => {})),
     ]);
     const c = Object.assign(document.createElement('canvas'), { width: 1080, height: 1920 });
     const x = c.getContext('2d');
@@ -209,7 +208,7 @@ function poster(theme, colors) {
     x.globalCompositeOperation = 'source-over';
     x.textAlign = 'center';
     if (!mark) text(x, tr('Playtrail Rewind'), display(26), ink, 270, 51, 350);
-    text(x, String(d.year), yearFont, ink, 270, 185, 482);
+    text(x, String(d.year), display(layout.yearSize), ink, 270, 185, 482);
     x.textAlign = 'left';
     // Keep the centre of the portrait clear, even with bright or transparent photos.
     const halo = Object.assign(document.createElement('canvas'), { width: 1080, height: 660 });
