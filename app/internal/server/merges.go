@@ -49,22 +49,28 @@ func (s *Server) suggestMerges(w http.ResponseWriter, r *http.Request) {
 	jsonOK(w, found)
 }
 
-const mergePage = 30
+const mergePage = 10 // unless the page asks for more: a phone shows about six
 
 // listMerges lists earlier merges, newest first: all of them, or with kind and into those that went into one item.
+// limit is how many at once. total counts all of them, whatever is asked for.
 func (s *Server) listMerges(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	rows, err := s.St.Merges(q.Get("kind"), int64(qInt(r, "into", 0)), q.Get("q"), mergePage+1, max(0, qInt(r, "offset", 0)))
+	limit := min(max(1, qInt(r, "limit", mergePage)), 500)
+	rows, err := s.St.Merges(q.Get("kind"), int64(qInt(r, "into", 0)), q.Get("q"), limit+1, max(0, qInt(r, "offset", 0)))
+	total := 0
+	if err == nil {
+		total, err = s.St.MergeCount()
+	}
 	if err != nil {
 		s.Log.Error("listing merges", "err", err)
 		jsonErr(w, 500, "Loading failed")
 		return
 	}
-	more := len(rows) > mergePage
+	more := len(rows) > limit
 	if more {
-		rows = rows[:mergePage]
+		rows = rows[:limit]
 	}
-	jsonOK(w, map[string]any{"items": rows, "more": more})
+	jsonOK(w, map[string]any{"items": rows, "more": more, "total": total})
 }
 
 func (s *Server) undoMerge(w http.ResponseWriter, r *http.Request) {

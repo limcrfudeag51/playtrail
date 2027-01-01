@@ -294,6 +294,8 @@ export async function openWrap(y) {
     });
     document.head.append(l);
   }
+  // its own letters are there before it opens, unless the connection is slow
+  css = css.then(() => Promise.race([Promise.all(['800 40px "Bricolage Grotesque"', '600 16px Inter'].map((f) => document.fonts.load(f).catch(() => {}))), new Promise((r) => setTimeout(r, 1200))]));
   const [d, w] = await Promise.all([api('year?y=' + y), api('wrapped?y=' + y), css]); // never shown without its styling
   if (document.querySelector('.wr')) return;
   if (!d.total) {
@@ -410,12 +412,14 @@ export async function openWrap(y) {
   }, true);
   let rewind, paintSignal, playScene, selectedRank=0, resumeDeck=false;
   const lights = atmosphere(background);
+  let colors;
   const show = (n) => {
     if (resumeDeck && n!==i) {
       resumeDeck=false;
       if(!media.matches)setPaused(false);
     }
     const direction = n < i ? -1 : 1;
+    colors ||= palette(el); // reading them makes the browser work out the styles again: once is enough
     frame.querySelector('.wr-flight')?.remove();
     paintSignal?.(Infinity);
     paintSignal = null;
@@ -448,7 +452,7 @@ export async function openWrap(y) {
     rewind = s.scene === 'intro' ? rewindPlayer(slide) : null;
     const signal = slide.querySelector('.wr-signal canvas');
     if (signal) {
-      editionFor(d.year).drawSignal(signal.getContext('2d'), w, palette(el), 540, 540, 530);
+      editionFor(d.year).drawSignal(signal.getContext('2d'), w, colors, 540, 540, 530);
       const label = document.createElement('span');
       label.className = 'wr-signal-label';
       label.textContent = tr('Plays');
@@ -458,15 +462,15 @@ export async function openWrap(y) {
     if (graphic) (editionFor(d.year).drawScene || drawScene)(graphic, s.scene, w, s.stamp);
     slide.querySelectorAll('.wr-tiles>*').forEach((item, k) => item.style.setProperty('--i', k));
     fitSlide(slide);
-    if (s.scene === 0 || s.scene === 'daylight') clock(slide,w,palette(el),!reduced() && !paused);
+    if (s.scene === 0 || s.scene === 'daylight') clock(slide,w,colors,!reduced() && !paused);
     el.querySelectorAll('[data-wr=prev]').forEach((b) => (b.disabled = i === 0));
     el.querySelectorAll('[data-wr=next]').forEach((b) => (b.disabled = i === S.length - 1));
     if (!reduced()) {
       animateArt(slide);
       transition(frame, old, slide, direction > 0);
-      if (!paused) playScene = cinema(slide,d,w,palette(el));
+      if (!paused) playScene = cinema(slide,d,w,colors);
       if (signal && !paused) {
-        paintSignal = signalPlayer(slide, editionFor(d.year).drawSignal, w, palette(el));
+        paintSignal = signalPlayer(slide, editionFor(d.year).drawSignal, w, colors);
         paintSignal(0);
       }
     } else old?.remove();
