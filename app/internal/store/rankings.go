@@ -53,7 +53,11 @@ func (s *Store) PeriodList(kind, q, sort string, from int64, limit, offset int) 
  selected AS (SELECT * FROM ranked ` + filter + ` ORDER BY pos LIMIT ? OFFSET ?)
  SELECT s.id,s.title,` + fields + `,s.c,s.lt,s.pos FROM selected s` + lookup + ` ORDER BY s.pos`
 	rows, err := s.DB.Query(stmt, append(args, limit, max(0, offset))...)
-	return scanItemRows(rows, err, kind, true)
+	items, err := scanItemRows(rows, err, kind, true)
+	if kind == "track" {
+		return s.markLovedItems(items, err)
+	}
+	return items, err
 }
 
 // Rankings lists what was played most from from up to to, with how far each moved since the period [prevFrom, prevTo).
@@ -105,6 +109,9 @@ func (s *Store) Climbers(kind string, from, to, thanFrom, thanTo int64, limit in
 	items, err := scanItemRows(rows, err, kind, true)
 	for i := range items { // the last column is read as the rank
 		items[i].Up, items[i].Rank = items[i].Rank, 0
+	}
+	if kind == "track" {
+		return s.markLovedItems(items, err)
 	}
 	return items, err
 }
