@@ -1,16 +1,12 @@
 # Updates and backups
 
-Playtrail shows new stable versions under **Settings → Updates**. For a new beta, look at the [releases page](https://github.com/limcrfudeag51/playtrail/releases). Nothing is ever installed by itself.
+Playtrail shows new versions under **Settings → Updates**. It never installs them by itself.
 
 ## Update
 
 [Download a backup](#backup) first.
 
-The tag `:latest` stays on the stable release, so a new beta needs a new version number. Change it in `docker-compose.yml`.
-
-```yaml
-image: ghcr.io/limcrfudeag51/playtrail:v0.6.0-beta.7
-```
+The example uses the tag `:latest`, which is always the newest stable release. Did you try a 0.6.0 beta? Change its version number in `docker-compose.yml` back to `latest` first.
 
 Run these commands in the folder with your `docker-compose.yml`. On a NAS, pull the latest image and restart the stack.
 
@@ -24,14 +20,24 @@ docker compose up -d
 
 Your history is in a separate volume, so it stays when the container is replaced. For the Android app, install the new `playtrail.apk` over the old one.
 
+### Stay on one version
+
+Do you want to choose when you get a new version? Use its number instead of `latest`.
+
+```yaml
+image: ghcr.io/limcrfudeag51/playtrail:v0.6.0
+```
+
 ## Go back to 0.5
 
-You can return to the stable release without losing your history.
+You can return to 0.5 without losing your history.
 
 1. Download a backup, without a password. 0.5 cannot open a locked backup.
-2. Change the image to `ghcr.io/limcrfudeag51/playtrail:latest` and [update](#update).
+2. Change the image to `ghcr.io/limcrfudeag51/playtrail:v0.5.6` and [update](#update).
 
 0.5 does not know two-step login and single sign-on. After going back, **your password alone is enough to sign in**.
+
+**Do not share a backup that you make in 0.5 after going back.** If other people on your server use two-step login, their login secrets can be in it. Backups from 0.6 leave these out.
 
 **Do not merge, restore a backup or tidy your library in the older version if you plan to come back to 0.6.** 0.5 does not know about merges you can undo. New listens are fine. When you update again, Playtrail refuses to undo a merge that the older version changed, instead of guessing.
 

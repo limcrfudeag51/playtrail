@@ -80,6 +80,14 @@ func (s *Server) apiYear(w http.ResponseWriter, r *http.Request) {
 		jsonOK(w, map[string]any{"year": y, "years": s.yearsSince(first, now), "total": 0})
 		return
 	}
+	if r.URL.Query().Get("any") == "1" { // Home only wants to know whether there is something to show for its Rewind button
+		from := time.Date(y, 1, 1, 0, 0, 0, 0, loc)
+		s.cachedJSON(w, "year-any:"+strconv.Itoa(y), func() (any, error) {
+			played, err := s.St.PlayedBetween(from.Unix(), from.AddDate(1, 0, 0).Unix())
+			return map[string]any{"year": y, "any": played}, err
+		})
+		return
+	}
 	s.cachedJSON(w, "year:"+strconv.Itoa(y), func() (any, error) { // the cache starts over every day, so "so far last year" moves along
 		from := time.Date(y, 1, 1, 0, 0, 0, 0, loc)
 		to := from.AddDate(1, 0, 0)
@@ -153,11 +161,11 @@ func (s *Server) apiYear(w http.ResponseWriter, r *http.Request) {
 			"artists": artists, "albums": albums, "tracks": tracks, "summer": summer, "discoveries": news, "discoveryCount": newCount,
 			"firstPlay": fp, "lastPlay": lp}
 		if y == now.Year() { // a year in progress is compared with last year up to the same moment, not with all of it
-			prev, err := s.St.Timestamps(from.AddDate(-1, 0, 0).Unix(), now.AddDate(-1, 0, 0).Unix(), 0, 0)
+			prev, err := s.St.CountBetween(from.AddDate(-1, 0, 0).Unix(), now.AddDate(-1, 0, 0).Unix())
 			if err != nil {
 				return nil, err
 			}
-			out["prevSoFar"] = len(prev)
+			out["prevSoFar"] = prev
 		}
 		return out, nil
 	})

@@ -14,7 +14,7 @@ const kindOf = (card) => card.dataset.part, same = (a, b) => JSON.stringify(a) =
 export function orderBody(lists, blocks) {
   const card = (k) => html`<section class="mvcard" data-part="${k}"><div class="peek" inert>${lists[k] || blocks[k]}</div>
     <button type="button" class="ibtn grip" aria-label="${tr('Move {name}', { name: partName(k) })}">${ic('grip')}</button></section>`;
-  return html`<div class="mvhead"><div><h1 class="ttl">${tr('Order of Home')}</h1><p class="muted">${tr('Drag the parts to where you want them.')} <span class="mvwide">${tr('Drop one on the left or right of another to put them next to each other.')}</span></p></div><a class="btn pri" href="/" id="mvdone">${tr('Done')}</a></div>
+  return html`<div class="mvhead"><div><h1 class="ttl">${tr('Order of Home')}</h1><p class="muted">${tr('Drag the parts to where you want them.')} <span class="mvwide">${tr('Drop one on the left or right of another to put them next to each other.')}</span></p></div><a class="btn pri" href="/settings" id="mvdone">${tr('Done')}</a></div>
     <div class="mvbox">${state.me.grids.order.filter((k) => lists[k] || blocks[k]).map(card)}</div>`;
 }
 

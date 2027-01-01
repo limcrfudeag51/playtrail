@@ -263,7 +263,7 @@ main.slide>.ybanner.stays{animation:none!important}
 @media(hover:hover){.ymo:hover{translate:0 -3px}.ymo:hover>.av img{scale:1.05}.ymo.wide button:hover::after{opacity:1}}
 @media(prefers-reduced-motion:reduce){.ymo:hover{translate:none}.ymo:hover>.av img{scale:none}}
 .yheatx{overflow-x:auto;scrollbar-width:none;margin:0 -3px;padding:0 3px} .yheatx .heatw{margin-top:0;min-width:700px} .yheatx .legend{position:sticky;left:0}
-@media(max-width:930px){.ymos,.yheat{margin-bottom:30px}.ymogrid{display:flex;overflow-x:auto;scrollbar-width:none;margin-inline:calc(50% - 50vw);padding-inline:calc(50vw - 50%)}.ymo{flex:0 0 140px;height:200px}.ymo.wide{flex-basis:calc(var(--n)*104px + 36px)}.ymo.wide button{padding-left:14px}.ymo.wide>.ymot{left:14px;top:14px}}
+@media(max-width:930px){.ymos,.yheat{margin-bottom:30px}.ymogrid{display:flex;overflow-x:auto;scrollbar-width:none;margin-inline:calc(var(--pad)*-1);padding-inline:var(--pad)}.ymo{flex:0 0 140px;height:200px}.ymo.wide{flex-basis:calc(var(--n)*104px + 36px)}.ymo.wide button{padding-left:14px}.ymo.wide>.ymot{left:14px;top:14px}}
 /* Records: four columns that are always full (year.js). The number big, and the drawing runs off the edge of its tile. */
 .yrecords{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(204px,auto);gap:12px;margin:16px 0 0}
 .yrecords>.w2{grid-column:span 2}.yrecords>.w4{grid-column:span 4}.yrecords>:is(.rlead,.tall){grid-row:span 2}

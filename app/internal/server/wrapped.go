@@ -154,7 +154,7 @@ func (s *Server) apiWrapped(w http.ResponseWriter, r *http.Request) {
 	s.cachedJSON(w, "wrapped:"+strconv.Itoa(y), func() (any, error) {
 		from := time.Date(y, 1, 1, 0, 0, 0, 0, loc)
 		f, t := from.Unix(), from.AddDate(1, 0, 0).Unix()
-		plays, err := s.St.RangePlays(f, t, false, 1<<30)
+		plays, err := s.St.AllPlays(f, t)
 		if err != nil {
 			return nil, err
 		}
